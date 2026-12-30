@@ -363,7 +363,7 @@ export function pasteClip(clip, at) {
   // a whole assembly copied: its record with it, for the copy's own group
   for (const a of Array.isArray(clip.assemblies) ? clip.assemblies : []) {
     if (!groups.has(a.id) || !map.has(a.ref)) continue;
-    project.assemblies = (project.assemblies || []).concat(normAssemblies([Object.assign({}, a, { id: groups.get(a.id), ref: map.get(a.ref), name: String(a.name) + ' copy', design: remapDesign(a.design, map) })], made));
+    project.assemblies = (project.assemblies || []).concat(normAssemblies([Object.assign({}, a, { id: groups.get(a.id), ref: map.get(a.ref), ...(a.seq ? { seq: a.seq.map(q => map.get(q) || q) } : {}), name: String(a.name) + ' copy', design: remapDesign(a.design, map) })], made));
   }
   // mates between parts copied: held together in the copy too
   const mc = matesCopied(normMates(clip.mates, clip.elements), map);

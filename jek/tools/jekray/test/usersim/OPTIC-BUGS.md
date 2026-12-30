@@ -68,6 +68,18 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 | OD-25 | low | File, Import was an empty box; a .zmx in Open said "No JSON object found" | F45S | box removed, message fixed; see decisions |
 | OD-26 | low | Picking a glass from the list raised a page error | D42E | fixed |
 | OD-27 | low | A cylinder's EFL and BFL did not say they are for one plane; field plots with only an on-axis field were empty | X41E | fixed |
+| OD-28 | high | Mirrors could not be put in in the light's order. A fold put before the reference lens threw the visitor out to the bench ("Stop is off the axis"); a mirror ahead of two lenses came out behind one of them, turned round, with a focal length shown as if all were well; a third mirror went in before the stop; a thickness typed after a mirror moved the stop | K45S, M50E | fixed: a mirror's face was read the wrong way round when walked to from a lens after it, and the design now keeps its own order (`seq`) |
+| OD-29 | medium | "There is no room for a mirror there" after a lens that spreads the light, or in a short gap; mirrors came in too small for the beam | K45S, K43D, X47S, M50E | fixed |
+| OD-30 | medium | A secondary's shadow was put down to "the stop" or the primary; total reflection was called blocked; nothing by the table said rays were lost, that a mirror without a hole stood in the way, or that a glass was used outside its measured range | M47S, M50E, K42E, R49E, X45E, C44E, K43D | fixed: named, and said under the figures on every tab |
+| OD-31 | high | A GRIN rod put in from the menu had no index ("n = undefined"); choosing its glass dropped its gradient without a word; an index alone (1.608) was refused | X44S, K43D | fixed |
+| OD-32 | medium | An edit the light could not be followed through closed the designer and left the visitor on a bench | K45S | fixed: not kept, and why |
+| OD-33 | medium | Tab after an entry lost the place: the next Tab went to the top of the page | C48E | fixed; browser |
+| OD-34 | low | A stop typed to 0 came back as -2.220446 (e-16 out of sight) | X45E, R47D | fixed |
+| OD-35 | low | The MTF's sentence gave the nearest sample's value: 0.532 at 10 cycles/mm where the curve has 0.42 | X47S | fixed |
+| OD-36 | low | "Opened, with 1 change" on the designer's own file: a stop on its mirror | M47S, M50E | fixed |
+| OD-37 | low | The Airy circle was under the dots; a negative NA; a spot's box "— um" with no focus; F2 far down the glass list | F41E, X45E, R42E, X44S, C44E | fixed |
+| OD-38 | low | Nothing said where a part put in had gone, or that a typed gap had been shared out | K43D, C44E, T44E | fixed: said, with how to move it |
+| OD-39 | medium | The FFT PSF, the Airy radius and the "working" F-number of a very fast lens (f/1) are paraxial: 23% out against the rays' own cone; Huygens is right | R49E | open: see decisions |
 | FJ-3, FJ-4 | medium | Make the part's false 0% yield; the drawing's note left out what the light comes from | JEKfilm's QA | fixed |
 
 # For the owner to decide (kept here until the report)
@@ -80,3 +92,10 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 7. Cemented doublet, and a lens of a given focal length, under Insert an element.
 8. A cylinder's direction on its row, and a roll about the axis.
 9. A second light-order rule for three-mirror telescopes gathered from a bench without a source (OD-6).
+10. OD-39: what "working F-number" means (the paraxial ratio, or the marginal ray's own angle as other programs have it).
+11. "In this browser only" stays beside the name after the design is saved as a file (shared by all five apps; seen by seven visitors).
+12. The Insert menus open on pointing alone and cover the table above them: a click meant for a thickness put in a GRIN rod (K43D).
+13. A right-click menu on a surface's row (insert before or after, remove): looked for by eight visitors.
+14. Taking a mirror or the stop out by Remove; making a mirror the stop.
+15. The Optimise button says it is Pro only at the last step, after the variables and merit are set up.
+16. Names follow the order parts were put in, not the light's ("Singlet 5" first).

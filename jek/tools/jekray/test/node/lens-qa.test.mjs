@@ -184,3 +184,49 @@ test('OD-13: glass standing on its least thickness is kept to it; a micrometre s
   const at = t => { const a = triplet(), P = D.designPrescription(a); P.gaps[1] = t; return O.meritReport(O.optProblem(a, P)).bounds.broken.filter(b => /after surface 2 is thinner than 1 mm$/.test(b.what)).length; };
   assert.equal(at(0.9999995), 0); assert.equal(at(0.999), 1);
 });
+
+/* ---------- Mirrors put in one after another, in the light's order ---------- */
+const stopAt = (id, x, ap = 10) => ({ id, name: id, type: 'stop', shape: 'round', x, y: 0, angle: 0, aperture: ap });
+const lensAt = (id, x, R1, R2) => ({ id, name: id, type: 'lens', x, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: R1 }, { R: R2 }], gaps: [3], materials: [{ glass: 'N-BK7' }] });
+const rowsOf = asm => { const P = D.designPrescription(asm); return P.surfaces.map(s => (s.mirror ? 'mirror' : s.from.id)).join(' '); };
+test('OD-28: a mirror put into a design goes after the row chosen, and every row after it stays in order the way round it was, whichever part is the reference', () => {
+  for (const ref of ['S', 'L']) for (const kind of ['fold', 'back']) {
+    const a = load([stopAt('S', 0), lensAt('L', 1600, -90, -120), lensAt('M', 1607, 90, 100)], star(10), ref), f0 = look(a).F.efl;
+    assert.equal(typeof D.insertMirror(a, D.designPrescription(a), 0, kind), 'object');
+    assert.ok(A.asmCheck(A.asmMembers(a), { ref: a.ref, rev: a.rev, seq: a.seq }).ok, `${kind}, reference ${ref}: still an assembly`);
+    assert.equal(rowsOf(a), 'S mirror L L M M', `${kind}, reference ${ref}`);
+    const { P, F } = look(a);
+    assert.deepEqual(P.surfaces.slice(2).map(s => s.R), [-90, -120, 90, 100]); close(P.gaps[3], 4, 1e-9, 'the gap between the lenses');
+    close(F.efl, f0, 1e-6 * Math.abs(f0), 'a flat mirror leaves the focal length');
+  }
+});
+test('OD-28: three mirrors typed in one after another keep their order, through the file too, and a stop may stand on the first', () => {
+  const a = load([stopAt('S', 0, 250), lensAt('L', 5, 51.5, -51.5)], star(250));
+  D.insertMirror(a, D.designPrescription(a), 0, 'back');
+  let P = D.designPrescription(a); D.removeSurface(a, P, 2);
+  P = D.designPrescription(a); P.surfaces[1].R = -2000; P.gaps[0] = 0; D.commitDesign(a, P);
+  for (const [R, t] of [[-700, 750], [-1100, 950]]) { D.insertMirror(a, D.designPrescription(a), undefined, 'back'); P = D.designPrescription(a); P.surfaces.at(-1).R = R; P.gaps[P.gaps.length - 1] = t; D.commitDesign(a, P); }
+  P = D.designPrescription(a);
+  assert.deepEqual(P.surfaces.map(s => s.R), [null, -2000, -700, -1100]); assert.deepEqual(P.gaps.map(g => +g.toFixed(9)), [0, 750, 950]);
+  const [r] = A.normAssemblies([JSON.parse(JSON.stringify(a))], A.asmMembers(a));
+  assert.deepEqual(r.seq, a.seq);
+});
+test('OD-29: a mirror is put in as wide as the light there, and after a lens that spreads the light', () => {
+  const a = load([stopAt('S', 0, 80), { ...lensAt('L', 5, -200, 200), diameter: 90 }], star(80));
+  const el = D.insertMirror(a, D.designPrescription(a), undefined, 'back');
+  assert.equal(typeof el, 'object', String(el));
+  const P = D.designPrescription(a), S = D.designSystem(a, P), q = E.rayPath(S, 0, 0, 1);
+  const y = Math.abs(q.pts[P.surfaces.length][0]);
+  assert.ok(el.length / 2 > 40 && el.length / 2 < 1.4 * Math.max(y, 40), `half-width ${el.length / 2}, the light ${y}`);
+});
+test('OD-30: what stops the light is named: a secondary’s shadow, not the stop behind it', () => {
+  const a = load([stopAt('S', 0, 120), { id: 'P', name: 'P', type: 'mirror', x: 0, y: 0, angle: 180, length: 124, R: 1000, k: -1 }, { id: 'Q', name: 'Q', type: 'mirror', x: -400, y: 0, angle: 0, length: 30, R: -250 }], star(120), 'P');
+  const s = LA.spotDiagram(LA.anaSystems(a, D.designPrescription(a)), 0, 41);
+  assert.equal(s.blockedHow, 'shade'); assert.equal(s.shadeId, 'Q'); close(s.blocked, (15 / 60) ** 2, 0.01, 'the share, by area');
+  assert.deepEqual(D.designPrescription(a).solid.map(q => q.id), ['P'], 'and the primary without a hole is told of');
+});
+test('OD-31: a GRIN rod put in a design keeps its index', () => {
+  const a = load([stopAt('S', 0), lensAt('L', 50, 51.5, -51.5)], star(1)), el = D.insertSinglet(a, D.designPrescription(a), undefined, 'grinrod');
+  const m = D.designPrescription(a).materials.at(-1);
+  assert.ok(m.glass !== 'custom' || m.n > 1.3, JSON.stringify(m)); assert.ok(m.grad && m.grad[0] < 0); assert.ok(el.id);
+});

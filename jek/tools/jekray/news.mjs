@@ -7,6 +7,9 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.',
+    'The Optics designer says under its figures <b>when light is lost and why</b>: an edge that cuts it, a mirror in the way, a mirror that needs a hole, or a glass used outside the wavelengths it was measured at.',
+    'A <b>GRIN rod</b> put into a design keeps its index and its gradient, and a glass can be given as an index alone (1.608).',
     'The <b>Optics designer reads telescopes from .zmx files</b>: mirrors, folds, tilted and decentred parts come in as they stand in the file. A Cassegrain used to come in as its primary alone.',
     'In the Optics designer, <b>off-axis mirrors, mirrors with holes and fisheye lenses</b> trace as they should: an off-axis paraboloid focuses to a point, light passes a hole from behind, and rays are found out to 85°.',
     'In the Optics designer, <b>Undo brings back a design</b> cleared by File › New design, each entry is one step, and the table keeps its place as you type. A telescope can be made of mirrors alone.',

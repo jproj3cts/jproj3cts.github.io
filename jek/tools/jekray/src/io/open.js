@@ -174,8 +174,10 @@ function checkImport(raw, p, notes) {
     if (e.fromScreen) continue;                      // a particle moved off a screen sits on it until the first trace places it
     if (e.type === 'stl' && e.stock) continue;       // a stock holder's piece: its frame is round the optic it holds
     const z = typeof e.z === 'number' ? e.z : 75, k = e.bench + ':' + Math.round(e.x * 100) + ',' + Math.round(e.y * 100) + ',' + Math.round(z * 100);
-    if (spot.has(k)) notes.push('<b>' + esc(spot.get(k)) + '</b> and <b>' + esc(e.name) + '</b> sit at the same place (' + e.x + ', ' + e.y + (z !== 75 ? ', at height ' + z : '') + ').');
-    else spot.set(k, e.name);
+    const was = spot.get(k);
+    // (a design's stop on its own mirror or lens is where it is meant to be)
+    if (was && !(e.group && e.group === was.group && (e.type === 'stop' || was.type === 'stop'))) notes.push('<b>' + esc(was.name) + '</b> and <b>' + esc(e.name) + '</b> sit at the same place (' + e.x + ', ' + e.y + (z !== 75 ? ', at height ' + z : '') + ').');
+    else if (!was) spot.set(k, e);
   }
   return notes;
 }

@@ -14761,7 +14761,7 @@ function normAssemblies(list, els) {
     if (!a || typeof a.id !== 'string' || !groups.has(a.id) || seen.has(a.id)) continue;
     seen.add(a.id);
     const ref = els.find(e => e.id === a.ref && e.group === a.id) || els.find(e => e.group === a.id && asmKind(e) === 'lens') || els.find(e => e.group === a.id);
-    out.push({ id: a.id, name: String(a.name || 'Assembly').slice(0, 80), bench: ref.bench, ref: ref.id, rev: a.rev === true, ...(normOpticSrc(a.src) ? { src: normOpticSrc(a.src) } : {}), ...(a.lock === true ? { lock: true } : {}), ...(isFinite(a.z) && a.z !== null ? { z: +a.z } : {}), cond: normCond(a.cond), ...(a.design ? { design: normDesign(a.design) } : {}), ...(a.kind === 'rf' ? { kind: 'rf', rf: normRfCond(a.rf), ...(a.rfTol && typeof a.rfTol === 'object' ? { rfTol: JSON.parse(JSON.stringify(a.rfTol)) } : {}), ...(a.rfOpt && typeof a.rfOpt === 'object' ? { rfOpt: JSON.parse(JSON.stringify(a.rfOpt)) } : {}), ...(normRfMc(a.rfMc) ? { rfMc: normRfMc(a.rfMc) } : {}) } : a.kind === 'optical' ? { kind: 'optical' } : {}) });
+    out.push({ id: a.id, name: String(a.name || 'Assembly').slice(0, 80), bench: ref.bench, ref: ref.id, rev: a.rev === true, ...(Array.isArray(a.seq) && a.seq.length && a.seq.every(q => typeof q === 'string') ? { seq: a.seq.slice(0, 400) } : {}), ...(normOpticSrc(a.src) ? { src: normOpticSrc(a.src) } : {}), ...(a.lock === true ? { lock: true } : {}), ...(isFinite(a.z) && a.z !== null ? { z: +a.z } : {}), cond: normCond(a.cond), ...(a.design ? { design: normDesign(a.design) } : {}), ...(a.kind === 'rf' ? { kind: 'rf', rf: normRfCond(a.rf), ...(a.rfTol && typeof a.rfTol === 'object' ? { rfTol: JSON.parse(JSON.stringify(a.rfTol)) } : {}), ...(a.rfOpt && typeof a.rfOpt === 'object' ? { rfOpt: JSON.parse(JSON.stringify(a.rfOpt)) } : {}), ...(normRfMc(a.rfMc) ? { rfMc: normRfMc(a.rfMc) } : {}) } : a.kind === 'optical' ? { kind: 'optical' } : {}) });
   }
   return out;
 }
@@ -14928,6 +14928,8 @@ function remapDesign(d, map) {
   o.vars = (d.vars || []).map(k2);
   o.solves = Object.fromEntries(Object.entries(d.solves || {}).map(([k, v]) => [k2(k), v]));
   o.pickups = Object.fromEntries(Object.entries(d.pickups || {}).map(([k, v]) => [k2(k), Object.assign({}, v, { from: k2(v.from) })]));
+  if (d.lims) o.lims = Object.fromEntries(Object.entries(d.lims).map(([k, v]) => { const [a, b] = k.split('/'); return [k2(a) + (b ? '/' + b : ''), v]; }));
+  if (Array.isArray(d.found)) o.found = d.found.map(f => Object.assign({}, f, { vars: (f.vars || []).map(v => Object.assign({}, v, { k: k2(v.k) })), ...(f.glasses ? { glasses: f.glasses.map(g => Object.assign({}, g, { k: k2(g.k) })) } : {}) }));
   if (d.merit) o.merit = d.merit;
   if (d.tol) o.tol = d.tol;
   if (d.mc && Array.isArray(d.mc.configs)) o.mc = { keys: (d.mc.keys || []).map(k2), active: d.mc.active,
@@ -14970,27 +14972,36 @@ const angFrom = (d, a) => Math.atan2(d[0] * a[1] - d[1] * a[0], dot2(d, a)) / de
 /* the part's axis as the light meets it: a lens either way round, a mirror's surface normal through it */
 const partAxis = e => v2(e.angle);
 /* walk from point q along d through the parts not yet used: each the nearest ahead within its half-width of the line */
-/* (sense: +1 walking with the light, -1 against it. A mirror the light meets from behind there is not on the light's
+/* (sense: +1 walking with the light, -1 against it: against it, a mirror met on its face may be one the light came off
+   (face: from a lens, which light comes to last), or a secondary the light passes on its way in (from a primary). A mirror the light meets from behind there is not on the light's
    path at that place: it is passed, and noted (passed: { e, n: how many parts this walk had met before it }), and stays
    in the pool for where the folded axis comes round to its face: a telescope's secondary, in the beam on its way to
    the primary.) */
-function walkAxis(q, d, pool, sense, passed, turned) {
+/* (want: the parts in the order the design has the light meet them, where it is known (its seq): each is walked to in turn) */
+function walkAxis(q, d, pool, sense, passed, turned, want, face) {
   const out = [], gone = new Set();
   for (let guard = 0; guard < 400 && pool.size; guard++) {
     let best = null, bt = Infinity;
+    if (want) {                       // (what else stands in the light on the way is found once the order is: asmWalkAs's passes)
+      best = want[out.length];
+      if (!best) break;
+      const on = e => { const r = [e.x - q[0], e.y - q[1]], t = dot2(r, d); return t > -1e-6 && Math.abs(dot2(r, lperp(d))) <= Math.max(1e-3, halfW(e)) + 1e-9 ? t : Infinity; };
+      bt = on(best);
+      if (!isFinite(bt)) break;
+    } else
     for (const e of pool) {
       if (gone.has(e)) continue;
       const r = [e.x - q[0], e.y - q[1]], t = dot2(r, d), off = Math.abs(dot2(r, lperp(d)));
       if (t > -1e-6 && off <= Math.max(1e-3, halfW(e)) + 1e-9 && t < bt) { bt = t; best = e; }
     }
     if (!best) break;
-    if (sense && asmKind(best) === 'mirror' && !(best.offset && best.R) && dot2(v2(best.angle), [sense * d[0], sense * d[1]]) > 1e-9) {
+    if (!want && sense && asmKind(best) === 'mirror' && !(best.offset && best.R) && dot2(v2(best.angle), sense < 0 && !face ? [-d[0], -d[1]] : d) > 1e-9) {
       gone.add(best); if (passed) passed.push({ e: best, n: out.length }); continue;
     }
     // a lens, window or stop lying across this run of the axis (turned from it by more than a part of the design may be):
     // it belongs to another run, after a fold (an eyepiece close beside a Newtonian's diagonal, within the incoming beam's
     // width of the tube's axis), and is left for the walk to come round to
-    if (sense && asmKind(best) !== 'mirror') { const t = Math.abs(angFrom(d, partAxis(best))), tl = Math.min(t, 180 - t); if (tl > TILT_MAX + 1e-9) { gone.add(best); if (turned) turned.push({ e: best, tilt: tl }); continue; } }
+    if (!want && sense && asmKind(best) !== 'mirror') { const t = Math.abs(angFrom(d, partAxis(best))), tl = Math.min(t, 180 - t); if (tl > TILT_MAX + 1e-9) { gone.add(best); if (turned) turned.push({ e: best, tilt: tl }); continue; } }
     gone.clear();
     pool.delete(best);
     out.push({ e: best, q, d });
@@ -15004,10 +15015,15 @@ function walkAxis(q, d, pool, sense, passed, turned) {
       if (LF && LF.folds) { const t = bt - LF.T / 2 + LF.exitAlong; q = [q[0] + d[0] * t, q[1] + d[1] * t]; d = [-d[0], -d[1]]; }
     }
   }
+  out.end = { q, d };                 // (the run it was left on)
   return out;
 }
 const lensFolds = (e, d) => { const LF = e.type === 'lens' ? lensFoldOf(e, dot2(partAxis(e), d) < 0) : null; return !!(LF && LF.folds); };
 function asmCheck(els, opts) {
+  // the light's order as the design has it, where the parts still stand so: read off their places alone it can be another
+  // (a lens the light meets after a mirror stands in front of the mirror, where light on its way there would cross it)
+  const seq = opts && opts.seq;
+  if (seq && seq.length === els.length && els.every(e => seq.includes(e.id))) { const Q = asmWalk(els, opts, seq.map(id => els.find(e => e.id === id))); if (Q.ok) return Q; }
   const C = asmWalk(els, opts || {});
   if (!C.guess) return C;
   const { guess, ...G } = C;
@@ -15026,7 +15042,14 @@ function asmCheck(els, opts) {
   for (const m of curved) { const { guess: g, ...Q } = asmWalk(els, { ...opts, ref: m.id, rev: false }); if (Q.ok && end(Q) > w) { best = Q; w = end(Q); } }
   return best;
 }
-function asmWalk(els, opts) {
+/* the parts walked, a mirror met against the light read the one way, then the other if that does not hold (walkAxis's face) */
+function asmWalk(els, opts, seq) {
+  const C = asmWalkAs(els, opts, seq, false);
+  if (C.ok || seq || !els.some(e => asmKind(e) === 'mirror')) return C;
+  const Q = asmWalkAs(els, opts, seq, true);
+  return Q.ok ? Q : C;
+}
+function asmWalkAs(els, opts, seq, other) {
   let guess = false;
   const no = why => ({ ok: false, why, ...(guess ? { guess, rev } : {}) });
   let rev = opts.rev;
@@ -15074,10 +15097,13 @@ function asmWalk(els, opts) {
   // the chain: back against the light from the reference, then on from it
   const pool = new Set(els.filter(e => e !== ref));
   const passB = [], passF = [], turned = [];
-  const back = walkAxis([ref.x, ref.y], [-D[0], -D[1]], pool, -1, passB, turned).reverse().map(c => ({ e: c.e, d: [-c.d[0], -c.d[1]] }));
+  const walkB = walkAxis([ref.x, ref.y], [-D[0], -D[1]], pool, -1, passB, turned, seq && seq.slice(0, seq.indexOf(ref)).reverse(), (asmKind(ref) !== 'mirror') !== !!other), back = walkB.slice().reverse().map(c => {
+    // (walked against the light, a mirror is come to along the way the light leaves it: the light's way in is the other side of the fold)
+    const d = asmKind(c.e) === 'mirror' ? refl2(c.d, foldNormal(c.e, c.d)) : c.d; return { e: c.e, d: [-d[0], -d[1]] };
+  });
   // on from the reference: a mirror sends the axis off its face
   const refN = asmKind(ref) === 'mirror' ? (ref.offset && ref.R ? mirrorSection(ref, D, 1).n : v2(ref.angle)) : null;
-  const fwd = walkAxis([ref.x, ref.y], refN ? refl2(D, refN) : D, pool, 1, passF, turned);
+  const fwd = walkAxis([ref.x, ref.y], refN ? refl2(D, refN) : D, pool, 1, passF, turned, seq && seq.slice(seq.indexOf(ref) + 1));
   // (a mirror passed from behind that the axis never came round to: it faces the wrong way)
   { const lost = [...passB, ...passF].map(q => q.e).find(e => pool.has(e)); if (lost) return no(name(lost) + ' faces away from the light along the axis: it must face the light it reflects.'); }
   // (a lens lying across the axis that no fold brought the axis round to)
@@ -15097,12 +15123,31 @@ function asmWalk(els, opts) {
   }
   // (parts may overlap along the axis: a negative gap in the design puts one behind the one before)
   const folded = chain.some(c => asmKind(c.e) === 'mirror' || lensFolds(c.e, c.d));
-  // the parts passed from behind, each with the part the light meets next after passing it (before: its id). Walking
-  // against the light, that is the one met just before in the walk (the reference, if none); with it, the one met next
-  const passes = [];
-  for (const q of passB) passes.push({ id: q.e.id, before: (q.n ? back[back.length - q.n] : { e: ref }).e.id });
-  for (const q of passF) if (fwd[q.n]) passes.push({ id: q.e.id, before: fwd[q.n].e.id });
-  return { ok: true, ref: ref.id, rev, ...(guess ? { guess } : {}), order: chain.map(c => c.e.id), dirs: chain.map(c => c.d), folded, ...(passes.length ? { passes } : {}) };
+  // the parts the light passes on its way to one it meets before them (a telescope's secondary, in the beam on its way to the
+  // primary; a lens it comes back to after a mirror): each standing across the run of the axis the light comes to that one by
+  const passes = [], runs = [...walkB.map((c, k) => { const b = walkB[k + 1] || walkB.end; return { q: b.q, d: [-b.d[0], -b.d[1]] }; }).reverse(),
+    { q: [ref.x, ref.y], d: D }, ...fwd.map(c => ({ q: c.q, d: c.d }))];
+  chain.forEach((c, i) => {
+    const { q, d } = runs[i], along = e => dot2([e.x - q[0], e.y - q[1]], d), to = along(c.e) - 1e-6, from = i ? along(chain[i - 1].e) + 1e-6 : -Infinity;
+    for (const { e } of chain.slice(i + 1)) {
+      if (asmKind(e) !== 'mirror' && asmKind(e) !== 'lens' || Math.abs(dot2([e.x - q[0], e.y - q[1]], lperp(d))) > halfW(e) || !(along(e) < to && along(e) > from)) continue;
+      if (asmKind(e) === 'lens') { const t = Math.abs(angFrom(d, partAxis(e))); if (Math.min(t, 180 - t) > TILT_MAX) continue; }
+      else if (Math.abs(dot2(v2(e.angle), d)) < 1e-9) continue;
+      passes.push({ id: e.id, before: c.e.id });
+    }
+  });
+  // a mirror without a hole that the light, having left it, would have to go back through: on its way to a part, or (to: null) to
+  // the image, `at` mm on from the last part (a Cassegrain's primary)
+  const solid = [];
+  [...runs.slice(1), fwd.end].forEach(({ q, d }, k) => {
+    const along = e => dot2([e.x - q[0], e.y - q[1]], d), from = along(chain[k].e), to = k + 1 < chain.length ? along(chain[k + 1].e) : Infinity;
+    for (const { e } of chain.slice(0, k)) {
+      if (asmKind(e) !== 'mirror' || e.hole > 0 || Math.abs(dot2(v2(e.angle), d)) < 1e-9 || Math.abs(dot2([e.x - q[0], e.y - q[1]], lperp(d))) > halfW(e)) continue;
+      const at = along(e) - from;
+      if (at > 1e-6 && along(e) < to - 1e-6) solid.push({ id: e.id, to: k + 1 < chain.length ? chain[k + 1].e.id : null, at });
+    }
+  });
+  return { ok: true, ref: ref.id, rev, ...(solid.length ? { solid } : {}), ...(guess ? { guess } : {}), order: chain.map(c => c.e.id), dirs: chain.map(c => c.d), folded, ...(passes.length ? { passes } : {}) };
 }
 
 /* ---------- The prescription: the parts as one sequence of surfaces ----------
@@ -15238,7 +15283,7 @@ function lensFoldOf(e, flip) {
 const flipSurf = s => ({ R: s.R === null ? null : -s.R, k: s.k, a2: -s.a2, A: s.A.map(v => -v), odd: s.odd ? s.odd.map(v => -v) : null, F: ffTurn(s.F, -1, -1), ...(s.cyl ? { cyl: s.cyl } : {}), ...(s.ph ? { ph: s.ph.slice(), dm: s.dm } : {}) });
 function asmPrescription(asm, els) {
   els = els || asmMembers(asm);
-  const C = asmCheck(els, { ref: asm.ref, rev: asm.rev, min: 1 });
+  const C = asmCheck(els, { ref: asm.ref, rev: asm.rev, seq: asm.seq, min: 1 });
   const byId = new Map(els.map(e => [e.id, e]));
   const order = C.ok ? C.order.map(id => byId.get(id)) : els;
   const ref = els.find(e => e.id === asm.ref) || els[0];
@@ -15334,13 +15379,13 @@ function asmPrescription(asm, els) {
     // its own axis in the engine's frame, and its first vertex: the centre less half its thickness along it
     const g = [sb, st * cb, ct * cb];
     const tv = t - (T / 2) * g[2], ov = off - (T / 2) * g[1], ox = xc - (T / 2) * g[0];
-    if (idx) { gaps.push(along + tv - lastAx); materials.push({ glass: 'AIR' }); }     // negative where a part sits behind the one before
+    if (idx) { const g = along + tv - lastAx; gaps.push(Math.abs(g) < 1e-10 ? 0 : g); materials.push({ glass: 'AIR' }); }     // negative where a part sits behind the one before
     // a mirror the light passes from behind on its way to this part (asmCheck's passes): it stands in the light as the
     // opaque disc it is, so far before this part's first surface and turned so from square to the axis
     for (const ps of C.passes || []) if (ps.before === e.id) {
       const m = byId.get(ps.id); if (!m) continue;
       const tm = dot2([m.x - q[0], m.y - q[1]], d);
-      (S2[0].shade || (S2[0].shade = [])).push({ id: m.id, back: tv - tm, phi: hand * angFrom(d, v2(m.angle)) * deg, r: m.length / 2 });
+      (S2[0].shade || (S2[0].shade = [])).push({ id: m.id, back: tv - tm, phi: hand * angFrom(d, v2(m.angle)) * deg, r: halfW(m) });
     }
     let cum = 0;
     const faceZ = [0]; if (pathed) for (const g of (flip ? e.gaps.slice().reverse() : e.gaps)) faceZ.push(faceZ[faceZ.length - 1] + g);
@@ -15377,7 +15422,7 @@ function asmPrescription(asm, els) {
   const tl = surfaces[0].tilt ? surfaces[0].tilt[0] : 0, tb0 = surfaces[0].tilt ? surfaces[0].tilt[1] : 0, ax0 = rot2(D1, tl / deg), off0 = surfaces[0].sec ? surfaces[0].sec.c[1] : surfaces[0].dec ? surfaces[0].dec[1] : 0;
   // the axis point at the first vertex: the first part's centre, back half its thickness along its own axis (as it shows on the bench), less its decentre
   const h0 = firstT / 2 * Math.cos(tb0), fv = [first.x - ax0[0] * h0, first.y - ax0[1] * h0], origin = [fv[0] - lperp(D1)[0] * off0, fv[1] - lperp(D1)[1] * off0];
-  return { surfaces, gaps, materials, stopIndex, origin, dir: D1, parts, folded: parts.some(p => p.kind === 'mirror') || surfaces.some(s => s.mirror), axisZ: zA };
+  return { surfaces, gaps, materials, stopIndex, origin, dir: D1, ...(C.solid ? { solid: C.solid } : {}), parts, folded: parts.some(p => p.kind === 'mirror') || surfaces.some(s => s.mirror), axisZ: zA };
 }
 const G0sum = e => asmKind(e) === 'lens' ? e.gaps.reduce((u, v) => u + v, 0) : asmKind(e) === 'window' ? e.thickness : asmKind(e) === 'grin' ? grinT(e) : 0;
 /* a graded-index RF disc's whole thickness (1 mm where it cannot be made, so it still has a place) */
@@ -15548,6 +15593,11 @@ function asmApply(asm, P, els) {
     }
     k += p.n;
   });
+  // the light's order as this has it, kept where the parts' places alone would be read another way (or not at all)
+  if (asm && asm.id && P.parts.length > 1) {
+    const seq = P.parts.map(p => p.id), Q = asmCheck(els, { ref: asm.ref, rev: asm.rev, min: 1 });
+    if (Q.ok && !(Q.passes || []).some(q => asmKind(byId.get(q.id)) === 'lens') && Q.order.every((id, q) => id === seq[q])) delete asm.seq; else asm.seq = seq;
+  }
 }
 
 /* first-order figures of the prescription at one wavelength: its focal length and back focal distance */
@@ -29005,7 +29055,7 @@ function drawAssemblies() {
   for (const a of assemblies()) {
     const M = asmMembers(a).filter(onTab);
     if (!M.length) continue;
-    const chk = asmCheck(M, { ref: a.ref, rev: a.rev }), ok = chk.ok, ink = ok ? '#f07a35' : '#e5484d';
+    const chk = asmCheck(M, { ref: a.ref, rev: a.rev, seq: a.seq }), ok = chk.ok, ink = ok ? '#f07a35' : '#e5484d';
     const ref = M.find(e => e.id === a.ref) || M[0], ang = (ref.angle + (a.rev ? 180 : 0)) * deg;
     // the runs: the parts between mirrors, each along the light's way through it (the mirror ends one and starts the next)
     let runs = [{ els: M, ang }];
@@ -60199,7 +60249,7 @@ function newLensDesign(kind = 'singlet') {
 function asmPlace(asm) {
   const M = asmMembers(asm);
   // (a panel's field read again after its assembly has gone: nothing to place)
-  if (!M.length || !asmCheck(M, { ref: asm.ref, rev: asm.rev, min: 1 }).ok) return null;
+  if (!M.length || !asmCheck(M, { ref: asm.ref, rev: asm.rev, seq: asm.seq, min: 1 }).ok) return null;
   const P = asmPrescription(asm);
   return { x: P.origin[0], y: P.origin[1], angle: Math.atan2(P.dir[1], P.dir[0]) / deg, z: asmAxisZ(asm, M) };      // its axis's height (a part with no height of its own is at the bench's 75 mm)
 }
@@ -60229,7 +60279,7 @@ function asmPlaceFields(asm, M, P) {
 
 /* its panel: what it is made of, its first-order figures at its primary wavelength, its conditions */
 function assemblyPanel(asm) {
-  const M = asmMembers(asm), C = asmCheck(M, { ref: asm.ref, rev: asm.rev });
+  const M = asmMembers(asm), C = asmCheck(M, { ref: asm.ref, rev: asm.rev, seq: asm.seq });
   const title = h('h2', null, h('span', null, asm.name), h('span', { class: 'kind' }, 'Assembly'));
   panel.append(title);
   panel.append(h('div', { class: 'rt-rows' }, textField('Name', () => asm.name, v => { asm.name = String(v || 'Assembly').slice(0, 80); title.firstChild.textContent = asm.name; }, { wide: true })));
@@ -60439,17 +60489,24 @@ function linePlot(parent, o) {
 const pair = parent => { const row = h('div', { class: 'rt-lpair' }); parent.append(row); const a = h('div'), b = h('div'); row.append(a, b); return [a, b]; };
 
 /* ---------- The views ---------- */
+/* what stops the rays that do not reach the image, in words (a spotDiagram's blocked) */
+function blockedSays(s, P) {
+  const sp = surfaceParts(P)[s.blockedAt], of = id => (getEl(id) || { name: 'a part' }).name, n = Math.max(1, Math.round(100 * s.blocked)) + '% of the rays ';
+  if (s.blockedHow === 'shade') return n + 'are in the shadow of ' + of(s.shadeId);
+  const at = sp.kind === 'stop' ? 'the stop' : 'surface ' + (s.blockedAt + 1) + ' (' + of(sp.id) + ')';
+  return s.blockedHow === 'miss' ? n + 'are lost, most at ' + at + ': they miss it, or are totally reflected' : n + 'are blocked, most at ' + at;
+}
 function spotView(body, A, asm, P, spots) {
   const c = A.c, inks = waveInks(c.waves);
   // one scale for every field: the largest spot or Airy disc, about the chief ray
   let ext = 0;
-  for (const s of spots) { ext = Math.max(ext, s.airy * 1.2); for (const w of s.waves) for (const [x, y] of w.pts) ext = Math.max(ext, Math.abs(x - s.centroid[0]), Math.abs(y - s.centroid[1])); }
+  for (const s of spots) { ext = Math.max(ext, isFinite(s.airy) ? s.airy * 1.2 : 0); for (const w of s.waves) for (const [x, y] of w.pts) ext = Math.max(ext, Math.abs(x - s.centroid[0]), Math.abs(y - s.centroid[1])); }
   ext = ext * 1.1 || 1e-3;
   const row = h('div', { class: 'rt-lspots' });
   body.append(row);
   spots.forEach((s, fi) => {
     const cell = h('div', { class: 'rt-lspot' }), cv = h('canvas', { role: 'img', 'aria-label': 'Spot diagram at ' + anFmt(s.deg, 4) + FU + ': RMS radius ' + um(s.rms) });
-    cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, anFmt(s.deg, 4) + FU), ' RMS ', h('span', { class: 'nb' }, um(s.rms)), ' · largest ', h('span', { class: 'nb' }, um(s.geo)), ...(s.blocked >= 0.005 ? [h('span', { class: 'rt-lblocked' }, Math.round(100 * s.blocked) + '% of the rays are blocked, most at ' + (surfaceParts(P)[s.blockedAt].kind === 'stop' ? 'the stop' : 'surface ' + (s.blockedAt + 1) + ' (' + (getEl(surfaceParts(P)[s.blockedAt].id) || { name: '' }).name + ')'))] : [])));
+    cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, anFmt(s.deg, 4) + FU), ' RMS ', h('span', { class: 'nb' }, um(s.rms)), ' · largest ', h('span', { class: 'nb' }, um(s.geo)), ...(s.blocked >= 0.005 ? [h('span', { class: s.blockedHow === 'shade' ? 'rt-lsub' : 'rt-lblocked' }, blockedSays(s, P))] : [])));
     row.append(cell);
     whenLaid(() => {
       const dpr = window.devicePixelRatio || 1, S = Math.max(140, Math.min(260, cell.clientWidth || 200));
@@ -60457,14 +60514,14 @@ function spotView(body, A, asm, P, spots) {
       const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.fillStyle = plotPaper(); g.fillRect(0, 0, S, S); g.strokeStyle = inkA(0.15); g.strokeRect(0.5, 0.5, S - 1, S - 1);
       const k = (S / 2 - 6) / ext, X = x => S / 2 + (x - s.centroid[0]) * k, Y = y => S / 2 - (y - s.centroid[1]) * k;
-      // the Airy disc, about the centroid
-      g.strokeStyle = inkA(0.55); g.lineWidth = 1; g.beginPath(); g.arc(S / 2, S / 2, s.airy * k, 0, 2 * Math.PI); g.stroke();
       s.waves.forEach((w, wi) => { g.fillStyle = inks[wi]; for (const [x, y] of w.pts) { g.beginPath(); g.arc(X(x), Y(y), 1.6, 0, 2 * Math.PI); g.fill(); } });
+      // the Airy disc, about the centroid, over the dots
+      if (isFinite(s.airy)) { g.beginPath(); g.arc(S / 2, S / 2, s.airy * k, 0, 2 * Math.PI); g.strokeStyle = plotPaper(); g.lineWidth = 3; g.stroke(); g.strokeStyle = inkA(0.95); g.lineWidth = 1.2; g.stroke(); }
     });
     if (!fi) plotCsv(cv, 'spot diagram', ['field (' + FU_CSV + ')', 'wavelength (nm)', 'x (mm)', 'y (mm)'], () => spots.flatMap(sp => sp.waves.flatMap(w => w.pts.map(([x, y]) => [sp.deg, w.nm, x, y]))));
     if (!fi) cell.append(plotSaveRow(cv));
   });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]]).concat([['Airy disc (' + um(spots[0].airy) + ' radius)', greyInk('#555')]])));
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]]).concat([[isFinite(spots[0].airy) ? 'Airy disc (' + um(spots[0].airy) + ' radius)' : 'no Airy disc: the light comes to no focus', greyInk('#555')]])));
   body.append(h('p', { class: 'rt-lsub' }, 'Each box ' + um(2 * ext) + ' across, about the centroid; ' + spots[0].rays + ' rays a wavelength aimed across the pupil. The image is where the table puts it' + ((designOf(asm).solves['t:image'] || {}).kind === 'focus' ? ', now the paraxial focus' : '') + '. RMS and largest radius about the centroid of all the wavelengths, weighted.'));
 }
 function fanView(body, A, F, opd) {
@@ -60617,7 +60674,9 @@ function mtfView(body, A, M) {
     series: [{ label: 'tangential', colour: WAVE_COLOURS[0], xs: v, ys: M.tan }, { label: 'sagittal', colour: WAVE_COLOURS[1], dash: true, xs: v, ys: M.sag }, { label: 'diffraction limit', colour: '#666', xs: v, ys: M.limT }],
     xName: 'cycles/mm', H: 280, csv: { name: 'MTF ' + M.deg + ' deg', cols: ['cycles/mm', 'tangential', 'sagittal', 'diffraction limit (T)', 'diffraction limit (S)'], rows: () => v.map((f, k) => [f, M.tan[k], M.sag[k], M.limT[k], M.limS[k]]) } });
   body.append(legend([['tangential', WAVE_COLOURS[0]], ['sagittal', WAVE_COLOURS[1], true], ['diffraction limit', '#666']]));
-  const at = f => { const k = Math.min(v.length - 1, Math.round(f / v[v.length - 1] * (v.length - 1))); return anFmt(M.tan[k], 3) + ' / ' + anFmt(M.sag[k], 3); };
+  // (read between the curve's points, as it is drawn)
+  const on = (L, f) => { const x = f / v[v.length - 1] * (v.length - 1), k = Math.min(v.length - 2, Math.floor(x)); return x > v.length - 1 ? 0 : L[k] + (L[k + 1] - L[k]) * (x - k); };
+  const at = f => anFmt(on(M.tan, f), 3) + ' / ' + anFmt(on(M.sag, f), 3);
   body.append(h('p', { class: 'rt-lsub' }, 'The diffraction MTF over the wavelengths, weighted, from the pupil’s autocorrelation; cutoff ' + anFmt(M.cutoff, 4) + ' cycles/mm at the primary wavelength. Tangential / sagittal at 10, 30 and 50 cycles/mm: ' + at(10) + ', ' + at(30) + ', ' + at(50) + '.'));
   // an object at infinity: the same curve read as detail on the sky, a cycle of so many arcseconds (206265 / (ν f))
   const f = A && !A.finite && A.Sp && isFinite(A.Sp.par.efl) ? Math.abs(A.Sp.par.efl) : 0;
@@ -62564,7 +62623,7 @@ const rfDesignAsm = () => (RW ? RW.asm : null);
 const rfPlaceOnBench = asm => rwPlace(asm);
 const rfFollowHorns = asm => rwToBench(asm, designPrescription(asm));
 function openRfDesign(asm, opts) {
-  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev });
+  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev, seq: asm.seq });
   if (!C.ok) { toast('Its parts are no longer on one axis: ' + C.why, true); return false; }
   designOf(asm); track('designer', 'rf');
   const P = designPrescription(asm);
@@ -62630,7 +62689,7 @@ function rwRender() {
 }
 function rwDraw() {
   const sec = document.getElementById('rfWs'), asm = RW.asm;
-  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev });
+  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev, seq: asm.seq });
   if (!C.ok) { closeRfDesign(); toast('Its parts are no longer on one axis: ' + C.why, true); return; }
   const P = designPrescription(asm), T = rfBand(asm, P);
   const scroll = sec.querySelector('.rt-lbody') ? sec.querySelector('.rt-lbody').scrollTop : 0;
@@ -63980,7 +64039,7 @@ function openLensDesign(asm, opts) {
   if (!(opts && opts.optical) && isRfAsm(asm)) return openRfDesign(asm, opts);
   // a graded-index RF disc is the RF designer's alone (the optical designer has no such part)
   if (asmMembers(asm).some(e => asmKind(e) === 'grin')) { toast(isRfAsm(asm) ? 'A graded-index RF disc is designed in the RF designer only.' : 'A graded-index RF disc can be designed only with RF parts, in the RF designer.', true); return false; }
-  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev });
+  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev, seq: asm.seq });
   if (!C.ok) { toast('Its parts are no longer on one axis: ' + C.why, true); return false; }
   designOf(asm); track('designer', 'optical');
   // (in the Optics designer the design is the document: never a draft waiting for a bench)
@@ -64023,7 +64082,8 @@ function shell() {
   sec = h('section', { class: 'rt-lens', id: 'lensWs', hidden: '', tabindex: '-1', 'aria-label': 'Optics designer' });
   // the bench's own keys stay on the bench: here Esc goes back, and undo and redo act on the design
   sec.addEventListener('keydown', e => {
-    const k = String(e.key || '').toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+    const k = String(e.key || '').toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !(e.target.tagName === 'INPUT' && e.target.value === e.target.defaultValue);      // (a box come to and not typed in: Undo is the design's)
+    if (WS) WS.tabbed = k === 'tab';
     if (k === 'escape') { if (closePop()) { e.stopPropagation(); return; } if (OPTIC) return; e.preventDefault(); leave(); }
     else if (OPTIC && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); afterUndo(); }
@@ -64090,7 +64150,7 @@ function drawLive() {
   if (!WS) return;
   if (wsPressed) { wsOwed = true; return; }
   const sec = document.getElementById('lensWs'), asm = WS.asm, main = sec.querySelector('.rt-lmain'), cond = sec.querySelector('.rt-lcond');
-  if (!main || !cond || main.children.length !== 4 || !asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev }).ok) { renderWs(); return; }
+  if (!main || !cond || main.children.length !== 4 || !asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev, seq: asm.seq }).ok) { renderWs(); return; }
   const P = designPrescription(asm), F = designFigures(asm, P), [layout, figs, , card] = main.children;
   rendering = true;
   try {
@@ -64106,8 +64166,19 @@ const lateRedraw = Object.assign(() => renderWs(), { late: () => liveRender() })
 const nameSize = t => String(Math.max(6, Math.min(40, t.length + 1)));
 function drawWs() {
   const sec = document.getElementById('lensWs'), asm = WS.asm;
-  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev });
-  if (!C.ok) { closeLensDesign(); toast('Its parts are no longer on one axis: ' + C.why, true); return; }
+  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev, seq: asm.seq });
+  if (!C.ok) {
+    // a step just made that the light can no longer be followed through is not kept: the design as it was, and why
+    const step = history[history.length - 1];
+    if (WS.goodSteps !== undefined && history.length > WS.goodSteps && step) {
+      WS.goodSteps = undefined;
+      dropStep(step); afterUndo();
+      if (WS) toast('That was not done: ' + C.why + ' The design is as it was.', true);
+      return;
+    }
+    closeLensDesign(); toast('Its parts are no longer on one axis: ' + C.why, true); return;
+  }
+  WS.goodSteps = history.length;
   const said = document.getElementById('lensToast');        // (what it last said stays up as the design is drawn again)
   const P = designPrescription(asm), F = designFigures(asm, P);
   const scroll = sec.querySelector('.rt-lbody') ? sec.querySelector('.rt-lbody').scrollTop : 0;
@@ -64117,6 +64188,11 @@ function drawWs() {
   const inCond = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#lensWs .rt-lcond')) || WS.condEdit; WS.condEdit = false;
   const was = WS.shownTab === WS.tab && WS.shownAsm === asm.id ? { top: topOf(), left: tables().map(w => w.scrollLeft) } : null;
   WS.shownTab = WS.tab; WS.shownAsm = asm.id;
+  // (Tab from an entry goes to the next box: the one it had come to, found again among those of its name)
+  const foc = document.activeElement, named = () => [...sec.querySelectorAll('input, select, button')].filter(e => e.getAttribute('aria-label') === WS.focus.label && e.tagName === WS.focus.tag);
+  WS.focus = WS.tabbed && foc && sec.contains(foc) && foc.getAttribute('aria-label') ? { label: foc.getAttribute('aria-label'), tag: foc.tagName } : null;
+  if (WS.focus) WS.focus.n = named().indexOf(foc);
+  WS.tabbed = false;
   sec.replaceChildren();
   const name = h('input', { class: 'rt-lname', type: 'text', value: asm.name, size: nameSize(asm.name), 'aria-label': 'Design name', title: 'The design’s name: click to change it', spellcheck: 'false' });
   // (as wide as the name as it is typed; Return finishes it)
@@ -64157,6 +64233,7 @@ function drawWs() {
     if (!inCond && was.top !== null && top !== null && was.top < H && Math.abs(top - was.top) > 0.5) body.scrollTop = scroll + top - was.top;
     tables().forEach((w, i) => { if (was.left[i]) w.scrollLeft = was.left[i]; });
   }
+  if (WS.focus) { const e = named()[WS.focus.n]; if (e) { e.focus(); if (e.select) e.select(); } }
 }
 
 /* a change: undoable, solved, written to the parts, shown */
@@ -64291,7 +64368,7 @@ function takeFromBench() {
 /* ---------- The layout: the meridional rays of each field, traced by the lens engine ---------- */
 function layoutCard(asm, P, F) {
   const card = h('div', { class: 'rt-lcard rt-llayout' });
-  const stats = h('span', { class: 'mono' }, F.object ? 'm ' + wsFmt(F.mag, 4) + ' · NA ' + wsFmt(F.na, 3) + ' at the object · f/' + wsFmt(F.fno, 3) + ' working · fields to ' + wsFmt(F.fmax, 4) + ' mm'
+  const stats = h('span', { class: 'mono' }, F.object ? 'm ' + wsFmt(F.mag, 4) + ' · NA ' + wsFmt(Math.abs(F.na), 3) + ' at the object · f/' + wsFmt(Math.abs(F.fno), 4) + ' working · fields to ' + wsFmt(F.fmax, 4) + ' mm'
     : 'EFL ' + wsFmt(F.efl, 5) + ' mm · f/' + wsFmt(F.fno, 3) + ' · fields to ' + wsFmt(F.fmax, 3) + '°');
   card.append(h('div', { class: 'rt-lltop' }, h('span', null, 'Layout, in the plane of the fields'), stats));
   const cv = h('canvas', { role: 'img', 'aria-label': 'The design’s layout: its lenses, stop and image plane, with rays from each field' });
@@ -64456,11 +64533,24 @@ function drawLayout(cv, asm, P, F) {
   if (L.object) { g.strokeStyle = '#f2c14e'; g.lineWidth = 2; path(L.object); g.stroke(); }
 }
 
+/* what is wrong or worth knowing with the light in this design, in words, under its figures: rays that do not get through, a
+   mirror it would have to go through, a glass asked for its index outside what its maker measured */
+function lightNotes(asm, P) {
+  const out = [], c = asm.cond;
+  let A; try { A = anaSystems(asm, P); } catch (e) { return out; }
+  const worst = c.fields.map(f => spotDiagram(A, f.deg, 11)).filter(s => s.blocked >= 0.01 && s.blockedAt >= 0).sort((a, b) => (a.blockedHow === 'shade') - (b.blockedHow === 'shade') || b.blocked - a.blocked)[0];
+  if (worst) out.push([worst.blockedHow !== 'shade', 'At ' + wsFmt(worst.deg, 4) + (A.finite ? ' mm' : '°') + ', ' + blockedSays(worst, P) + (worst.blockedHow === 'clip' ? '. The figures are for the light that gets through; a wider clear radius there lets the rest in.' : '.')]);
+  for (const q of P.solid || []) if (q.to || q.at < P.image) { const m = getEl(q.id); if (m) out.push([true, 'The light goes back through ' + m.name + ', which has no hole: on the bench it stops there. Give it a hole in the element data.']); }
+  const said = new Set();
+  P.materials.forEach(m => c.waves.forEach(w => { const r = outOfRange(m, w.nm), k = matLabel(m); if (r && !said.has(k)) { said.add(k); out.push([true, k + ' is not measured at ' + wsFmt(w.nm, 5) + ' nm (its catalogue gives ' + wsFmt(r[0], 4) + ' to ' + wsFmt(r[1], 4) + ' nm): its index there is a guess, and it may not let the light through.']); } }));
+  return out;
+}
 function figuresStrip(F, P) {
   const row = (a, b, t) => h('div', { title: t || '' }, h('span', null, a), h('b', { class: 'mono' }, b));
   // (a cylinder bends light one way only: these are for the plane drawn)
   const cy = P.surfaces.some(s => s.cyl);
-  return h('div', { class: 'rt-lfig' },
+  const notes = WS ? lightNotes(WS.asm, P) : [];
+  return h('div', { class: 'rt-lfigs' }, h('div', { class: 'rt-lfig' },
     row(cy ? 'EFL, in the plane drawn' : 'EFL', isFinite(F.efl) ? wsFmt(F.efl, 6) + ' mm' : 'afocal', 'Effective focal length at the primary wavelength'),
     row(cy ? 'BFL, in the plane drawn' : 'BFL', isFinite(F.bfl) ? wsFmt(F.bfl, 6) + ' mm' : '—', 'From the last surface to the paraxial focus (of an object at infinity)'),
     ...(F.object ? [row('Image distance', isFinite(F.imgDist) ? wsFmt(F.imgDist, 6) + ' mm' : '—', 'From the last surface to the paraxial image of the object'),
@@ -64468,7 +64558,8 @@ function figuresStrip(F, P) {
     row('Working F-number', isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—'),
     row('Entrance pupil', wsFmt(F.epd, 5) + ' mm, ' + (Math.abs(F.epz) < 5e-7 ? 'at the first surface' : wsFmt(Math.abs(F.epz), 5) + ' mm ' + (F.epz < 0 ? 'before' : 'after') + ' the first surface') + (P.surfaces[0].stop ? ', the stop' : '')),
     row('Image height', wsFmt(F.imgH, 5) + ' mm', 'Paraxial, at the largest field'),
-    row('Total track', wsFmt(F.track, 6) + ' mm', 'First surface to the image'));
+    row('Total track', wsFmt(F.track, 6) + ' mm', 'First surface to the image')),
+    ...notes.map(([bad, text]) => h('div', { class: 'rt-lnote' + (bad ? ' bad' : ''), role: 'note' }, text)));
 }
 function tabsRow() {
   const tab = (id, label) => h('button', { type: 'button', role: 'tab', class: 'rt-ltab', 'aria-selected': String(WS.tab === id), onclick: () => { WS.tab = id; track('analysis', 'optical.' + id); renderWs(); } }, label);
@@ -64478,6 +64569,14 @@ function tabsRow() {
 function tabsBar() {
   const on = OPT && OPT.running && WS.asm.id === OPT.id && WS.tab !== 'opt';
   return h('div', { class: 'rt-ltabbar' }, tabsRow(), on ? h('div', { class: 'rt-lrun', role: 'status' }, 'Optimising… ', stopButton('Stop', () => optStop('Stopped.'))) : '');
+}
+
+/* where a part just put in has gone: what it stands after, and how far, to be typed over */
+function saidPut(el) {
+  if (!WS || !el || !el.id) return;
+  const P = designPrescription(WS.asm), sps = surfaceParts(P), i = sps.findIndex(s => s.id === el.id);
+  if (i < 0) return;
+  toast(el.name + (i ? ' is ' + wsFmt(P.gaps[i - 1], 5) + ' mm after ' + surfaceName(P, sps, i - 1) : ' is in front, ' + wsFmt(P.gaps[sps[i].n - 1], 5) + ' mm before ' + surfaceName(P, sps, sps[i].n)) + '. Type over the thickness to move it.');
 }
 
 /* a button that opens a small menu above itself (a drop-up) of the kinds to choose from: [key, label, title] each */
@@ -64611,7 +64710,7 @@ function dataCard(asm, P) {
     const gtd = h('td');
     if (gi >= 0 && editable(P, 'g', gi)) {
       const gk = keyAt(P, 'g', gi), gv = D.vars.includes(gk), lab = 'glass after surface ' + (i + 1);
-      gtd.append(h('div', { class: 'rt-lcell' }, glassInput(P.materials[gi], 'Glass after surface ' + (i + 1), name => edit(PP => { const m = parseGlass(name); if (!m) return 'No glass called ' + name + '. Type a catalogue name, or a model glass as nd/Vd (1.62/60). To take the glass out, select its row and press Remove.'; PP.materials[gi] = m; })),
+      gtd.append(h('div', { class: 'rt-lcell' }, glassInput(P.materials[gi], 'Glass after surface ' + (i + 1), name => edit(PP => { const m = parseGlass(name); if (!m) return 'No glass called ' + name + '. Type a catalogue name, a model glass as nd/Vd (1.62/60), or an index alone (1.608). To take the glass out, select its row and press Remove.'; if (PP.materials[gi].grad) m.grad = PP.materials[gi].grad.slice(); PP.materials[gi] = m; })),
         h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(gv), 'aria-label': (gv ? 'Fix ' : 'Vary ') + lab, title: gv ? 'A variable: the optimiser may change this model glass’s nd and Vd. Click to fix it.' : 'Click to let the optimiser change it: it becomes a model glass (its nd and Vd), to be replaced by the nearest real glass afterwards',
           onclick: () => { const was = P.materials[gi], real = !gv && !isModel(was); edit((PP, a) => { const dd = designOf(a); if (gv) dd.vars = dd.vars.filter(k => k !== gk); else { PP.materials[gi] = modelOf(PP.materials[gi]); dd.vars = dd.vars.concat([gk]); } }); if (real) toast(matLabel(was) + ' is now a model glass of its nd and Vd, so the optimiser can change it, and the figures move a little. Substitute glasses, or Replace model glasses, puts real ones back; Undo brings ' + matLabel(was) + ' back.'); } }, 'V')));
     }
@@ -64689,7 +64788,7 @@ function dataCard(asm, P) {
       // a part the light passes from behind on its way here (a secondary, in the beam before the primary): where, and how much it shades
       for (const q of s.shade || []) {
         const el = getEl(q.id), k = P.surfaces.findIndex(u => u.from && u.from.id === q.id), rIn = k >= 0 ? P.surfaces[k].semi : q.r, r = k >= 0 && P.surfaces[k].semiX > 0 ? P.surfaces[k].semiX : rIn, across = rIn * Math.abs(Math.cos(q.phi || 0));
-        pb.append(h('tr', { class: 'shade' }, h('td', { class: 'n' }, ''), h('td', { class: 'nm' }, 'the back of ' + (el ? el.name : 'a mirror')), h('td', null, 'is passed'),
+        pb.append(h('tr', { class: 'shade' }, h('td', { class: 'n' }, ''), h('td', { class: 'nm' }, (el && el.type === 'lens' ? '' : 'the back of ') + (el ? el.name : 'a mirror')), h('td', null, 'is passed'),
           h('td', { class: 'mono ro' }, wsFmt(q.back, 6) + ' before ' + surfaceName(P, sps, i)), h('td', { class: 'mono ro' }, '—'),
           h('td', { class: 'mono ro', title: 'The part stands in the light as the disc it is: ' + wsFmt(r, 4) + ' mm out of the plane of the fields, ' + wsFmt(across, 4) + ' mm in it, as seen along the axis. It follows the part’s clear radius.' }, Math.abs(across - r) < 1e-6 ? wsFmt(r, 4) : wsFmt(across, 4) + ' × ' + wsFmt(r, 4))));
       }
@@ -64723,11 +64822,11 @@ function dataCard(asm, P) {
     } }, 'Stack a surface'),
     dropUp('Insert an element', 'An element of the kind chosen, after the part selected (in front of the first surface with the object selected; at the end with nothing selected)',
       ELEMENT_KINDS, kind => {
-        checkpoint(); const r = insertSinglet(asm, designPrescription(asm), WS.sel === -2 ? 'front' : sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
+        checkpoint(); const r = insertSinglet(asm, designPrescription(asm), WS.sel === -2 ? 'front' : sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidPut(r);
       }),
     dropUp('Insert a mirror', 'A mirror after the part selected (at the end with nothing selected): the axis folds at it',
       MIRROR_KINDS_NEW, kind => {
-        checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
+        checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidPut(r);
       }),
     h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => {
       checkpoint(); const r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
@@ -64844,6 +64943,11 @@ function glassInput(mat, label, set) {
   if (!dl) { dl = h('datalist', { id: 'lensGlasses' }); for (const [k, maker] of glassSearch('')) dl.append(h('option', { value: k, label: glassFacts(k, maker) })); document.body.append(dl); }
   const i = h('input', { type: 'text', class: 'rt-lglass', list: 'lensGlasses', value: isModel(mat) ? 'Model ' + (+mat.nd.toFixed(4)) + '/' + (+mat.vd.toFixed(2)) : matLabel(mat), 'aria-label': label, spellcheck: 'false',
     title: isModel(mat) ? 'A model glass: its nd and Vd alone. Type a glass’s name to use a real one.' : 'A glass by name, or a model glass as nd/Vd' });
+  // (the list as it is typed: the glass of that very name first, then those it begins, then the rest)
+  i.addEventListener('input', () => {
+    const t = i.value.trim().toUpperCase().replace(/[\s_]+/g, ''), rank = k => { const u = k.toUpperCase(), b = u.replace(/^[A-Z]-/, ''); return u === t ? 0 : b === t ? 1 : u.startsWith(t) || b.startsWith(t) ? 2 : 3; };
+    dl.replaceChildren(...glassSearch(t).map(([k, maker]) => [rank(k), k, maker]).sort((p, q) => p[0] - q[0]).slice(0, t ? 60 : undefined).map(([, k, maker]) => h('option', { value: k, label: glassFacts(k, maker) })));
+  });
   i.addEventListener('change', fromField(i, () => { if (i.value.trim()) set(i.value.trim()); }));
   return i;
 }
@@ -64852,6 +64956,9 @@ function glassInput(mat, label, set) {
 function parseGlass(t) {
   const m = /^(?:model\s*)?(\d\.\d+)\s*[\/,\s]\s*(\d+(?:\.\d+)?)$/i.exec(t.trim());
   if (m) { const nd = +m[1], vd = +m[2]; if (nd >= 1.3 && nd <= 2.3 && vd >= 10 && vd <= 110) return { glass: 'Model', nd, vd }; return null; }
+  // an index alone, the same at every wavelength
+  const c = /^(?:n\s*=\s*)?(\d(?:\.\d+)?)$/i.exec(t.trim());
+  if (c) return +c[1] >= 1 && +c[1] <= 5 ? { glass: 'custom', n: +c[1] } : null;
   const k = glassKey(t);
   return k ? { glass: k } : null;
 }
@@ -82768,6 +82875,16 @@ const MIRROR_KINDS_NEW = [
   ['fold', 'Fold mirror, 45\u00b0', 'A flat mirror turned 45\u00b0 to the axis: the light leaves at a right angle, in the plane of the fields. Its tilt and clear radius are typed in the table'],
   ['back', 'Mirror, facing the light', 'A mirror square to the axis, sending the light back the way it came: flat until given a radius and a conic'],
 ];
+/* how far from the axis the light stands d mm after surface i, all the fields' beams together, to first order (NaN where it cannot be told) */
+function beamHalf(asm, P, i, d) {
+  const c = asm.cond, fin = objectOf(c), epd = designEpd(c, lensSystem(P, primaryNm(c), objOpts(c)));
+  // (the surfaces up to that one alone; a stop further on is left out, its pupil taken at the first surface)
+  const Q = Object.assign({}, P, { surfaces: P.surfaces.slice(0, i + 1), gaps: P.gaps.slice(0, i), materials: P.materials.slice(0, i), stopIndex: P.stopIndex <= i ? P.stopIndex : -1 });
+  const q = lensSystem(Q, primaryNm(c), objOpts(c)).par, f = Math.max(0, ...c.fields.map(g => Math.abs(g.deg)));
+  const marg = fin ? epd / 2 * Math.abs(q.uEp) * Math.abs(d - q.back) : epd / 2 * Math.abs(q.yMarg + d * q.uMarg);
+  const chief = fin ? f * Math.abs(q.yChiefF + d * q.uChiefF) : Math.tan(f * deg) * Math.abs(q.yChief + d * q.uChief);
+  return marg + chief;
+}
 /* a new mirror after the part surface i is on (after the last surface with none chosen): three quarters of the way along
    the gap after it, or to the image. The axis folds at it, and what came after it goes round with the fold */
 function insertMirror(asm, P, i, kind = 'fold') {
@@ -82775,13 +82892,16 @@ function insertMirror(asm, P, i, kind = 'fold') {
   const sps = surfaceParts(P);
   i = i === undefined || i < 0 ? P.surfaces.length - 1 : i;
   const sp = sps[i], after = i + (sp.n - 1 - sp.j);
+  const wasLast = after === P.surfaces.length - 1, room = wasLast ? P.image : P.gaps[after], near = P.surfaces[after].semi, wide = isFinite(near) ? near : 10;
+  // three quarters of the way along; where there is no room for it (a short gap, or light that comes to no focus ahead),
+  // as far on as the part before is wide, and what comes after pushed back
+  const lead = room > (wasLast ? 2 : 2 * wide) ? 0.75 * room : wasLast ? Math.max(20, 2 * wide) : Math.max(0.75 * room, wide), push = wasLast || room > 2 * wide ? 0 : 1.5 * lead - room;
+  // as wide as the light there needs (a fold's own width is root 2 times what it shows the axis), and a tenth over
+  const h = beamHalf(asm, P, after, lead), semi = Math.max(2, isFinite(h) && h > 0 ? +(1.1 * h * (kind === 'fold' ? Math.SQRT2 : 1)).toPrecision(3) : 0.5 * wide);
   let el = null;
   const ok = reKey(asm, P, () => {
-    const z = zsOf(P), wasLast = after === P.surfaces.length - 1, room = wasLast ? P.image : P.gaps[after];
-    if (!(room > 2)) return null;
-    const lead = 0.75 * room, tilt = kind === 'fold' ? Math.PI / 4 : 0;
-    // as wide as the light there needs, from the surfaces either side (a fold's own width is root 2 times what it shows the axis)
-    const near = P.surfaces[after].semi, semi = Math.max(2, (isFinite(near) ? near : 10) * (kind === 'fold' ? 0.45 : 0.5));
+    const z = zsOf(P), tilt = kind === 'fold' ? Math.PI / 4 : 0;
+    for (let j = after + 1; j < z.length; j++) z[j] += push;
     const ref = project.elements.find(e => e.id === asm.ref) || asmMembers(asm)[0];
     el = normElement({ type: 'mirror', id: uid(), name: nextName(kind === 'fold' ? 'Fold mirror' : 'Mirror'), x: ref.x, y: ref.y, ...(ref.z !== undefined ? { z: ref.z } : {}), angle: 0, length: 2 * semi, group: asm.id, bench: asm.bench });
     project.elements.push(el);
@@ -82790,7 +82910,7 @@ function insertMirror(asm, P, i, kind = 'fold') {
     P.surfaces.splice(after + 1, 0, { R: null, k: 0, a2: 0, A: [], odd: null, semi, mirror: true, from: { id: el.id, i: 0 }, ...(tilt ? { tilt: [tilt, 0], fold: tilt } : {}) });
     P.materials.splice(after, 0, { glass: 'AIR' });
     gapsFrom(P, z);
-    if (wasLast) P.image = Math.max(1, P.image - lead);
+    if (wasLast) P.image = P.image > 0 ? Math.max(1, P.image - lead) : P.image;
     P.parts.splice(sp.pi + 1, 0, { id: el.id, kind: 'mirror', flip: false, n: 1 });
     return j => j <= after ? j : j + 1;
   });
@@ -82810,7 +82930,7 @@ function newPart(asm, P, semi, kind) {
 /* the part's surfaces and the glasses between them as the prescription holds them (as asmPrescription reads a lens) */
 const partSurfaces = el => el.surfaces.map((s, j) => ({ R: s.R, k: s.k || 0, a2: s.a2 || 0, A: (s.A || []).slice(), odd: s.odd ? s.odd.slice() : null, semi: el.diameter / 2, from: { id: el.id, i: j },
   ...(s.F ? { F: Object.assign({}, s.F) } : {}), ...(s.ph ? { ph: s.ph.slice(), dm: el.diffOrder || 1 } : {}), ...(el.cyl ? { cyl: el.cyl } : {}) }));
-const partMaterials = el => el.materials.map(m => Object.assign({ glass: m.glass }, m.grad ? { grad: m.grad.slice() } : {}));
+const partMaterials = el => el.materials.map(m => Object.assign({}, m, m.grad ? { grad: m.grad.slice() } : {}));
 /* surface i taken out: a lens of two surfaces goes whole (the gaps either side and its glass
    becoming one gap); a lens's extra surface goes, the glass either side becoming one */
 function removeSurface(asm, P, i) {
@@ -83597,13 +83717,13 @@ const paraxHeight = (S, deg) => S.obj ? deg * (S.par.yChiefF + (S.imageZ - S.z[S
 function spotDiagram(A, deg, n) {
   const pts = pupilGrid(n || 21), ref = chiefAt(A.Sp, deg) || [0, 0], R = new Float64Array(8);
   let sx = 0, sy = 0, sw = 0;
-  const at = new Map();
+  const at = new Map(), part = (S, i, px, py) => { if (!(S.shade && S.shade[i])) return ''; const r = rayAt(Object.assign({}, S, { shade: S.shade.map((q, k) => (k === i ? null : q)) }), deg * D2R, px, py, new Float64Array(8)); return r && r[7] === 1 + i ? '' : S.shade[i][0].id; };
   const waves = A.S.map((S, wi) => {
     const out = [];
     let lost = 0;
     for (const [px, py] of pts) {
       const r = rayAt(S, deg * D2R, px, py, R);
-      if (!r || r[7] !== 0) { lost++; if (r) { const q = Math.abs(r[7]) - 1; at.set(q, (at.get(q) || 0) + 1); } continue; }
+      if (!r || r[7] !== 0) { lost++; if (r) { const i = Math.abs(r[7]) - 1, q = r[7] < 0 ? 'miss ' + i : part(S, i, px, py) ? 'shade ' + i + ' ' + part(S, i, px, py) : 'clip ' + i; at.set(q, (at.get(q) || 0) + 1); } continue; }
       out.push([r[0] - ref[0], r[1] - ref[1]]);
       const w = A.c.waves[wi].w; sx += w * (r[0] - ref[0]); sy += w * (r[1] - ref[1]); sw += w;
     }
@@ -83615,8 +83735,9 @@ function spotDiagram(A, deg, n) {
   // the largest radius takes the pupil's very edge too, where the grid (its points each the middle of a cell) stops short of it
   A.S.forEach(S => { for (let q = 0; q < 32; q++) { const t = 2 * Math.PI * q / 32, r = rayAt(S, deg * D2R, Math.cos(t), Math.sin(t), R); if (r && r[7] === 0) geo = Math.max(geo, Math.hypot(r[0] - ref[0] - cx, r[1] - ref[1] - cy)); } });
   return { deg, waves, centroid: [cx, cy], rms: sw ? Math.sqrt(s2 / sw) : NaN, geo, airy: 1.22 * A.nm0 * 1e-6 * A.fw, chief: ref, rays: pts.length,
-    // the share of the rays that never reach the image, and the surface that stops most of them
-    blocked: waves.reduce((a, w) => a + w.lost, 0) / (pts.length * waves.length), blockedAt: [...at].reduce((b, q) => (q[1] > b[1] ? q : b), [-1, 0])[0] };
+    // the share of the rays that never reach the image, and what stops most of them: a surface's edge or hole ('clip'), a part
+    // standing in the way to it ('shade', shadeId), or its shape ('miss': the ray misses it or is totally reflected)
+    blocked: waves.reduce((a, w) => a + w.lost, 0) / (pts.length * waves.length), ...(() => { const [k] = [...at].reduce((b, q) => (q[1] > b[1] ? q : b), ['', 0]), [how, i, id] = k.split(' '); return { blockedAt: k ? +i : -1, blockedHow: how, ...(id ? { shadeId: id } : {}) }; })() };
 }
 
 /* ---------- Ray fans and OPD fans ---------- */
@@ -88803,7 +88924,7 @@ function pasteClip(clip, at) {
   // a whole assembly copied: its record with it, for the copy's own group
   for (const a of Array.isArray(clip.assemblies) ? clip.assemblies : []) {
     if (!groups.has(a.id) || !map.has(a.ref)) continue;
-    project.assemblies = (project.assemblies || []).concat(normAssemblies([Object.assign({}, a, { id: groups.get(a.id), ref: map.get(a.ref), name: String(a.name) + ' copy', design: remapDesign(a.design, map) })], made));
+    project.assemblies = (project.assemblies || []).concat(normAssemblies([Object.assign({}, a, { id: groups.get(a.id), ref: map.get(a.ref), ...(a.seq ? { seq: a.seq.map(q => map.get(q) || q) } : {}), name: String(a.name) + ' copy', design: remapDesign(a.design, map) })], made));
   }
   // mates between parts copied: held together in the copy too
   const mc = matesCopied(normMates(clip.mates, clip.elements), map);
@@ -91980,8 +92101,10 @@ function checkImport(raw, p, notes) {
     if (e.fromScreen) continue;                      // a particle moved off a screen sits on it until the first trace places it
     if (e.type === 'stl' && e.stock) continue;       // a stock holder's piece: its frame is round the optic it holds
     const z = typeof e.z === 'number' ? e.z : 75, k = e.bench + ':' + Math.round(e.x * 100) + ',' + Math.round(e.y * 100) + ',' + Math.round(z * 100);
-    if (spot.has(k)) notes.push('<b>' + esc(spot.get(k)) + '</b> and <b>' + esc(e.name) + '</b> sit at the same place (' + e.x + ', ' + e.y + (z !== 75 ? ', at height ' + z : '') + ').');
-    else spot.set(k, e.name);
+    const was = spot.get(k);
+    // (a design's stop on its own mirror or lens is where it is meant to be)
+    if (was && !(e.group && e.group === was.group && (e.type === 'stop' || was.type === 'stop'))) notes.push('<b>' + esc(was.name) + '</b> and <b>' + esc(e.name) + '</b> sit at the same place (' + e.x + ', ' + e.y + (z !== 75 ? ', at height ' + z : '') + ').');
+    else if (!was) spot.set(k, e);
   }
   return notes;
 }
@@ -97459,7 +97582,7 @@ function placeDesign(data, src, opts) {
     project.elements.push(e);
   }
   if (!made.length) throw new Error('That design has no parts.');
-  const [asm] = normAssemblies([Object.assign({}, D.rec, { id: gid, ref: map.get(D.rec.ref) || made[0].id, name: String(data.name || D.rec.name || 'Design'),
+  const [asm] = normAssemblies([Object.assign({}, D.rec, { id: gid, ref: map.get(D.rec.ref) || made[0].id, ...(D.rec.seq ? { seq: D.rec.seq.map(q => map.get(q) || q) } : {}), name: String(data.name || D.rec.name || 'Design'),
     design: remapDesign(D.rec.design, map), lock: true, src })], made);
   project.assemblies = (project.assemblies || []).filter(a => a.id !== gid).concat([asm]);
   asmMoveTo(asm, opts.at || { x: Math.round(V().cx), y: Math.round(V().cy) });
@@ -97517,7 +97640,7 @@ function designIsOn(asm, content) {
   }
   const rec = (a, m) => { const [r] = normAssemblies([a], m), o = JSON.parse(JSON.stringify(Object.assign({}, r, { id: 0, name: 0, bench: 0, src: 0, lock: 0, z: 0 })));
     if (o.rf) { if (o.rf.feed) delete o.rf.feed.id; if (o.rf.goal && o.rf.goal.rx) delete o.rf.goal.rx.id; } return o; };
-  return near(rec(Object.assign({}, D.rec, { ref: map.get(D.rec.ref), id: asm.id, design: remapDesign(D.rec.design, map) }), M), rec(asm, M));
+  return near(rec(Object.assign({}, D.rec, { ref: map.get(D.rec.ref), ...(D.rec.seq ? { seq: D.rec.seq.map(q => map.get(q) || q) } : {}), id: asm.id, design: remapDesign(D.rec.design, map) }), M), rec(asm, M));
 }
 /* a linked assembly given its design's newer content, where it stands (an RF design's horns kept, and moved to follow) */
 function updateDesign(asm, data, src, quiet) {
@@ -98060,7 +98183,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["The <b>Optics designer reads telescopes from .zmx files</b>: mirrors, folds, tilted and decentred parts come in as they stand in the file. A Cassegrain used to come in as its primary alone.","In the Optics designer, <b>off-axis mirrors, mirrors with holes and fisheye lenses</b> trace as they should: an off-axis paraboloid focuses to a point, light passes a hole from behind, and rays are found out to 85°.","In the Optics designer, <b>Undo brings back a design</b> cleared by File › New design, each entry is one step, and the table keeps its place as you type. A telescope can be made of mirrors alone.","The Optics designer’s <b>spot diagram says when lenses block the beam</b>, how much and where; its largest radius takes in the edge of the pupil, and wavelengths are coloured in their own order.","Numbers pasted into the Optics designer with a <b>typeset minus or thousands commas</b> are read as they stand. A radius of −51.5 could come in as Flat.","A <b>design kept</b> by the Optics designer’s global search keeps its glasses with its radii, and Use puts both back.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….","A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.","<b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again.","JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder.","A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.","The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.","A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],665],
+  ["1.1","12 October 2026",["In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.","The Optics designer says under its figures <b>when light is lost and why</b>: an edge that cuts it, a mirror in the way, a mirror that needs a hole, or a glass used outside the wavelengths it was measured at.","A <b>GRIN rod</b> put into a design keeps its index and its gradient, and a glass can be given as an index alone (1.608).","The <b>Optics designer reads telescopes from .zmx files</b>: mirrors, folds, tilted and decentred parts come in as they stand in the file. A Cassegrain used to come in as its primary alone.","In the Optics designer, <b>off-axis mirrors, mirrors with holes and fisheye lenses</b> trace as they should: an off-axis paraboloid focuses to a point, light passes a hole from behind, and rays are found out to 85°.","In the Optics designer, <b>Undo brings back a design</b> cleared by File › New design, each entry is one step, and the table keeps its place as you type. A telescope can be made of mirrors alone.","The Optics designer’s <b>spot diagram says when lenses block the beam</b>, how much and where; its largest radius takes in the edge of the pupil, and wavelengths are coloured in their own order.","Numbers pasted into the Optics designer with a <b>typeset minus or thousands commas</b> are read as they stand. A radius of −51.5 could come in as Flat.","A <b>design kept</b> by the Optics designer’s global search keeps its glasses with its radii, and Use puts both back.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….","A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.","<b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again.","JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],668],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

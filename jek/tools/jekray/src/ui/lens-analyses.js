@@ -166,17 +166,24 @@ export function linePlot(parent, o) {
 const pair = parent => { const row = h('div', { class: 'rt-lpair' }); parent.append(row); const a = h('div'), b = h('div'); row.append(a, b); return [a, b]; };
 
 /* ---------- The views ---------- */
+/* what stops the rays that do not reach the image, in words (a spotDiagram's blocked) */
+export function blockedSays(s, P) {
+  const sp = surfaceParts(P)[s.blockedAt], of = id => (getEl(id) || { name: 'a part' }).name, n = Math.max(1, Math.round(100 * s.blocked)) + '% of the rays ';
+  if (s.blockedHow === 'shade') return n + 'are in the shadow of ' + of(s.shadeId);
+  const at = sp.kind === 'stop' ? 'the stop' : 'surface ' + (s.blockedAt + 1) + ' (' + of(sp.id) + ')';
+  return s.blockedHow === 'miss' ? n + 'are lost, most at ' + at + ': they miss it, or are totally reflected' : n + 'are blocked, most at ' + at;
+}
 function spotView(body, A, asm, P, spots) {
   const c = A.c, inks = waveInks(c.waves);
   // one scale for every field: the largest spot or Airy disc, about the chief ray
   let ext = 0;
-  for (const s of spots) { ext = Math.max(ext, s.airy * 1.2); for (const w of s.waves) for (const [x, y] of w.pts) ext = Math.max(ext, Math.abs(x - s.centroid[0]), Math.abs(y - s.centroid[1])); }
+  for (const s of spots) { ext = Math.max(ext, isFinite(s.airy) ? s.airy * 1.2 : 0); for (const w of s.waves) for (const [x, y] of w.pts) ext = Math.max(ext, Math.abs(x - s.centroid[0]), Math.abs(y - s.centroid[1])); }
   ext = ext * 1.1 || 1e-3;
   const row = h('div', { class: 'rt-lspots' });
   body.append(row);
   spots.forEach((s, fi) => {
     const cell = h('div', { class: 'rt-lspot' }), cv = h('canvas', { role: 'img', 'aria-label': 'Spot diagram at ' + anFmt(s.deg, 4) + FU + ': RMS radius ' + um(s.rms) });
-    cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, anFmt(s.deg, 4) + FU), ' RMS ', h('span', { class: 'nb' }, um(s.rms)), ' · largest ', h('span', { class: 'nb' }, um(s.geo)), ...(s.blocked >= 0.005 ? [h('span', { class: 'rt-lblocked' }, Math.round(100 * s.blocked) + '% of the rays are blocked, most at ' + (surfaceParts(P)[s.blockedAt].kind === 'stop' ? 'the stop' : 'surface ' + (s.blockedAt + 1) + ' (' + (getEl(surfaceParts(P)[s.blockedAt].id) || { name: '' }).name + ')'))] : [])));
+    cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, anFmt(s.deg, 4) + FU), ' RMS ', h('span', { class: 'nb' }, um(s.rms)), ' · largest ', h('span', { class: 'nb' }, um(s.geo)), ...(s.blocked >= 0.005 ? [h('span', { class: s.blockedHow === 'shade' ? 'rt-lsub' : 'rt-lblocked' }, blockedSays(s, P))] : [])));
     row.append(cell);
     whenLaid(() => {
       const dpr = window.devicePixelRatio || 1, S = Math.max(140, Math.min(260, cell.clientWidth || 200));
@@ -184,14 +191,14 @@ function spotView(body, A, asm, P, spots) {
       const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.fillStyle = plotPaper(); g.fillRect(0, 0, S, S); g.strokeStyle = inkA(0.15); g.strokeRect(0.5, 0.5, S - 1, S - 1);
       const k = (S / 2 - 6) / ext, X = x => S / 2 + (x - s.centroid[0]) * k, Y = y => S / 2 - (y - s.centroid[1]) * k;
-      // the Airy disc, about the centroid
-      g.strokeStyle = inkA(0.55); g.lineWidth = 1; g.beginPath(); g.arc(S / 2, S / 2, s.airy * k, 0, 2 * Math.PI); g.stroke();
       s.waves.forEach((w, wi) => { g.fillStyle = inks[wi]; for (const [x, y] of w.pts) { g.beginPath(); g.arc(X(x), Y(y), 1.6, 0, 2 * Math.PI); g.fill(); } });
+      // the Airy disc, about the centroid, over the dots
+      if (isFinite(s.airy)) { g.beginPath(); g.arc(S / 2, S / 2, s.airy * k, 0, 2 * Math.PI); g.strokeStyle = plotPaper(); g.lineWidth = 3; g.stroke(); g.strokeStyle = inkA(0.95); g.lineWidth = 1.2; g.stroke(); }
     });
     if (!fi) plotCsv(cv, 'spot diagram', ['field (' + FU_CSV + ')', 'wavelength (nm)', 'x (mm)', 'y (mm)'], () => spots.flatMap(sp => sp.waves.flatMap(w => w.pts.map(([x, y]) => [sp.deg, w.nm, x, y]))));
     if (!fi) cell.append(plotSaveRow(cv));
   });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]]).concat([['Airy disc (' + um(spots[0].airy) + ' radius)', greyInk('#555')]])));
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]]).concat([[isFinite(spots[0].airy) ? 'Airy disc (' + um(spots[0].airy) + ' radius)' : 'no Airy disc: the light comes to no focus', greyInk('#555')]])));
   body.append(h('p', { class: 'rt-lsub' }, 'Each box ' + um(2 * ext) + ' across, about the centroid; ' + spots[0].rays + ' rays a wavelength aimed across the pupil. The image is where the table puts it' + ((designOf(asm).solves['t:image'] || {}).kind === 'focus' ? ', now the paraxial focus' : '') + '. RMS and largest radius about the centroid of all the wavelengths, weighted.'));
 }
 function fanView(body, A, F, opd) {
@@ -344,7 +351,9 @@ function mtfView(body, A, M) {
     series: [{ label: 'tangential', colour: WAVE_COLOURS[0], xs: v, ys: M.tan }, { label: 'sagittal', colour: WAVE_COLOURS[1], dash: true, xs: v, ys: M.sag }, { label: 'diffraction limit', colour: '#666', xs: v, ys: M.limT }],
     xName: 'cycles/mm', H: 280, csv: { name: 'MTF ' + M.deg + ' deg', cols: ['cycles/mm', 'tangential', 'sagittal', 'diffraction limit (T)', 'diffraction limit (S)'], rows: () => v.map((f, k) => [f, M.tan[k], M.sag[k], M.limT[k], M.limS[k]]) } });
   body.append(legend([['tangential', WAVE_COLOURS[0]], ['sagittal', WAVE_COLOURS[1], true], ['diffraction limit', '#666']]));
-  const at = f => { const k = Math.min(v.length - 1, Math.round(f / v[v.length - 1] * (v.length - 1))); return anFmt(M.tan[k], 3) + ' / ' + anFmt(M.sag[k], 3); };
+  // (read between the curve's points, as it is drawn)
+  const on = (L, f) => { const x = f / v[v.length - 1] * (v.length - 1), k = Math.min(v.length - 2, Math.floor(x)); return x > v.length - 1 ? 0 : L[k] + (L[k + 1] - L[k]) * (x - k); };
+  const at = f => anFmt(on(M.tan, f), 3) + ' / ' + anFmt(on(M.sag, f), 3);
   body.append(h('p', { class: 'rt-lsub' }, 'The diffraction MTF over the wavelengths, weighted, from the pupil’s autocorrelation; cutoff ' + anFmt(M.cutoff, 4) + ' cycles/mm at the primary wavelength. Tangential / sagittal at 10, 30 and 50 cycles/mm: ' + at(10) + ', ' + at(30) + ', ' + at(50) + '.'));
   // an object at infinity: the same curve read as detail on the sky, a cycle of so many arcseconds (206265 / (ν f))
   const f = A && !A.finite && A.Sp && isFinite(A.Sp.par.efl) ? Math.abs(A.Sp.par.efl) : 0;

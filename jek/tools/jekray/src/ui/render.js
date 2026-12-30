@@ -1627,7 +1627,7 @@ function drawAssemblies() {
   for (const a of assemblies()) {
     const M = asmMembers(a).filter(onTab);
     if (!M.length) continue;
-    const chk = asmCheck(M, { ref: a.ref, rev: a.rev }), ok = chk.ok, ink = ok ? '#f07a35' : '#e5484d';
+    const chk = asmCheck(M, { ref: a.ref, rev: a.rev, seq: a.seq }), ok = chk.ok, ink = ok ? '#f07a35' : '#e5484d';
     const ref = M.find(e => e.id === a.ref) || M[0], ang = (ref.angle + (a.rev ? 180 : 0)) * deg;
     // the runs: the parts between mirrors, each along the light's way through it (the mirror ends one and starts the next)
     let runs = [{ els: M, ang }];

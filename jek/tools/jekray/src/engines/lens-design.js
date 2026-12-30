@@ -626,6 +626,16 @@ export const MIRROR_KINDS_NEW = [
   ['fold', 'Fold mirror, 45\u00b0', 'A flat mirror turned 45\u00b0 to the axis: the light leaves at a right angle, in the plane of the fields. Its tilt and clear radius are typed in the table'],
   ['back', 'Mirror, facing the light', 'A mirror square to the axis, sending the light back the way it came: flat until given a radius and a conic'],
 ];
+/* how far from the axis the light stands d mm after surface i, all the fields' beams together, to first order (NaN where it cannot be told) */
+function beamHalf(asm, P, i, d) {
+  const c = asm.cond, fin = objectOf(c), epd = designEpd(c, lensSystem(P, primaryNm(c), objOpts(c)));
+  // (the surfaces up to that one alone; a stop further on is left out, its pupil taken at the first surface)
+  const Q = Object.assign({}, P, { surfaces: P.surfaces.slice(0, i + 1), gaps: P.gaps.slice(0, i), materials: P.materials.slice(0, i), stopIndex: P.stopIndex <= i ? P.stopIndex : -1 });
+  const q = lensSystem(Q, primaryNm(c), objOpts(c)).par, f = Math.max(0, ...c.fields.map(g => Math.abs(g.deg)));
+  const marg = fin ? epd / 2 * Math.abs(q.uEp) * Math.abs(d - q.back) : epd / 2 * Math.abs(q.yMarg + d * q.uMarg);
+  const chief = fin ? f * Math.abs(q.yChiefF + d * q.uChiefF) : Math.tan(f * deg) * Math.abs(q.yChief + d * q.uChief);
+  return marg + chief;
+}
 /* a new mirror after the part surface i is on (after the last surface with none chosen): three quarters of the way along
    the gap after it, or to the image. The axis folds at it, and what came after it goes round with the fold */
 export function insertMirror(asm, P, i, kind = 'fold') {
@@ -633,13 +643,16 @@ export function insertMirror(asm, P, i, kind = 'fold') {
   const sps = surfaceParts(P);
   i = i === undefined || i < 0 ? P.surfaces.length - 1 : i;
   const sp = sps[i], after = i + (sp.n - 1 - sp.j);
+  const wasLast = after === P.surfaces.length - 1, room = wasLast ? P.image : P.gaps[after], near = P.surfaces[after].semi, wide = isFinite(near) ? near : 10;
+  // three quarters of the way along; where there is no room for it (a short gap, or light that comes to no focus ahead),
+  // as far on as the part before is wide, and what comes after pushed back
+  const lead = room > (wasLast ? 2 : 2 * wide) ? 0.75 * room : wasLast ? Math.max(20, 2 * wide) : Math.max(0.75 * room, wide), push = wasLast || room > 2 * wide ? 0 : 1.5 * lead - room;
+  // as wide as the light there needs (a fold's own width is root 2 times what it shows the axis), and a tenth over
+  const h = beamHalf(asm, P, after, lead), semi = Math.max(2, isFinite(h) && h > 0 ? +(1.1 * h * (kind === 'fold' ? Math.SQRT2 : 1)).toPrecision(3) : 0.5 * wide);
   let el = null;
   const ok = reKey(asm, P, () => {
-    const z = zsOf(P), wasLast = after === P.surfaces.length - 1, room = wasLast ? P.image : P.gaps[after];
-    if (!(room > 2)) return null;
-    const lead = 0.75 * room, tilt = kind === 'fold' ? Math.PI / 4 : 0;
-    // as wide as the light there needs, from the surfaces either side (a fold's own width is root 2 times what it shows the axis)
-    const near = P.surfaces[after].semi, semi = Math.max(2, (isFinite(near) ? near : 10) * (kind === 'fold' ? 0.45 : 0.5));
+    const z = zsOf(P), tilt = kind === 'fold' ? Math.PI / 4 : 0;
+    for (let j = after + 1; j < z.length; j++) z[j] += push;
     const ref = project.elements.find(e => e.id === asm.ref) || asmMembers(asm)[0];
     el = normElement({ type: 'mirror', id: uid(), name: nextName(kind === 'fold' ? 'Fold mirror' : 'Mirror'), x: ref.x, y: ref.y, ...(ref.z !== undefined ? { z: ref.z } : {}), angle: 0, length: 2 * semi, group: asm.id, bench: asm.bench });
     project.elements.push(el);
@@ -648,7 +661,7 @@ export function insertMirror(asm, P, i, kind = 'fold') {
     P.surfaces.splice(after + 1, 0, { R: null, k: 0, a2: 0, A: [], odd: null, semi, mirror: true, from: { id: el.id, i: 0 }, ...(tilt ? { tilt: [tilt, 0], fold: tilt } : {}) });
     P.materials.splice(after, 0, { glass: 'AIR' });
     gapsFrom(P, z);
-    if (wasLast) P.image = Math.max(1, P.image - lead);
+    if (wasLast) P.image = P.image > 0 ? Math.max(1, P.image - lead) : P.image;
     P.parts.splice(sp.pi + 1, 0, { id: el.id, kind: 'mirror', flip: false, n: 1 });
     return j => j <= after ? j : j + 1;
   });
@@ -668,7 +681,7 @@ function newPart(asm, P, semi, kind) {
 /* the part's surfaces and the glasses between them as the prescription holds them (as asmPrescription reads a lens) */
 const partSurfaces = el => el.surfaces.map((s, j) => ({ R: s.R, k: s.k || 0, a2: s.a2 || 0, A: (s.A || []).slice(), odd: s.odd ? s.odd.slice() : null, semi: el.diameter / 2, from: { id: el.id, i: j },
   ...(s.F ? { F: Object.assign({}, s.F) } : {}), ...(s.ph ? { ph: s.ph.slice(), dm: el.diffOrder || 1 } : {}), ...(el.cyl ? { cyl: el.cyl } : {}) }));
-const partMaterials = el => el.materials.map(m => Object.assign({ glass: m.glass }, m.grad ? { grad: m.grad.slice() } : {}));
+const partMaterials = el => el.materials.map(m => Object.assign({}, m, m.grad ? { grad: m.grad.slice() } : {}));
 /* surface i taken out: a lens of two surfaces goes whole (the gaps either side and its glass
    becoming one gap); a lens's extra surface goes, the glass either side becoming one */
 export function removeSurface(asm, P, i) {

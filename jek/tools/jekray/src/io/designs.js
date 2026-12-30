@@ -93,7 +93,7 @@ export function placeDesign(data, src, opts) {
     project.elements.push(e);
   }
   if (!made.length) throw new Error('That design has no parts.');
-  const [asm] = normAssemblies([Object.assign({}, D.rec, { id: gid, ref: map.get(D.rec.ref) || made[0].id, name: String(data.name || D.rec.name || 'Design'),
+  const [asm] = normAssemblies([Object.assign({}, D.rec, { id: gid, ref: map.get(D.rec.ref) || made[0].id, ...(D.rec.seq ? { seq: D.rec.seq.map(q => map.get(q) || q) } : {}), name: String(data.name || D.rec.name || 'Design'),
     design: remapDesign(D.rec.design, map), lock: true, src })], made);
   project.assemblies = (project.assemblies || []).filter(a => a.id !== gid).concat([asm]);
   asmMoveTo(asm, opts.at || { x: Math.round(V().cx), y: Math.round(V().cy) });
@@ -151,7 +151,7 @@ function designIsOn(asm, content) {
   }
   const rec = (a, m) => { const [r] = normAssemblies([a], m), o = JSON.parse(JSON.stringify(Object.assign({}, r, { id: 0, name: 0, bench: 0, src: 0, lock: 0, z: 0 })));
     if (o.rf) { if (o.rf.feed) delete o.rf.feed.id; if (o.rf.goal && o.rf.goal.rx) delete o.rf.goal.rx.id; } return o; };
-  return near(rec(Object.assign({}, D.rec, { ref: map.get(D.rec.ref), id: asm.id, design: remapDesign(D.rec.design, map) }), M), rec(asm, M));
+  return near(rec(Object.assign({}, D.rec, { ref: map.get(D.rec.ref), ...(D.rec.seq ? { seq: D.rec.seq.map(q => map.get(q) || q) } : {}), id: asm.id, design: remapDesign(D.rec.design, map) }), M), rec(asm, M));
 }
 /* a linked assembly given its design's newer content, where it stands (an RF design's horns kept, and moved to follow) */
 export function updateDesign(asm, data, src, quiet) {

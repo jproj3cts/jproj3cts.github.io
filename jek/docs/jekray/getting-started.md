@@ -89,6 +89,23 @@ Drag a ring by its dot or anywhere on it; Shift turns in 15° steps and Alt a te
 
 **Background** (View › In 3D) puts a photographed room, out of focus, behind the bench: Laboratory, Office, White room or Workshop. It starts Plain, and nothing on the bench reads it.
 
+**Style** (View › In 3D) is Realistic as it starts. **Line art** draws the same bench as a line drawing on paper, for a figure or a slide: no table, room, shadows or reflections, each part filled near white and outlined in ink, and glass a pale tint. The paper is off-white in the Light theme and near black in the Dark one.
+
+| Ink | Parts |
+|---|---|
+| Navy | Mirrors, gratings |
+| Blue | Lenses, beam splitter cubes |
+| Teal | Prisms |
+| Dark red | Photodetectors, cameras, spectrometers |
+| Green | Sources |
+| Ochre | Screens, stops, filters, waveplates, polarisers |
+| Magenta | Cells, crystals, modulators, isolators |
+| Indigo | Circuits and instruments |
+| Brown | Fibre parts and cables |
+| Slate | Mounts, imported STL and STEP bodies |
+
+The light is drawn as thin lines in the colour of its wavelength, darker where that colour would not show on white. A Gaussian beam has a line along its middle and a pale trace of its width. The diffracted field is drawn as it is computed, always in the light's own colours. Lines fade towards the paper with distance, and edges too short to see from where you stand are left out. Selecting, moving, names, the pictures you export and the video work as in Realistic. The style is remembered in this browser, and Background does not apply to it.
+
 The 3D view is a view of the same bench: select a part and its panel opens as usual, and anything changed there shows at once. Free-space parts are drawn at their height. Fibre components, circuit parts and chips stand on the table, each a box with its symbol from the bench on its top, except those drawn as the thing they are: a polarisation controller as a base with three paddles turned to its settings, a coupler, splitter or WDM as a fused coupler's steel tube with its pigtails, the circuit filters and attenuators as steel barrels with a connector at each end, a node as a BNC tee, and the instruments (oscilloscope, spectrum analyser, lock-in, signal generator, DC and noise sources, DAQ, fibre laser, OSA) as benchtop cases with a front panel, a screen where they have one, and knobs; a fibre 10 m or longer is wound on a spool at its real size; fibre components and instruments are drawn at a typical real size for their kind, on the bench too (see [Fibre](/jek/docs/jekray/fibre/)), a ferrule out of each fibre port and a pin out of each electrical one; their fibres (in their jacket's colour, yellow for single-mode, orange for multimode and blue for polarisation-maintaining, or a fibre's own line colour, the same on the 2D bench; the light in a fibre is not drawn, its readouts give what it carries), wires (gold on the bench, black coax in 3D, with a connector and boot over each pin; a fibre leaves each part through a black strain-relief boot, and one with PC, APC or flat-cleaved connectors has a connector body and a boot at each end, green for APC and blue for PC, as connectors are coded; a cable runs straight out of each end for 10 mm and bends no tighter than 15 mm, as a real one does, which is drawn only and does not change the light (a fibre's bend loss is its own Bend setting)) and waveguides (green) follow their routes on the bench, lying on the table and rising to each port. Such a part moves across the table as any part does, but does not lift or tip. Drawings show in 2D only. The parts' names are off to start with: **View › In 3D › Names in 3D** shows them. The diffracted field is drawn there by its brightness alone, in one ramp of colours; **View › In 3D › True colour field in 3D** draws it in the light's own colours instead, each wavelength's field in its colour and added where they overlap, so white light through a prism fans out from red to blue. It is kept with the bench.
 
 **What parts look like in 3D** follows from what they are made of, by the same figures the light is traced with.

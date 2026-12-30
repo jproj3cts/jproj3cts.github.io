@@ -12506,6 +12506,79 @@ const TESTS = [
     },
   },
   {
+    name: 'View › In 3D › Style draws the 3D view as line art: paper, solid parts outlined in ink by their kind, the light in its own colour, on either theme, and is remembered',
+    why: 'a laser, a mirror, a lens and an imported box, the box in front of the beam. Realistic is ticked as it starts. In line art the corner of the view is the paper, the box is near paper inside and slate at its edges and hides the beam behind it, the light is strongly red, the mirror’s ink is blue; the dark theme gives a dark paper; a part is still picked by a click and shows its handles; the light traced is the same; the choice is kept, and JEKray.view3d.style sets it too; Realistic again is as it was, dot for dot',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), W = D.defaultView, LS = W.localStorage, wait = ms => new Promise(r => setTimeout(r, ms)), was = LS.getItem('jek-3d-style'), theme0 = D.documentElement.dataset.rtTheme || 'light', theme = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click(), got = {};
+      const on = () => [...D.getElementById('style3dMenu').children].filter(b => b.getAttribute('aria-checked') === 'true').map(b => b.dataset.style).join(), pick = k => D.querySelector('#style3dMenu [data-style="' + k + '"]').click();
+      const cv = () => [...D.querySelectorAll('canvas')].filter(c => c.offsetParent && c.clientWidth > 200).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight).find(c => c.getContext('webgl2'));
+      // the view as drawn, copied as soon as it is
+      const frame = async () => { for (let i = 0; i < 60; i++) { V.look(...eye); await new Promise(r => W.requestAnimationFrame(r)); if (!(V.style().left > 0)) break; } await wait(150); const c = cv(), o = D.createElement('canvas'); o.width = c.clientWidth; o.height = c.clientHeight; const g = o.getContext('2d', { willReadFrequently: true }); V.look(...eye); V.drawMs(1); g.drawImage(c, 0, 0, o.width, o.height); return g.getImageData(0, 0, o.width, o.height); };
+      const eye = [[30, -260, 130], [30, 0, 75]], at = (F, x, y) => { const i = 4 * (Math.round(y) * F.width + Math.round(x)); return [...F.data.slice(i, i + 3)]; };
+      const box = () => { const v = [0, 1].flatMap(x => [0, 1].flatMap(y => [0, 1].map(z => [x * 20, y * 10, z * 90]))), T = [[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]], f = new Float32Array(T.flat().flatMap(k => v[k])); return { data: btoa(String.fromCharCode(...new Uint8Array(f.buffer))), n: 12 }; };
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -80, y: 0, angle: 0, wavelength: 633, width: 1, rays: 3 }, { type: 'lens', id: 'L', name: 'L', x: 75, y: 0 }, { type: 'mirror', id: 'M', name: 'M', x: 120, y: 0, angle: 200, length: 25.4 }, { type: 'stl', id: 'B', name: 'B', x: 20, y: -40, z: 75, angle: 0, mesh: box() }] });
+      try {
+        V.style('realistic'); await V.set(true); await wait(300);
+        got.starts = on() === '' && V.style().is === 'realistic' && [...D.getElementById('style3dMenu').children].map(b => b.textContent).join() === 'Realistic,Line art';
+        const real = await frame(), beams = J.traceInfo().rays; pick('line'); await wait(200);
+        const F = await frame(), st = V.style(), B = V.screenOf('B'), L = V.screenOf('L');
+        got.kept = on() === 'line' && LS.getItem('jek-3d-style') === 'line' && st.is === 'line' && st.solid > 0 && st.clear === 1 && st.edges >= 12 + 24 && J.traceInfo().rays === beams;
+        got.inks = ['lens', 'mirror', 'mount', 'source'].every(k => st.inks.includes(k));
+        const near = (a, b, t) => a.every((v, i) => Math.abs(v - b[i]) <= t), paper = at(F, 5, F.height - 5);
+        got.paper = near(paper, [247, 246, 242], 2); got.solid = Math.min(...at(F, B.x, B.y)) > 215;
+        // across the box: ink at its two sides, and none of the beam's red between them
+        let ink = 0, red = 0; for (let x = B.x - 60; x < B.x + 60; x++) { const c = at(F, x, B.y); if (Math.max(...c) < 190 && c[2] >= c[0]) ink++; }
+        for (let x = B.x - 6; x < B.x + 6; x++) { const c = at(F, x, B.y); if (c[0] - c[2] > 40) red++; }
+        got.box = ink >= 2 && red === 0; got.ink = ink;
+        let beam = 0, blue = 0; for (let i = 0; i < F.data.length; i += 4) { const [r, g, b] = F.data.slice(i, i + 3); if (r > 200 && g < 110 && b < 110) beam++; if (b - r > 45 && r < 120) blue++; }
+        got.light = beam > 40; got.blue = blue > 40;
+        V.pointer('pointerdown', L.x, L.y); V.pointer('pointerup', L.x, L.y); await wait(200); got.picked = !!V.handleScreen('lift'); const P = await frame(); let marked = 0; for (let i = 0; i < P.data.length; i += 4) if (Math.abs(P.data[i] - F.data[i]) + Math.abs(P.data[i + 2] - F.data[i + 2]) > 60) marked++; got.marked = marked > 40;
+        V.pointer('pointerdown', 8, F.height - 60); V.pointer('pointerup', 8, F.height - 60);
+        theme('dark'); await wait(200); const N = await frame(); got.dark = Math.max(...at(N, 5, N.height - 5)) < 40 && Math.max(...at(N, B.x, B.y)) < 70;
+        theme(theme0); await wait(200); V.style('realistic'); await wait(200); const back = await frame(); let off = 0; for (let i = 0; i < back.data.length; i++) if (Math.abs(back.data[i] - real.data[i]) > 3) off++;
+        got.back = off < 200 && on() === '' && LS.getItem('jek-3d-style') === null; got.off = off;
+        V.style('line'); got.script = on() === 'line';
+        const bad = Object.values(got).includes(false); if (bad) console.warn('line art', JSON.stringify({ got, st, paper, beam, blue, marked, B, L }));
+        return bad ? 0 : 1;
+      } finally {
+        theme(theme0); V.style('realistic'); await V.set(false); if (was) LS.setItem('jek-3d-style', was);
+      }
+    },
+  },
+  {
+    name: 'Line art draws every part on every parts bar, leaves out edges too small to see, and its PNG is the paper, the size of the view',
+    why: 'each part put on a bench of its own kind and looked at in line art: none is without a body in the drawing. Zoomed far out, a mount’s short edges are left out and its long ones are not; the picture saved has the paper in its corner, ink in it, and as many dots as the view',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), W = D.defaultView, LS = W.localStorage, was = LS.getItem('jek-3d-style'), bad = [], got = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+      const A = W.HTMLAnchorElement.prototype, click = A.click, theme0 = D.documentElement.dataset.rtTheme || 'light', theme = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click();
+      J.experimental(true);
+      try {
+        theme('light'); J.load(fnet([], [])); V.style('line'); await V.set(true);
+        for (const P of ['free', 'fibre', 'elec', 'rf']) {
+          const all = []; await V.set(false);
+          for (const q of J.palette(P)) { J.load(fnet([], [])); J.add(q); for (const e of J.serialize().elements) all.push({ ...e, id: 'p' + all.length, name: q + ' ' + all.length, x: 150 * (all.length % 8), y: 150 * Math.floor(all.length / 8) }); }
+          J.load(fnet(all, [])); await V.set(true);
+          V.fit && V.fit(); V.drawMs(1); const s = V.style(); got[P] = [all.length, s.solid]; if (s.bare.length || !(s.solid >= 0.5 * all.length)) bad.push(P + ': ' + s.bare.join());
+        }
+        J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 160 }, { type: 'stl', id: 'B', name: 'B', x: 0, y: 60, z: 75, mesh: (() => { const T = []; for (let i = 0; i < 64; i++) { const a = i * Math.PI / 32, b = (i + 1) * Math.PI / 32, p = (r, f, z) => [r * Math.cos(f), r * Math.sin(f), z]; for (const [r, z] of [[40, 0], [2, 60]]) T.push(p(r, a, z), p(r, b, z), p(r, b, z + 50), p(r, a, z), p(r, b, z + 50), p(r, a, z + 50), [0, 0, z], p(r, b, z), p(r, a, z), [0, 0, z + 50], p(r, a, z + 50), p(r, b, z + 50)); } const f = new Float32Array(T.flat()); let s = ''; for (const c of new Uint8Array(f.buffer)) s += String.fromCharCode(c); return { data: btoa(s), n: f.length / 9 }; })() }] });
+        await V.set(true); await wait(200);
+        const at = d => { V.look([0, -d, 0.6 * d], [0, 30, 75]); for (let i = 0; i < 40; i++) { V.drawMs(1); if (!V.style().left) break; } return V.style().edges; };
+        got.near = at(200); got.far = at(4000); if (!(got.near >= 256 && got.far >= 128 && got.far < got.near)) bad.push('edges');
+        at(300); let pic = null; A.click = function () { pic = this.href; }; D.querySelector('[data-export="png"][data-view]').click(); for (let i = 0; i < 60 && !pic; i++) await wait(50);
+        const im = new Image(); im.src = pic; await im.decode(); const cv = [...D.querySelectorAll('canvas')].filter(c => c.offsetParent && c.clientWidth > 200).find(c => c.getContext('webgl2'));
+        const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, e = 4 * (c.width * (c.height - 5) + 4); let ink = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 150) ink++;
+        got.size = [im.width, im.height, cv.width, cv.height]; got.corner = [...d.slice(e, e + 3)]; got.ink = ink;
+        if (im.width !== cv.width || im.height !== cv.height || Math.abs(got.corner[0] - 247) > 2 || Math.abs(got.corner[2] - 242) > 2 || ink < 100) bad.push('picture');
+        if (bad.length) console.warn('line art, parts', JSON.stringify({ bad, got }));
+        return bad.length ? 0 : 1;
+      } finally {
+        A.click = click; J.experimental(false); theme(theme0); V.style('realistic'); await V.set(false); if (was) LS.setItem('jek-3d-style', was);
+      }
+    },
+  },
+  {
     name: 'A Beam block is on the parts bar with the stops, starts at its usual size, and stops the light that meets it',
     why: 'picked from the bar and put in a beam: 38 mm across, 19 high, and nothing reaches the screen behind it; beside the beam, all of it does',
     want: 1, tol: 0, unit: '',

@@ -15,6 +15,8 @@ How to keep it:
 
 ## In progress
 
+- **Line art style for the 3D view** (owner, 30 Dec 2026; branch `claude/happy-mayer-l3lfbs`): `ui/line-art.js`, `core/line-edges.js`.
+  Built, with tests and docs; waiting for the owner to look at it and approve the push to main.
 - **The 3D look, what is left** (owner, 28 Dec 2026; for the next QA campaign). The look itself is on main. Left: Fast, Fine and Finest
   timed on heavy benches with a real graphics card; the examples gone through in 3D in both themes; closer gallery pictures for
   Fox–Li, Young's slits and Poisson's spot; mounts for the radio examples (the stock ones stop short of 100 to 200 mm optics and horns);

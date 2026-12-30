@@ -1,6 +1,7 @@
 import { num } from '../core/maths.js';
 import { PRISM_SHAPES, nextName, normCoat, normMat } from '../state/project.js';
 import { normPartMake } from '../core/part-make.js';
+import { normLenslets } from '../core/lenslets.js';
 
 /* Prism: A glass prism or window. */
 export const PRISM = {
@@ -35,6 +36,8 @@ export const PRISM = {
       ...(e.shape === 'window' && e.coatBack && typeof e.coatBack === 'object' ? { coatBack: normCoat(e.coatBack) } : {}),
       // a beam sampler: what its front face reflects is followed, however weak
       ...(e.shape === 'window' && e.sampler === true ? { sampler: true } : {}),
+      // a microlens array: a window whose front face is lenslets on square cells (core/lenslets.js)
+      ...(e.shape === 'window' && e.lenslets ? { lenslets: normLenslets(e.lenslets) } : {}),
       // a window's: what it is made to (core/part-make.js), its two faces
       ...(e.shape === 'window' && e.make ? { make: normPartMake(e.make, 2) } : {}),
     });

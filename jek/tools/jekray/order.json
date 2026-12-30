@@ -117,6 +117,7 @@
   "../../shared/core/coatdesign.js",
   "../../shared/core/face-pol.js",
   "core/pellicle.js",
+  "core/lenslets.js",
   "core/mirror-coat.js",
   "core/part-make.js",
   "state/elements.js",

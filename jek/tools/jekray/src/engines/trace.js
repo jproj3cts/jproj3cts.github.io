@@ -57,6 +57,7 @@ import { jonesOf, jonesRoll, rollJones } from './polarisation.js';
 import { diffCache } from './diffraction.js';
 import { faceFieldGen, statsCache } from './pd-cavity.js';
 import { binCache } from './screen-stats.js';
+import { tileCurv, tileGrad, tileSag, tileSteep } from '../core/lenslets.js';
 import { cabs2, cmul } from '../../../shared/core/numeric.js';
 import { coatOpaque, mirrorCoatAmps, mirrorCoated } from '../core/mirror-coat.js';
 import {
@@ -105,7 +106,7 @@ function qUpEnd(B, b) {
 let footsMet = new WeakMap();
 const NO_FIGS = Object.freeze([]);
 function beamFootprintT(s, F, n1, n2, nm, ly, lz, d, tn, qr, qi, n, bire, sLoc, up) {
-  if (s.coatAt || s.cyl || s.zone || s.ph || s.tilt || bire || s.kind !== 'refract') return F;
+  if (s.coatAt || s.cyl || s.zone || s.tile || s.ph || s.tilt || bire || s.kind !== 'refract') return F;
   const bw = beamAt(qr, qi, n, nm, 1), w = bw ? bw.w : 0, q2 = qr * qr + qi * qi, invR = q2 > 0 ? qr / q2 : 0;
   if (!(w > 0)) return F;
   // (its width and its curvature up it, where they are not those across it: past a face met at a slant, or a cylinder)
@@ -591,6 +592,7 @@ function slopeMax(s, three) {
   if (!Object.prototype.hasOwnProperty.call(s, key)) {
     let g = 0;
     const take = v => { if (v > g && Number.isFinite(v)) g = v; };
+    if (s.tile) take(tileSteep(s.tile)); else
     if (three) {
       const M = 16;
       for (let i = -M; i <= M; i++) for (let j = -M; j <= M; j++) {
@@ -1193,6 +1195,7 @@ function cylSpan(s) {
 // the sag of a surface at y across and h up from its centre: a surface of revolution about its
 // axis (an off-axis segment's parent's axis), or a cylinder's profile up and down
 export function sag3(s, y, h) {
+  if (s.tile) return tileSag(s.tile, y, h);
   if (s.cylS) return rawSag(cylOut(s), h);
   if (s.cyl === 'plane') return sagFn(s, y);
   // a freeform's terms, x up (h) and y across, about the parent surface's vertex
@@ -1205,6 +1208,7 @@ function normal3(s, y, h) {
   let nx = 1, ny = 0, nz = 0;
   if (s.cylS) nz = -rawDsag(cylOut(s), h);
   else if (s.cyl === 'plane') ny = -dsagFn(s, y);
+  else if (s.tile) { const [gy, gh] = tileGrad(s.tile, y, h); ny = -gy; nz = -gh; }
   else {
     const Y = y + (s.y0 || 0), r = Math.hypot(Y, h);
     if (r > 1e-12) { const m = rawDsag(s, r) / r; ny = -m * Y; nz = -m * h; }
@@ -1540,6 +1544,21 @@ function hitNormal(s, px, py, hS) {
   if (hS && zCurved(s)) return normal3(s, ly, hS);
   const ny = -dsagFn(s, ly), nl = Math.hypot(1, ny);
   return [1 / nl, ny / nl, 0];
+}
+/* A beam that covers several of a face's lenslets (core/lenslets.js) is not bent by the slope its own ray happens to meet, nor
+   focused by the one lenslet there: like a mask finer than the beam (maskBeamFit, whose answer this is, the face taken as
+   the delay it gives), it takes the mean of their slopes over its footprint and the trend of them across it. What each
+   lenslet does to its own piece is the field's to work out, from the face itself. Null where one lenslet holds the beam:
+   it is then a lens like any other. N the face's normal so leant, kap its curve, fit(n) the slopes as the delay of a face
+   that adds n mm of path per mm of its height, for the field's grid. */
+function tileFit(s, px, py, hS, ldx, ldy, ldz, qr, qi, n, nm, src) {
+  const bw = beamAt(qr, qi, n, nm, m2Env(src)), lam = nm * 1e-6;
+  if (!bw || !(bw.w > 0)) return null;
+  if (!s._td) Object.defineProperty(s, '_td', { value: (u, v, l) => [1, tileSag(s.tile, u, v) / l], enumerable: false });
+  const [, ly] = toLocal(s.f, px, py), F = maskBeamFit(s._td, ly, hS, bw.w / (Math.abs(ldx) || 1), bw.w, lam);
+  if (!F) return null;
+  const gy = F.gu * lam, gz = Math.abs(hS) > 1e-12 || ldz ? F.gv * lam : 0, l = Math.hypot(1, gy, gz);
+  return { N: [1 / l, -gy / l, -gz / l], kap: F.cu * lam, fit: q => ({ gu: F.gu * q, gv: F.gv * q, cu: F.cu * q, cv: F.cv * q, su: F.su * Math.abs(q), sv: F.sv * Math.abs(q), ku: F.ku, kv: F.kv }) };
 }
 // where a line from (X, Y, Z) along d first meets face q, and the glass on the side it comes from (null: not met)
 function meetSide(q, X, Y, Z, d, own) {
@@ -2597,7 +2616,9 @@ function traceSceneAsPosed() {
         const hS = anyZ ? zh - zOf(s.el) : 0;
         ldz = uz || 0;                         // (dx, dy, uz) is the ray's direction, a unit vector in 3D
         // surface normal pointing towards local +x (in 3D where the ray is off a curved part's centre)
-        const [nx, ny, nz] = hitNormal(s, px, py, hS);
+        // (a beam wider than a face's lenslets: the lean and the curve the whole of it takes from them, see tileFit)
+        const lets = isQ && s.tile ? tileFit(s, px, py, hS, ldx, ldy, ldz, qr, qi, nCur, nm, src) : null;
+        const [nx, ny, nz] = lets ? lets.N : hitNormal(s, px, py, hS);
         const cosd = ldx * nx + ldy * ny + ldz * nz;
         // (into a glass whose formula gives no index at this wavelength: past one of its resonances, where it absorbs too
         // strongly to have one. It is opaque there, and the light ends on it: ui/readouts.js rangeRows says so)
@@ -3102,10 +3123,10 @@ function traceSceneAsPosed() {
             return { q, ev: Object.defineProperty({ el: s.el.id, kind: s.kind, semi: s.semi, ly, cth: Math.abs(cosd) || 1, A, C, D, back: (s.kind === 'mirror' || s.kind === 'filter' || s.kind === 'grid') && cosd >= 0,
               n1: n1 === undefined ? nCur : n1, n2, mode, hx: px, hy: py, dIn: [dx, dy], sn: [...toWorldDir(s.f, nx, ny), nz], ...cutTold }, 'surf', { value: s, enumerable: false }) };
           };
-          const kap = kapIn(s, ly);
+          const kap = lets ? lets.kap : kapIn(s, ly);
           const cth = Math.abs(cosd) || 1;
           // a face met out of the plane (tipped, off its middle's height, or by light that rises): see abcd3
-          const F3 = (Math.abs(ldz) > 1e-12 || Math.abs(nz) > 1e-12) && !(s.odd && s.odd[0]) ? faceShape(s, px, py, hS, [nx, ny, nz]) : null;
+          const F3 = (Math.abs(ldz) > 1e-12 || Math.abs(nz) > 1e-12) && !(s.odd && s.odd[0]) && !lets ? faceShape(s, px, py, hS, [nx, ny, nz]) : null;
           const back3 = cosd < 0 ? 1 : -1, r3 = F3 && abcd3(F3, [ldx, ldy, ldz], [ldx - 2 * cosd * nx, ldy - 2 * cosd * ny, ldz - 2 * cosd * nz], -2 * cth * back3, 0, 1, 1);
           const rf = r3 ? abcd(...r3, nCur, 'R') : abcd(1, -2 * (cosd < 0 ? kap : -kap) / cth, 1, nCur, 'R');   // a concave face focuses what it reflects
           let tr = abcd(1, 0, 1, nCur, 'T');
@@ -3127,6 +3148,7 @@ function traceSceneAsPosed() {
             // both media, so the field can work out each sample's own Fresnel coefficients
             rf.ev.nIn = tr.ev.nIn = n1; rf.ev.nOut = tr.ev.nOut = n2;
           }
+          if (lets) { const sg = cosd > 0 ? 1 : -1; tr.ev.mfit = lets.fit(sg * (nCur - tr.ev.n2)); rf.ev.mfit = lets.fit(sg * 2 * nCur); }
           qT = tr.q; evT = tr.ev; qRf = rf.q; evR = rf.ev;
         }
         // what a reflecting sheet sends back, s and p: a mirror's reflectance (a metal one's by its

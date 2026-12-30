@@ -11,6 +11,7 @@ import { rotatorTube } from './rotator-housing.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from './freeform.js';
+import { tileSag } from './lenslets.js';
 
 /* ---------- Optics as solid bodies ----------
    A part's body as triangles in its own frame (x along its normal, y across the bench, z up), for drawing it on the
@@ -18,7 +19,7 @@ import { ffSag } from './freeform.js';
    triangles; it meets the part's surfaces (core/stl.js elementSurfaces). Pure: no page. */
 
 /* a surface's depth at a point of its face (y across, z up), its freeform terms and off-axis cut included */
-export const solidSag = s => (y, z) => (s.z || 0) + rawSag(s, Math.hypot(y + (s.y0 || 0), z)) - (s.y0 ? s.sag0 : 0) + (s.FL ? ffSag(s.FL, z, y + (s.y0 || 0)) - (s.y0 ? ffSag(s.FL, 0, s.y0) : 0) : 0);
+export const solidSag = s => (y, z) => (s.z || 0) + (s.tile ? tileSag(s.tile, y, z) : 0) + rawSag(s, Math.hypot(y + (s.y0 || 0), z)) - (s.y0 ? s.sag0 : 0) + (s.FL ? ffSag(s.FL, z, y + (s.y0 || 0)) - (s.y0 ? ffSag(s.FL, 0, s.y0) : 0) : 0);
 
 /* how thick a mirror's body is drawn for its width (the 3D view's too): a quarter of it, 2 to 10 mm */
 export const mirrorThick = L => Math.max(2, Math.min(10, L * 0.25));

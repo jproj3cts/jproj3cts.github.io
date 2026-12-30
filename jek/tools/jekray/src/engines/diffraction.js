@@ -15,7 +15,7 @@ import {
 } from './field.js';
 import { VF_NA, polMaps, vfApply, vfAt, vfPupil } from './vector-focus.js';
 import { vfFar } from './pupil-sum.js';
-import { cdft, cmulPhase, field2Between, field2I, field2Piece, field2Line2, fieldComps, interp2, popStats2 } from './field2d.js';
+import { cdft, cmulPhase, LETS_SUB, field2Between, field2I, field2Piece, field2Line2, fieldComps, interp2, popStats2 } from './field2d.js';
 import { runLeftOut, openCutoff, popJ, popKeyOf, popRun, segW } from './beam-tree.js';
 import { beamFrame, legRaw } from './phase-screen.js';
 import { besselJ0, besselJ01, quadFactors, sinCosTo } from '../core/special.js';
@@ -693,7 +693,7 @@ export function popDiffraction(el, R, opts) {
   }
   const lam0 = G.lam0, airy = NA ? 0.61 * lam0 / NA : null, cuts = [NA ? 2 * NA / lam0 : opened.x, NA && !byY ? 2 * NA / lam0 : opened.y];
   // (behind a slit, whose far fringes reach well past its pattern's middle, more rings the further they go: see slitReach)
-  const nR = sg.eng === '2d' && (G.ax.sub || G.ay.sub) ? 512 * clamp(Math.ceil(G.N / 2 * Math.min(G.ax.d, G.ay.d) / Math.min(G.ax.sub ? slitReach(G, 'x') : Infinity, G.ay.sub ? slitReach(G, 'y') : Infinity)), 1, 4) : 512, rho = new Float64Array(nR), psf = new Float64Array(nR), ee = new Float64Array(nR);
+  const nR = sg.eng === '2d' && (G.ax.sub || G.ay.sub) && G.ax.sub !== LETS_SUB ? 512 * clamp(Math.ceil(G.N / 2 * Math.min(G.ax.d, G.ay.d) / Math.min(G.ax.sub ? slitReach(G, 'x') : Infinity, G.ay.sub ? slitReach(G, 'y') : Infinity)), 1, 4) : 512, rho = new Float64Array(nR), psf = new Float64Array(nR), ee = new Float64Array(nR);
   let peak, pkX = 0, pkY = 0, px = 0, py = 0, fwhmX, fwhmY, cutX = null, cutY = null, freq, mtf, mtfY, wx = st.wx || st.w, wy = st.wy || st.w;
   const half = (xs, ys) => {                                 // half width at half maximum of a curve from its peak
     let k = 0; for (let i = 1; i < ys.length; i++) if (ys[i] > ys[k]) k = i;
@@ -959,8 +959,8 @@ export function popDiffraction(el, R, opts) {
     const gx = two ? h2.G.N / 2 * h2.G.ax.d : h2.G.R, gy = two ? h2.G.N / 2 * h2.G.ay.d : h2.G.R;
     // (behind a slit, as far as its reach: the light's mean square radius takes in the tails without end of a slit's pattern)
     const F = h2.G, slit = two && (F.ax.sub || F.ay.sub);
-    const ex = slit && F.ax.sub ? Math.min(gx, slitReach(F, 'x')) : Math.min(gx, Math.max(2 * (h2.st.wx || h2.st.w), airy ? 6 * airy : 0, 3 * (fwhmX || 0)));
-    const ey = slit && F.ay.sub ? Math.min(gy, slitReach(F, 'y')) : Math.min(gy, Math.max(2 * (h2.st.wy || h2.st.w), airy ? 6 * airy : 0, 3 * (fwhmY || 0)));
+    const ex = slit && F.ax.sub && F.ax.sub !== LETS_SUB ? Math.min(gx, slitReach(F, 'x')) : Math.min(gx, Math.max(2 * (h2.st.wx || h2.st.w), airy ? 6 * airy : 0, 3 * (fwhmX || 0)));
+    const ey = slit && F.ay.sub && F.ay.sub !== LETS_SUB ? Math.min(gy, slitReach(F, 'y')) : Math.min(gy, Math.max(2 * (h2.st.wy || h2.st.w), airy ? 6 * airy : 0, 3 * (fwhmY || 0)));
     const cu = h2.ly + (h2.st.cx || 0) / (h2.p || 1), cv = (h2.st.cy || 0) + (h2.lz || 0);
     H = Math.max(H, Math.abs(cu - cU) + ex / Math.abs(h2.p || 1), Math.abs(cv - cV) + ey);
   }
@@ -997,7 +997,11 @@ export function popDiffraction(el, R, opts) {
   // (a size that is not a number, from an extent or fringe that is not, is the usual one: a NaN size made an empty map that
   // the page could not draw)
   // (its size at the bench's accuracy: 128 incoherent at Normal, at least 256 coherent, fringes three pixels apart)
-  const MAP_NA = accN(MAP_N, 32, 512, 'map'), MNc = coherent ? Math.max(accN(256, 64, 1024, 'map'), Math.min(1024, Math.ceil(3 * 2 * H / pFine))) : MAP_NA, MN = Number.isFinite(MNc) ? MNc : MAP_NA;
+  const MAP_NA = accN(MAP_N, 32, 512, 'map'), MNc = coherent ? Math.max(accN(256, 64, 1024, 'map'), Math.min(1024, Math.ceil(3 * 2 * H / pFine))) : MAP_NA, MN0 = Number.isFinite(MNc) ? MNc : MAP_NA;
+  // (past a face of lenslets: spots all over the beam, each far finer than it. A point to each of the field's own samples, or
+  // to a sensor's pixel where those are wider)
+  const fineD = hits.reduce((a, h2) => (h2.sg.eng === '2d' && h2.G.ax.sub === LETS_SUB ? Math.min(a, h2.G.ax.d, h2.G.ay.d) : a), Infinity);
+  const MN = fineD < Infinity ? clamp(Math.ceil(2 * H / Math.max(fineD, el.type === 'ccd' ? el.pitch * 1e-3 : 0)), MN0, Math.max(MN0, 1024)) : MN0;
   // (a field with samples closer than the map's pixels, a small spot or fine rings: nine points a pixel, meant below. Where
   // beams interfere the map has pixels enough already, and its fringes are meant pair by pair)
   const near = h2 => { const F = h2.Gm || h2.G, p = Math.abs(h2.p) || 1; return h2.sg.eng === '2d' ? Math.min(F.ax.d / p, F.ay.d) : F.R / F.re.length; };

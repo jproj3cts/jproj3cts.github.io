@@ -4503,8 +4503,10 @@ const TESTS = [
       open(); await go(); J.sweepPause(); const l = lensOf(J.savedNow().autosave);
       if (l.x === 20 || l.x !== x()) bad.push('paused ' + l.x);
       // (the field rendered on the page's own bench, with no workers: Undo part way, and it renders again and plays)
-      J.load(bench('swsave2', [src({ name: 'Source', width: 4, rays: 5, gauss: true, w0: 1 }), bk7Lens({ sweeps: { x: Object.assign(sw(10, 30), { steps: 6 }) }, x: 20 }), screen({ name: 'Screen', x: 80 })], { light: LM.field }));
-      J.select('Screen'); button('Duplicate').click(); J.sweepPlay('Lens', 'x'); await wait(60);
+      J.load(bench('swsave2', [src({ name: 'Source', width: 4, rays: 5, gauss: true, w0: 1 }), bk7Lens({ sweeps: { x: Object.assign(sw(10, 30), { steps: 24 }) }, x: 20 }), screen({ name: 'Screen', x: 80 })], { light: LM.field }));
+      J.select('Screen'); button('Duplicate').click(); J.sweepPlay('Lens', 'x');
+      // (undone once it is rendering, 24 steps ahead of it: 60 ms after Play a busy machine had all of 6 done)
+      for (let i = 0; i < 1000 && !J.layers().rendering; i++) await wait(3);
       const part = J.layers().rendering; J.undo(); const there = J.serialize().elements.length, on = J.layers().rendering, held = lensOf(J.savedNow().autosave).x;
       for (let i = 0; i < 1200 && J.layers().rendering; i++) await wait(25);
       await wait(100); const p0 = J.layers().playing, a = x(); for (let i = 0; i < 100 && x() === a; i++) await wait(20);
@@ -20256,8 +20258,10 @@ const TESTS = [
         J.load(d); await settle();
         await J.view3d.set(true); await settle();
         J.sweepPlay('Mirror A', 'angle'); await wait(200); J.sweepPlay('Combiner', 'tip'); await settle();
-        // (played until every step is kept: no trace made for 2.5 s, a cycle and more; a slow machine takes longer to get there)
-        const quiet = async () => { let c = J.traceInfo().count, t = performance.now(); const t0 = t; while (performance.now() - t < 2500 && performance.now() - t0 < 40000) { await wait(100); const n = J.traceInfo().count; if (n !== c) { c = n; t = performance.now(); } } };
+        // (played until every step is kept and has been drawn: no trace made and no step's light built for 2.5 s, a cycle and more; a
+        // slow machine takes longer to get there, and one drawing a few frames a second had two steps still to be drawn a first time)
+        const made = () => J.traceInfo().count + J.view3d.builds().lightBuilt;
+        const quiet = async () => { let c = made(), t = performance.now(); const t0 = t; while (performance.now() - t < 2500 && performance.now() - t0 < 40000) { await wait(100); const n = made(); if (n !== c) { c = n; t = performance.now(); } } };
         await quiet();
         J.set('Output 2', { faceMap: true }); await wait(1000); await quiet();
         const b0 = J.view3d.builds(), t0 = J.traceInfo().count, l0 = J.framesInfo().live; let busy = 0, frames = 0;

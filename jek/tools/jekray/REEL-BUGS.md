@@ -64,7 +64,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Expected: the intracavity beam drawn by its power, like any other beam.
 
 ## RB-6: A dead laser's microwatt seed draws at full brightness
-- Status: open: the owner's decision. Reported 12 and 16 Nov 2026 (vid/rleak.cjs, halve-the-pump).
+- Status: fixed in a9db846c (the owner, 30 Dec 2026: drawn faint, against 1 mW at the least). Reported 12 and 16 Nov 2026 (vid/rleak.cjs, halve-the-pump).
 - Checked, 29 Dec 2026 (main d9a7edbb): Laser threshold example, gain 0.2 (below threshold): 1.5e-7 mW out, the seed still drawn at full strength (1).
 - Fix session, 28 Nov 2026: this is how the scale is built, and changing it is a design choice. Light is drawn against the bench's brightest source (`powerTop` in `ui/render.js`), so a bench whose only light is a dead laser's seed draws the seed as the brightest thing there. An absolute scale needs a reference power chosen somewhere (a bench setting); not changed without the owner's word.
 - Area: drawing light by power.
@@ -106,7 +106,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Expected: the trap depth for the current power (linear in power).
 
 ## RB-11: The Particle's scattered fan is drawn the same brightness at every wavelength
-- Status: open in part: the fan's brightness is the owner's decision; the rest can't be reproduced. Reported 26 Nov 2026 (vid/rsky.cjs).
+- Status: fixed in a9db846c (the owner, 30 Dec 2026: kept visible, its strength following its colour by Mie scattering); the rest can't be reproduced. Reported 26 Nov 2026 (vid/rsky.cjs).
 - Checked, 29 Dec 2026 (main d9a7edbb): `scatLevel` in `ui/render.js` is unchanged (read in the code, no pictures compared).
 - Fix session, 28 Nov 2026: the scattered fan is drawn at the faintest steps that show whatever its power (`scatLevel` in `ui/render.js`), on purpose: it is many decades below the beam that drives it, and by power it would not be drawn at all. Drawing it by its own power needs a scale chosen for scattered light, which is a design choice; not changed without the owner's word. A side detector behind an N-BK7 lens read the light the lens passes, more than with no lens, at 532 and 400 nm; a Gaussian source's extra lines were traced and scattered (beams at 532, 400 and 700 nm). The reading one trace late is the page's worker catching up: `await JEKray.settled()` (cd7dae2), then read.
 - Area: particle scattering, drawing.

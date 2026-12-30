@@ -1,5 +1,5 @@
 import {
-  BEAM_Z, DESIGNER, FORMAT, OPTIC_FORMAT, PAGE_FORMAT, PAGE_MODE, RFD_FORMAT, RF_FORMAT, VERSION, cloud,
+  BEAM_Z, DESIGNER, FORMAT, OPTIC, OPTIC_FORMAT, PAGE_FORMAT, PAGE_MODE, RFD_FORMAT, RF_FORMAT, VERSION, cloud,
   cloudOpening
 } from '../core/constants.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
@@ -26,6 +26,7 @@ import { applyUi } from './share.js';
 import { saver } from './cloud.js';
 import { keepSnapshot } from './autosave.js';
 import { opticOffers, opticShow, placeDesignFile } from './designs.js';
+import { openLensFile } from './optic-files.js';
 import { modsOffer } from './mods.js';
 import { noteRecent } from './recent.js';
 import { workLeft } from './nudges.js';
@@ -273,11 +274,12 @@ export function lensFileSaid(text) {
   return 'it is a .zmx lens file, which is imported rather than opened. ' + (DESIGNER ? 'On a bench in JEKray, use' : 'Use') + ' File \u203a Import \u203a An element (.zmx)' + (DESIGNER ? ' and tick \u201cOpen it in the Optics designer\u201d.' : '.');
 }
 export function openJekray(file) {
+  if (OPTIC && /\.(zmx|zar)$/i.test(file.name)) { openLensFile(file); return; }
   const r = new FileReader();
   r.onload = () => opening(file.name, () => {
     try {
       let data;
-      const lens = lensFileSaid(r.result); if (lens) throw new Error(lens);
+      const lens = lensFileSaid(r.result); if (lens && OPTIC) { openLensFile(file); return; } if (lens) throw new Error(lens);
       try { data = JSON.parse(r.result); } catch (err) { data = parseProjectText(r.result); }
       // (no name inside it: the file's own)
       if (data && typeof data === 'object' && !Array.isArray(data) && !String(data.name || '').trim()) data.name = file.name.replace(/\.(jekray|jekrf|optic|rfd|json)$/i, '') || undefined;

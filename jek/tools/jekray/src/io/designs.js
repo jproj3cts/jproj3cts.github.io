@@ -396,12 +396,20 @@ export function opticPageSetup() {
   say('#btnSaveFile', 'Save as ' + K.ext);
   say('#btnCloudList', 'Files…', 'Every file in the cloud, of every app, on JEKsuite (in its own tab)');
   say('#btnCloudFork', 'Make a copy…', 'Carry on in a new cloud design, leaving this one as it is');
-  const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
+  const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + (OPTIC ? ',.zmx,.zar' : '') + ',application/json';
   const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The page starts again from the ready-made design. Changes to this one that you have not saved are cleared: save it as a ' + K.ext + ' file first if you want to keep them. You can still undo this.';
   const nh = document.querySelector('#newDialog h2'); if (nh) nh.textContent = 'Start a new design?';
   const nc = document.getElementById('newConfirm'); if (nc) nc.textContent = 'Start a new design';
-  // the bench's own: examples, packs, objects, the layout's and the bench's exports, share links (a design's are to come)
-  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImport', '#btnImportStl', '#btnImportCloud', '#importSub', '#btnPacks', '#btnExportFigure', '#btnExportZmx', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
+  // the bench's own: examples, packs, objects, the bench's exports (it is behind the designer, with no light), share links (a design's are to come)
+  if (OPTIC) {
+    say('#btnImport', 'A lens file (.zmx, .zar)…', 'Its lenses, mirrors and stop, and the conditions it was made for, opened as the design');
+    say('#btnImportCloud', 'A lens file from my files…', 'A .zmx or .zar kept in your cloud folders');
+    say('#btnExportZmx', 'Design (.zmx)', 'The design as a prescription other optical design programs read');
+    document.getElementById('btnExportZmx').dataset.what = 'export a design';
+    for (const k of ['png', 'svg', 'pdf']) document.getElementById('btnLayout_' + k).hidden = false;
+    hide(['#btnExportPicture', '#btnExportVideo']);
+  } else hide(['#btnImport', '#btnImportCloud', '#importSub', '#btnExportZmx']);
+  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImportStl', '#btnPacks', '#btnExportFigure', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
 }
 
 /* ---------- The hash, the channels ---------- */

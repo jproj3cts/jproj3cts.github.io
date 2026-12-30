@@ -2782,6 +2782,9 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="export" id="exportSub">Export
               <div class="rt-menu rt-imenu" role="menu">
                 <button type="button" role="menuitem" id="btnExportPicture" data-icon="image" data-need="account" data-what="export the layout" title="The whole bench or what is on the screen, as a PNG picture, an SVG or a PDF">Picture of the bench…</button>
+                <button type="button" role="menuitem" id="btnLayout_png" data-icon="image" data-need="account" data-what="export the layout" hidden title="The drawing of the design at the top of the page, on white">Layout as a picture (PNG)</button>
+                <button type="button" role="menuitem" id="btnLayout_svg" data-icon="image" data-need="account" data-what="export the layout" hidden title="The same as lines, for a paper or a slide">Layout as SVG</button>
+                <button type="button" role="menuitem" id="btnLayout_pdf" data-icon="image" data-need="account" data-what="export the layout" hidden title="The same as a page">Layout as PDF</button>
                 <button type="button" role="menuitem" id="btnExportFigure" data-icon="image" data-need="account" data-what="export a figure" title="The bench as a figure for a journal (85 or 174 mm, line art), a technical drawing (dimensions, callouts, parts list, title block) or a slide">Figure…</button>
                 <button type="button" role="menuitem" id="btnExportVideo" data-icon="video" data-need="account" data-what="export a video" title="The 2D bench or the 3D view as a clip: for a set time, or a sweep a frame a step; WebM, MP4 where the browser has it, or GIF">Video or GIF…</button>
                 <button type="button" role="menuitem" id="btnExportData" data-icon="export" data-need="pro" data-what="export data" title="The numbers behind the bench (readouts, plots, screens’ rays and fields, beams, sweeps, the parts) as CSV, JSON, Excel, NumPy or MATLAB files">Data…</button>
@@ -63044,6 +63047,7 @@ function rpLayout(g, asm, P, F, x, y, w, h) {
   const take = ([yy, zz]) => { if (!isFinite(yy) || !isFinite(zz)) return; ya = Math.min(ya, yy); yb = Math.max(yb, yy); za = Math.min(za, zz); zb = Math.max(zb, zz); };
   L.lenses.forEach(pr => pr.forEach(take)); L.mirrors.forEach(m => { m.face.forEach(take); m.back.forEach(take); }); L.stops.forEach(s => s.forEach(seg => seg.forEach(take))); img.forEach(take); L.axis.forEach(take); if (L.object) L.object.forEach(take);
   for (const r of rays) r.pts.forEach(take);
+  if (!g) return (yb - ya) / (zb - za);
   const k = Math.min(w / (zb - za), h / (yb - ya)) * 0.96, X = zz => x + w / 2 + (zz - (za + zb) / 2) * k, Y = yy => y + h / 2 - (yy - (ya + yb) / 2) * k;
   const path = pts => { g.beginPath(); pts.forEach(([yy, zz], q) => q ? g.lineTo(X(zz), Y(yy)) : g.moveTo(X(zz), Y(yy))); };
   g.strokeStyle = RP_RULE; g.lineWidth = 0.5; g.setLineDash([4, 3]); path(L.axis); g.stroke(); g.setLineDash([]);
@@ -63056,6 +63060,9 @@ function rpLayout(g, asm, P, F, x, y, w, h) {
   if (L.object) { g.strokeStyle = '#b8860b'; g.lineWidth = 1.6; path(L.object); g.stroke(); }
   g.strokeStyle = RP_RULE; g.lineWidth = 0.5; g.strokeRect(x, y, w, h);
 }
+
+/* how tall it is for its width */
+const layoutAspect = (asm, P, F) => rpLayout(null, asm, P, F, 0, 0, 1, 1);
 
 /* the pages of the report, as records */
 function reportRecs(asm) {
@@ -93527,11 +93534,12 @@ function lensFileSaid(text) {
   return 'it is a .zmx lens file, which is imported rather than opened. ' + (DESIGNER ? 'On a bench in JEKray, use' : 'Use') + ' File \u203a Import \u203a An element (.zmx)' + (DESIGNER ? ' and tick \u201cOpen it in the Optics designer\u201d.' : '.');
 }
 function openJekray(file) {
+  if (OPTIC && /\.(zmx|zar)$/i.test(file.name)) { openLensFile(file); return; }
   const r = new FileReader();
   r.onload = () => opening(file.name, () => {
     try {
       let data;
-      const lens = lensFileSaid(r.result); if (lens) throw new Error(lens);
+      const lens = lensFileSaid(r.result); if (lens && OPTIC) { openLensFile(file); return; } if (lens) throw new Error(lens);
       try { data = JSON.parse(r.result); } catch (err) { data = parseProjectText(r.result); }
       // (no name inside it: the file's own)
       if (data && typeof data === 'object' && !Array.isArray(data) && !String(data.name || '').trim()) data.name = file.name.replace(/\.(jekray|jekrf|optic|rfd|json)$/i, '') || undefined;
@@ -94317,9 +94325,11 @@ function exportNms(els) {
 function exportZmx() {
   if (!accountGate('export an element')) return;
   // a design (an assembly's parts) is JEKrayPro's to export; a lens or a mirror of the bench's own is anyone's
-  if (asmOfSelection(selection()) && !designPro('export a design')) return;
+  // (the Optics designer's: the design on its page, nothing having to be selected)
+  const list = designOnPage() || selection();
+  if (asmOfSelection(list) && !designPro('export a design')) return;
   try {
-    const out = zmxExport(selection(), exportNms(selection()));
+    const out = zmxExport(list, exportNms(list));
     const fname = safeFileName(out.name) + '.zmx';
     downloadFile(fname, new Blob([out.text], { type: 'text/plain' }));
     const w = [...out.warnings];
@@ -94389,6 +94399,8 @@ function zmxAssembly(Z, el, mode) {
   return { els, asm: { id: g, name: el.name, ref: lenses[0].id, rev: false, cond } };
 }
 async function importZmx(files) {
+  // (in the Optics designer it is the design, not a part for the bench behind it)
+  if (OPTIC) { openLensFile(files instanceof File ? files : files[0]); return; }
   const errBox = document.getElementById('zmxError');
   const dlg = document.getElementById('zmxDialog');
   const mode = dlg.open ? document.getElementById('zmxAs').value : 'auto';
@@ -99323,12 +99335,20 @@ function opticPageSetup() {
   say('#btnSaveFile', 'Save as ' + K.ext);
   say('#btnCloudList', 'Files…', 'Every file in the cloud, of every app, on JEKsuite (in its own tab)');
   say('#btnCloudFork', 'Make a copy…', 'Carry on in a new cloud design, leaving this one as it is');
-  const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
+  const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + (OPTIC ? ',.zmx,.zar' : '') + ',application/json';
   const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The page starts again from the ready-made design. Changes to this one that you have not saved are cleared: save it as a ' + K.ext + ' file first if you want to keep them. You can still undo this.';
   const nh = document.querySelector('#newDialog h2'); if (nh) nh.textContent = 'Start a new design?';
   const nc = document.getElementById('newConfirm'); if (nc) nc.textContent = 'Start a new design';
-  // the bench's own: examples, packs, objects, the layout's and the bench's exports, share links (a design's are to come)
-  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImport', '#btnImportStl', '#btnImportCloud', '#importSub', '#btnPacks', '#btnExportFigure', '#btnExportZmx', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
+  // the bench's own: examples, packs, objects, the bench's exports (it is behind the designer, with no light), share links (a design's are to come)
+  if (OPTIC) {
+    say('#btnImport', 'A lens file (.zmx, .zar)…', 'Its lenses, mirrors and stop, and the conditions it was made for, opened as the design');
+    say('#btnImportCloud', 'A lens file from my files…', 'A .zmx or .zar kept in your cloud folders');
+    say('#btnExportZmx', 'Design (.zmx)', 'The design as a prescription other optical design programs read');
+    document.getElementById('btnExportZmx').dataset.what = 'export a design';
+    for (const k of ['png', 'svg', 'pdf']) document.getElementById('btnLayout_' + k).hidden = false;
+    hide(['#btnExportPicture', '#btnExportVideo']);
+  } else hide(['#btnImport', '#btnImportCloud', '#importSub', '#btnExportZmx']);
+  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImportStl', '#btnPacks', '#btnExportFigure', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
 }
 
 /* ---------- The hash, the channels ---------- */
@@ -99346,6 +99366,68 @@ function wireOptic() {
     designChan[K.key].onmessage = e => opticFollow(e.data);
   }
 }
+/* ---------- The Optics designer's own files ----------
+   Its File menu's lens files (.zmx, .zar), read in as the design itself rather than onto a bench, and its layout as a
+   picture: the bench behind the designer, which the bench's own exports draw, has no light on it. */
+const isLensFile = f => /\.(zmx|zar)$/i.test(f.name);
+/* a lens file as a design's file: its lenses, mirrors and stop, and the conditions it was made for */
+function lensFileDesign(Z, el) {
+  let A = zmxAssembly(Z, el, 'auto');
+  if (!A) {
+    // (one lens or mirror, with no stop of its own: a design of that part alone)
+    if (asmKind(el) !== 'lens' && asmKind(el) !== 'mirror') throw new Error('It holds no lens or mirror to design. A prism or a window goes on a bench in JEKray, with File \u203a Import.');
+    const c = Z.cond || {}, g = 'g' + uid().slice(1);
+    el.group = g;
+    A = { els: [el], asm: { id: g, name: el.name, ref: el.id, rev: false, cond: normCond({ ...(c.object ? { object: c.object } : {}), aperture: c.aperture || { kind: 'epd', v: el.diameter || el.length },
+      fields: c.fields || undefined, waves: c.waves || undefined, primary: c.primary }) } };
+  }
+  if (el.assumed) for (const e of A.els) e.assumed = el.assumed;
+  return { format: PAGE_FORMAT, version: VERSION, name: A.asm.name, elements: A.els, assemblies: [A.asm] };
+}
+/* a lens file opened in the Optics designer, in place of the design there (which is kept, as when a .optic is opened) */
+async function openLensFile(file) {
+  if (!file) return;
+  try {
+    const { Z, el } = await zmxElement(file, 'auto'), data = lensFileDesign(Z, el);
+    openProjectData(data, file.name);
+    const w = [...Z.warnings];
+    if (w.length) toast('Opened ' + file.name + '. Note: ' + w.join('; ') + '.', true);
+  } catch (err) { toast(file.name + ' could not be opened: ' + err.message, true); }
+}
+/* the design's layout as the report draws it, on white: 'png' (three pixels a point), 'svg' or 'pdf' */
+async function saveDesignLayout(kind) {
+  if (!accountGate('export the layout')) return null;
+  const asm = lensDesignAsm(); if (!asm) return null;
+  const P = designPrescription(asm), F = designFigures(asm, P), W = 800, H = Math.round(Math.max(160, Math.min(800, W * layoutAspect(asm, P, F) + 16)));
+  const name = safeFileName(asm.name + ' - layout') + '.' + kind;
+  const draw = g => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); rpLayout(g, asm, P, F, 0, 0, W, H); return g; };
+  if (kind === 'png') {
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = 3 * W; cv.height = 3 * H; g.scale(3, 3); draw(g);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    if (!blob) { toast('The layout could not be exported here.', true); return null; }
+    downloadFile(name, blob);
+  } else {
+    const rec = draw(new VecCtx(W, H, { plain: true }));
+    downloadFile(name, kind === 'svg' ? new Blob([layoutSvg(rec, asm.name)], { type: 'image/svg+xml' }) : await pdfDoc([rec], asm.name + ' layout'));
+  }
+  toast('Saved ' + name);
+  return name;
+}
+/* a file let go over a designer, which covers the bench that takes them in JEKray (the browser would put it in the page's place) */
+function wireOpticFiles() {
+  for (const k of ['png', 'svg', 'pdf']) document.getElementById('btnLayout_' + k).addEventListener('click', () => saveDesignLayout(k));
+  if (!DESIGNER) return;
+  window.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+  window.addEventListener('drop', e => {
+    const f = e.dataTransfer && e.dataTransfer.files[0];
+    if (!f || e.defaultPrevented) return;
+    e.preventDefault();
+    if (document.querySelector('dialog[open]')) return;
+    if (OPTIC && isLensFile(f)) openLensFile(f); else openJekray(f);
+  });
+}
+/* the designer's open design, for the .zmx it is exported as */
+const designOnPage = () => (OPTIC && lensDesignAsm() ? asmMembers(lensDesignAsm()) : null);
 /* ==========================================================================
    JEKray's own sign-in prompts, on the bench; the account itself is io/account.js, shared with JEKion and JEKsuite,
    whose hooks JEKray installs here (wireNudges): its work kept before the page leaves to sign in or pay, its cloud
@@ -101727,7 +101809,7 @@ function wireTours() {
 
   document.getElementById('fileJekray').addEventListener('change', e => { const f = e.target.files[0]; if (f) openJekray(f); e.target.value = ''; });
 
-  document.getElementById('btnImport').addEventListener('click', () => openZmx());
+  document.getElementById('btnImport').addEventListener('click', () => (OPTIC ? document.getElementById('fileZmx').click() : openZmx()));
   document.getElementById('btnNewLens').addEventListener('click', () => newOpticDesign());
   document.getElementById('btnNewRf').addEventListener('click', () => newRfdDesign());
   // the selection as a design: its assembly if it is one, else the parts made one (lenses and stops on one axis); an RF
@@ -101758,7 +101840,7 @@ function wireTours() {
   document.getElementById('btnSideTab').addEventListener('click', () => { sideTab(); requestRender(); });
 
   document.getElementById('btnImportStl').addEventListener('click', () => document.getElementById('fileStl').click());
-  document.getElementById('btnImportCloud').addEventListener('click', () => importObjectFromCloud());
+  document.getElementById('btnImportCloud').addEventListener('click', () => (OPTIC ? zmxFromCloud(fs => importZmx(fs)) : importObjectFromCloud()));
 
   document.getElementById('fileStl').addEventListener('change', e => { const f = e.target.files[0]; if (f) (/\.(step|stp)$/i.test(f.name) ? importStep(f) : importStl(f)); e.target.value = ''; });
 
@@ -106069,7 +106151,7 @@ installHooks({
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wirePanelSweeps(sweepPressed);
-wireTyped(); wireSecondPress(); wireBoxes(); wireBoxFiles(); wireRender(); wireDrives(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wireMotion(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
+wireTyped(); wireSecondPress(); wireBoxes(); wireBoxFiles(); wireRender(); wireDrives(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wireOpticFiles(); wirePicker(); wireRail(); wireMotion(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 

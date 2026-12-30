@@ -94,7 +94,7 @@ export function rpKey(g, x, y, items) {
 }
 
 /* the layout, on white: the same picture the workspace draws */
-function rpLayout(g, asm, P, F, x, y, w, h) {
+export function rpLayout(g, asm, P, F, x, y, w, h) {
   const L = layoutData(asm, P, F), z0 = -L.lead;
   const rays = L.rays.map(r => { const p = r.pts.slice(), [ya, za] = p[0], [yb, zb] = p[1], t = (z0 - za) / (zb - za); p[0] = [ya + t * (yb - ya), z0]; return Object.assign({}, r, { pts: p }); });
   let hi = 1;
@@ -105,6 +105,7 @@ function rpLayout(g, asm, P, F, x, y, w, h) {
   const take = ([yy, zz]) => { if (!isFinite(yy) || !isFinite(zz)) return; ya = Math.min(ya, yy); yb = Math.max(yb, yy); za = Math.min(za, zz); zb = Math.max(zb, zz); };
   L.lenses.forEach(pr => pr.forEach(take)); L.mirrors.forEach(m => { m.face.forEach(take); m.back.forEach(take); }); L.stops.forEach(s => s.forEach(seg => seg.forEach(take))); img.forEach(take); L.axis.forEach(take); if (L.object) L.object.forEach(take);
   for (const r of rays) r.pts.forEach(take);
+  if (!g) return (yb - ya) / (zb - za);
   const k = Math.min(w / (zb - za), h / (yb - ya)) * 0.96, X = zz => x + w / 2 + (zz - (za + zb) / 2) * k, Y = yy => y + h / 2 - (yy - (ya + yb) / 2) * k;
   const path = pts => { g.beginPath(); pts.forEach(([yy, zz], q) => q ? g.lineTo(X(zz), Y(yy)) : g.moveTo(X(zz), Y(yy))); };
   g.strokeStyle = RP_RULE; g.lineWidth = 0.5; g.setLineDash([4, 3]); path(L.axis); g.stroke(); g.setLineDash([]);
@@ -117,6 +118,9 @@ function rpLayout(g, asm, P, F, x, y, w, h) {
   if (L.object) { g.strokeStyle = '#b8860b'; g.lineWidth = 1.6; path(L.object); g.stroke(); }
   g.strokeStyle = RP_RULE; g.lineWidth = 0.5; g.strokeRect(x, y, w, h);
 }
+
+/* how tall it is for its width */
+export const layoutAspect = (asm, P, F) => rpLayout(null, asm, P, F, 0, 0, 1, 1);
 
 /* the pages of the report, as records */
 export function reportRecs(asm) {

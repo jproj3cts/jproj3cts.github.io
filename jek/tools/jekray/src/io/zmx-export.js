@@ -15,6 +15,8 @@ import { zmxFolded } from './zmx-fold.js';
 import { designOne } from '../ui/assembly.js';
 import { accountGate, designPro } from '../../../shared/ui/pro.js';
 import { openDesign } from './designs.js';
+import { OPTIC } from '../core/constants.js';
+import { designOnPage, openLensFile } from './optic-files.js';
 
 /* ==========================================================================
    .zmx lens file export
@@ -281,9 +283,11 @@ export function exportNms(els) {
 export function exportZmx() {
   if (!accountGate('export an element')) return;
   // a design (an assembly's parts) is JEKrayPro's to export; a lens or a mirror of the bench's own is anyone's
-  if (asmOfSelection(selection()) && !designPro('export a design')) return;
+  // (the Optics designer's: the design on its page, nothing having to be selected)
+  const list = designOnPage() || selection();
+  if (asmOfSelection(list) && !designPro('export a design')) return;
   try {
-    const out = zmxExport(selection(), exportNms(selection()));
+    const out = zmxExport(list, exportNms(list));
     const fname = safeFileName(out.name) + '.zmx';
     downloadFile(fname, new Blob([out.text], { type: 'text/plain' }));
     const w = [...out.warnings];
@@ -300,7 +304,7 @@ export function zmxPart(Z, fileName, mode) {
   return normElement(el);
 }
 /* a .zmx file read into a part: Z (the parsed file, with its warnings) and the element */
-function zmxElement(file, mode) {
+export function zmxElement(file, mode) {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => {
@@ -353,6 +357,8 @@ export function zmxAssembly(Z, el, mode) {
   return { els, asm: { id: g, name: el.name, ref: lenses[0].id, rev: false, cond } };
 }
 export async function importZmx(files) {
+  // (in the Optics designer it is the design, not a part for the bench behind it)
+  if (OPTIC) { openLensFile(files instanceof File ? files : files[0]); return; }
   const errBox = document.getElementById('zmxError');
   const dlg = document.getElementById('zmxDialog');
   const mode = dlg.open ? document.getElementById('zmxAs').value : 'auto';

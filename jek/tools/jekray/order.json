@@ -327,6 +327,7 @@
   "io/film-coats.js",
   "io/cloud-files.js",
   "io/designs.js",
+  "io/optic-files.js",
   "io/nudges.js",
   "io/autosave.js",
   "ui/news-data.js",

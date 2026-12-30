@@ -1,4 +1,4 @@
-import { BEAM_Z, DESIGNER, cloud } from '../core/constants.js';
+import { BEAM_Z, DESIGNER, OPTIC, cloud } from '../core/constants.js';
 import { designInFilm } from '../io/film-coats.js';
 import { designParts, newOpticDesign, newRfdDesign, opticShow } from '../io/designs.js';
 import { V, allParts, normMat, project, selectOne, typeLabel } from '../state/project.js';
@@ -432,7 +432,7 @@ export function wireTours() {
 
   document.getElementById('fileJekray').addEventListener('change', e => { const f = e.target.files[0]; if (f) openJekray(f); e.target.value = ''; });
 
-  document.getElementById('btnImport').addEventListener('click', () => openZmx());
+  document.getElementById('btnImport').addEventListener('click', () => (OPTIC ? document.getElementById('fileZmx').click() : openZmx()));
   document.getElementById('btnNewLens').addEventListener('click', () => newOpticDesign());
   document.getElementById('btnNewRf').addEventListener('click', () => newRfdDesign());
   // the selection as a design: its assembly if it is one, else the parts made one (lenses and stops on one axis); an RF
@@ -463,7 +463,7 @@ export function wireTours() {
   document.getElementById('btnSideTab').addEventListener('click', () => { sideTab(); requestRender(); });
 
   document.getElementById('btnImportStl').addEventListener('click', () => document.getElementById('fileStl').click());
-  document.getElementById('btnImportCloud').addEventListener('click', () => importObjectFromCloud());
+  document.getElementById('btnImportCloud').addEventListener('click', () => (OPTIC ? zmxFromCloud(fs => importZmx(fs)) : importObjectFromCloud()));
 
   document.getElementById('fileStl').addEventListener('change', e => { const f = e.target.files[0]; if (f) (/\.(step|stp)$/i.test(f.name) ? importStep(f) : importStl(f)); e.target.value = ''; });
 

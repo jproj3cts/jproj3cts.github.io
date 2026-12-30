@@ -149,5 +149,23 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); out.push(await asks());
   say('10 Ctrl+O is the page\u2019s own Open', out.every(Boolean), out);
 }
+{
+  // lens files from the designer's own File menu: a doublet with its stop and conditions read in as the design, by Import, by Open and let go on
+  // the page; saved again as a .zmx; the layout as PNG, SVG and PDF; and nothing of the bench behind it on offer
+  const zmx = ['VERS 140124 258 36214', 'MODE SEQ', 'NAME QA triplet', 'UNIT MM X W X CM MR CPMM', 'ENPD 12', 'FTYP 0 0 2 1 0 0 0', 'YFLN 0 5', 'WAVM 1 0.55 1', 'PWAV 1', 'SURF 0', '  TYPE STANDARD', '  CURV 0', '  DISZ INFINITY', 'SURF 1', '  STOP', '  TYPE STANDARD', '  CURV 0', '  DISZ 3', '  DIAM 6 1 0 0 1 ""',
+    'SURF 2', '  TYPE STANDARD', '  CURV 0.02', '  DISZ 4', '  GLAS N-BK7 0 0 1.5168 64.17', '  DIAM 10 1 0 0 1 ""', 'SURF 3', '  TYPE STANDARD', '  CURV -0.02', '  DISZ 6', '  DIAM 10 1 0 0 1 ""',
+    'SURF 4', '  TYPE STANDARD', '  CURV 0.01', '  DISZ 3', '  GLAS N-BK7 0 0 1.5168 64.17', '  DIAM 10 1 0 0 1 ""', 'SURF 5', '  TYPE STANDARD', '  CURV -0.01', '  DISZ 25', '  DIAM 10 1 0 0 1 ""', 'SURF 6', '  TYPE STANDARD', '  CURV 0', '  DISZ 0'].join('\n');
+  const p = await page(), out = {}, file = { name: 'doublet.zmx', mimeType: 'text/plain', buffer: Buffer.from(zmx) }, item = async (sub, id) => { await p.locator('#btnFile').click(); if (sub) await p.locator(sub).hover(); await p.waitForTimeout(400); return p.locator(id); };
+  const shown = () => p.evaluate(() => { const d = window.JEKray.serialize(); return [d.elements.map(e => e.type).sort().join(), d.assemblies.length, d.assemblies[0].cond.aperture.v, d.assemblies[0].cond.fields.map(f => f.deg).join(), !document.getElementById('lensWs').hidden, document.querySelector('.rt-lname').value].join('|'); });
+  const is = s => /^lens,lens,stop\|1\|12\|0,5\|true\|/.test(s);
+  await p.setViewportSize({ width: 1500, height: 900 });
+  { const c = p.waitForEvent('filechooser'); await (await item('#importSub', '#btnImport')).click(); await (await c).setFiles(file); await p.waitForTimeout(1200); out.import = await shown(); }
+  { const c = p.waitForEvent('download'); await (await item('#exportSub', '#btnExportZmx')).click(); const d = await c; const t = await (await import('node:fs/promises')).readFile(await d.path(), 'utf8'); out.zmx = /\.zmx$/.test(d.suggestedFilename()) && (t.match(/GLAS/g) || []).length === 2 ? '' : t.slice(0, 200); }
+  for (const [k, head] of [['png', '\x89PNG'], ['svg', '<?xml'], ['pdf', '%PDF']]) { const c = p.waitForEvent('download'); await (await item('#exportSub', '#btnLayout_' + k)).click(); const d = await c, f = await (await import('node:fs/promises')).readFile(await d.path()); out[k] = d.suggestedFilename().endsWith('layout.' + k) && f.subarray(0, 4).toString('latin1') === head.slice(0, 4) && f.length > 2000 ? '' : f.length; if (process.env.KEEP) await d.saveAs(process.env.KEEP + '/layout.' + k); }
+  await p.locator('#btnFile').click(); out.menu = (await p.evaluate(() => [...document.querySelectorAll('#fileMenu button')].filter(b => !b.closest('[hidden]:not(.rt-menu)') && /Picture of the bench|Video|An object/.test(b.textContent)).map(b => b.textContent))).join(); await p.keyboard.press('Escape');
+  const q = await page(); { const c = q.waitForEvent('filechooser'); await q.keyboard.press('Control+o'); await (await c).setFiles(file); await q.waitForTimeout(1200); out.open = await q.evaluate(() => window.JEKray.serialize().elements.length); }
+  const r = await page(); out.drop = await r.evaluate(async t => { const d = new DataTransfer(); d.items.add(new File([t], 'doublet.zmx')); const e = new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true }); document.getElementById('lensWs').dispatchEvent(e); await new Promise(f => setTimeout(f, 1200)); return [e.defaultPrevented, window.JEKray.serialize().elements.length].join(); }, zmx);
+  say('11 lens files and the layout from the File menu', is(out.import) && !out.zmx && !out.png && !out.svg && !out.pdf && !out.menu && out.open === 3 && out.drop === 'true,3', out);
+}
 await b.close(); srv.close();
 process.exit(failed ? 1 : 0);

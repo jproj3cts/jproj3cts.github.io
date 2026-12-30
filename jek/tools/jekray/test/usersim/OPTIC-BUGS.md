@@ -101,6 +101,10 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 | OD-59 | medium | The report's spots fell out of their boxes; a field was one colour on the layout and another in the report, the MTF and the thermal plot | F47S, F54S | fixed: one colour a field everywhere |
 | OD-60 | medium | Make a copy left the old name in the name box; a rename undone stayed in the browser's tab; a drawing kept the old name until something else changed | F51D, F52D, F53N | fixed; `test/optic-hand.mjs` 6 |
 | OD-61 | low | Undo and Redo looked live with nothing to do; "nominal" and "90%" were black on black in the tolerance histogram; Monte Carlo's result was out of sight with only "Done", and "Stopped" did not say at how many; the retardance of bare glass was a map of rounding; a glass with no thermal data was said only behind an (i); a long name ran over the next box on a drawing; changing tab moved the row of tabs; an inserted lens did not say its faces are flat; nothing said a smaller merit is better | F44E, F47S, F51D, F53N, F54S | fixed |
+| OD-62 | high | A mirror coating on the lens a design is read from left the lenses behind it in the design, "-12 mm" back through the mirror | F55E | fixed: refused, with why |
+| OD-63 | high | The keyboard lost its place at every Return, Undo and tab chosen (44 Tabs back to the table); Ctrl+Z and Ctrl+Y died until something was clicked; Escape did not give an entry up | F56E | fixed; `test/optic-hand.mjs` 8 |
+| OD-64 | medium | Two lenses in the same place were given figures without a word; a hole typed in one face of a plain lens was kept and did nothing | F58D, F55E | fixed: said; refused |
+| OD-65 | low | A least above the greatest changed the other limit; a value outside its limits was "at its limit"; "at most 0" where 0 is no limit; "lengths are in mm" for an angle or a wavelength; a field of 90° went back to 89 without a word; a merit made of broken boundaries did not say so; rows of terms opened stayed after Undo; Insert and Stack a surface did not say what they had done | F43E, F55E, F58D, F59S | fixed |
 | OD-39 | medium | The FFT PSF, the Airy radius and the "working" F-number of a very fast lens (f/1) are paraxial: 23% out against the rays' own cone; Huygens is right | R49E | open: see decisions |
 | FJ-3, FJ-4 | medium | Make the part's false 0% yield; the drawing's note left out what the light comes from | JEKfilm's QA | fixed |
 
@@ -127,3 +131,5 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 20. Use on a bench puts the design among the starter bench's laser and lens, whose focal length then heads the readout (F48E, F53N): an empty bench instead.
 21. The bench's own ways to the designer have three names: "Design as an assembly…", "Design…", "Optics designer…" (F50E).
 22. Kept designs of a search shown with a sketch and their figures (F42E); one press to make every radius a variable (F42E).
+23. Substituting glasses compares with the model glasses it started from, not the real ones before them (5.1% lower where it is 1.6%), and does not say how much is left to try (F43E).
+24. Ctrl+O opens the browser's own dialog, in every app; Ctrl+S on a file downloads another copy each time (F56E).

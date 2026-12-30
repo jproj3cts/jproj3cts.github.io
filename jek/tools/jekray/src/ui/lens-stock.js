@@ -117,7 +117,7 @@ export function stockCard({ asm, P, redraw, edit, toast }) {
       if (el) { el.diameter = s.dia; if (q.parts[d.pi].asph) el.asphere = true; }
     });
     RUN = null;
-    toast(s.name + ' is in the design in place of ' + (el ? el.name : 'the lens') + '.');
+    toast(s.name + ' is in the design in place of ' + (el ? el.name : 'the lens') + ', and the air either side of it set to suit it best.');
   }
   return card;
 }

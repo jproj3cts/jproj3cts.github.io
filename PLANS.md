@@ -87,9 +87,9 @@ How to keep it:
   slot reaches a hole 20 to 41 mm from the post, so there is one for any post, but five of its six bases have to turn 5 to 22° to meet theirs.
   Proposed, not settled: a button that turns the bases so, part numbers for mounts and posts alone ("such as"), no prices, downloads for Pro.
 - **New parts** (owner, 30 Dec 2026), a part only where the bench cannot already be built from others: a delay stage and a beam expander were turned
-  down for that. The balanced photodetector, the pellicle and the beam sampler are built (branch `microlens`, not on main yet; a
+  down for that. The balanced photodetector, the pellicle and the beam sampler are on main since 30 Dec 2026 (a
   coated 45:55 pellicle is not offered). An avalanche photodiode (gain, excess noise) is pinned (owner, 30 Dec 2026).
-  A waveplate takes a voltage in (a liquid crystal retarder; no part of its own). A microlens array and wavefront sensor: built on `microlens`. A deformable mirror is pinned (owner, 30 Dec 2026). When it is taken up, in parts, each to main by itself:
+  A waveplate takes a voltage in (a liquid crystal retarder; no part of its own). So are a microlens array and a wavefront sensor. A deformable mirror is pinned (owner, 30 Dec 2026). When it is taken up, in parts, each to main by itself:
   (a) a mirror's face with a shape of its own, met by the rays, the beam and the field alike (which gives any mirror a real one's surface errors);
   (b) actuators that push it, each with an electrical input; (c) the loop, closed on the wavefront sensor. No etalon (owner, 30 Dec 2026).
 - **Noise budget** (owner, 30 Dec 2026; wanted). For a detector or a locked cavity, the shot, electronic, laser and

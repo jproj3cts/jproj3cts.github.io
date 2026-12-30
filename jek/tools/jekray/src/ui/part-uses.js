@@ -17,6 +17,8 @@ export const PART_USES = {
   chirped: 'chirped mirror gdd dispersion compress pulse ultrafast femtosecond',
   steering: 'steer scan galvo galvanometer piezo tip tilt fast steering mirror fsm point beam signal drive',
   dichroic: 'dichroic mirror reflect one colour pass another combine separate wavelengths long pass short pass',
+  pellicle: 'pellicle membrane thin film beam splitter pick off no ghost no beam shift nitrocellulose',
+  sampler: 'beam sampler pick off sample monitor power few percent wedged window wedge fresnel reflection beamsplitter',
   retro: 'retroreflector retro reflect back return corner cube hollow cat eye delay line interferometer arm',
   lens: 'focus collimate image converge diverge magnify expand telescope relay objective',
   diverging: 'negative concave biconcave spread expand defocus lens galilean telescope',

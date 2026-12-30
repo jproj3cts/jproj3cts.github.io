@@ -1,3 +1,4 @@
+import { PEL_RING, isPellicle, ringR } from '../core/pellicle.js';
 import { blockPieces } from '../core/part-solids.js';
 import { motionOn, settleLeft, settling } from './motion.js';
 import { plainBeam, shownBeams } from '../engines/travel.js';
@@ -3101,6 +3102,14 @@ export const V3D = (() => {
           const D = s.retro, F = [0, 1, 2].map(i => Math.PI / 2 + 2 * Math.PI * i / 3);
           const cut = (y, z) => -D + Math.SQRT2 * Math.max(...F.map(f => -(y * Math.cos(f) + z * Math.sin(f))));
           add(...sagSolid(cut, s.semi, -D - Math.max(2, 0.15 * L), false, sheenMat(metalRgb('Ag'), s.semi), mat.matte(0x3a3f45)));
+          return g;
+        }
+        // a pellicle: its membrane across the front of its ring
+        if (isPellicle(el)) {
+          const a = s.semi, R = ringR(el), d = PEL_RING.d, P = [[a, 0], [R, 0], [R, -d], [a, -d], [a, 0]];
+          for (let i = 0; i < 4; i++) { const w = new T.LatheGeometry([P[i], P[i + 1]].map(p => new T.Vector2(p[0], p[1])), 96); w.rotateZ(-Math.PI / 2); const m = mat.anodised(); m.side = T.DoubleSide; add(mesh(w, m)); }
+          const film = new T.CircleGeometry(a, 96); film.rotateY(Math.PI / 2);
+          add(mesh(film, Object.assign(inRoom(mat.metal(0xd8e4ea, 0.05)), { transparent: true, opacity: 0.16, side: T.DoubleSide, depthWrite: false })));
           return g;
         }
         const sg = sag3(s);

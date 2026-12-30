@@ -815,7 +815,7 @@ function stackRows(el, holder) {
 
 function coatPath(el, holder) {
   if (el.type === 'lens') return 'surfaces.' + el.surfaces.indexOf(holder) + '.coat';
-  return 'coat';
+  return holder.path || 'coat';
 }
 
 /* a glass's absorption: its own number, or (blank) what its maker's transmission table gives at each wavelength */

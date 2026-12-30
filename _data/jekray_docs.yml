@@ -23,6 +23,10 @@
       url: /jek/docs/jekray/free-space/lamp/
     - title: Photodetector
       url: /jek/docs/jekray/free-space/detector/
+    - title: Pellicle
+      url: /jek/docs/jekray/free-space/pellicle/
+    - title: Beam sampler
+      url: /jek/docs/jekray/free-space/beam-sampler/
     - title: Balanced photodetector
       url: /jek/docs/jekray/free-space/balanced-detector/
     - title: QPD

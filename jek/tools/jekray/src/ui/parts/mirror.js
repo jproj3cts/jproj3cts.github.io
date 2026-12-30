@@ -1,3 +1,4 @@
+import { PEL_RING, isPellicle, ringR } from '../../core/pellicle.js';
 import { V } from '../../state/project.js';
 import { sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
@@ -36,7 +37,16 @@ function drawMirrorPosed(el, sel) {
   const [s] = elementSurfaces(el);
   const pts = surfPoints(s, 48, false, f);
   if (!el.film) return drawMirrorBody(el, sel, f, s, pts);
-  // a film (a pellicle) has no body to speak of: its line, hatched on the back
+  // a pellicle: its ring cut through, either side of the membrane's line
+  if (isPellicle(el)) {
+    const a = s.semi, R = ringR(el), d = PEL_RING.d;
+    ctx.fillStyle = metal(0.35); ctx.strokeStyle = sel ? selInk() : metal(0.7); ctx.lineWidth = 1;
+    for (const q of [1, -1]) { pathLocal(f, [[0, q * a], [0, q * R], [-d, q * R], [-d, q * a]]); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    ctx.strokeStyle = sel ? selInk() : metal(0.8); ctx.lineWidth = sel ? 3 : 1.5;
+    pathLocal(f, [[0, -a], [0, a]]); ctx.stroke();
+    return;
+  }
+  // a film beam splitter has no body to speak of: its line, hatched on the back
   ctx.strokeStyle = metal(0.45);
   ctx.lineWidth = 1;
   // the hatch strokes a set length (mm) for the mirror, at any zoom, but never more than 7 px: zoomed in, they stay
@@ -104,6 +114,17 @@ function mirrorPanel(el) {
   // what arrives at its face: the rays, the diffracted field and a pulse, read as a screen reads them
   if (readoutTabs(el, [['figs', 'Figures'], ['plots', 'Diffraction'], ['rays', 'Rays'], ['pulse', 'Pulse']])) return;
   // (its sections are named by what they hold: a film beam splitter's alone by what it is)
+  if (isPellicle(el)) {
+    const nm = benchNms()[0], at = () => filmCoef(el.film, nm, Math.SQRT1_2), pc = v => (100 * v).toPrecision(3), t = 'At 45\u00b0 and ' + (+nm.toPrecision(5)) + ' nm. It swings with thickness and wavelength as the two faces\u2019 reflections go in and out of step.';
+    panel.append(h('h3', null, 'Membrane'), propTable(el, [
+      { name: 'Clear aperture', path: 'length', unit: 'mm' },
+      { name: 'Thickness', path: 'film.um', unit: '\u00b5m', dflt: 2 },
+      { name: 'Index', path: 'film.n', dflt: 1.5, title: 'Nitrocellulose is about 1.5.' },
+      { name: 'Reflects s at 45\u00b0', read: () => pc(at().Rs), unit: '%', title: t },
+      { name: 'Reflects p at 45\u00b0', read: () => pc(at().Rp), unit: '%', title: t },
+    ]));
+    return;
+  }
   if (el.film) panel.append(h('h3', null, 'Film beam splitter'));
   if (el.retro) {
     panel.append(h('h3', null, 'Corner cube'), propTable(el, [{ name: 'Opening', path: 'length', unit: 'mm' }, ...mirrorCoatRows(el).filter(r => r.name !== 'Passes through').map(r => (r.path === 'reflect' ? Object.assign({}, r, { name: 'Each mirror reflects' }) : r)),

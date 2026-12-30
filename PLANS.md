@@ -83,8 +83,8 @@ How to keep it:
   slot reaches a hole 20 to 41 mm from the post, so there is one for any post, but five of its six bases have to turn 5 to 22° to meet theirs.
   Proposed, not settled: a button that turns the bases so, part numbers for mounts and posts alone ("such as"), no prices, downloads for Pro.
 - **New parts** (owner, 30 Dec 2026), a part only where the bench cannot already be built from others: a delay stage and a beam expander were turned
-  down for that. The balanced photodetector is built (branch `new-parts`, not on main yet). Next: a pellicle and beam sampler (the RF film's two faces
-  for a thin plate of glass or nitrocellulose), an avalanche photodiode (gain, excess noise). A waveplate takes a voltage in (a liquid
+  down for that. The balanced photodetector, the pellicle and the beam sampler are built (branch `new-parts`, not on main yet; a
+  coated 45:55 pellicle is not offered). Next: an avalanche photodiode (gain, excess noise). A waveplate takes a voltage in (a liquid
   crystal retarder; no part of its own). Then a microlens array and wavefront sensor. Then a deformable mirror, in parts, each to main by itself:
   (a) a mirror's face with a shape of its own, met by the rays, the beam and the field alike (which gives any mirror a real one's surface errors);
   (b) actuators that push it, each with an electrical input; (c) the loop, closed on the wavefront sensor. No etalon (owner, 30 Dec 2026).

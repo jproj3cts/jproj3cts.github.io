@@ -1,3 +1,4 @@
+import { PEL_RING, isPellicle, ringR } from './pellicle.js';
 import { lensStacks, lensSurfaces, polyVerts, rawSag } from './geometry.js';
 import { crystalGeom, elementSurfaces } from './stl.js';
 import { stopBlades } from './mask.js';
@@ -48,6 +49,8 @@ export function sagSolidTris(sag, a, back, opt) {
 
 /* a mirror's body: its face as the light meets it (s, its surface), its glass behind */
 export function mirrorSolid(el, s) {
+  // (a pellicle: its ring)
+  if (isPellicle(el)) return Object.assign(sagSolidTris(() => 0, ringR(el), -PEL_RING.d, { hole: s.semi }), { back: -PEL_RING.d });
   const sg = solidSag(s);
   let lo = sg(0, 0); for (let j = 0; j < 32; j++) lo = Math.min(lo, sg(s.semi * Math.cos(j * Math.PI / 16), s.semi * Math.sin(j * Math.PI / 16)));
   return Object.assign(sagSolidTris(sg, s.semi, lo - mirrorThick(el.length), { up: s.zr > 0 ? s.zr / s.semi : 1, hole: s.hole || 0 }), { back: lo - mirrorThick(el.length) });

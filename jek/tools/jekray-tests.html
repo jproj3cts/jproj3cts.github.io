@@ -6208,6 +6208,23 @@ const TESTS = [
     },
   },
   {
+    name: 'A pellicle and a beam sampler are added from their group, and their panels hold what they are',
+    why: 'Add › Pellicle puts a membrane on a ring with Thickness and Index rows and what it reflects of s and p; Add › Beam sampler a window with a Wedge and a coating for each face, whose front face\u2019s reflection is seen with ghosts off; taking its back coating away leaves one coating for both (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), txt = n => { J.select(n, 'params'); return D.getElementById('panel').textContent; };
+      J.load(bench('pel', [src({ id: 'L', name: 'L', x: -60, y: 0, power: 1, width: 1, rays: 1, gauss: true, w0: 0.3 }), { id: 'D', type: 'detector', name: 'D', x: -2.5 * Math.SQRT2, y: 80, angle: 270, diode: true, length: 10 }], { ghosts: false }));
+      const p = J.add('pellicle'), t = txt(p), pel = /Clear aperture/.test(t) && /Thickness/.test(t) && /Reflects s at 45/.test(t);
+      const n = J.add('sampler'); Object.assign(J.byName(n), { x: 0, y: 0, angle: 135 });
+      await new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      const s = txt(n), mw = J.detector('D').mw, sam = /Wedge/.test(s) && /Front coating/.test(s) && /Back coating/.test(s), seen = mw > 0.005 && mw < 0.1;
+      [...D.querySelectorAll('#panel button')].find(b => /Coat both faces alike/.test(b.textContent)).click();
+      const one = /Face coating/.test(txt(n)) && !J.byName(n).coatBack;
+      if (!(pel && sam && seen && one)) console.log('pellicle', JSON.stringify({ pel, sam, seen, one, mw }));
+      return pel && sam && seen && one ? 1 : 0;
+    },
+  },
+  {
     name: 'A grating sends order +1 along the grating equation',
     why: '600 lines/mm at 633 nm, square on: sinθ = λ/d, so 22.321°',
     want: 22.321, tol: 0.002, unit: '°',

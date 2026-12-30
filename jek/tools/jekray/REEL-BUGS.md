@@ -1145,7 +1145,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: the preset is not used; the reel adds its own layers.
 
 ## RB-78: Past a thin wire (a hair), the diffracted field stops before the first dark gap
-- Status: open in part. Reported 27 Dec 2026.
+- Status: fixed in 831d697d, on main since 30 Dec 2026 (37c0a6fb). A wire's light is sampled as a slit's of its width is: the field reaches past the first gap for beams of 0.1 to 1 mm waist, on 256 points up, and between the gaps it is the wire's own sinc². Was: open in part. Reported 27 Dec 2026.
 - Checked, 29 Dec 2026 (main d9a7edbb): w0 0.2 mm: the grid runs to ±38 mm and shows the first gap at 18.78 mm; 0.1 mm: gaps at 18.79 and 38.98. w0 0.5 mm: it stops at ±17.3 mm, just short of the gap, and nothing says so.
 - Area: `engines/field2d.js`, the sampling chosen after a mask (`dHold`, `fine`); a slit gets its own finer sampling, a wire does not.
 - Found: 27 Dec 2026, probing the reel "How thick is your hair?" (origin/main 60f39885).
@@ -1168,7 +1168,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: a view nearer the beam's axis.
 
 ## RB-80: Two mirrors exactly in one plane: the diffracted field counts only one of them
-- Status: open. Confirmed 29 Dec 2026 (main d9a7edbb).
+- Status: fixed in 083f9317, on main since 30 Dec 2026 (37c0a6fb). Light that went past one mirror was not looked for on another at the same place (`engines/trace.js`); now 0.7029 mW for 0.7029, and touching mirrors read as one twice as wide. Was: open. Confirmed 29 Dec 2026 (main d9a7edbb).
 - Area: not traced; likely where beams that end on a screen are gathered (`engines/diffraction.js`) or split between faces (`engines/trace.js`), two beams alike in every number being taken for one.
 - Found: 29 Dec 2026, checking RB-38.
 - What happens: one Gaussian beam falls on two flat mirrors side by side in the same plane. The screen's field has the

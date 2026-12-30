@@ -483,7 +483,8 @@ function thermView(body, A, asm, P, key, st, redraw) {
   body.append(h('div', { class: 'rt-ltwrap' }, tbl));
   body.append(helpLine('The focus moves ' + ghLen(R.drift) + ' per kelvin against the detector.', ['Against the design at ' + T_NOMINAL + ' °C and one atmosphere, here at ' + anFmt(R.p, 3) + ' atm in ' + H[1].toLowerCase() + ': the focus moves ' + ghLen(R.drift) + ' per kelvin against the detector (' + (Math.abs(R.drift) < 1e-4 ? 'near athermal' : R.drift > 0 ? 'beyond it as it warms' : 'short of it as it warms') + '), the focal length ' + ghLen(R.eflDrift) + ' per kelvin. ' +
     'Each glass’s index by its maker’s formula and the air’s at that temperature and pressure; the lenses grow with their glasses, the spacers, the stop and the detector’s distance with the housing.' +
-    (R.missing.length ? ' No data for ' + R.missing.join(', ') + ': taken as not changing.' : '')], 'rt-lsub'));
+    ''], 'rt-lsub'));
+  if (R.missing.length) body.append(h('p', { class: 'rt-lnote' }, 'No thermal data for ' + R.missing.join(', ') + ': its index is taken as not changing, so these figures leave its part out.'));
 }
 
 /* ---------- Polarisation ---------- */
@@ -522,17 +523,18 @@ function polView(body, A, P, st, R, redraw) {
   const row = h('div', { class: 'rt-lpolmaps' });
   body.append(row);
   const n = R.n, size = 170;
-  const mapCell = (title, vals, lo, hi, fmt, ramp) => {
-    const cell = h('div', { class: 'rt-lspot' }), fin = Array.from(vals).filter(isFinite), a = lo === null ? Math.min(...fin) : lo, b = hi === null ? Math.max(...fin) : hi;
+  // (least: a spread smaller than this is the sums' own rounding, and is drawn as one level)
+  const mapCell = (title, vals, lo, hi, fmt, ramp, least = 0) => {
+    const cell = h('div', { class: 'rt-lspot' }), fin = Array.from(vals).filter(isFinite), a = lo === null ? Math.min(...fin) : lo, b0 = hi === null ? Math.max(...fin) : hi, b = b0 - a < least ? a : b0;
     const cv = heat(cell, n, (i, j) => { const v = vals[j * n + i]; return isFinite(v) ? (b > a ? (v - a) / (b - a) : 0.5) : null; }, ramp, title + ': ' + fmt(a) + ' to ' + fmt(b), size);
-    cell.append(h('div', { class: 'rt-lsub' }, h('b', null, title), ' ' + fmt(a) + ' to ' + fmt(b)));
+    cell.append(h('div', { class: 'rt-lsub' }, h('b', null, title), ' ' + (b > a ? fmt(a) + ' to ' + fmt(b) : fmt(a) + ' all over')));
     row.append(cell);
     return cv;
   };
   const pct = v => Math.abs(v) < 1e-12 ? '0' : anFmt(100 * v, 4) + '%';
   mapCell('Transmission', polMap(R, n, 'T'), null, null, pct, v => magma(v));
-  mapCell('Diattenuation', polMap(R, n, 'D'), 0, null, v => anFmt(v, 3), v => magma(v));
-  mapCell('Retardance', polMap(R, n, 'ret'), 0, null, deg, v => magma(v));
+  mapCell('Diattenuation', polMap(R, n, 'D'), 0, null, v => anFmt(v, 3), v => magma(v), 1e-9);
+  mapCell('Retardance', polMap(R, n, 'ret'), 0, null, deg, v => magma(v), 1e-6);
   if (pin !== 'none') {
     // the polarisation out across the pupil: an ellipse at every other ray
     const cell = h('div', { class: 'rt-lspot' }), cv = h('canvas', { role: 'img', 'aria-label': 'The polarisation leaving each part of the pupil' });

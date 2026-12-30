@@ -60834,7 +60834,8 @@ function thermView(body, A, asm, P, key, st, redraw) {
   body.append(h('div', { class: 'rt-ltwrap' }, tbl));
   body.append(helpLine('The focus moves ' + ghLen(R.drift) + ' per kelvin against the detector.', ['Against the design at ' + T_NOMINAL + ' °C and one atmosphere, here at ' + anFmt(R.p, 3) + ' atm in ' + H[1].toLowerCase() + ': the focus moves ' + ghLen(R.drift) + ' per kelvin against the detector (' + (Math.abs(R.drift) < 1e-4 ? 'near athermal' : R.drift > 0 ? 'beyond it as it warms' : 'short of it as it warms') + '), the focal length ' + ghLen(R.eflDrift) + ' per kelvin. ' +
     'Each glass’s index by its maker’s formula and the air’s at that temperature and pressure; the lenses grow with their glasses, the spacers, the stop and the detector’s distance with the housing.' +
-    (R.missing.length ? ' No data for ' + R.missing.join(', ') + ': taken as not changing.' : '')], 'rt-lsub'));
+    ''], 'rt-lsub'));
+  if (R.missing.length) body.append(h('p', { class: 'rt-lnote' }, 'No thermal data for ' + R.missing.join(', ') + ': its index is taken as not changing, so these figures leave its part out.'));
 }
 
 /* ---------- Polarisation ---------- */
@@ -60873,17 +60874,18 @@ function polView(body, A, P, st, R, redraw) {
   const row = h('div', { class: 'rt-lpolmaps' });
   body.append(row);
   const n = R.n, size = 170;
-  const mapCell = (title, vals, lo, hi, fmt, ramp) => {
-    const cell = h('div', { class: 'rt-lspot' }), fin = Array.from(vals).filter(isFinite), a = lo === null ? Math.min(...fin) : lo, b = hi === null ? Math.max(...fin) : hi;
+  // (least: a spread smaller than this is the sums' own rounding, and is drawn as one level)
+  const mapCell = (title, vals, lo, hi, fmt, ramp, least = 0) => {
+    const cell = h('div', { class: 'rt-lspot' }), fin = Array.from(vals).filter(isFinite), a = lo === null ? Math.min(...fin) : lo, b0 = hi === null ? Math.max(...fin) : hi, b = b0 - a < least ? a : b0;
     const cv = heat(cell, n, (i, j) => { const v = vals[j * n + i]; return isFinite(v) ? (b > a ? (v - a) / (b - a) : 0.5) : null; }, ramp, title + ': ' + fmt(a) + ' to ' + fmt(b), size);
-    cell.append(h('div', { class: 'rt-lsub' }, h('b', null, title), ' ' + fmt(a) + ' to ' + fmt(b)));
+    cell.append(h('div', { class: 'rt-lsub' }, h('b', null, title), ' ' + (b > a ? fmt(a) + ' to ' + fmt(b) : fmt(a) + ' all over')));
     row.append(cell);
     return cv;
   };
   const pct = v => Math.abs(v) < 1e-12 ? '0' : anFmt(100 * v, 4) + '%';
   mapCell('Transmission', polMap(R, n, 'T'), null, null, pct, v => magma(v));
-  mapCell('Diattenuation', polMap(R, n, 'D'), 0, null, v => anFmt(v, 3), v => magma(v));
-  mapCell('Retardance', polMap(R, n, 'ret'), 0, null, deg, v => magma(v));
+  mapCell('Diattenuation', polMap(R, n, 'D'), 0, null, v => anFmt(v, 3), v => magma(v), 1e-9);
+  mapCell('Retardance', polMap(R, n, 'ret'), 0, null, deg, v => magma(v), 1e-6);
   if (pin !== 'none') {
     // the polarisation out across the pupil: an ellipse at every other ray
     const cell = h('div', { class: 'rt-lspot' }), cv = h('canvas', { role: 'img', 'aria-label': 'The polarisation leaving each part of the pupil' });
@@ -62261,7 +62263,7 @@ function reportRecs(asm) {
   rpLayout(g, asm, P, F, RP_M, pg.y, RP_W - 2 * RP_M, 230); pg.y += 240;
   rpKey(g, RP_M, pg.y, c.fields.map((f, i) => [rf(f.deg, 4) + FU, fieldInk(i)])); pg.y += 18;
   rpHead(pg, 'Spot sizes, over the wavelengths');
-  const spots = c.fields.map(f => spotDiagram(A, f.deg, 15));
+  const spots = c.fields.map(f => spotDiagram(A, f.deg, 21));
   rpTable(pg, [{ label: 'Field', w: 80 }, { label: 'RMS radius (µm)', w: 110, mono: true }, { label: 'Largest radius (µm)', w: 120, mono: true }, { label: 'Airy radius (µm)', w: 110, mono: true }, { label: 'Rays lost', w: 79, mono: true }],
     spots.map(s => [rf(s.deg, 4) + FU, rf(1000 * s.rms, 4), rf(1000 * s.geo, 4), rf(1000 * s.airy, 4), String(s.waves.reduce((a, w) => a + w.lost, 0)) + ' of ' + s.rays * s.waves.length]));
 
@@ -64148,6 +64150,7 @@ function shell() {
   document.body.append(sec);
   return sec;
 }
+const nameFile = name => { if (project.name === name) return; project.name = name; const n = document.getElementById('projName'); if (n) n.value = name; savedShown(); };
 function afterUndo() {
   if (!WS) return;
   optStop('Stopped: undone.');
@@ -64156,6 +64159,7 @@ function afterUndo() {
   const a = (project.assemblies || []).find(x => x.id === WS.asm.id);
   if (!a || !asmMembers(a).length) { WS = null; document.getElementById('lensWs').hidden = true; document.body.classList.remove('rt-lens-open'); if (!(OPTIC && assemblies().length)) toast('The design was undone'); if (OPTIC) opticShow(); return; }
   WS.asm = a; designOf(a);
+  if (OPTIC) nameFile(a.name);
   renderWs();
 }
 function leave() {
@@ -64240,6 +64244,8 @@ function drawWs() {
     closeLensDesign(); toast('Its parts are no longer on one axis: ' + C.why, true); return;
   }
   WS.goodSteps = history.length;
+  // (another tab's table is another table: the page, and the row of tabs on it, stays where it is)
+  const sameTab = WS.tabDrawn === WS.tab; WS.tabDrawn = WS.tab;
   const said = document.getElementById('lensToast');        // (what it last said stays up as the design is drawn again)
   const P = designPrescription(asm), F = designFigures(asm, P);
   const scroll = sec.querySelector('.rt-lbody') ? sec.querySelector('.rt-lbody').scrollTop : 0;
@@ -64254,10 +64260,10 @@ function drawWs() {
   // (as wide as the name as it is typed; Return finishes it)
   name.addEventListener('input', () => { name.size = nameSize(name.value); });
   name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } });
-  name.addEventListener('change', fromField(name, () => { checkpoint(); asm.name = String(name.value || 'Assembly').slice(0, 80); changed(false); }));
+  name.addEventListener('change', fromField(name, () => { checkpoint(); asm.name = String(name.value || 'Assembly').slice(0, 80); changed(false); renderWs(); }));
   // the Optics designer: the design is the document, its name the file's, and the page's own bar (JEKsuite's mark, File,
   // the keep sign, Save, the account) is moved up here, the bench under it never shown
-  if (OPTIC) name.addEventListener('change', () => { project.name = asm.name; const n = document.getElementById('projName'); if (n) n.value = asm.name; });
+  if (OPTIC) name.addEventListener('change', () => nameFile(asm.name));
   const moved = barPiece;
   sec.append(h('header', { class: 'rt-lhead' + (OPTIC ? ' rt-ophead' : '') },
     ...(OPTIC ? [moved('btnSpace'), h('a', { class: 'rt-hmark rt-opmark', href: '/jek/products/design-software/jekray/#optics-designer', target: '_blank', rel: 'noopener', title: 'About the Optics designer, on JEKray\u2019s page' }, 'Optics designer'), moved('btnFile'),
@@ -64266,8 +64272,8 @@ function drawWs() {
         h('nav', { class: 'rt-lcrumb', 'aria-label': 'Where you are' }, h('span', { class: 'from' }, benchName(asm.bench)), h('span', { 'aria-hidden': 'true' }, '›'), name, h('span', { class: 'rt-lpill' }, 'Optics designer'))]),
     h('span', { class: 'rt-lgap' }),
     ...cfgPicker(asm),
-    h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: 'Undo (Ctrl+Z)', 'aria-label': 'Undo', onclick: () => { undo(); afterUndo(); } }, '↶'),
-    h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: 'Redo (Ctrl+Y)', 'aria-label': 'Redo', onclick: () => { redo(); afterUndo(); } }, '↷'),
+    h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: history.length ? 'Undo (Ctrl+Z)' : 'Nothing to undo', disabled: history.length ? null : '', 'aria-label': 'Undo', onclick: () => { undo(); afterUndo(); } }, '↶'),
+    h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: future.length ? 'Redo (Ctrl+Y)' : 'Nothing to redo', disabled: future.length ? null : '', 'aria-label': 'Redo', onclick: () => { redo(); afterUndo(); } }, '↷'),
     ...(isRfAsm(asm) ? [h('button', { class: 'rt-btn quiet', type: 'button', title: 'The same parts in the RF designer: the feed horn’s beam through them to its goal', onclick: () => { closeLensDesign(); openRfDesign(asm); } }, 'RF designer')] : []),
     proMark(h('button', { class: 'rt-btn', type: 'button', title: 'The design as a PDF: its conditions, first order, layout, prescription, Seidel sums, analyses, tolerances and each lens’s drawing', onclick: () => { if (designPro('save a design report')) saveReport(asm); } }, 'Report (PDF)'), 'save a design report'),
     ...(OPTIC ? [moved('btnSave'),
@@ -64286,7 +64292,7 @@ function drawWs() {
     const top = topOf(), H = body.clientHeight;
     // where to scroll to: the table where it stood, measured from where the page is now (a page grown shorter is not at its old scroll);
     // with room kept under a tab too short for that, so the page does not slide to its new end
-    const to = !inCond && was.top !== null && top !== null && was.top < H ? Math.max(0, body.scrollTop + top - was.top) : scroll;
+    const to = !inCond && sameTab && was.top !== null && top !== null && was.top < H ? Math.max(0, body.scrollTop + top - was.top) : scroll;
     const short = to - (body.scrollHeight - body.clientHeight);
     if (short > 0.5) body.lastChild.style.minHeight = body.lastChild.offsetHeight + short + 'px';
     if (Math.abs(body.scrollTop - to) > 0.5) body.scrollTop = to;
@@ -64656,7 +64662,7 @@ function saidPut(el) {
   if (!WS || !el || !el.id) return;
   const P = designPrescription(WS.asm), sps = surfaceParts(P), i = sps.findIndex(s => s.id === el.id);
   if (i < 0) return;
-  toast(el.name + (i ? ' is ' + wsFmt(P.gaps[i - 1], 5) + ' mm after ' + surfaceName(P, sps, i - 1) : ' is in front, ' + wsFmt(P.gaps[sps[i].n - 1], 5) + ' mm before ' + surfaceName(P, sps, sps[i].n)) + '. Type over the thickness to move it.');
+  toast(el.name + (i ? ' is ' + wsFmt(P.gaps[i - 1], 5) + ' mm after ' + surfaceName(P, sps, i - 1) : ' is in front, ' + wsFmt(P.gaps[sps[i].n - 1], 5) + ' mm before ' + surfaceName(P, sps, sps[i].n)) + '. Type over the thickness to move it.' + (el.type === 'lens' && el.surfaces.every(s => !s.R && !(s.A || []).some(v => v) && !s.ph) && !el.graded ? ' Its faces are flat until you type their radii.' : ''));
 }
 
 /* after a part is taken out: the others have not moved, so the thickness before it is now all the way to the next */
@@ -64694,6 +64700,16 @@ function dropUp(label, title, kinds, pick) {
   menu.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); btn.focus(); e.stopPropagation(); } });
   wrap.append(btn, menu);
   return wrap;
+}
+/* faces clear of each other out to their clear radii, and crossing before the glass's own rim, which its drawing, its CAD and the part made have; '' for none */
+function rimSays(el) {
+  const r = el.diameter / 2;
+  for (let i = 0; i + 1 < el.surfaces.length; i++) {
+    const a = el.surfaces[i], b = el.surfaces[i + 1], m = el.materials[Math.min(i, el.materials.length - 1)]; if (!m || m.glass === 'AIR' || !(el.gaps[i] > 0)) continue;
+    const e = el.gaps[i] + surfSag(b, r) - surfSag(a, r);
+    if (e < -1e-9) return 'Faces ' + (i + 1) + ' and ' + (i + 2) + ' cross before its rim: its diameter is ' + wsFmt(el.diameter, 5) + ' mm, wider than its clear radii, and there its edge would be ' + (+e.toPrecision(3)) + ' mm thick. Make it thicker, or its Diameter smaller, in its panel on the bench.';
+  }
+  return '';
 }
 /* ---------- Element data ---------- */
 /* why the gap after surface i can't be negative */
@@ -64869,7 +64885,7 @@ function dataCard(asm, P) {
   tbl.append(tb);
   card.append(h('div', { class: 'rt-ltwrap' }, tbl));
   // a glass too thin for its edge, in the words of the lens's own panel (its faces numbered as the Surface column names them)
-  for (const part of P.parts) { const el = part.kind === 'lens' ? getEl(part.id) : null, n0 = P.surfaces.findIndex(s => s.from && s.from.id === part.id) + 1, no = el && crossSays(el).replace(/^Faces (\d+) and (\d+)/, part.n === el.surfaces.length && !part.flip ? (_, a, b) => 'surfaces ' + (n0 + +a - 1) + ' and ' + (n0 + +b - 1) : '$&'); if (no) card.append(h('div', { class: 'rt-lnote bad', role: 'status' }, el.name + ': ' + no[0].toLowerCase() + no.slice(1))); }
+  for (const part of P.parts) { const el = part.kind === 'lens' ? getEl(part.id) : null, n0 = P.surfaces.findIndex(s => s.from && s.from.id === part.id) + 1, no = el && (crossSays(el) || rimSays(el)).replace(/^Faces (\d+) and (\d+)/, part.n === el.surfaces.length && !part.flip ? (_, a, b) => 'surfaces ' + (n0 + +a - 1) + ' and ' + (n0 + +b - 1) : '$&'); if (no) card.append(h('div', { class: 'rt-lnote bad', role: 'status' }, el.name + ': ' + no[0].toLowerCase() + no.slice(1))); }
   if (pathed) {
     // the light's path: each meeting of a surface in the order the light makes them, read only (the surfaces are edited above)
     const pt = h('table', { class: 'rt-ltable rt-lpath' });
@@ -64954,7 +64970,7 @@ function valueCell(P, D, q, i) {
   if (!editable(P, q, i)) {
     // a face met again shows its first meeting's values, read only; a stop or a window's face is flat
     const s = P.surfaces[i], lk = s && s.link;
-    if (q === 't' || q === 'k') td.append(h('span', { class: 'mono ro' }, q === 'k' && !lk ? '' : wsFmt(getV(P, { q, i, image: i === P.surfaces.length - 1 }))));
+    if (q === 't' || q === 'k') td.append(h('span', { class: 'mono ro', title: q === 'k' && !lk ? 'A sphere: a lens put in as an Asphere, and a mirror, have a conic' : null }, q === 'k' && !lk ? '–' : wsFmt(getV(P, { q, i, image: i === P.surfaces.length - 1 }))));
     else td.append(h('span', { class: 'mono ro', title: lk ? 'The face as first met, seen from this side' : null }, lk && q === 'R' ? fmtR(s.R) : 'Flat'));
     return td; }
   const key = keyAt(P, q, i), at = posOf(P, key), v = getV(P, at), sv = D.solves[key], pk = D.pickups[key], fixed = !!(sv || pk);
@@ -65239,7 +65255,7 @@ function meritCard(asm, P) {
     bnum('Glass at the edge, at least', 'edgeMin'), bnum('Air between lenses, at least', 'airMin', 'At the centre and at the edge'),
     bnum('Aspheric departure, at most', 'aspMax', 'The sag the aspheric terms add to a surface, anywhere over its clear radius; 0 for no limit'),
     bnum('Departure’s slope, at most (°)', 'slopeMax', 'How steep the aspheric terms’ own sag may get, in degrees; 0 for no limit')));
-  card.append(helpLine('The merit: the weighted RMS of its terms.', ['The merit is the square root of the sum of the squared terms over the image’s weight and the terms’ weights. A boundary counts only while it is broken. Rays are traced through every surface whatever its clear radius.'], 'rt-lsub'));
+  card.append(helpLine('The merit: the weighted RMS of its terms. Smaller is better.', ['The fields’ spots together weigh one, shared out by the fields’ and wavelengths’ weights; each other term has its own weight. The merit is the square root of the sum of the squared terms over the image’s weight and the terms’ weights. A boundary counts only while it is broken. Rays are traced through every surface whatever its clear radius.'], 'rt-lsub'));
   return card;
 }
 
@@ -65379,7 +65395,7 @@ const foundVal = (v, x) => v.k[0] === 'R' && !v.part ? (Math.abs(x) < 1e-12 ? 'f
    put back, its variables' values as they were, the rest of the design as it is now */
 function foundCard(asm, P, prob, V, running) {
   const D = designOf(asm), L = D.found || [], wrap = h('div', { class: 'rt-lfound' });
-  const keep = h('button', { class: 'rt-btn', type: 'button', disabled: running || !V.length ? '' : null, title: 'Keep the design as it is now in this list, to come back to',
+  const keep = h('button', { class: 'rt-btn', type: 'button', disabled: running || !V.length ? '' : null, title: V.length ? 'Keep the design as it is now in this list, to come back to' : 'What is kept is the values marked V: mark some in the element data first',
     onclick: () => edit((PP, a) => { const pr = optProblem(a, PP), VV = optVars(pr), dd = designOf(a), x = optValues(pr);
       keepFound(dd.found || (dd.found = []), { vars: VV.map(v => ({ k: v.k, part: v.part || null, cfg: v.cfg === undefined ? null : v.cfg })), glasses: foundGlasses(PP, VV), x, merit: meritReport(pr).merit, t: Date.now(), by: 'hand' }); return false; }) }, 'Keep this design');
   wrap.append(h('div', { class: 'rt-lrow' }, h('b', null, 'Designs kept'), keep,
@@ -65423,7 +65439,7 @@ function optCard(asm, P) {
   }
   card.append(h('div', { class: 'rt-lbar' }, running
     ? stopButton('Stop', () => optStop('Stopped.'))
-    : proMark(h('button', { class: 'rt-btn primary', type: 'button', disabled: (WS.method === 'subst' ? substIndices(prob).length : V.length) ? null : '', onclick: () => optStart(WS.method) }, WS.method === 'subst' ? 'Substitute the glasses' : 'Optimise the design'), WS.method === 'subst' ? 'substitute glasses' : 'optimise a design')));
+    : proMark(h('button', { class: 'rt-btn primary', type: 'button', disabled: (WS.method === 'subst' ? substIndices(prob).length : V.length) ? null : '', title: (WS.method === 'subst' ? substIndices(prob).length : V.length) ? null : 'Mark the values it may change first: the V beside each in the element data', onclick: () => optStart(WS.method) }, WS.method === 'subst' ? 'Substitute the glasses' : 'Optimise the design'), WS.method === 'subst' ? 'substitute glasses' : 'optimise a design')));
   // (a run's figures while they are the design's: the merit or the design changed since, by hand or by Undo, and they are not)
   const R = running ? null : meritReport(prob), ran = O && (running || Math.abs(R.merit - O.now) <= 1e-6 * Math.max(Math.abs(O.now), 1e-9));
   const rows = ran ? [['From', { dls: 'Damped least squares', global: 'Global search', subst: 'Substitute glasses' }[O.mode]], ['Merit at the start', wsFmt(O.start, 5)], ['Merit now', wsFmt(O.now, 5) + (O.start > 0 ? ' (' + (100 * (1 - O.now / O.start)).toFixed(1) + '% lower)' : '')],
@@ -83855,9 +83871,22 @@ function spotDiagram(A, deg, n) {
 }
 
 /* ---------- Ray fans and OPD fans ---------- */
+/* a fan's heights across the pupil: n evenly from edge to edge, and, where a rim cuts a curve off between two of them, the last
+   height that gets through (halved to a ten-thousandth of the pupil), so each curve runs to where its rays do */
+function fanHeights(A, deg, n) {
+  const p = Array.from({ length: n }, (_, i) => -1 + 2 * i / (n - 1)), more = new Set(), R = new Float64Array(8);
+  for (const S of A.S) for (const ax of [0, 1]) {
+    const ok = v => { const r = rayAt(S, deg * D2R, ax ? 0 : v, ax ? v : 0, R); return !!r && r[7] === 0; }, at = p.map(ok);
+    for (let i = 0; i + 1 < n; i++) if (at[i] !== at[i + 1]) {
+      let a = at[i] ? p[i] : p[i + 1], b = at[i] ? p[i + 1] : p[i];
+      while (Math.abs(a - b) > 1e-4) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m; }
+      if (!p.includes(a)) more.add(a);
+    }
+  }
+  return p.concat([...more]).sort((a, b) => a - b);
+}
 function rayFans(A, deg, n) {
-  n = n || 41;
-  const ref = chiefAt(A.Sp, deg) || [0, 0], R = new Float64Array(8), p = Array.from({ length: n }, (_, i) => -1 + 2 * i / (n - 1));
+  const ref = chiefAt(A.Sp, deg) || [0, 0], R = new Float64Array(8), p = fanHeights(A, deg, n || 41);
   return { deg, p, waves: A.S.map(S => ({
     nm: S.nm,
     tan: p.map(v => { const r = rayAt(S, deg * D2R, 0, v, R); return r && r[7] === 0 ? r[1] - ref[1] : null; }),
@@ -83865,8 +83894,7 @@ function rayFans(A, deg, n) {
   })) };
 }
 function opdFans(A, deg, n) {
-  n = n || 41;
-  const p = Array.from({ length: n }, (_, i) => -1 + 2 * i / (n - 1));
+  const p = fanHeights(A, deg, n || 41);
   return { deg, p, waves: A.S.map(S => {
     const T = traceField(S, deg, p.map(v => [0, v])), Sg = traceField(S, deg, p.map(v => [v, 0]));
     const val = F => F ? F.rays.map(r => r.lost || !isFinite(r.opd) ? null : r.opd) : p.map(() => null);
@@ -84231,7 +84259,7 @@ function huygensPlan(A, deg, wi, o) {
   const ref = (per.find(q => q.S === A.Sp) || per[0]).H;
   const centre = [ref.centre[0] + (isFinite(sp.centroid[0]) ? sp.centroid[0] : 0), ref.centre[1] + (isFinite(sp.centroid[1]) ? sp.centroid[1] : 0), ref.centre[2]];
   return { deg, wi: all ? -1 : wi, nm: all ? null : per[0].S.nm, M, dx, N, per, centre, window, alias: N * lamMin, lamF, geo: isFinite(sp.geo) ? sp.geo : 0, rms,
-    clipped: want > window * 1.001, I: new Float64Array(M * M), F: per.map(() => ({ re: new Float64Array(M * M), im: new Float64Array(M * M) })), next: 0, rows: M * per.length };
+    clipped: want > window * 1.001 && 2 * (isFinite(sp.geo) ? sp.geo : 0) > window, I: new Float64Array(M * M), F: per.map(() => ({ re: new Float64Array(M * M), im: new Float64Array(M * M) })), next: 0, rows: M * per.length };
 }
 /* sum the plan's next rows (count of them, over all its wavelengths in turn); true once every row is done */
 function huygensRows(plan, count) {
@@ -84891,7 +84919,7 @@ function thermalAnalysis(asm, P, temps, p, cteH) {
   const fields = asm.cond.fields;
   const one = T => {
     const { A, missing, image } = thermalSystems(asm, P, T, p, cteH), S = A.Sp;
-    return { T, efl: S.par.efl, focus: S.par.back - (isFinite(image) ? image : S.par.back), rms: fields.map(f => spotDiagram(A, f.deg, 15).rms), missing };
+    return { T, efl: S.par.efl, focus: S.par.back - (isFinite(image) ? image : S.par.back), rms: fields.map(f => spotDiagram(A, f.deg, 21).rms), missing };
   };
   const nom = one(T_NOMINAL), rows = temps.map(one);
   rows.forEach(r => { r.defocus = r.focus - nom.focus; r.defl = r.efl - nom.efl; });
@@ -86517,6 +86545,7 @@ function drawingData(P, pi, opts) {
     });
     elements.forEach(e => {
       if (e.air || e.stack || !isFinite(e.et)) return;
+      if (e.et <= 0) { chamferWarnings.unshift('This lens cannot be made: S' + surfaces[e.from].n + ' and S' + surfaces[e.from + 1].n + ' cross inside its ' + (+dia.toFixed(3)) + ' mm diameter (' + (+e.et.toFixed(3)) + ' mm at the edge). Make it thicker, or its diameter smaller, in its panel on the bench.'); return; }
       const a = outer(e.from) && surfaces[e.from].chamfer || 0, b = outer(e.from + 1) && surfaces[e.from + 1].chamfer || 0, left = e.et - a - b;
       if (a + b > 0 && left < 0.1) chamferWarnings.push('The chamfers on S' + surfaces[e.from].n + ' and S' + surfaces[e.from + 1].n + ' (' + (+(a + b).toFixed(3)) + ' mm together) ' + (left <= 0 ? 'meet across' : 'leave only ' + (+left.toFixed(3)) + ' mm of') + ' its ' + (+e.et.toFixed(3)) + ' mm edge: make them narrower.');
     });
@@ -89479,6 +89508,11 @@ function fitView(quiet) {                // quiet === true: framed for a moment 
 }
 
 function updateUndoButtons() {
+  // (the Optics designer's own two, on its bar)
+  for (const [l, L, no] of [['Undo', history, 'Nothing to undo'], ['Redo', future, 'Nothing to redo']]) {
+    const b = document.querySelector('#lensWs .rt-ophead button[aria-label="' + l + '"]') || document.querySelector('#lensWs button[aria-label="' + l + '"]');
+    if (b) { b.disabled = !L.length; b.title = L.length ? l + (l === 'Undo' ? ' (Ctrl+Z)' : ' (Ctrl+Y)') : no; }
+  }
   document.getElementById('btnUndo').disabled = !history.length;
   document.getElementById('btnRedo').disabled = !future.length;
 }
@@ -96910,7 +96944,7 @@ function cloudKeep() {
   if (!benchIsOpening()) autosaveNow();
   try { if (cloud) localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud)); else localStorage.removeItem(CLOUD_KEY); } catch (err) { /* not kept: fine */ }
 }
-function setBenchName(name) { project.name = name; document.getElementById('projName').value = name; }
+function setBenchName(name) { project.name = name; document.getElementById('projName').value = name; designNamed(name); }
 const saver = cloudSaver({
   keptIn: 'File \u203a Versions kept in this browser', historyIn: 'File \u203a Cloud history',
   openMine: (text, name) => openProjectData(JSON.parse(text), '\u201c' + name + '\u201d as it was here'),
@@ -97905,6 +97939,12 @@ function placeDesignFile(data, label) {
 }
 
 /* ---------- In a designer ---------- */
+/* a designer's file given another name (a copy made of it, a rename in Files): its design goes by it too, on the bar as in the file */
+function designNamed(name) {
+  const a = PAGE_KIND && assemblies().find(PAGE_KIND.is); if (!a || !name) return;
+  a.name = String(name).slice(0, 80);
+  for (const n of document.querySelectorAll('.rt-lname')) if (n !== document.activeElement) n.value = a.name;
+}
 /* the one design the page holds, opened: made from what was opened when it is not yet one (a single lens, say), or
    a new design when there is nothing to design */
 function opticShow() {
@@ -98303,7 +98343,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.","The Optics designer says under its figures <b>when light is lost and why</b>: an edge that cuts it, a mirror in the way, a mirror that needs a hole, or a glass used outside the wavelengths it was measured at.","The Optics designer’s <b>image height</b> is read at the image plane, wherever that is put; it was always the height at the focus.","In the Optics designer a <b>mirror can have a hole</b>, typed in its row, and the mirror a design starts from can be tilted.","A <b>silvered lens</b> (a Mangin mirror) in a design with a stop in front of it had the wrong focal length: its way back out was not by its own front face. It can be taken out again too.","A <b>GRIN rod</b> put into a design keeps its index and its gradient, and a glass can be given as an index alone (1.608).","The <b>Optics designer reads telescopes from .zmx files</b>: mirrors, folds, tilted and decentred parts come in as they stand in the file. A Cassegrain used to come in as its primary alone.","In the Optics designer, <b>off-axis mirrors, mirrors with holes and fisheye lenses</b> trace as they should: an off-axis paraboloid focuses to a point, light passes a hole from behind, and rays are found out to 85°.","In the Optics designer, <b>Undo brings back a design</b> cleared by File › New design, each entry is one step, and the table keeps its place as you type. A telescope can be made of mirrors alone.","The Optics designer’s <b>spot diagram says when lenses block the beam</b>, how much and where; its largest radius takes in the edge of the pupil, and wavelengths are coloured in their own order.","Numbers pasted into the Optics designer with a <b>typeset minus or thousands commas</b> are read as they stand. A radius of −51.5 could come in as Flat.","A <b>design kept</b> by the Optics designer’s global search keeps its glasses with its radii, and Use puts both back.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom…."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],671],
+  ["1.1","12 October 2026",["In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.","The Optics designer says under its figures <b>when light is lost and why</b>: an edge that cuts it, a mirror in the way, a mirror that needs a hole, or a glass used outside the wavelengths it was measured at.","The Optics designer’s <b>image height</b> is read at the image plane, wherever that is put; it was always the height at the focus.","In the Optics designer the <b>first lens can be tilted and decentred</b>, a field has one colour on every plot and in the report, and a lens too wide for its faces is said wherever it is drawn.","In the Optics designer a <b>mirror can have a hole</b>, typed in its row, and the mirror a design starts from can be tilted.","A <b>silvered lens</b> (a Mangin mirror) in a design with a stop in front of it had the wrong focal length: its way back out was not by its own front face. It can be taken out again too.","A <b>GRIN rod</b> put into a design keeps its index and its gradient, and a glass can be given as an index alone (1.608).","The <b>Optics designer reads telescopes from .zmx files</b>: mirrors, folds, tilted and decentred parts come in as they stand in the file. A Cassegrain used to come in as its primary alone.","In the Optics designer, <b>off-axis mirrors, mirrors with holes and fisheye lenses</b> trace as they should: an off-axis paraboloid focuses to a point, light passes a hole from behind, and rays are found out to 85°.","In the Optics designer, <b>Undo brings back a design</b> cleared by File › New design, each entry is one step, and the table keeps its place as you type. A telescope can be made of mirrors alone.","The Optics designer’s <b>spot diagram says when lenses block the beam</b>, how much and where; its largest radius takes in the edge of the pupil, and wavelengths are coloured in their own order.","Numbers pasted into the Optics designer with a <b>typeset minus or thousands commas</b> are read as they stand. A radius of −51.5 could come in as Flat.","A <b>design kept</b> by the Optics designer’s global search keeps its glasses with its radii, and Use puts both back.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],672],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

@@ -10,6 +10,7 @@ export const NEWS_ALL = [
     'In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.',
     'The Optics designer says under its figures <b>when light is lost and why</b>: an edge that cuts it, a mirror in the way, a mirror that needs a hole, or a glass used outside the wavelengths it was measured at.',
     'The Optics designer’s <b>image height</b> is read at the image plane, wherever that is put; it was always the height at the focus.',
+    'In the Optics designer the <b>first lens can be tilted and decentred</b>, a field has one colour on every plot and in the report, and a lens too wide for its faces is said wherever it is drawn.',
     'In the Optics designer a <b>mirror can have a hole</b>, typed in its row, and the mirror a design starts from can be tilted.',
     'A <b>silvered lens</b> (a Mangin mirror) in a design with a stop in front of it had the wrong focal length: its way back out was not by its own front face. It can be taken out again too.',
     'A <b>GRIN rod</b> put into a design keeps its index and its gradient, and a glass can be given as an index alone (1.608).',

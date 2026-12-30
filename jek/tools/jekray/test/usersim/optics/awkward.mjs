@@ -62,7 +62,7 @@ for (const [name, steps] of Object.entries(CASES)) {
   if (open) {
     for (const t of TABS) { try { await click('tab', t)(p); await look(t); } catch (e) { found.push(t + ': ' + e.message.split('\n')[0].slice(0, 100)); } if (t === 'Merit') { await click('tab', 'Analyses')(p); const n = await p.locator('.rt-lana [aria-label="Analysis"] button').count(); for (let i = 0; i < n; i++) { const c = p.locator('.rt-lana [aria-label="Analysis"] button').nth(i), nm = await c.textContent({ timeout: 6000 }).catch(() => 'analysis ' + (i + 1) + ' gone'); if (/gone$/.test(nm)) { found.push(nm); break; } await c.click(); await p.waitForTimeout(150); await look(nm); } } }
     const held = await p.evaluate(() => window.__held); if (held > 5000) found.push('the page was held for ' + (held / 1000).toFixed(1) + ' s');
-    let i = 0; for (; i < 60 && await design(p) !== before; i++) { await p.locator('#lensWs button[aria-label="Undo"]').click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(60); }
+    let i = 0; for (; i < 60 && await design(p) !== before && await p.locator('#lensWs button[aria-label="Undo"]').isEnabled(); i++) { await p.locator('#lensWs button[aria-label="Undo"]').click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(60); }
     if (await design(p) !== before) found.push('Undo does not bring the design back');
   }
   if (found.length) bad++;

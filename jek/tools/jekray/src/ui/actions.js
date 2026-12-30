@@ -798,6 +798,11 @@ export function fitView(quiet) {                // quiet === true: framed for a 
 }
 
 export function updateUndoButtons() {
+  // (the Optics designer's own two, on its bar)
+  for (const [l, L, no] of [['Undo', history, 'Nothing to undo'], ['Redo', future, 'Nothing to redo']]) {
+    const b = document.querySelector('#lensWs .rt-ophead button[aria-label="' + l + '"]') || document.querySelector('#lensWs button[aria-label="' + l + '"]');
+    if (b) { b.disabled = !L.length; b.title = L.length ? l + (l === 'Undo' ? ' (Ctrl+Z)' : ' (Ctrl+Y)') : no; }
+  }
   document.getElementById('btnUndo').disabled = !history.length;
   document.getElementById('btnRedo').disabled = !future.length;
 }

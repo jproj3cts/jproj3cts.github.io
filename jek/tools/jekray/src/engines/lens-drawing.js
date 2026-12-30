@@ -124,6 +124,7 @@ export function drawingData(P, pi, opts) {
     });
     elements.forEach(e => {
       if (e.air || e.stack || !isFinite(e.et)) return;
+      if (e.et <= 0) { chamferWarnings.unshift('This lens cannot be made: S' + surfaces[e.from].n + ' and S' + surfaces[e.from + 1].n + ' cross inside its ' + (+dia.toFixed(3)) + ' mm diameter (' + (+e.et.toFixed(3)) + ' mm at the edge). Make it thicker, or its diameter smaller, in its panel on the bench.'); return; }
       const a = outer(e.from) && surfaces[e.from].chamfer || 0, b = outer(e.from + 1) && surfaces[e.from + 1].chamfer || 0, left = e.et - a - b;
       if (a + b > 0 && left < 0.1) chamferWarnings.push('The chamfers on S' + surfaces[e.from].n + ' and S' + surfaces[e.from + 1].n + ' (' + (+(a + b).toFixed(3)) + ' mm together) ' + (left <= 0 ? 'meet across' : 'leave only ' + (+left.toFixed(3)) + ' mm of') + ' its ' + (+e.et.toFixed(3)) + ' mm edge: make them narrower.');
     });

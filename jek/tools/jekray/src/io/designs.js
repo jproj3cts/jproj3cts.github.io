@@ -296,6 +296,12 @@ export function placeDesignFile(data, label) {
 }
 
 /* ---------- In a designer ---------- */
+/* a designer's file given another name (a copy made of it, a rename in Files): its design goes by it too, on the bar as in the file */
+export function designNamed(name) {
+  const a = PAGE_KIND && assemblies().find(PAGE_KIND.is); if (!a || !name) return;
+  a.name = String(name).slice(0, 80);
+  for (const n of document.querySelectorAll('.rt-lname')) if (n !== document.activeElement) n.value = a.name;
+}
 /* the one design the page holds, opened: made from what was opened when it is not yet one (a single lens, say), or
    a new design when there is nothing to design */
 export function opticShow() {

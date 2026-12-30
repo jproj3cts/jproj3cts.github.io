@@ -145,7 +145,7 @@ export function reportRecs(asm) {
   rpLayout(g, asm, P, F, RP_M, pg.y, RP_W - 2 * RP_M, 230); pg.y += 240;
   rpKey(g, RP_M, pg.y, c.fields.map((f, i) => [rf(f.deg, 4) + FU, fieldInk(i)])); pg.y += 18;
   rpHead(pg, 'Spot sizes, over the wavelengths');
-  const spots = c.fields.map(f => spotDiagram(A, f.deg, 15));
+  const spots = c.fields.map(f => spotDiagram(A, f.deg, 21));
   rpTable(pg, [{ label: 'Field', w: 80 }, { label: 'RMS radius (µm)', w: 110, mono: true }, { label: 'Largest radius (µm)', w: 120, mono: true }, { label: 'Airy radius (µm)', w: 110, mono: true }, { label: 'Rays lost', w: 79, mono: true }],
     spots.map(s => [rf(s.deg, 4) + FU, rf(1000 * s.rms, 4), rf(1000 * s.geo, 4), rf(1000 * s.airy, 4), String(s.waves.reduce((a, w) => a + w.lost, 0)) + ' of ' + s.rays * s.waves.length]));
 

@@ -91,6 +91,16 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 | OD-49 | high | No mirror could be given a hole: the box went back to 0 without a word while the page asked for one | M45E, M44S | fixed |
 | OD-50 | high | Tilting the mirror a design is read from (a mirror telescope's first) closed the designer: the light was taken to come in square to the mirror whichever way it was turned | M49E | fixed: the angle is kept with the design (`turn`) |
 | OD-51 | low | A long name pushed the account to a second line and the page down; the red "afocal" stayed after it was cured; the spot's caption ran two sentences together, 8% there and 9% above; nothing said why the largest ray was far outside the RMS; Remove told a visitor to "split the assembly", which the designer has not; nothing said that the gaps either side of a part taken out are joined | R43D, M46E, M44S, C45D, T43S, S48E | fixed |
+| OD-52 | medium | The merit's table gave a field of no weight a spot of "0 µm", as if perfect | K41E | fixed |
+| OD-53 | high | An entry was taken twice: the box's own change began an Undo step, which took the same entry again from inside it. A lens's tilt went in twice over, and an entry that should have been refused closed the designer. And a tilt or decentre typed for the lens a design is read from, or its first, went back to 0 and moved the others instead | found by `optics/awkward.mjs` | fixed; `test/optic-hand.mjs` 5. The same double entry is in the other tables of the page (the listener in `ui/panel.js` is shared): see decisions |
+| OD-54 | low | A ray fan stopped a whole step short of the last ray that gets through (0.95 where it is 0.999) | F54S | fixed |
+| OD-55 | low | The Huygens PSF said the spot was wider than its window when all of it was in it | F54S | fixed |
+| OD-56 | high | The PSF of a design with no focus blanked the page: no tabs, no table; the MTF and the through-focus MTF threw errors | found by `optics/awkward.mjs` | fixed: said; and one view that fails leaves the rest |
+| OD-57 | medium | A lens thickness typed as 0 stacked its two faces and its box went away | found by `optics/awkward.mjs` | fixed: refused, with why |
+| OD-58 | high | Clear radii made smaller took the "faces cross" warning away while the glass, its drawing, its CAD and Make the part kept the old diameter and a -1.03 mm edge; the drawing said "nothing thick at its edge", Make the part said to make the chamfers narrower | F47S, F48E | the warnings are fixed; where to set a diameter: see decisions |
+| OD-59 | medium | The report's spots fell out of their boxes; a field was one colour on the layout and another in the report, the MTF and the thermal plot | F47S, F54S | fixed: one colour a field everywhere |
+| OD-60 | medium | Make a copy left the old name in the name box; a rename undone stayed in the browser's tab; a drawing kept the old name until something else changed | F51D, F52D, F53N | fixed; `test/optic-hand.mjs` 6 |
+| OD-61 | low | Undo and Redo looked live with nothing to do; "nominal" and "90%" were black on black in the tolerance histogram; Monte Carlo's result was out of sight with only "Done", and "Stopped" did not say at how many; the retardance of bare glass was a map of rounding; a glass with no thermal data was said only behind an (i); a long name ran over the next box on a drawing; changing tab moved the row of tabs; an inserted lens did not say its faces are flat; nothing said a smaller merit is better | F44E, F47S, F51D, F53N, F54S | fixed |
 | OD-39 | medium | The FFT PSF, the Airy radius and the "working" F-number of a very fast lens (f/1) are paraxial: 23% out against the rays' own cone; Huygens is right | R49E | open: see decisions |
 | FJ-3, FJ-4 | medium | Make the part's false 0% yield; the drawing's note left out what the light comes from | JEKfilm's QA | fixed |
 
@@ -111,3 +121,9 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 14. Taking a mirror or the stop out by Remove; making a mirror the stop.
 15. The Optimise button says it is Pro only at the last step, after the variables and merit are set up.
 16. Names follow the order parts were put in, not the light's ("Singlet 5" first).
+17. A lens's diameter cannot be set in the designer, only in its panel on the bench (F47S, F48E): a Diameter box beside the drawing, under Make the part.
+18. Undoing a global search also throws away the designs it kept (F42E): keep the list.
+19. For all apps (shared code, not touched): a table's entry taken twice (OD-53's cause, `ui/panel.js`'s listener; the RF and coating tables too); earlier versions compared in raw data ("surfaces: [{"R":102.7,…", "gaps [3.6] (now [3.6000000000000005])"); the dot on Save gone after opening an earlier version of a design never saved.
+20. Use on a bench puts the design among the starter bench's laser and lens, whose focal length then heads the readout (F48E, F53N): an empty bench instead.
+21. The bench's own ways to the designer have three names: "Design as an assembly…", "Design…", "Optics designer…" (F50E).
+22. Kept designs of a search shown with a sketch and their figures (F42E); one press to make every radius a variable (F42E).

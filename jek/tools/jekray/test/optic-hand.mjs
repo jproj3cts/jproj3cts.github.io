@@ -76,5 +76,18 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   }
   say('5 a tilt typed is taken once, and undone at once', out[0][0] === '4' && out[0][1] && out[1][0] === '29.9' && out[1][1], out);
 }
+{
+  // a rename undone is undone in the tab and the file's name too, and Undo is grey once there is nothing to undo
+  const p = await page(), name = p.locator('.rt-lname'), undo = p.locator('#lensWs button[aria-label="Undo"]'), was = await p.title(), idle = await undo.isDisabled();
+  await name.click(); await p.keyboard.press('Control+A'); await p.keyboard.type('Two lens test'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  const named = await p.title(), live = await undo.isEnabled(); await undo.click(); await p.waitForTimeout(400);
+  say('6 a rename undone, and Undo grey at the start', idle && live && /Two lens/.test(named) && await p.title() === was && await undo.isDisabled(), [idle, live, was, named, await p.title()]);
+}
+{
+  // clear radii made smaller leave the glass as wide as it was: still said to cross at its rim
+  const p = await page(), put = async (l, n, v) => { const i = p.locator(`#lensWs input[aria-label*="${l}"]`).nth(n); await i.click(); await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.keyboard.press('Enter'); await p.waitForTimeout(400); }, bad = () => p.locator('#lensWs .rt-lnote.bad').allTextContents();
+  await put('Radius', 0, '20'); const a = await bad(); await put('Clear radius', 0, '6'); await put('Clear radius', 1, '6'); const c = await bad();
+  say('7 a lens too wide for its faces is said, whatever its clear radii', a.some(t => /cross before its rim/.test(t)) && c.some(t => /diameter is 25.4 mm, wider/.test(t)), [a, c]);
+}
 await b.close(); srv.close();
 process.exit(failed ? 1 : 0);

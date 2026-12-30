@@ -303,3 +303,17 @@ test('OD-53: the lens a design is read from, or its first, keeps the tilt and de
     }
   }
 });
+test('OD-54: a ray fan runs to the last height that gets through, where a rim cuts it a little inside the pupil', () => {
+  const a = load([lensAt('L', 0, 103, -103), stopAt('S', 20, 7.9)], star(10), 'L'), P = D.designPrescription(a), S = LA.anaSystems(a, P);
+  const F = LA.rayFans(S, 0), t = F.waves[0].tan, last = F.p[t.reduce((m, v, i) => v !== null ? i : m, -1)];
+  let lo = 0, hi = 1; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2, r = E.rayAt(S.S[0], 0, 0, m, new Float64Array(8)); if (r && r[7] === 0) lo = m; else hi = m; }
+  assert.ok(lo > 0.5 && lo < 1); close(last, lo, 2e-4, 'the last ray'); assert.equal(LA.opdFans(S, 0).p.length, F.p.length);
+});
+test('OD-55: a Huygens PSF whose window holds the whole spot does not say it is cut off', () => {
+  const seen = new Set();
+  for (const epd of [5, 8, 9, 10, 11, 12, 14, 20]) {
+    const a = load([lensAt('L', 0, 103, -103)], star(epd), 'L'), S = LA.anaSystems(a, D.designPrescription(a)), H = LA.huygensPlan(S, 0, 0), sp = LA.spotDiagram(S, 0, 15), cut = 2 * sp.geo > H.window;
+    assert.equal(!!H.clipped, cut, `${epd} mm: a spot ${2 * sp.geo} mm across in ${H.window}`); seen.add(cut);
+  }
+  assert.equal(seen.size, 2);
+});

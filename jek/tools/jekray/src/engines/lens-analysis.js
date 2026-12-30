@@ -69,9 +69,22 @@ export function spotDiagram(A, deg, n) {
 }
 
 /* ---------- Ray fans and OPD fans ---------- */
+/* a fan's heights across the pupil: n evenly from edge to edge, and, where a rim cuts a curve off between two of them, the last
+   height that gets through (halved to a ten-thousandth of the pupil), so each curve runs to where its rays do */
+function fanHeights(A, deg, n) {
+  const p = Array.from({ length: n }, (_, i) => -1 + 2 * i / (n - 1)), more = new Set(), R = new Float64Array(8);
+  for (const S of A.S) for (const ax of [0, 1]) {
+    const ok = v => { const r = rayAt(S, deg * D2R, ax ? 0 : v, ax ? v : 0, R); return !!r && r[7] === 0; }, at = p.map(ok);
+    for (let i = 0; i + 1 < n; i++) if (at[i] !== at[i + 1]) {
+      let a = at[i] ? p[i] : p[i + 1], b = at[i] ? p[i + 1] : p[i];
+      while (Math.abs(a - b) > 1e-4) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m; }
+      if (!p.includes(a)) more.add(a);
+    }
+  }
+  return p.concat([...more]).sort((a, b) => a - b);
+}
 export function rayFans(A, deg, n) {
-  n = n || 41;
-  const ref = chiefAt(A.Sp, deg) || [0, 0], R = new Float64Array(8), p = Array.from({ length: n }, (_, i) => -1 + 2 * i / (n - 1));
+  const ref = chiefAt(A.Sp, deg) || [0, 0], R = new Float64Array(8), p = fanHeights(A, deg, n || 41);
   return { deg, p, waves: A.S.map(S => ({
     nm: S.nm,
     tan: p.map(v => { const r = rayAt(S, deg * D2R, 0, v, R); return r && r[7] === 0 ? r[1] - ref[1] : null; }),
@@ -79,8 +92,7 @@ export function rayFans(A, deg, n) {
   })) };
 }
 export function opdFans(A, deg, n) {
-  n = n || 41;
-  const p = Array.from({ length: n }, (_, i) => -1 + 2 * i / (n - 1));
+  const p = fanHeights(A, deg, n || 41);
   return { deg, p, waves: A.S.map(S => {
     const T = traceField(S, deg, p.map(v => [0, v])), Sg = traceField(S, deg, p.map(v => [v, 0]));
     const val = F => F ? F.rays.map(r => r.lost || !isFinite(r.opd) ? null : r.opd) : p.map(() => null);
@@ -445,7 +457,7 @@ export function huygensPlan(A, deg, wi, o) {
   const ref = (per.find(q => q.S === A.Sp) || per[0]).H;
   const centre = [ref.centre[0] + (isFinite(sp.centroid[0]) ? sp.centroid[0] : 0), ref.centre[1] + (isFinite(sp.centroid[1]) ? sp.centroid[1] : 0), ref.centre[2]];
   return { deg, wi: all ? -1 : wi, nm: all ? null : per[0].S.nm, M, dx, N, per, centre, window, alias: N * lamMin, lamF, geo: isFinite(sp.geo) ? sp.geo : 0, rms,
-    clipped: want > window * 1.001, I: new Float64Array(M * M), F: per.map(() => ({ re: new Float64Array(M * M), im: new Float64Array(M * M) })), next: 0, rows: M * per.length };
+    clipped: want > window * 1.001 && 2 * (isFinite(sp.geo) ? sp.geo : 0) > window, I: new Float64Array(M * M), F: per.map(() => ({ re: new Float64Array(M * M), im: new Float64Array(M * M) })), next: 0, rows: M * per.length };
 }
 /* sum the plan's next rows (count of them, over all its wavelengths in turn); true once every row is done */
 export function huygensRows(plan, count) {

@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>658 changes</small></summary>
+<summary>3D benches, STL models and data export <small>659 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile: in half the time on the laser lock example.</li>
 <li>The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.</li>
 <li>The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.</li>
 <li>A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>Seven examples with a tight focus or a faint beam, the dipole trap among them, open with the field on a <b>logarithmic scale</b>, so all of the beam shows.</li>
 <li><b>White light in 3D</b> is grey on a light table until something parts its colours, as it is in 2D. The dispersing prism example drew it cyan.</li>
 <li>The <b>Aberrations</b> plot leaves the laser’s mount where it is. Each time it was drawn the mount was left a little further from the laser, and the bench was saved so. In the lens aberrations example the laser stood beside its mount.</li>
-<li>A <b>scan or tolerance trials</b> of a mirror on a kinematic mount put the mirror back exactly where it was. It could be left a third of a millimetre away.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>638</small></summary>
+<summary>Earlier changes <small>639</small></summary>
 <ul>
+<li>A <b>scan or tolerance trials</b> of a mirror on a kinematic mount put the mirror back exactly where it was. It could be left a third of a millimetre away.</li>
 <li>A <b>metal mesh filter</b> has its name in the parts list, which read “undefined filter”.</li>
 <li>A bench with a <b>slow drive</b> no longer stops on one moment for up to half a minute as it plays with the diffracted field on show. It happened most in 3D, at a moment where the drive came back to a level it had already been at.</li>
 <li>A <b>sweep that starts while the page is busy</b> picks up speed again. It was judged by its first second or two, so on a bench still being drawn it could stay at six steps a second until the bench was closed.</li>

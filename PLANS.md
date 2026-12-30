@@ -157,8 +157,8 @@ would open a new tab beside the bench they are meant for.
   d02bd997, 29 Dec 2026: the light's buttons were not on the framed page, which are made at the bench's first drawing). Opened 200 times here on crowded machines, the page
   always drew. (58fadf98, 29 Dec 2026: its last part alone, the field worker still on something 0.6 s after a quick field's grid was put to 1024 points and back. It would not fail
   here, alone or on a loaded processor; the check now says which job was left and for how much longer.) (7b4cbdd0, 29 Dec 2026: the same in 'A double click on a button that opens and shuts…'; the check's error now says what the page had got to.) The heavy group 'The 2D field on the graphics card' runs beside it there: whether that keeps the frame from drawing is still to be tried.
-- Mounts in 2D stay plain shapes for a while on a laptop (Intel UHD, 29 Dec 2026, before the queue was mended: 2.7 s on the Michelson, 10 to 14 s on the laser lock; to be timed again there).
-  In 3D it turns at 45 to 60 frames a second at Fast, 36 to 57 at Fine, 18 to 30 at Finest.
+- The same check, 29 Dec 2026 (448f3dd7): the field worker was still on the field half a second after it was left, and on nothing a moment later. It hears a cancel between two beam segments, and one on 1024 points takes that long on a slow machine. The limit is left as it is.
+- The mounts' plain shapes, timed again on the laptop (99a91868, 29 Dec 2026): the Michelson 2.5 s (live 4.3), the laser lock 4.1 s (live 14.5). Play straight after opening the laser lock shows more pictures on the live page only because its mounts are still coming in; its lock is solved at the same moment on both.
 - JEKray's browser check 'A change of theme shows its colours…' failed once on main (d9a7edbb, run 52428859407): the page it opens in a frame had no Add button after up to 30 s. Not
   met again on crowded machines here; it now says what it found, so the next failure gives the reason.
 - **The green cavity lock example on its mounts** (29 Dec 2026) solves its lock in 42 s headless, 20 s bare: on 15 stock holders, its parts spaced so that none run into each other. The crystal's

@@ -154,3 +154,5 @@ export function wholeBeams(L) {
    marked as a mean are at every moment the same: with the moment in their name, a screen's figure of the steady light was
    looked for by another name than it was kept by, and the light at the drives' means read for it) */
 export const momentTag = () => { const B = lastTrace && lastTrace.beams, S = shownBeams(); return S === B || viewTime() === null || !shownMemo.turned ? '' : '|T' + viewTime(); };
+/* a beam as it can be sent: its numbers, names and lists of them, not the surfaces it runs between */
+export const plainBeam = b => Object.fromEntries(Object.entries(b).filter(([, v]) => v === null || typeof v !== 'function' && typeof v !== 'object' || Array.isArray(v) && v.every(x => typeof x === 'number')));

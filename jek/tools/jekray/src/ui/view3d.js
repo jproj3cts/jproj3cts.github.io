@@ -1,6 +1,6 @@
 import { blockPieces } from '../core/part-solids.js';
 import { motionOn, settleLeft, settling } from './motion.js';
-import { shownBeams } from '../engines/travel.js';
+import { plainBeam, shownBeams } from '../engines/travel.js';
 import { particleAz } from '../core/traps.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { ccdHeight, ccdWidth } from '../parts/ccd.js';
@@ -5746,7 +5746,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       cubeRect: () => R ? cubeRect() : null,
       pointOnScreen(p) { if (!R) return null; sync(); const v = new T.Vector3(...p).project(R.camera); return { x: (v.x + 1) / 2 * R.w, y: (1 - v.y) / 2 * R.h }; },
       // the field as a volume: its segments and brightest irradiance (W/cm²), the key, and what a canvas point reads
-      field() { if (!R || !active()) return null; sync(); return { busy: !!R.volBusy, segs: R.vol ? R.vol.segs.length : 0, meshes: (R.volMeshes || []).length, peak: R.vol ? R.vol.peak * 100 : null, top: R.vol ? ((volShared() || {}).top || volDisp(R.vol)) * 100 : null, shared: !!volShared(), key: D.vkey.hidden ? null : D.vkey.textContent }; },
+      field() { if (!R || !active()) return null; sync(); return { busy: !!R.volBusy, segs: R.vol ? R.vol.segs.length : 0, meshes: (R.volMeshes || []).length, peak: R.vol ? R.vol.peak * 100 : null, top: R.vol ? ((volShared() || {}).top || volDisp(R.vol)) * 100 : null, shared: !!volShared(), traced: VOL.traced, key: D.vkey.hidden ? null : D.vkey.textContent }; },
       // each piece of the field volume: where it starts, its direction, and its extent along it
       fieldSegs() { if (!R || !R.vol) return null; return R.vol.segs.map(s => { const P = volPlanes(s); return { two: s.two, coh: s.coh, o: s.o, e: s.e, n0: s.n, ta: s.ta, tb: s.tb, ts: [...s.ts], rmax: [...s.rmax], pack: [...(s.pack || [])], peak: s.peak, pl: P.pl.map(v => v.toArray()), ext: P.ext }; }); },
       // how many times the view has been drawn, and the tubes the cables and fibres are drawn with (kept while their route is)
@@ -5926,8 +5926,6 @@ function volLater(bb) {
       VOL.job = key; VOL.t0 = performance.now();
       const proj = fwProject(), n = pool.length, tab = project.tab, beams = shownBeams(); 
       // the bench's field run once (the page may have it already), then each worker carries on its share
-      // (the render workers load the bench meanwhile)
-      for (const W of pool) swAsk(W, proj, {}, 'warm').catch(() => {});
       const run = popState.key === pk && popState.result && !popState.result.slim ? Promise.resolve(popState.result)
         : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams) : null);
       run.then(R => {
@@ -5936,7 +5934,7 @@ function volLater(bb) {
         // and the volume is asked for again from where the bench is now)
         if (!segs || shownBeams() !== beams || segs.some(sg => !sg.src)) return [null];
         const shares = volShare(segs, tab, n, bb), mates = volPartners(segs, tab);
-        const pack = sg => ({ i: sg.i, eng: sg.eng, F0: sg.F0, src: sg.src.id, root: sg.root, boost: sg.boost, coh: sg.coh });
+        const pack = sg => ({ i: sg.i, eng: sg.eng, F0: sg.F0, src: sg.src.id, root: sg.root, boost: sg.boost, coh: sg.coh, b: plainBeam(sg.b) });
         return Promise.all(shares.map((share, part) => {
           if (!share.size) return { segs: [] };
           const need = new Set(share.keys());
@@ -5946,6 +5944,7 @@ function volLater(bb) {
       }).then(outs => {
         if (VOL.job === key) VOL.job = null;
         swRelease();
+        VOL.traced = outs.filter(o => o && o.traced).length;
         if (outs.some(o => !o || o.mismatch)) { VOL.rev++; requestRender(); return; }
         keep(Object.assign(volMerge(volStitch(outs.flatMap(o => o.segs))), { cut, said }));
         requestRender(); syncPanel();
@@ -5971,7 +5970,7 @@ function volLater(bb) {
 /* the 3D view's field for the bench as it is, cut to the board bb ([x0, y0, x1, y1]): { data, busy }.
    From the field worker, kept by the bench's field key (so a sweep's second cycle has them all);
    on the page (the tests) from the bench's field if it is there, else worked out there and then */
-export const VOL = { job: null, t0: 0, cache: stepMaps.vol, n: 0, rev: 0, claims: 0, shared: null };
+export const VOL = { job: null, t0: 0, cache: stepMaps.vol, n: 0, rev: 0, claims: 0, shared: null, traced: 0 };      // (traced: how many workers traced the bench again for their share of the last)
 /* A field sweep's steps drawn to one scale: the brightest of its volumes (each normalised to its own would brighten the
    light before an absorber as the absorber darkened what follows it). Taken over the steps rendered, while the sweep
    plays its rendered field; else each volume to its own. */

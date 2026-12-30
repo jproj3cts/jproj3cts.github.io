@@ -23605,8 +23605,8 @@ const TESTS = [
       J.load(q); await J.settled(40000); await J.view3d.set(true);
       let still = 0; const F = () => J.view3d.field(); await until(() => { const f = F(); still = f && !f.busy && f.peak ? still + 1 : 0; return still >= 10; }, 1200);
       const f = F(), W = J.workersOk(), V = J.vol3d();
-      const ok = !!f && !f.busy && f.segs === V.segs.length && f.segs > 0 && Math.abs(f.peak - V.peak) < 1e-9 * V.peak && Object.values(W).every(Boolean);
-      if (!ok) console.log('shared 3D field ' + JSON.stringify({ busy: f && f.busy, segs: f && f.segs, of: V.segs.length, peak: f && f.peak, whole: V.peak, W }));
+      const ok = !!f && !f.busy && f.segs === V.segs.length && f.segs > 0 && Math.abs(f.peak - V.peak) < 1e-9 * V.peak && f.traced === 0 && Object.values(W).every(Boolean);
+      if (!ok) console.log('shared 3D field ' + JSON.stringify({ traced: f && f.traced, busy: f && f.busy, segs: f && f.segs, of: V.segs.length, peak: f && f.peak, whole: V.peak, W }));
       return ok ? 1 : 0;
     }),
   },

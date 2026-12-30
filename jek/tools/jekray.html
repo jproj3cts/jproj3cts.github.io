@@ -61393,7 +61393,7 @@ function footView(body, A, P, F, st, redraw) {
       h('td', null, h('button', { type: 'button', class: 'rt-link', 'aria-pressed': String(on), 'aria-label': 'Show the footprint on surface ' + name(i), onclick: () => { st.surf = i; redraw(); } }, name(i))),
       h('td', { class: 'mono' }, fin(u.semi) ? anFmt(u.semi, 4) + ' mm' : '—'), h('td', { class: 'mono' }, u.reach ? anFmt(u.beam, 4) + ' mm' : '—'),
       h('td', { class: 'mono' + (m < 0 ? ' warn' : '') }, isFinite(m) ? anFmt(m, 3) + ' mm' : '—'), h('td', { class: 'mono' }, fin(u.semi) && u.reach ? anFmt(100 * u.beam / u.semi, 3) + '%' : '—'),
-      h('td', { class: 'mono' + (u.stopped ? ' warn' : '') }, u.reach ? (u.stopped ? anFmt(100 * u.stopped / u.reach, 3) + '%' : u.edge ? 'at the edge only' : '0') : '—')));
+      h('td', { class: 'mono' + (u.stopped ? ' warn' : '') }, u.reach ? (u.share ? anFmt(100 * u.share, 3) + '%' : u.stopped ? 'at the edge only' : '0') : '—')));
   });
   tbl.append(tb);
   body.append(h('div', { class: 'rt-ltwrap' }, tbl));
@@ -61401,7 +61401,7 @@ function footView(body, A, P, F, st, redraw) {
   const cell = h('div', { class: 'rt-lspot rt-lfootcell' }), cv = h('canvas', { role: 'img', 'aria-label': 'The footprint on surface ' + name(st.surf) + ': beam radius ' + anFmt(u.beam, 4) + ' mm' + (fin(u.semi) ? ', clear radius ' + anFmt(u.semi, 4) + ' mm' : '') });
   cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, 'Surface ' + name(st.surf)), fin(u.semi) ? ', its clear radius dashed' : '', '; x across, y up, from its vertex'));
   body.append(h('div', { class: 'rt-lfootwrap' }, cell));
-  body.append(legend(u.fields.map((f, fi) => [anFmt(f.deg, 4) + FU, col(fi)]).concat(u.edge ? [['stopped here', greyInk('#888')]] : [])));
+  body.append(legend(u.fields.map((f, fi) => [anFmt(f.deg, 4) + FU, col(fi)]).concat(u.stopped ? [['stopped here', greyInk('#888')]] : [])));
   plotCsv(cv, 'footprint surface ' + name(st.surf), ['field (' + FU_CSV + ')', 'x (mm)', 'y (mm)', 'stopped'], () => u.fields.flatMap(f => f.pts.map(p => [f.deg, p[0], p[1], 0]).concat(f.cut.map(p => [f.deg, p[0], p[1], 1]))));
   cell.append(plotSaveRow(cv));
   whenLaid(() => {
@@ -66039,7 +66039,7 @@ function substBatch(O, asm, prob) {
 }
 /* each variable, its value now, and the least and greatest the optimiser may take it to */
 function limitsCard(asm, prob, V, running) {
-  const L = designOf(asm).lims || {}, x = optValues(prob), at = atLimits(prob, V, x), tb = h('tbody');
+  const L = designOf(asm).lims || {}, x = optValues(prob), at = atLimits(prob, V, x), past = pastLimits(prob, V, x), tb = h('tbody');
   const setLim = (id, side, txt) => edit((PP, a) => {
     const dd = designOf(a), all = Object.assign({}, dd.lims || {}), cur = Object.assign({}, all[id] || {}), t = String(txt).trim();
     if (t === '') delete cur[side]; else { const n = parseNum(t); if (n === null) return 'Not a number: ' + t; cur[side] = n; if (cur.lo > cur.hi) return 'The least (' + wsFmt(cur.lo) + ') is more than the greatest (' + wsFmt(cur.hi) + '): the limits are as they were.'; }
@@ -66054,7 +66054,7 @@ function limitsCard(asm, prob, V, running) {
     const box = side => can ? h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum', value: isFinite(m[side]) ? wsFmt(m[side]) : '', placeholder: 'none', 'aria-label': (side === 'lo' ? 'Least ' : 'Greatest ') + name, disabled: running ? '' : null,
       onchange: e => setLim(id, side, e.target.value) }) : h('span', { class: 'rt-lsub' }, '\u2014');
     tb.append(h('tr', { class: at[j] ? 'on' : '' }, h('td', null, name), h('td', { class: 'mono' }, foundVal({ k: v.k, part: v.part || null }, x[j])), h('td', null, box('lo')), h('td', null, box('hi')),
-      h('td', { class: 'rt-lsub' }, at[j] ? (x[j] < m.lo - 1e-6 * Math.abs(m.lo) || x[j] > m.hi + 1e-6 * Math.abs(m.hi) ? 'outside its limits' : 'at its limit') : '')));
+      h('td', { class: 'rt-lsub' }, at[j] ? (past[j] ? 'outside its limits' : 'at its limit') : '')));
   });
   const det = h('details', { class: 'rt-llims' }, h('summary', null, 'Limits on the variables' + (Object.keys(L).length ? ' (' + Object.keys(L).length + ' set)' : '')),
     h('div', { class: 'rt-ltwrap' }, h('table', { class: 'rt-ltable' }, h('thead', null, h('tr', null, ...['Variable', 'Now', 'Least', 'Greatest', ''].map(t => h('th', { scope: 'col' }, t)))), tb)),
@@ -84656,6 +84656,12 @@ function limitsX(prob, V) {
   return { lo, hi };
 }
 function clampX(x, L) { for (let j = 0; j < x.length; j++) x[j] = Math.min(L.hi[j], Math.max(L.lo[j], x[j])); return x; }
+/* which variables are past a limit by more than that: a value typed outside, not yet brought in (a radius is held as its
+   curvature, so it is compared as that, never in the millimetres its limits are typed in) */
+function pastLimits(prob, V, x) {
+  const L = limitsX(prob, V);
+  return V.map((v, j) => { const e = 1e-6 * (Math.abs(x[j]) + 1e-6); return x[j] < L.lo[j] - e || x[j] > L.hi[j] + e; });
+}
 /* which variables are at a limit (within a part in 10⁶ of it): for the table */
 function atLimits(prob, V, x) {
   const L = limitsX(prob, V);
@@ -84859,7 +84865,7 @@ function footprints(A, n, ring) {
   const S0 = A.Sp, N = S0.N, pts = pupilGrid(n || 15).map(p => [p[0], p[1]]);
   ring = ring || 48;
   for (let k = 0; k < ring; k++) { const a = 2 * Math.PI * k / ring; pts.push([Math.cos(a), Math.sin(a)]); }
-  const surf = Array.from({ length: N }, (_, i) => ({ i, semi: S0.semi[i], beam: 0, stopped: 0, reach: 0, fields: A.c.fields.map(f => ({ deg: f.deg, pts: [], cut: [] })) }));
+  const surf = Array.from({ length: N }, (_, i) => ({ i, semi: S0.semi[i], beam: 0, stopped: 0, cutGrid: 0, onGrid: 0, reach: 0, fields: A.c.fields.map(f => ({ deg: f.deg, pts: [], cut: [] })) }));
   const R = new Float64Array(8);
   const at = (S, i) => {
     const F = S.fr ? S.fr[i] : null;
@@ -84882,14 +84888,16 @@ function footprints(A, n, ring) {
           const lost = R[7] !== 0;
           if (lost && R[7] !== 1 + i) break;           // it could not meet or refract at this surface: nothing to show
           const p = at(S, i), r = Math.hypot(p[0], p[1]), u = surf[i];
-          if (grid) u.reach++; u.beam = Math.max(u.beam, r);
-          if (lost && grid) u.stopped++; if (lost) u.edge = true;
+          u.reach++; if (grid) u.onGrid++; u.beam = Math.max(u.beam, r);
+          if (lost) u.stopped++; if (lost && grid) u.cutGrid++;
           if (prim) (lost ? u.fields[fi].cut : u.fields[fi].pts).push(p);
           if (lost) break;
         }
       }
     });
   });
+  // stopped: every ray stopped there; share: the part of the pupil's area that is, 0 where only its edge is touched
+  for (const u of surf) u.share = u.onGrid ? u.cutGrid / u.onGrid : 0;
   return { surfaces: surf, rays: pts.length, nm: S0.nm };
 }
 

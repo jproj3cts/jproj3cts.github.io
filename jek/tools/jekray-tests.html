@@ -12815,7 +12815,7 @@ const TESTS = [
       const P = J.asmPrescription(a), D = J.assemblies()[0].design, L = J.project().elements.find(e => e.id === 'L');
       const rows = [...doc.querySelectorAll('.rt-ltable:not(.rt-lpath) tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim());
       const okStack = L.surfaces.length === 3 && L.gaps.join() === '0,3.6' && L.surfaces[0].hole === 6.35 && L.surfaces[1].semi === 6.35 && L.surfaces[1].R === null &&
-        P.surfaces.map(s => s.from.i).join() === '1,2' && D.vars.join() === 'R:L.2' && rows.some(r => /Lens 2 \(on 1\)/.test(r)) && rows.some(r => /Lens 1.*not on the light/.test(r)) && !!doc.querySelector('.rt-lpath');
+        P.surfaces.map(s => s.from.i).join() === '1,2' && D.vars.join() === 'R:L.2' && rows.some(r => /Lens, face 2 \(on 1\)/.test(r)) && rows.some(r => /Lens, face 1.*not on the light/.test(r)) && !!doc.querySelector('.rt-lpath');
       J.closeLensDesign && J.closeLensDesign();
       if (!(okConv && okRays && okStack)) throw new Error(JSON.stringify({ okConv, okRays, okStack, gaps: T.gaps, st: st && { count: st.count, rms: st.rms }, L: L.surfaces.map(s => [s.R, s.semi, s.hole]), from: P.surfaces.map(s => s.from.i), vars: D.vars, rows }));
       return 1;
@@ -23602,7 +23602,7 @@ const TESTS = [
     },
   },
   {
-    name: 'The Optics designer says beside its element table that a glass is thinner than its edge allows, in the bench’s own words, and no more once it is not',
+    name: 'The Optics designer says beside its element table that a glass is thinner than its edge allows, in the bench’s own words and the table’s own numbers, and no more once it is not',
     why: 'a new doublet’s first glass (surface 2, the stop is 1) set 0.5 mm thick: under the table, the doublet’s name and the sentence its panel on the bench gives (nothing in the designer said it, and the design traced on). Set 9 mm thick, it goes. 1 when both hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
@@ -23613,7 +23613,7 @@ const TESTS = [
       wsSet(label, 0.5); await wait(); const thin = says();
       wsSet(label, 9); await wait(); const thick = says();
       J.closeLensDesign();
-      const ok = !before && thin.length === 1 && /: faces 1 and 2 cross before its rim \(its edge would be -[\d.]+ mm thick\): make it thicker, or smaller across\.$/.test(thin[0]) && !thick.length;
+      const ok = !before && thin.length === 1 && /: surfaces 2 and 3 cross before its rim \(its edge would be -[\d.]+ mm thick\): make it thicker, or smaller across\.$/.test(thin[0]) && !thick.length;
       if (!ok) console.log('designer edge', JSON.stringify({ label, before, thin, thick }));
       return ok ? 1 : 0;
     },

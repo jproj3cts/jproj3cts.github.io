@@ -15,7 +15,7 @@ import { rayPath } from '../engines/lens-engine.js';
 import { stackOrder } from '../core/sag.js';
 import { ghostPath, ghostsTraceable } from '../engines/lens-ghost.js';
 import {
-  FOUND_MAX, GLASS_MAKERS, LIMITED, atLimits, glassCandidates, isModel, keepFound, limitKey, meritReport, modelOf,
+  FOUND_MAX, GLASS_MAKERS, LIMITED, atLimits, pastLimits, glassCandidates, isModel, keepFound, limitKey, meritReport, modelOf,
   nearestGlass, optApply, optProblem, optRun, optValues, optVars, foundApply, foundGlasses, foundHere, substIndices, withGlass
 } from '../engines/lens-opt.js';
 import {
@@ -1387,7 +1387,7 @@ function substBatch(O, asm, prob) {
 }
 /* each variable, its value now, and the least and greatest the optimiser may take it to */
 function limitsCard(asm, prob, V, running) {
-  const L = designOf(asm).lims || {}, x = optValues(prob), at = atLimits(prob, V, x), tb = h('tbody');
+  const L = designOf(asm).lims || {}, x = optValues(prob), at = atLimits(prob, V, x), past = pastLimits(prob, V, x), tb = h('tbody');
   const setLim = (id, side, txt) => edit((PP, a) => {
     const dd = designOf(a), all = Object.assign({}, dd.lims || {}), cur = Object.assign({}, all[id] || {}), t = String(txt).trim();
     if (t === '') delete cur[side]; else { const n = parseNum(t); if (n === null) return 'Not a number: ' + t; cur[side] = n; if (cur.lo > cur.hi) return 'The least (' + wsFmt(cur.lo) + ') is more than the greatest (' + wsFmt(cur.hi) + '): the limits are as they were.'; }
@@ -1402,7 +1402,7 @@ function limitsCard(asm, prob, V, running) {
     const box = side => can ? h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum', value: isFinite(m[side]) ? wsFmt(m[side]) : '', placeholder: 'none', 'aria-label': (side === 'lo' ? 'Least ' : 'Greatest ') + name, disabled: running ? '' : null,
       onchange: e => setLim(id, side, e.target.value) }) : h('span', { class: 'rt-lsub' }, '\u2014');
     tb.append(h('tr', { class: at[j] ? 'on' : '' }, h('td', null, name), h('td', { class: 'mono' }, foundVal({ k: v.k, part: v.part || null }, x[j])), h('td', null, box('lo')), h('td', null, box('hi')),
-      h('td', { class: 'rt-lsub' }, at[j] ? (x[j] < m.lo - 1e-6 * Math.abs(m.lo) || x[j] > m.hi + 1e-6 * Math.abs(m.hi) ? 'outside its limits' : 'at its limit') : '')));
+      h('td', { class: 'rt-lsub' }, at[j] ? (past[j] ? 'outside its limits' : 'at its limit') : '')));
   });
   const det = h('details', { class: 'rt-llims' }, h('summary', null, 'Limits on the variables' + (Object.keys(L).length ? ' (' + Object.keys(L).length + ' set)' : '')),
     h('div', { class: 'rt-ltwrap' }, h('table', { class: 'rt-ltable' }, h('thead', null, h('tr', null, ...['Variable', 'Now', 'Least', 'Greatest', ''].map(t => h('th', { scope: 'col' }, t)))), tb)),

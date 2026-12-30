@@ -201,7 +201,7 @@ export function footprints(A, n, ring) {
   const S0 = A.Sp, N = S0.N, pts = pupilGrid(n || 15).map(p => [p[0], p[1]]);
   ring = ring || 48;
   for (let k = 0; k < ring; k++) { const a = 2 * Math.PI * k / ring; pts.push([Math.cos(a), Math.sin(a)]); }
-  const surf = Array.from({ length: N }, (_, i) => ({ i, semi: S0.semi[i], beam: 0, stopped: 0, reach: 0, fields: A.c.fields.map(f => ({ deg: f.deg, pts: [], cut: [] })) }));
+  const surf = Array.from({ length: N }, (_, i) => ({ i, semi: S0.semi[i], beam: 0, stopped: 0, cutGrid: 0, onGrid: 0, reach: 0, fields: A.c.fields.map(f => ({ deg: f.deg, pts: [], cut: [] })) }));
   const R = new Float64Array(8);
   const at = (S, i) => {
     const F = S.fr ? S.fr[i] : null;
@@ -224,14 +224,16 @@ export function footprints(A, n, ring) {
           const lost = R[7] !== 0;
           if (lost && R[7] !== 1 + i) break;           // it could not meet or refract at this surface: nothing to show
           const p = at(S, i), r = Math.hypot(p[0], p[1]), u = surf[i];
-          if (grid) u.reach++; u.beam = Math.max(u.beam, r);
-          if (lost && grid) u.stopped++; if (lost) u.edge = true;
+          u.reach++; if (grid) u.onGrid++; u.beam = Math.max(u.beam, r);
+          if (lost) u.stopped++; if (lost && grid) u.cutGrid++;
           if (prim) (lost ? u.fields[fi].cut : u.fields[fi].pts).push(p);
           if (lost) break;
         }
       }
     });
   });
+  // stopped: every ray stopped there; share: the part of the pupil's area that is, 0 where only its edge is touched
+  for (const u of surf) u.share = u.onGrid ? u.cutGrid / u.onGrid : 0;
   return { surfaces: surf, rays: pts.length, nm: S0.nm };
 }
 

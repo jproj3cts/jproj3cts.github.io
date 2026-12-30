@@ -115,6 +115,7 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 | OD-73 | low | Light lost through a mirror's hole was laid to its edge, with advice to widen it | F55E | fixed |
 | OD-74 | low | Messages with the wrong cause: a lens "off the axis" for a mirror coating on the one before it; "the parts have not moved" where a solve had moved them; a decentre never touched read -6.883 (e-15); a pickup's P did not say from where | F55E | fixed |
 | OD-75 | low | The tabs were eight stops of Tab; the Tilts and decentres button, greyed beside a mirror, did not say why; nothing said that the EFL, the focus and the Airy radius leave a tilt out | F56E, M49E | fixed |
+| OD-76 | medium | Made by this campaign and caught by the full suite before landing: a radius at its limit was called "outside its limits" (its curvature compared with millimetres); the footprints' count of stopped rays left out those at the edge | full suite | fixed: `pastLimits`; `stopped` as it was, the area apart as `share` |
 | OD-39 | medium | The FFT PSF, the Airy radius and the "working" F-number of a very fast lens (f/1) are paraxial: 23% out against the rays' own cone; Huygens is right | R49E | open: see decisions |
 | FJ-3, FJ-4 | medium | Make the part's false 0% yield; the drawing's note left out what the light comes from | JEKfilm's QA | fixed |
 

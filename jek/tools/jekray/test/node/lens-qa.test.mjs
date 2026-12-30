@@ -263,7 +263,7 @@ test('OD-45: the image height is where the chief ray meets the image plane: an a
 test('OD-46: the share of rays stopped at a surface is of the light: rays aimed at the very rim are not counted', () => {
   const foot = d => { const a = load([stopAt('S', 0, 24), { ...lensAt('L', 5, 200, -200), diameter: d }], star(24, [0, 5])); return LA.footprints(LA.anaSystems(a, D.designPrescription(a)), 15).surfaces[1]; };
   const beam = foot(40).beam, u = foot(2 * beam - 0.01);
-  assert.ok(u.edge, 'the rim’s own rays are cut'); assert.equal(u.stopped, 0);
+  assert.ok(u.stopped > 0, 'the rim’s own rays are cut'); assert.equal(u.share, 0, 'but no part of its area');
 });
 test('OD-49: a hole typed for a mirror is made, on the part too, and the light goes back through it', () => {
   const a = load([stopAt('S', 0, 120), { id: 'P', name: 'P', type: 'mirror', x: 0, y: 0, angle: 180, length: 124, R: 1000, k: -1 }, { id: 'Q', name: 'Q', type: 'mirror', x: -400, y: 0, angle: 0, length: 30, R: -250 }], star(120), 'P');

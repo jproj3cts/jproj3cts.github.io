@@ -576,6 +576,12 @@ export function limitsX(prob, V) {
   return { lo, hi };
 }
 export function clampX(x, L) { for (let j = 0; j < x.length; j++) x[j] = Math.min(L.hi[j], Math.max(L.lo[j], x[j])); return x; }
+/* which variables are past a limit by more than that: a value typed outside, not yet brought in (a radius is held as its
+   curvature, so it is compared as that, never in the millimetres its limits are typed in) */
+export function pastLimits(prob, V, x) {
+  const L = limitsX(prob, V);
+  return V.map((v, j) => { const e = 1e-6 * (Math.abs(x[j]) + 1e-6); return x[j] < L.lo[j] - e || x[j] > L.hi[j] + e; });
+}
 /* which variables are at a limit (within a part in 10⁶ of it): for the table */
 export function atLimits(prob, V, x) {
   const L = limitsX(prob, V);

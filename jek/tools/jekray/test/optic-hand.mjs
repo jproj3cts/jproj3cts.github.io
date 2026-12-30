@@ -4,7 +4,8 @@
         of the page: OD-33)
      2  a solve taken off by Apply, then a click in the thickness: nothing is put into the design (the Insert menu came up under the
         pointer as the box closed, and the click chose a GRIN rod from it: OD-42)
-     3  the solve box stays on its side of the row when another kind is chosen */
+     3  the solve box stays on its side of the row when another kind is chosen
+     4  the table stays where it is as a value typed makes the layout above it shorter, the page scrolled to its end */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const AT = process.argv.find(a => a.startsWith('--root='));
 const ROOT = AT ? AT.slice(7) : fileURLToPath(new URL('../../../../', import.meta.url));
@@ -49,6 +50,16 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   await click(p, solve); const row = (await solve.boundingBox()).y, a = (await pop.boundingBox()).y < row;
   await p.locator('.rt-lpop select').selectOption('none'); await p.waitForTimeout(100); const c = (await pop.boundingBox()).y < row;
   say('3 the solve box stays on its side of the row', tall > low + 10 && a && c, { tall, low, opened: a ? 'above' : 'below', then: c ? 'above' : 'below' });
+}
+{
+  const p = await page(); await p.setViewportSize({ width: 1384, height: 780 }); await p.waitForTimeout(400);
+  const row = n => p.locator('.rt-ldata table.rt-ltable').first().locator('tbody tr').nth(n), top = () => p.evaluate(() => Math.round(document.querySelector('.rt-ldata .rt-ltwrap').getBoundingClientRect().top));
+  await row(3).locator('td').first().click(); await p.getByRole('button', { name: 'Insert a mirror' }).click(); await p.getByRole('menuitem', { name: 'Mirror, facing the light', exact: true }).click(); await p.waitForTimeout(400);
+  await row(2).locator('td').first().click(); await p.waitForTimeout(200); await p.getByRole('button', { name: 'Remove', exact: true }).click(); await p.waitForTimeout(400);
+  await p.mouse.move(800, 500); await p.mouse.wheel(0, 2000); await p.waitForTimeout(500);
+  const tall = () => p.evaluate(() => document.querySelector('.rt-lmain').firstChild.offsetHeight), h0 = await tall(), a = await top(), box = row(2).locator('input').first();
+  await box.evaluate(e => { e.focus({ preventScroll: true }); e.select(); }); await p.keyboard.type('-1000'); await p.keyboard.press('Enter'); await p.waitForTimeout(600);
+  const c = await top(), h1 = await tall(); say('4 the table stays where it is', h1 < h0 - 10 && Math.abs(a - c) <= 2, { before: a, after: c, layout: [h0, h1] });
 }
 await b.close(); srv.close();
 process.exit(failed ? 1 : 0);

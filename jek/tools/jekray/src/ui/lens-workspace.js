@@ -265,9 +265,12 @@ function drawWs() {
   body.scrollTop = scroll;
   if (was) {
     const top = topOf(), H = body.clientHeight;
-    // (room kept under a tab grown shorter, so the page does not slide down to its new end)
-    if (body.scrollTop < scroll - 0.5) { body.lastChild.style.minHeight = body.lastChild.offsetHeight + scroll - body.scrollTop + 'px'; body.scrollTop = scroll; }
-    if (!inCond && was.top !== null && top !== null && was.top < H && Math.abs(top - was.top) > 0.5) body.scrollTop = scroll + top - was.top;
+    // where to scroll to: the table where it stood, measured from where the page is now (a page grown shorter is not at its old scroll);
+    // with room kept under a tab too short for that, so the page does not slide to its new end
+    const to = !inCond && was.top !== null && top !== null && was.top < H ? Math.max(0, body.scrollTop + top - was.top) : scroll;
+    const short = to - (body.scrollHeight - body.clientHeight);
+    if (short > 0.5) body.lastChild.style.minHeight = body.lastChild.offsetHeight + short + 'px';
+    if (Math.abs(body.scrollTop - to) > 0.5) body.scrollTop = to;
     tables().forEach((w, i) => { if (was.left[i]) w.scrollLeft = was.left[i]; });
   }
   // Tab from an entry goes on to the next box: the one it was making for (tabGoal) went with the old table, so its like is found in
@@ -603,7 +606,7 @@ function figuresStrip(F, P) {
       row('Magnification', wsFmt(F.mag, 5), 'Paraxial: the image\u2019s height over the object\u2019s')] : []),
     row('Working F-number', isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—'),
     row('Entrance pupil', wsFmt(F.epd, 5) + ' mm, ' + (Math.abs(F.epz) < 5e-7 ? 'at the first surface' : wsFmt(Math.abs(F.epz), 5) + ' mm ' + (F.epz < 0 ? 'before' : 'after') + ' the first surface') + (P.surfaces[0].stop ? ', the stop' : '')),
-    row('Image height', wsFmt(F.imgH, 5) + ' mm', 'Paraxial, at the largest field'),
+    row('Image height', wsFmt(F.imgH, 5) + ' mm', 'Where the paraxial chief ray of the largest field meets the image plane'),
     row('Total track', wsFmt(F.track, 6) + ' mm', 'First surface to the image')),
     ...notes.map(([bad, text]) => h('div', { class: 'rt-lnote' + (bad ? ' bad' : ''), role: 'note' }, text)));
 }
@@ -838,7 +841,7 @@ function dataCard(asm, P) {
   tbl.append(tb);
   card.append(h('div', { class: 'rt-ltwrap' }, tbl));
   // a glass too thin for its edge, in the words of the lens's own panel (its faces numbered as the Surface column names them)
-  for (const part of P.parts) { const el = part.kind === 'lens' ? getEl(part.id) : null, no = el && crossSays(el); if (no) card.append(h('div', { class: 'rt-lnote bad', role: 'status' }, el.name + ': ' + no[0].toLowerCase() + no.slice(1))); }
+  for (const part of P.parts) { const el = part.kind === 'lens' ? getEl(part.id) : null, n0 = P.surfaces.findIndex(s => s.from && s.from.id === part.id) + 1, no = el && crossSays(el).replace(/^Faces (\d+) and (\d+)/, part.n === el.surfaces.length && !part.flip ? (_, a, b) => 'surfaces ' + (n0 + +a - 1) + ' and ' + (n0 + +b - 1) : '$&'); if (no) card.append(h('div', { class: 'rt-lnote bad', role: 'status' }, el.name + ': ' + no[0].toLowerCase() + no.slice(1))); }
   if (pathed) {
     // the light's path: each meeting of a surface in the order the light makes them, read only (the surfaces are edited above)
     const pt = h('table', { class: 'rt-ltable rt-lpath' });
@@ -925,7 +928,7 @@ function valueCell(P, D, q, i) {
   // the image distance at the paraxial focus can still be typed: a distance typed places the image plane there instead
   const typable = !!(at.image && sv && (sv.kind === 'focus' || sv.kind === 'hold') && !pk);
   const label = (q === 'R' ? 'Radius' : q === 't' ? (at.image ? 'Image distance' : 'Thickness') : q[0] === 'a' ? 'A' + q.slice(1) : q[0] === 'f' ? 'Freeform ' + ffLabel(q.slice(1)) : q[0] === 'p' ? 'Phase ' + dpLabel(+q[1] / 2 - 1) : q[0] === 'n' ? 'Gradient ' + grLabel(+q[1] / 2 - 1) : q === 'T' ? 'Tilt' : q === 'D' ? 'Decentre' : q === 'U' ? 'Tilt out of the plane' : q === 'X' ? 'Decentre out of the plane' : 'Conic') + (q[0] === 'n' ? ' after surface ' : ' of surface ') + (i + 1);
-  const asp = q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n', expo = x => !x ? '0' : x.toExponential(5).replace(/\.?0+e/, 'e'), MC = mcOf(D), inMc = !!(MC && MC.keys.includes(key));
+  const asp = q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n', expo = x => !x ? '0' : Math.abs(x) >= 1e-3 && Math.abs(x) < 1e5 ? wsFmt(x, 6) : x.toExponential(5).replace(/\.?0+e/, 'e'), MC = mcOf(D), inMc = !!(MC && MC.keys.includes(key));
   const inp = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum' + (asp ? ' wide' : '') + (fixed ? ' fixed' : '') + (inMc ? ' mc' : ''), value: q === 'R' ? fmtR(v) : asp ? expo(v) : wsFmt(v, 7), 'aria-label': label, spellcheck: 'false', readonly: fixed && !typable ? '' : null,
     title: (q === 'R' && P.surfaces[at.i] && P.surfaces[at.i].mirror ? 'A mirror: negative is concave (it brings light to a focus), positive convex. ' : '') + (typable && sv.kind === 'hold' ? 'The image plane held still. Type a distance to move it, and hold it there.' : typable ? 'Solved: the image at the paraxial focus. Type a distance to place the image plane there instead.' : fixed ? (sv ? 'Solved: ' + solveText(sv) : 'Picked up: ' + pickText(pk)) + '. Clear it with the button beside.' : '') + (inMc ? (fixed ? ' ' : '') + 'Its own in each configuration: this is ' + MC.configs[MC.active].name + '’s.' : '') });
   inp.addEventListener('change', fromField(inp, () => {
@@ -964,7 +967,7 @@ function ffRow(P, D, i, sid, ks, nPose) {
 /* a diffractive face's phase terms, a row under it: c₁ρ² … each typed (radians), varied, solved or picked up; one more, or the last taken off */
 function phRow(P, D, i, sid, n, nPose) {
   const cells = h('div', { class: 'rt-laspc' });
-  for (let j = 0; j < n; j++) cells.append(h('div', { class: 'rt-lasp1' }, h('span', { class: 'mono' }, dpLabel(j)), valueCell(P, D, DP_KEYS[j], i)));
+  for (let j = 0; j < n; j++) cells.append(h('div', { class: 'rt-lasp1' }, h('span', { class: 'mono', title: 'Radians of phase for each ' + dpLabel(j) + ', ρ in mm from the axis' }, dpLabel(j) + ', rad'), valueCell(P, D, DP_KEYS[j], i)));
   const grow = m => { (WS.ph || (WS.ph = {}))[sid] = m; };
   if (n < DP_N) cells.append(h('button', { type: 'button', class: 'rt-link', 'aria-label': 'Add the ' + dpLabel(n) + ' phase term to surface ' + (i + 1), onclick: () => { grow(n + 1); renderWs(); } }, 'Add ' + dpLabel(n)));
   cells.append(h('button', { type: 'button', class: 'rt-link', title: 'Take the last term off (its value set to 0, and its variable, solve or pickup cleared)', onclick: () => {

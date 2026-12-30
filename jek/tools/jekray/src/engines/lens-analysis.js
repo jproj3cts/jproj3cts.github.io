@@ -191,7 +191,8 @@ export function footprints(A, n, ring) {
     const prim = wi === A.c.primary;
     A.c.fields.forEach((f, fi) => {
       const th = f.deg * D2R;
-      for (const [px, py] of pts) {
+      for (let q = 0; q < pts.length; q++) {
+        const [px, py] = pts[q], grid = q < pts.length - ring;    // (the ring shows where the edge falls; the share stopped is of the grid, each ray an equal piece of the pupil)
         const ab = aimRay(S, th, px, py);
         if (!ab) continue;
         lensLaunch(S, th, ab[0], ab[1], R);
@@ -200,8 +201,8 @@ export function footprints(A, n, ring) {
           const lost = R[7] !== 0;
           if (lost && R[7] !== 1 + i) break;           // it could not meet or refract at this surface: nothing to show
           const p = at(S, i), r = Math.hypot(p[0], p[1]), u = surf[i];
-          u.reach++; u.beam = Math.max(u.beam, r);
-          if (lost) u.stopped++;
+          if (grid) u.reach++; u.beam = Math.max(u.beam, r);
+          if (lost && grid) u.stopped++; if (lost) u.edge = true;
           if (prim) (lost ? u.fields[fi].cut : u.fields[fi].pts).push(p);
           if (lost) break;
         }

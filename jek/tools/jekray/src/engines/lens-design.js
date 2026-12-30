@@ -749,6 +749,13 @@ export function removeSurface(asm, P, i) {
   return ok || 'Nothing was taken out.';
 }
 
+/* the height the paraxial chief ray of the largest field lands at on the image plane, wherever that is put: at the paraxial focus,
+   the focal length times the tangent (or the magnification times the object) */
+function imageHeight(S, fmax, d, image) {
+  const p = S.par, s = d ? -fmax / (d + p.epz) : Math.tan(fmax * deg), h = (p.yChief + image * p.uChief) * s;
+  return isFinite(h) ? h : d ? p.mag * fmax : p.efl * Math.tan(fmax * deg);
+}
+
 /* ---------- What the design gives ----------
    First order at the primary wavelength and the Seidel sums over the largest field */
 export function designFigures(asm, P) {
@@ -760,7 +767,7 @@ export function designFigures(asm, P) {
   // the working F-number from the marginal ray's last angle (from infinity, the focal length over the pupil)
   const fno = Math.abs(S.par.uEp) > 0 ? 1 / (2 * S.epr * Math.abs(S.par.uEp)) : Infinity;
   return { S, epd: 2 * S.epr, efl, bfl: S.par.bfl, fno, track: P.gaps.reduce((a, b) => a + b, 0) + P.image,
-    epz: S.par.epz, xpz: S.par.xpz - S.z[S.N - 1], imgH: d ? S.par.mag * fmax : efl * Math.tan(fmax * deg), fmax, seidel: seidel(S, fmax, Ss, Sl), lo, hi,
+    epz: S.par.epz, xpz: S.par.xpz - S.z[S.N - 1], imgH: imageHeight(S, fmax, d, P.image), fmax, seidel: seidel(S, fmax, Ss, Sl), lo, hi,
     object: d, mag: d ? S.par.mag : 0, imgDist: S.par.back, na: d ? Math.sin(Math.atan(S.epr / (d + S.par.epz))) : 0 };
 }
 

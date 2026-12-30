@@ -84,6 +84,10 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 | OD-42 | high | A click in the table put a GRIN rod into the design: as the solve box closed, the Insert menu opened under a pointer that had not moved | S46S, K43D | fixed: it opens for a pointer that rests on it; `test/optic-hand.mjs` |
 | OD-43 | medium | Taking away a wavelength before the primary made another one primary, and moved the focal length | K44E | fixed; browser |
 | OD-44 | low | A full ball lens was drawn as a spool with spikes; the solve box changed sides as a kind was chosen | S46S, K43D | fixed |
+| OD-45 | high | The image height was always that at the paraxial focus: 191 940 mm for a telescope whose image plane stood 50 mm behind its eyepiece | T42S | fixed: at the image plane |
+| OD-46 | medium | Footprints said 5.56% of the rays were stopped where the beam was 0.01 mm over the rim: the rays aimed at the very edge were counted | M42S | fixed |
+| OD-47 | low | A perfect mirror's ray fan was filled with rounding (1e-8 nm); a phase of -6 was rewritten -6e+0, with no unit; "faces 1 and 2" for surfaces 6 and 7 | M42S, X43E, C43S | fixed |
+| OD-48 | medium | The table still jumped up to 200 px as a value was typed, when the layout above grew shorter and the page was at its end | M42S, M46E, K44E | fixed; `test/optic-hand.mjs` |
 | OD-39 | medium | The FFT PSF, the Airy radius and the "working" F-number of a very fast lens (f/1) are paraxial: 23% out against the rays' own cone; Huygens is right | R49E | open: see decisions |
 | FJ-3, FJ-4 | medium | Make the part's false 0% yield; the drawing's note left out what the light comes from | JEKfilm's QA | fixed |
 

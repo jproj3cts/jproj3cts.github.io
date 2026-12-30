@@ -247,3 +247,21 @@ test('OD-41: a silvered lens is taken out whole', () => {
   assert.equal(P.surfaces.filter(s => s.from.id === 'L').length, 3);
   assert.equal(D.removeSurface(a, P, i), true); assert.equal(rowsOf(a), 'S W W');
 });
+test('OD-45: the image height is where the chief ray meets the image plane: an afocal pair’s, 50 mm on, is millimetres, and at the paraxial focus it is f tan θ or the magnification', () => {
+  const c = star(10, [0, 5]), a = load([lensAt('L', 0, 51.5, -51.5)], c, 'L'), P = D.designPrescription(a), F = D.designFigures(a, P);
+  P.image = F.bfl; close(D.designFigures(a, P).imgH, F.efl * Math.tan(5 * Math.PI / 180), 1e-9, 'f tan θ');
+  for (const dz of [-20, 30]) {
+    P.image = F.bfl + dz; const r = E.rayPath(E.lensSystem(P, 550, {}), 1e-4 * 5 * Math.PI / 180, 0, 0);
+    // the same plane met by a real ray close to the axis, scaled up
+    const S = D.designSystem(a, P), q = E.rayAt(S, 1e-4, 0, 0, new Float64Array(8)), at = q[1] + (S.z[S.N - 1] + P.image - q[2]) * q[4] / q[5];
+    close(D.designFigures(a, P).imgH, at / 1e-4 * Math.tan(5 * Math.PI / 180), 1e-4, 'image plane ' + dz); assert.ok(r);
+  }
+  const f = A.normCond({ object: { kind: 'finite', d: 150 }, aperture: { kind: 'epd', v: 5 }, fields: [{ deg: 0, w: 1 }, { deg: 4, w: 1 }], waves: [{ nm: 587.56, w: 1 }] });
+  const b = load([lensAt('L', 0, 51.5, -51.5)], f, 'L'), Q = D.designPrescription(b), G = D.designFigures(b, Q);
+  Q.image = G.imgDist; close(D.designFigures(b, Q).imgH, G.mag * 4, 1e-9, 'magnification');
+});
+test('OD-46: the share of rays stopped at a surface is of the light: rays aimed at the very rim are not counted', () => {
+  const foot = d => { const a = load([stopAt('S', 0, 24), { ...lensAt('L', 5, 200, -200), diameter: d }], star(24, [0, 5])); return LA.footprints(LA.anaSystems(a, D.designPrescription(a)), 15).surfaces[1]; };
+  const beam = foot(40).beam, u = foot(2 * beam - 0.01);
+  assert.ok(u.edge, 'the rim’s own rays are cut'); assert.equal(u.stopped, 0);
+});

@@ -9,7 +9,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 {% raw %}
 <div class="dx-releases">
 <p class="dx-lead">Choose an app to see its release history, newest first.</p>
-<nav aria-label="Release notes by app"><a href="#jekray">JEKray<span>v1.1</span></a> <a href="#jekion">JEKion<span>v1.0</span></a> <a href="#jekcad">JEKcad<span>v0.13.1</span></a> <a href="#jekfilm">JEKfilm<span>Milestones</span></a> <a href="#jeksuite">JEKsuite<span>Milestones</span></a></nav>
+<nav aria-label="Release notes by app"><a href="#jekray">JEKray<span>v1.1</span></a> <a href="#jekion">JEKion<span>v1.0</span></a> <a href="#jekcad">JEKcad<span>v0.14.0</span></a> <a href="#jekfilm">JEKfilm<span>Milestones</span></a> <a href="#jeksuite">JEKsuite<span>Milestones</span></a></nav>
 
 <section aria-labelledby="jekray">
 <h2 id="jekray">JEKray</h2>
@@ -751,6 +751,18 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <section aria-labelledby="jekcad">
 <h2 id="jekcad">JEKcad</h2>
 <div class="dx-release">
+<div class="dx-version"><h3 id="jekcad-0-14-0">Version 0.14.0</h3><span>30 December 2026</span></div>
+<details>
+<summary>Release notes <small>3 changes</small></summary>
+<ul>
+<li><b>Optic bore</b>: a Hole for a lens or a mirror, its seat down to a lip, held by a retaining ring’s thread (SM05, SM1, SM2, SM30, C-mount, RMS), set screws or nothing. The ring’s thread can be modelled for a 3D print.</li>
+<li>Holes take <b>inch threads</b>: 2-56, 4-40, 6-32, 8-32, 10-32, ¼-20 and ¼-80, and the optics threads.</li>
+<li>A Hole’s <b>Layout</b> puts its holes on a 16, 30 or 60 mm cage’s rods, equally round a circle, or in a grid at a breadboard’s spacing.</li>
+</ul>
+</details>
+</div>
+
+<div class="dx-release">
 <div class="dx-version"><h3 id="jekcad-0-13-1">Version 0.13.1</h3><span>25 December 2026</span></div>
 <details>
 <summary>Release notes <small>3 changes</small></summary>
@@ -819,6 +831,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </details>
 </div>
 
+<details class="dx-history">
+<summary><span>See more…</span><span>See less</span></summary>
 <div class="dx-release">
 <div class="dx-version"><h3 id="jekcad-0-10-0">Version 0.10.0</h3><span>16 November 2026</span></div>
 <details>
@@ -832,8 +846,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </details>
 </div>
 
-<details class="dx-history">
-<summary><span>See more…</span><span>See less</span></summary>
 <div class="dx-release">
 <div class="dx-version"><h3 id="jekcad-0-9-0">Version 0.9.0</h3><span>12 November 2026</span></div>
 <details>

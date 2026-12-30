@@ -1,5 +1,5 @@
-import { THREADS, threadOf } from '../core/threads.js';
-import { FEATURE_KINDS, MATERIALS, SECOND_DIR, STD_PLANES, appliedCount, featureLabel, newFeature, normFeature, partLook, varUses } from '../core/doc.js';
+import { SCREWS, THREADS, threadOf } from '../core/threads.js';
+import { FEATURE_KINDS, MATERIALS, SECOND_DIR, holeDefaults, STD_PLANES, appliedCount, featureLabel, newFeature, normFeature, partLook, varUses } from '../core/doc.js';
 import { inside } from '../core/sketch.js';
 import { carryRegions, defaultRegionPts, regionAt } from '../core/sketch-tools.js';
 import { evalExpr, evalVars, exprIsFormula, fmtNum } from '../core/units.js';
@@ -28,9 +28,24 @@ const DRAFT_SAYS = 'Leans the sides by this angle, so the shape narrows as it go
 const ENDS = [['blind', 'Blind'], ['symmetric', 'Symmetric'], ['upto', 'Up to face'], ['through', 'Through all']];
 /* a thread size as the lists name it: its pitch, and the hole drilled for it (tapped, or for the screw to pass) */
 function threadWords(t, f) {
-  const d = !f ? null : f.kind === 'clear' ? ['hole', f.fit === 'close' ? t.close : t.normal] : ['drill', t.tap];
-  return t.size.replace(/x.*/, '') + ' × ' + t.pitch + (t.size.includes('x') ? ' fine' : '') + (d ? ' · ' + d[0] + ' Ø' + d[1] : '');
+  const d = !f ? null : f.kind === 'clear' ? ['hole', f.fit === 'close' ? t.close : t.normal] : [t.family === 'optics' ? 'bore' : 'drill', t.tap];
+  return (t.label || t.size.replace(/x.*/, '') + ' × ' + t.pitch + (t.size.includes('x') ? ' fine' : '')) + (d ? ' · ' + d[0] + ' Ø' + d[1] : '');
 }
+/* an optic bore's settings, shown only for that kind of hole */
+const OPTIC = f => f.kind === 'optic';
+const OPTIC_ROWS = [
+  ['optic', 'Optic', 'select', { options: [['0.5in', 'Ø½″ (12.7 mm)'], ['1in', 'Ø1″ (25.4 mm)'], ['2in', 'Ø2″ (50.8 mm)'], ['12.5mm', 'Ø12.5 mm'], ['25mm', 'Ø25 mm'], ['50mm', 'Ø50 mm'], ['custom', 'Another diameter']], show: OPTIC }],
+  ['opticDia', 'Optic diameter', 'expr', { unit: 'len', show: f => OPTIC(f) && f.optic === 'custom' }], ['opticThick', 'Optic thickness (at its edge)', 'expr', { unit: 'len', show: OPTIC }],
+  ['lip', 'Lip (how far it reaches in under the optic)', 'expr', { unit: 'len', show: OPTIC }],
+  ['retain', 'Held by', 'select', { options: [['ring', 'A retaining ring'], ['screws', 'Set screws'], ['none', 'Nothing (glued or pressed in)']], show: OPTIC }],
+  ['ring', 'Ring’s thread', 'select', { options: () => THREADS.filter(t => t.family === 'optics').map(t => [t.size, threadWords(t, { kind: 'tapped' })]), show: f => OPTIC(f) && f.retain === 'ring' }],
+  ['ringSpace', 'Room above the optic for the ring', 'expr', { unit: 'len', show: f => OPTIC(f) && f.retain === 'ring' }],
+  ['modelThread', 'Model the thread (for a 3D print; slower)', 'check', { show: f => OPTIC(f) && f.retain === 'ring' }],
+  ['clearance', 'Clearance round the optic (on its diameter)', 'expr', { unit: 'len', show: f => OPTIC(f) && f.retain !== 'ring' }],
+  ['recess', 'Recess above the optic', 'expr', { unit: 'len', show: f => OPTIC(f) && f.retain !== 'ring' }],
+  ['setSize', 'Set screws', 'select', { options: () => SCREWS.map(t => [t.size, threadWords(t, { kind: 'tapped' })]), show: f => OPTIC(f) && f.retain === 'screws' }],
+  ['setCount', 'How many, equally round', 'expr', { unit: 'num', show: f => OPTIC(f) && f.retain === 'screws' }], ['setAngle', 'The first one’s angle', 'expr', { unit: 'ang', show: f => OPTIC(f) && f.retain === 'screws' }],
+];
 const SEL_WORDS = { regions: ['region', 'regions'], edges: ['edge or face', 'edges and faces'], faces: ['face', 'faces'], face: ['face', 'a face'], edge: ['edge', 'an edge'], plane: ['plane or flat face', 'a plane or a flat face'], sketchLine: ['line of the sketch', 'a line of the sketch, or the x, y or z axis'], sketch: ['sketch', 'a sketch'], parts: ['part', 'parts'], features: ['feature', 'features'], sections: ['profile', 'profiles'] };
 /* each feature's settings: [key, label, kind, more] */
 export const FEATURE_FORMS = {
@@ -48,9 +63,13 @@ export const FEATURE_FORMS = {
   fillet: [['edges', 'Edges or faces to round (tangent edges follow)', 'sel', { pick: 'edges' }], ['radius', 'Radius', 'expr', { unit: 'len' }]],
   chamfer: [['edges', 'Edges or faces to bevel (tangent edges follow)', 'sel', { pick: 'edges' }], ['distance', 'Distance', 'expr', { unit: 'len' }]],
   shell: [['faces', 'Faces to remove', 'sel', { pick: 'faces' }], ['thickness', 'Thickness', 'expr', { unit: 'len' }], ['outward', 'Thicken outward', 'check']],
-  hole: [['sketch', 'Where the holes go', 'sel', { pick: 'sketch' }], ['kind', 'Hole', 'select', { options: [['simple', 'Simple'], ['tapped', 'Tapped'], ['clear', 'Clearance for a screw'], ['cbore', 'Counterbore'], ['csink', 'Countersink']] }],
-    ['size', 'Thread', 'select', { options: f => THREADS.map(t => [t.size, threadWords(t, f)]), show: f => f.kind === 'tapped' || f.kind === 'clear' }], ['fit', 'Fit', 'select', { options: [['close', 'Close'], ['normal', 'Normal']], show: f => f.kind === 'clear' }],
-    ['dia', 'Diameter', 'expr', { unit: 'len', show: f => f.kind !== 'tapped' && f.kind !== 'clear' }],
+  hole: [['sketch', 'Where the holes go', 'sel', { pick: 'sketch' }], ['kind', 'Hole', 'select', { options: [['simple', 'Simple'], ['tapped', 'Tapped'], ['clear', 'Clearance for a screw'], ['cbore', 'Counterbore'], ['csink', 'Countersink'], ['optic', 'Optic bore (with a lip)']] }],
+    ['size', 'Thread', 'select', { options: f => (f.kind === 'clear' ? SCREWS : THREADS).map(t => [t.size, threadWords(t, f)]), show: f => f.kind === 'tapped' || f.kind === 'clear' }], ['fit', 'Fit', 'select', { options: [['close', 'Close'], ['normal', 'Normal']], show: f => f.kind === 'clear' }],
+    ['dia', 'Diameter', 'expr', { unit: 'len', show: f => f.kind !== 'tapped' && f.kind !== 'clear' && f.kind !== 'optic' }], ...OPTIC_ROWS,
+    ['layout', 'Layout round each point', 'select', { options: [['points', 'One at each point'], ['cage', 'Cage rods (four on a square)'], ['circle', 'Equally round a circle'], ['grid', 'A grid from the point']] }],
+    ['cage', 'Cage', 'select', { options: [['16mm', '16 mm (SM05 cage)'], ['30mm', '30 mm (SM1 cage)'], ['60mm', '60 mm (SM2 cage)'], ['custom', 'Another size']], show: f => f.layout === 'cage' }], ['cageSize', 'Square’s side', 'expr', { unit: 'len', show: f => f.layout === 'cage' && f.cage === 'custom' }],
+    ['boltCount', 'How many', 'expr', { unit: 'num', show: f => f.layout === 'circle' }], ['boltDia', 'Circle’s diameter', 'expr', { unit: 'len', show: f => f.layout === 'circle' }], ['boltAngle', 'The first one’s angle', 'expr', { unit: 'ang', show: f => f.layout === 'circle' }],
+    ['gridX', 'Across (along the sketch’s x)', 'expr', { unit: 'num', show: f => f.layout === 'grid' }], ['gridY', 'Up (along its y)', 'expr', { unit: 'num', show: f => f.layout === 'grid' }], ['gridSpacing', 'Spacing (25 mm, or 1 in)', 'expr', { unit: 'len', show: f => f.layout === 'grid' }],
     ['end', 'End', 'select', { options: [['blind', 'Blind'], ['through', 'Through all']] }], ['depth', 'Depth', 'expr', { unit: 'len', show: f => f.end === 'blind' }], ['threadDepth', 'Thread depth', 'expr', { unit: 'len', show: f => f.kind === 'tapped' && f.end === 'blind' }], ['tip', 'Drill tip (118°)', 'check', { show: f => f.end === 'blind' }], ['flip', 'Opposite direction', 'check'],
     ['cbDia', 'Counterbore diameter', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }], ['cbDepth', 'Counterbore depth', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }],
     ['csDia', 'Countersink diameter', 'expr', { unit: 'len', show: f => f.kind === 'csink' }], ['csAngle', 'Countersink angle', 'expr', { unit: 'ang', show: f => f.kind === 'csink' }], ['targets', 'Parts to cut (none: all)', 'sel', { pick: 'parts' }]],
@@ -85,7 +104,14 @@ function secondDir(E) {
   if (!f.two && E.field && E.field.key === 'dirRef2') activate('items');
 }
 /* a tapped hole's sizes as a thread size is chosen: the thread two diameters deep, the drill a few pitches deeper */
-function holeSizeDefaults(f) {
+function holeSizeDefaults(f, key) {
+  // (an optic chosen: the retaining ring that fits it; a clearance hole is for a screw, not an optics thread)
+  // (an optic bore's settings, and a layout's, given their starting values when first chosen)
+  for (const [k, v] of Object.entries(holeDefaults(f))) if (f[k] === undefined) f[k] = v;
+  // (cage rods are Ø6 mm: a plain hole for one starts at that)
+  if (key === 'layout') { if (f.layout === 'cage' && f.kind === 'simple' && f.dia === '5 mm') f.dia = '6 mm'; return; }
+  if (key === 'optic') { const ring = { '0.5in': 'SM05', '12.5mm': 'SM05', '1in': 'SM1', '25mm': 'SM1', '2in': 'SM2', '50mm': 'SM2' }[f.optic]; if (ring) f.ring = ring; return; }
+  if (f.kind === 'clear' && threadOf(f.size) && !threadOf(f.size).normal) f.size = 'M6';
   const t = threadOf(f.size);
   if (!t || f.kind !== 'tapped') return;
   const mm = v => String(+v.toFixed(2)) + ' mm';
@@ -616,7 +642,7 @@ export function showDialog() {
     if (kind === 'expr') rows.push(exprField(f, key, label, more.unit));
     else if (kind === 'sel') { rows.push(selField(E, fd)); if (f.type === 'hole' && key === 'sketch') rows.push(holeRows(E)); if (key === 'regions') { const all = E.nest ? nestRows(E) : allTaken(E); if (all) rows.push(all); } }
     else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; if (key === 'flip') E.ownWay = true; if (key === 'two') secondDir(E); showDialog(); regenSoon(0); } }), label));
-    else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); const means = /^end2?$/.test(key) && END_SAYS[f[key]]; if (means) s.setAttribute('aria-describedby', 'fw-' + key); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s, means ? h('span', { class: 'cad-means', id: 'fw-' + key }, means) : null)); }
+    else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind' || key === 'optic' || key === 'layout')) holeSizeDefaults(f, key); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); const means = /^end2?$/.test(key) && END_SAYS[f[key]]; if (means) s.setAttribute('aria-describedby', 'fw-' + key); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s, means ? h('span', { class: 'cad-means', id: 'fw-' + key }, means) : null)); }
     else if (kind === 'seg') rows.push(h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': featureLabel(f.type) + ' kind' }, ...more.options.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'data-key': key, 'data-val': v, 'aria-checked': String(f[key] === v), class: f[key] === v ? 'on' : null, onclick: () => { f[key] = v; if (key === 'of') f.items = []; if (key === 'op' && E.auto) { const sk = app.doc.features.find(x => x.id === f.sketch); if (sk) f.regions = f.split ? splitDefaultPts(sk, f.type === 'extrude' && v === 'remove') : defaultRegionPts(sk.ents, v === 'remove'); } if (E.field) activate(E.field.key); else showDialog(); regenSoon(0); if (key === 'op') wayAgain(E); } }, t))));
     else if (kind === 'file') rows.push(fileRow(f, label));
   }

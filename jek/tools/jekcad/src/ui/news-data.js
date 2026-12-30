@@ -1,8 +1,13 @@
 /* ==========================================================================
    The version, and what is new in it (Help › What’s new)
    ========================================================================== */
-export const APP_VERSION = '0.13.1';
+export const APP_VERSION = '0.14.0';
 export const NEWS = [
+  { v: '0.14.0', date: '30 Dec 2026', items: [
+    '<b>Optic bore</b>: a Hole for a lens or a mirror, its seat down to a lip, held by a retaining ring’s thread (SM05, SM1, SM2, SM30, C-mount, RMS), set screws or nothing. The ring’s thread can be modelled for a 3D print.',
+    'Holes take <b>inch threads</b>: 2-56, 4-40, 6-32, 8-32, 10-32, ¼-20 and ¼-80, and the optics threads.',
+    'A Hole’s <b>Layout</b> puts its holes on a 16, 30 or 60 mm cage’s rods, equally round a circle, or in a grid at a breadboard’s spacing.',
+  ] },
   { v: '0.13.1', date: '25 Dec 2026', items: [
     'A line that ends on a point already there, upright or level but for a pixel or two, is made exactly so. An outline closed a hair off straight no longer leans when a size is changed.',
     'A slot drawn level or upright is held so, whether its length is clicked or typed.',

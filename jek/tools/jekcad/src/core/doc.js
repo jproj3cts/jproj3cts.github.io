@@ -70,14 +70,17 @@ export function normFeature(f, i) {
   if (!f || !FEATURE_KINDS[f.type]) return null;
   // (an extrude from a file that does not say: a new part, as it was before Add became what a new extrude starts as)
   if (f.type === 'extrude' && typeof f.op !== 'string') f = Object.assign({}, f, { op: 'new' });
-  const D = f.type === 'lpattern' && f.two === true ? Object.assign({}, FEATURE_KINDS.lpattern.defaults, SECOND_DIR) : FEATURE_KINDS[f.type].defaults, o = { id: isStr(f.id, 40) && f.id ? f.id : sketchId('f'), type: f.type, name: isStr(f.name, 80) && f.name.trim() ? f.name : featureLabel(f.type) + ' ' + (i + 1) };
+  // (a Hole's optic bore and its layout round each point have their fields only when chosen, as a pattern's second
+  // direction: a Hole saved before them gains none)
+  const D = f.type === 'lpattern' && f.two === true ? Object.assign({}, FEATURE_KINDS.lpattern.defaults, SECOND_DIR)
+    : f.type === 'hole' && (f.kind === 'optic' || (f.layout && f.layout !== 'points')) ? holeDefaults(f) : FEATURE_KINDS[f.type].defaults, o = { id: isStr(f.id, 40) && f.id ? f.id : sketchId('f'), type: f.type, name: isStr(f.name, 80) && f.name.trim() ? f.name : featureLabel(f.type) + ' ' + (i + 1) };
   if (f.suppressed) o.suppressed = true;
   if (f.hide) o.hide = true;              // a sketch or plane not drawn
   for (const [k, dv] of Object.entries(D)) {
     const v = f[k];
     if (k === 'dir2') o[k] = /^[xyz]$/.test(v) ? v : dv;
     else if (typeof dv === 'boolean') o[k] = typeof v === 'boolean' ? v : dv;
-    else if (typeof dv === 'string' && /^(op|end|end2|kind|of|dir|axis|format|size|fit)$/.test(k)) o[k] = isStr(v, 40) ? v : dv;
+    else if (typeof dv === 'string' && /^(op|end|end2|kind|of|dir|axis|format|size|fit|optic|retain|ring|setSize|layout|cage)$/.test(k)) o[k] = isStr(v, 40) ? v : dv;
     else if (typeof dv === 'string' && (k === 'file' || k === 'data')) o[k] = typeof v === 'string' ? v : dv;
     else if (typeof dv === 'string') o[k] = exprOr(v, dv);
     else if (k === 'regions') o[k] = ptsOk(v);
@@ -295,6 +298,10 @@ export function fieldValue(f, key, vars, kind) {
 }
 export const FIELD_NAMES = { depth: 'Depth', depth2: 'Second depth', draft: 'Draft angle', angle: 'Angle', radius: 'Radius', distance: 'Distance', thickness: 'Thickness', dia: 'Diameter', cbDia: 'Counterbore diameter', cbDepth: 'Counterbore depth', csDia: 'Countersink diameter', csAngle: 'Countersink angle', count: 'Instances', spacing: 'Spacing', count2: 'Second instances', spacing2: 'Second spacing', offset: 'Offset' };
 /* the features that make or change solids from a tool body, and so can be patterned or mirrored as features */
+/* an optic bore's settings, and a layout's, which a Hole has only when they are chosen */
+export const HOLE_OPTIC = { optic: '1in', opticDia: '25.4 mm', opticThick: '6 mm', lip: '1.5 mm', retain: 'ring', ring: 'SM1', ringSpace: '3 mm', modelThread: false, clearance: '0.1 mm', recess: '0 mm', setSize: '4-40', setCount: '2', setAngle: '0 deg' };
+export const HOLE_LAYOUT = { layout: 'points', cage: '30mm', cageSize: '30 mm', boltCount: '4', boltDia: '30 mm', boltAngle: '45 deg', gridX: '3', gridY: '3', gridSpacing: '25 mm' };
+export const holeDefaults = f => Object.assign({}, FEATURE_KINDS.hole.defaults, f.kind === 'optic' ? HOLE_OPTIC : {}, f.layout && f.layout !== 'points' ? HOLE_LAYOUT : {});
 export const TOOL_FEATURES = ['extrude', 'revolve', 'sweep', 'loft', 'hole'];
 /* what each feature reads of the ones before it: the ids it names (for reordering: a feature cannot move above what it uses) */
 export function featureUses(f) {

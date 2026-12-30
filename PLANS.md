@@ -85,9 +85,9 @@ How to keep it:
   slot reaches a hole 20 to 41 mm from the post, so there is one for any post, but five of its six bases have to turn 5 to 22° to meet theirs.
   Proposed, not settled: a button that turns the bases so, part numbers for mounts and posts alone ("such as"), no prices, downloads for Pro.
 - **New parts** (owner, 30 Dec 2026), a part only where the bench cannot already be built from others: a delay stage and a beam expander were turned
-  down for that. First: a balanced photodetector in free space (the fibre one's electronics), a pellicle and beam sampler (the RF film's two faces
-  for a thin plate of glass or nitrocellulose), an avalanche photodiode (gain, excess noise). A waveplate takes a voltage in (a liquid
-  crystal retarder; no part of its own). Then a microlens array and wavefront sensor. Then a deformable mirror, in parts, each to main by itself:
+  down for that. The balanced photodetector, the pellicle and the beam sampler are built (branch `microlens`, not on main yet; a
+  coated 45:55 pellicle is not offered). An avalanche photodiode (gain, excess noise) is pinned (owner, 30 Dec 2026).
+  A waveplate takes a voltage in (a liquid crystal retarder; no part of its own). A microlens array and wavefront sensor: built on `microlens`. A deformable mirror is pinned (owner, 30 Dec 2026). When it is taken up, in parts, each to main by itself:
   (a) a mirror's face with a shape of its own, met by the rays, the beam and the field alike (which gives any mirror a real one's surface errors);
   (b) actuators that push it, each with an electrical input; (c) the loop, closed on the wavefront sensor. No etalon (owner, 30 Dec 2026).
 - **Noise budget** (owner, 30 Dec 2026; wanted). For a detector or a locked cavity, the shot, electronic, laser and
@@ -168,6 +168,8 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
+- **"A part dragged while sweeps play on a bench slow to trace"** (Smoothness) failed once in a full run (30 Dec 2026, `new-parts`): the readings after the drag were not a full trace's. Alone it passed 12 of 12 there and
+  12 of 12 on main. The check now logs the first reading that differs.
 - **The 2D field on the graphics card**, on for everyone since 30 Dec 2026, has been tried on a software renderer alone since it was given its checks
   (`engines/field-card.js`): to be tried on a real card.
 - The browser check 'A polarisation sweep of a Mie particle: two solves…' passes with its group and fails on its own (`kept` 5 of 8 steps): it leans on what the checks

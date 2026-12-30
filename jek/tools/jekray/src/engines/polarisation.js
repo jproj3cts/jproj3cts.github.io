@@ -1,3 +1,4 @@
+import { filmAmps } from '../core/pellicle.js';
 import { filterT } from '../core/crystals.js';
 import { deg } from '../core/maths.js';
 import { faceAmps, mirrorAmps } from '../../../shared/core/face-pol.js';
@@ -16,6 +17,7 @@ export function polCoeff(ev, nm) {
   if (!s || mode === 'P' || mode === 'M') { const one = () => [1, 0, 1, 0]; one.unit = true; return one; }
   const pick = F => (mode === 'R' ? [F.rs[0], F.rs[1], F.rp[0], F.rp[1]] : [F.ts[0], F.ts[1], F.tp[0], F.tp[1]]);
   if (s.kind === 'mirror' && mirrorCoated(s.el)) return ci => pick(mirrorCoatAmps(s.el.coat, Math.min(1, Math.abs(ci)) || 1, nm, ev.back));   // its coating's layers, as the tracer
+  if (s.kind === 'mirror' && s.el.film) return ci => pick(filmAmps(s.el.film, Math.min(1, Math.abs(ci)) || 1, nm));       // a sheet's two faces
   if (s.kind === 'mirror') { const F = mirrorAmps(s.el.reflect / 100, ev.back); return () => pick(F); }   // from behind, the other way up (as the tracer)
   if (s.kind === 'split') { const F = faceAmps(s, 1, 1, 1, nm); return () => pick(F); }
   if (s.kind === 'filter') {

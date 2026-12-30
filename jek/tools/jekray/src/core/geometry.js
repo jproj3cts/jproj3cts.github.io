@@ -4,6 +4,7 @@ import { rollFrame } from '../engines/trace.js';
 import { ffGrad, ffList, ffSag } from './freeform.js';
 import { dpOn, normOrder } from './diffractive.js';
 import { sagR2, sameRing, stackOrder } from './sag.js';
+import { tileCurv, tileDepth, tileGrad, tileOf, tileSag } from './lenslets.js';
 import { lensZones } from './rf.js';
 
 
@@ -14,12 +15,13 @@ import { lensZones } from './rf.js';
    ========================================================================== */
 
 export function sagFn(s, y) {
+  if (s.tile) return tileSag(s.tile, y, 0);                                    // a face of lenslets (core/lenslets.js)
   // a freeform's terms in the plane (x = 0), about the parent surface's vertex as the rest
   const f = s.FL ? ffSag(s.FL, 0, y + (s.y0 || 0)) - (s.y0 ? ffSag(s.FL, 0, s.y0) : 0) : 0;
   if (s.y0) return rawSag(s, y + s.y0) - s.sag0 + f;
   return rawSag(s, y) + f;
 }
-export function dsagFn(s, y) { return rawDsag(s, y + (s.y0 || 0)) + (s.FL ? ffGrad(s.FL, 0, y + (s.y0 || 0))[1] : 0); }
+export function dsagFn(s, y) { return s.tile ? tileGrad(s.tile, y, 0)[0] : rawDsag(s, y + (s.y0 || 0)) + (s.FL ? ffGrad(s.FL, 0, y + (s.y0 || 0))[1] : 0); }
 
 /* the sag; a zoned RF lens's cut face (s.zone, from lensSurfaces) is the smooth face stepped back by the whole layers
    taken out at that radius, each step a sheer wall (its slope, rawDsag, is the smooth face's between the walls) */
@@ -117,6 +119,7 @@ export function maskOf(s) {
 /* A surface's curvature in the bench plane, for the beam's pilot in it: a cylinder rolled about
    its axis keeps cos^2 of its power there (one curved out of the plane, sin^2) */
 export function kapIn(s, y) {
+  if (s.tile) return tileCurv(s.tile, y);
   // any term that curves the face (not the conic alone: a2, the even and odd terms, a freeform's) gives it power; an
   // axicon's cone alone none (curvAt leaves its r term out)
   const curved = s.c || s.a2 || (s.A && s.A.some(v => v)) || (s.odd && s.odd.some((v, j) => j && v)) || s.FL;
@@ -189,7 +192,7 @@ export function makeSurf(el, z, c, k, a2, A, semi, extra) {
   }
   s.semi = semi;
   s.sag0 = s.y0 ? rawSag(s, s.y0) : 0;
-  const plain = A.every(v => v === 0) && !(s.odd && s.odd.some(v => v !== 0)) && !s.FL && !s.zone;
+  const plain = A.every(v => v === 0) && !(s.odd && s.odd.some(v => v !== 0)) && !s.FL && !s.zone && !s.tile;
   s.flat = (c === 0 && a2 === 0 && plain && !s.y0);
   s.conicOnly = !s.flat && a2 === 0 && plain && !s.y0;
   let lo = 0, hi = 0;
@@ -209,6 +212,7 @@ export function makeSurf(el, z, c, k, a2, A, semi, extra) {
       if (v > hi) hi = v;
     }
   }
+  if (s.tile) { lo = Math.min(0, tileDepth(s.tile)); hi = Math.max(0, tileDepth(s.tile)); }
   s.xmin = z + lo - 1e-9; s.xmax = z + hi + 1e-9;
   return s;
 }
@@ -309,7 +313,11 @@ export const prismMirrored = el => Array.isArray(el.mirrored) ? el.mirrored : el
 export function polyVerts(el) {
   const a = el.size / 2;
   if (el.type === 'cube') return [[-a, -a], [a, -a], [a, a], [-a, a]];
-  if (el.shape === 'window') { const t = el.thickness / 2; return [[-t, -a], [t, -a], [t, a], [-t, a]]; }
+  if (el.shape === 'window') { const t = el.thickness / 2;
+    // (a wedge turns its back face, x = -t, about its middle; never so far that the faces meet)
+    const d = el.wedge ? Math.max(-1.8 * t, Math.min(1.8 * t, a * Math.tan(el.wedge * Math.PI / 180))) : 0;
+    return [[-t + d, -a], [t, -a], [t, a], [-t - d, a]];
+  }
   if (el.shape === 'dove') {
     // a Dove prism: its long face (the base) below, its ends cut at 45°; light along it enters one
     // end, is turned back up by total reflection off the base and leaves the other, upside down
@@ -332,8 +340,10 @@ export function polySurfaces(el) {
     const nx = (y2 - y1) / len, ny = -(x2 - x1) / len;           // outward normal
     // face frame: local +x along the outward normal, so glass is "front" and air "back"
     out.push(makeSurf(el, 0, 0, 0, 0, [], len / 2, {
-      kind: 'refract', coat: mir.includes(i) ? { mode: 'mirror', R: 100, metal: 'Ag' } : el.coat, front: el.material, back: { glass: 'AIR' },
+      kind: 'refract', coat: mir.includes(i) ? { mode: 'mirror', R: 100, metal: 'Ag' } : i === 3 && el.coatBack || el.coat, front: el.material, back: { glass: 'AIR' },
       lf: { x: (x1 + x2) / 2, y: (y1 + y2) / 2, a: Math.atan2(ny, nx) },
+      ...(el.sampler && i === 1 ? { keep: true } : {}),
+      ...(el.lenslets && i === 1 ? { tile: tileOf(el.lenslets, -1) } : {}),
     }));
   }
   if (el.type === 'cube') {

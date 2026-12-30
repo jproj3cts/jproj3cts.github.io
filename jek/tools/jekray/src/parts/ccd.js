@@ -2,6 +2,7 @@ import { clamp } from '../../../shared/core/limits.js';
 import { num } from '../core/maths.js';
 import { nextName } from '../state/project.js';
 import { SPEC_SENSORS } from './spectrometer.js';
+import { normLenslets } from '../core/lenslets.js';
 
 export const CCD_MOST = 2 ** 22;                  // pixels at most (2048 by 2048): each is kept as a number or four
 export const CCD_BAYER = ['RGGB', 'BGGR', 'GRBG', 'GBRG'];
@@ -10,21 +11,41 @@ export const ccdRows = el => (el.line ? 1 : el.ny);
 export const ccdWidth = el => el.nx * el.pitch * 1e-3;
 export const ccdHeight = el => ccdRows(el) * (el.line ? el.pixH : el.pitch) * 1e-3;
 
+/* how far a wavefront sensor's pixels are behind its face, mm */
+export const arrDepth = el => (el.arr ? el.arr.t + el.arr.gap : 0);
+
+/* a wavefront sensor's own settings: its plate of fused-silica lenslets, facing the light, over the pixels (engines/wfs.js), and how its
+   counts are read. A new one's focus on the pixels at 633 nm */
+function normArr(a) {
+  const L = normLenslets({ pitch: isFinite(a.pitch) ? a.pitch : 0.15, R: isFinite(a.R) && +a.R > 0 ? a.R : 2.3, k: a.k });
+  return { ...L, pitch: Math.max(0.05, L.pitch), t: clamp(num(a.t, 1), 0.01, 20), gap: clamp(num(a.gap, 4.346), 0.01, 500),
+    auto: a.auto !== false,                                      // the exposure set so the brightest pixel is at seven tenths of the well
+    cut: clamp(num(a.cut, 10), 0, 90),                           // %: counts under this much of a cell's brightest left out of its centroid
+    least: clamp(num(a.least, 5), 0.01, 100),                    // %: cells with less light than this of the brightest cell's left out
+    terms: Math.round(clamp(num(a.terms, 14), 2, 15)),           // Zernike terms fitted, from the tilts on
+    pupil: Math.max(0, num(a.pupil, 0)),                         // mm: the circle they are fitted over (0: round the lit lenslets)
+    show: ['map', 'spots', 'counts', 'log'].includes(a.show) ? a.show : 'map',
+    off: ['none', 'tilt', 'focus'].includes(a.off) ? a.off : 'tilt' };           // taken off the wavefront shown: nothing, its tilt, or its tilt and curve
+}
+
 /* CCD sensor: a grid of pixels (or one line of them) that turns the light landing on each into counts: photons to
    electrons at the quantum efficiency, with shot noise, dark current, the full well, read noise and the converter. The
    chain itself is core/ccd.js; the light on each pixel, engines/ccd.js. The defaults are a generic sensor, not a real one. */
 export const CCD = {
   type: 'ccd', label: 'CCD sensor',
-  picker: [{ key: 'ccd', short: 'CCD sensor', long: 'CCD sensor (a grid of pixels: a camera)' }, { key: 'ccdline', short: 'Line sensor', long: 'Linear CCD sensor (one row of pixels)' }],
-  keys: ['ccd', 'ccdline'],
+  picker: [{ key: 'ccd', short: 'CCD sensor', long: 'CCD sensor (a grid of pixels: a camera)' }, { key: 'ccdline', short: 'Line sensor', long: 'Linear CCD sensor (one row of pixels)' },
+    { key: 'wfs', short: 'Wavefront sensor', long: 'Wavefront sensor (Shack\u2013Hartmann: a plate of lenslets over a sensor)' }],
+  keys: ['ccd', 'ccdline', 'wfs'],
   make: (x, y, kind) => kind === 'ccdline'
     ? { type: 'ccd', name: nextName('Line sensor'), x, y, angle: 180, line: true, nx: 2048, pitch: 14, pixH: 200, well: 60000, read: 30, dark: 50, bits: 16 }
+    : kind === 'wfs' ? { type: 'ccd', name: nextName('Wavefront sensor'), x, y, angle: 180, arr: {} }
     : { type: 'ccd', name: nextName('CCD'), x, y, angle: 180 },
   norm(e, base) {
-    const line = e.line === true;
+    const line = e.line === true, arr = !line && e.arr && typeof e.arr === 'object' ? normArr(e.arr) : null;
     const nx = Math.round(clamp(num(e.nx, 1024), 1, 8192)), pitch = clamp(num(e.pitch, 5), 0.5, 1000);
     const o = Object.assign(base, {
       ...(line ? { line: true } : {}),
+      ...(arr ? { arr } : {}),
       nx, ny: line ? 1 : Math.round(clamp(num(e.ny, 1024), 1, Math.min(8192, Math.floor(CCD_MOST / nx)))),
       pitch,                                                       // µm: pixel to pixel, along the bench (and up it, an area sensor)
       pixH: clamp(num(e.pixH, 200), 0.5, 10000),                   // µm: a line sensor's pixel height
@@ -40,7 +61,7 @@ export const CCD = {
       offset: Math.round(clamp(num(e.offset, 50), 0, 65535)),      // counts with no light
       noise: e.noise !== false,                                    // false: the mean frame, no noise drawn
       seed: Math.round(clamp(num(e.seed, 1), 0, 1e9)),
-      bayer: !line && CCD_BAYER.includes(e.bayer) ? e.bayer : 'none',
+      bayer: !line && !arr && CCD_BAYER.includes(e.bayer) ? e.bayer : 'none',
       fR: clamp(num(e.fR, 600), 200, 2000), fG: clamp(num(e.fG, 540), 200, 2000), fB: clamp(num(e.fB, 460), 200, 2000),   // nm: the colour filters' centres
       fW: clamp(num(e.fW, 90), 1, 1000),                           // nm: their full width at half maximum
       fT: clamp(num(e.fT, 90), 0, 100),                            // %: their peak transmission
@@ -53,9 +74,10 @@ export const CCD = {
   zSquare: true,
   guide: {
     what: 'A CCD sensor: a grid of pixels, or one row of them, that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray.',
-    how: 'line: true is the one row.',
+    how: 'line: true is the one row. arr: {} makes it a wavefront sensor (Shack\u2013Hartmann): a plate of lenslets over its pixels.',
     angle: 'the direction its face points: towards the light it records.',
     fields: {
+      arr: 'a wavefront sensor\u2019s lenslets and reading: { pitch (mm, square cells), R (mm, each lenslet\u2019s radius), k (conic), t (mm, the fused-silica plate), gap (mm, plate to pixels), auto (exposure set by the light), cut (%, counts left out of a centroid), least (%, faint cells left out), terms (Zernike terms, 2 to 15), pupil (mm across, 0 round the lit lenslets), show ("map", "spots", "counts" or "log"), off ("none", "tilt" or "focus": what is taken off the wavefront shown) }. Left out: a plain sensor.',
       line: 'true: a linear sensor, one row of nx pixels each pixH tall.', nx: 'pixels along the bench.', ny: 'pixel rows out of the bench plane (1 on a line sensor).',
       pitch: 'µm: pixel pitch (pixels are square on an area sensor).', pixH: 'µm: a line sensor’s pixel height.', fill: '%: the sensitive part of each pixel’s area, a rectangle at its middle.',
       length: 'mm: the sensor’s width, nx × pitch (worked out; set nx and pitch).',

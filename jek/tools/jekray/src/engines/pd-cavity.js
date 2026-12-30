@@ -1,3 +1,4 @@
+import { facesOf } from '../core/det-pair.js';
 import { pdArea } from '../core/pd-model.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
@@ -30,7 +31,7 @@ export function viaCavity(el) {
   return lightMode() === 'field' && throughCavity(el);
 }
 /* does light reach this part by way of a cavity on the bench, whatever the light model (its beams' paths)? */
-export const throughCavity = el => cavsTo().has(el.id);
+export const throughCavity = el => facesOf(el).some(f => cavsTo().has(f.id));
 /* ...and which: part -> the cavities' ids */
 function cavsTo() {
   let m = cavReach.get(lastTrace);
@@ -730,9 +731,10 @@ export const blockedRays = el => [...((lastTrace.blockedSrc || {})[el.id] || [])
 /* how many rays a screen's or a detector's reading is counted from: those sent by the sources whose rays land on it, where
    some of them miss it (all of them there: their whole power, no count), and 0 where it is read from beams or the field */
 export function countedRays(el) {
+  const ids = facesOf(el).map(f => f.id);
   const mode = lightMode(), sent = new Map(), here = new Set(), n = lastTrace.rayN || {};
-  const asField = id => mode === 'field' && el.type !== 'screen' && (lastTrace.beams || []).some(b => b.endEl === el.id && b.src === id);
-  for (const t of (lastTrace.screens || {})[el.id] || []) {
+  const asField = id => mode === 'field' && el.type !== 'screen' && (lastTrace.beams || []).some(b => ids.includes(b.endEl) && b.src === id);
+  for (const t of ids.flatMap(id => (lastTrace.screens || {})[id] || [])) {
     const sid = t.sid || t.id.split(':')[0];
     if (t.chief || !(n[sid] > 0) || mode !== 'rays' && beamOn(getEl(t.id.split(':')[0])) || asField(sid)) continue;
     sent.set(sid, n[sid]); here.add(t.id + '|' + t.nm);

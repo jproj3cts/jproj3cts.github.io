@@ -35,6 +35,9 @@ const det = { id: 'P', type: 'detector', name: 'P', x: 200, y: 0, angle: 180, le
 const ARM = [fib('L', 0, 'C', 0), fib('C', 2, 'M', 0), fib('M', 1, 'D', 0), fib('C', 3, 'D', 1), fib('D', 2, 'P', 0)];
 const arm = M => [las(), fc('C', 'coupler', 10, { ratio: 50, loss: 0 }), M, fc('D', 'coupler', 60, { ratio: 50, loss: 0 }), pd()];
 
+const POL = (id, x, axis) => ({ id, type: 'polariser', name: id, x, y: 0, angle: 0, length: 25, axis });
+const LC = o => ({ id: 'M', type: 'waveplate', name: 'M', x: 70, y: 0, angle: 0, length: 25, axis: 45, driven: true, retK: 0.1, ...o });
+
 const CASES = {
   'a fibre laser’s power': [[las({ ext: true, modk: 40 }), pd()], [fib('L', 0, 'P', 0)], ['L', 'mod']],
   'a fibre amplitude modulator': [[las(), fc('M', 'eom', 30, { emode: 'amplitude', bias: 90, beta: 0, loss: 0, vpi: 5 }), pd()], [fib('L', 0, 'M', 0), fib('M', 1, 'P', 0)], ['M', 'mod']],
@@ -43,6 +46,7 @@ const CASES = {
   'a fibre acousto-optic modulator': [[las(), fc('M', 'aom', 30, { rf: 80, order: 1, loss: 0, vsat: 2 }), pd()], [fib('L', 0, 'M', 0), fib('M', 1, 'P', 0)], ['M', 'rf']],
   'a free-space laser’s power': [[src({ ext: true, modk: 40 }), det], [], ['L', 'mod']],
   'a free-space amplitude modulator': [[src(), { id: 'M', type: 'eom', name: 'M', x: 60, y: 0, angle: 0, length: 20, emode: 'amplitude', bias: 90, beta: 0, loss: 0, vpi: 5 }, det], [], ['M', 'mod']],
+  'a waveplate between crossed polarisers': [[src({ pol: 'p' }), POL('A', 40, 0), LC({ retard: 0.25 }), POL('B', 100, 90), det], [], ['M', 'retard']],
 };
 for (const [what, [els, fibres, to]] of Object.entries(CASES)) test('the bench follows a slow drive as the electronics do: ' + what, () => {
   const rest = JSON.stringify(els.map(e => e.id)), wires = [['G', 0, ...to]];
@@ -112,4 +116,27 @@ test('a photodetector\u2019s output does not depend on the moment the drive is s
     const rest = S();
     for (const t of [0.1, 0.45, 0.75]) at(t, S).forEach((v, i) => assert.ok(Math.abs(v - rest[i]) <= 1e-9 * Math.abs(rest[0]), 'at ' + t + ' s, ' + i + ': ' + v + ' against ' + rest[i]));
   }
+});
+
+/* a waveplate set by a signal (a liquid crystal retarder): between crossed polarisers with its axis at 45 degrees it passes
+   sin^2(pi (G0 + k v)), Malus's law for a retarder, in every light model; in a file without the setting it takes no signal */
+for (const light of ['rays', 'beam', 'field']) test('a voltage on a waveplate is a variable attenuator between crossed polarisers: ' + light, () => {
+  const more = light === 'rays' ? { light: 'rays' } : { light };
+  const S0 = light === 'rays' ? {} : { beam: 'gaussian', w0: 1, rays: 1 };
+  const lit = v => { load([src({ pol: 'p', ...S0 }), POL('A', 40, 0), LC({ retard: 0.1, retK: 0.05 }), POL('B', 100, 90), { id: 'V', type: 'elec', kind: 'dc', name: 'V', x: 0, y: 90, v }, det], [], [['V', 0, 'M', 'retard']], more); return mw('P'); };
+  const full = lit(8);                                                          // half a wave: all of it
+  assert.ok(full > 1.5, 'the light gets there: ' + full);
+  for (const v of [-2, 0, 2, 3, 5]) { const T = Math.sin(Math.PI * (0.1 + 0.05 * v)) ** 2, m = lit(v); assert.ok(Math.abs(m / full - T) < 1e-3, v + ' V: ' + m / full + ' of it, for ' + T); }
+});
+test('a liquid crystal follows its voltage no faster than its bandwidth', () => {
+  const seen = f => { load([src({ pol: 'p' }), POL('A', 40, 0), LC({ retard: 0.25, retK: 0.01, retBw: 100 }), POL('B', 100, 90), gen(f, {}), det], [], [['G', 0, 'M', 'retard']]);
+    const S = ELEC.detSignalFull(getEl('P')); return S.tones.filter(t => Math.abs(t.f - f) < 1e-6).reduce((a, t) => a + Math.hypot(t.re, t.im), 0) / S.dc; };
+  const slow = seen(1);
+  assert.ok(Math.abs(slow / (Math.PI * 0.02) - 1) < 5e-3, 'a small swing about half the light: 2 pi k v of it, ' + slow);
+  for (const f of [100, 1000]) assert.ok(Math.abs(seen(f) / slow - 1 / Math.hypot(1, f / 100)) < 3e-3, f + ' Hz: ' + seen(f) / slow);
+});
+test('a waveplate set by hand has no input, and keeps none of the settings of one', () => {
+  load([src(), { id: 'W', type: 'waveplate', name: 'W', x: 70, y: 0, angle: 0, length: 25, retard: 0.5, axis: 45 }, det]);
+  const W = getEl('W');
+  assert.equal(elecExtra(W).length, 0); assert.ok(!('driven' in W) && !('retK' in W) && !('retBw' in W));
 });

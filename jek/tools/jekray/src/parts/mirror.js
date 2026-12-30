@@ -13,6 +13,7 @@ const MIRROR_KINDS = {
   parabolic: () => ({ name: nextName('Parabolic mirror'), angle: 180, R: 200, k: -1 }),
   chirped: () => ({ name: nextName('Chirped mirror'), angle: 135, gdd: -50 }),
   steering: () => ({ name: nextName('Steering mirror'), angle: 135, steer: true, steerK: 1 }),
+  pellicle: () => ({ name: nextName('Pellicle'), angle: 135, film: { n: 1.5, um: 2 } }),
   retro: () => ({ name: nextName('Retroreflector'), angle: 180, retro: true }),
 };
 /* Mirror: A mirror, flat or curved (spherical or conic), partly transmitting if reflect < 100. */
@@ -22,12 +23,13 @@ export const MIRROR = {
     { key: 'parabolic', short: 'Parabolic mirror', long: 'Parabolic mirror (on its axis, or off it with an offset)' },
     { key: 'chirped', short: 'Chirped mirror', long: 'Chirped mirror (compresses a pulse)' },
     { key: 'steering', short: 'Steering mirror', long: 'Steering mirror (a galvo or piezo mirror, turned and tipped by signals)' },
+    { key: 'pellicle', short: 'Pellicle', long: 'Pellicle (a membrane a few microns thick: a beam splitter with no ghost and no beam shift)' },
     { key: 'retro', short: 'Retroreflector', long: 'Retroreflector (a corner cube: sends light back the way it came)' }],
-  keys: ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'retro'],
+  keys: ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'pellicle', 'retro'],
   // the general mirror, and the same mirror begun as the kinds most often wanted: each is only its settings, so any can
   // be made into any other in its panel. A curved one faces a beam along +x; a flat one folds it.
   // (a new one protected silver, the usual lab mirror; a chirped mirror is a dielectric stack, its reflectance set by hand)
-  make: (x, y, kind) => Object.assign({ type: 'mirror', x, y, length: 25.4 }, kind === 'chirped' ? {} : { coat: protectedCoat('Ag') }, MIRROR_KINDS[kind] ? MIRROR_KINDS[kind]() : { name: nextName('Mirror'), angle: 135 }),
+  make: (x, y, kind) => Object.assign({ type: 'mirror', x, y, length: 25.4 }, kind === 'chirped' || kind === 'pellicle' ? {} : { coat: protectedCoat('Ag') }, MIRROR_KINDS[kind] ? MIRROR_KINDS[kind]() : { name: nextName('Mirror'), angle: 135 }),
   norm(e, base) {
     return Object.assign(base, {
       length: Math.max(0.1, num(e.length, 25)),
@@ -58,7 +60,7 @@ export const MIRROR = {
       // its coating (core/mirror-coat.js): a protected metal or a dielectric stack on glass, traced from its layers; left out,
       // the reflectance and transmittance above, set by hand
       ...(e.coat && typeof e.coat === 'object' && !Array.isArray(e.coat) ? { coat: normCoat(e.coat) } : {}),
-      ...(e.film && typeof e.film === 'object' ? { film: { n: clamp(num(e.film.n, 1.73), 1, 20), t: clamp(num(e.film.t, 0.1), 1e-4, 100) } } : {}),
+      ...(e.film && typeof e.film === 'object' && num(e.film.um, 0) > 0 ? { film: { n: clamp(num(e.film.n, 1.5), 1, 4), um: clamp(num(e.film.um, 2), 0.05, 1000) } } : e.film && typeof e.film === 'object' ? { film: { n: clamp(num(e.film.n, 1.73), 1, 20), t: clamp(num(e.film.t, 0.1), 1e-4, 100) } } : {}),
       // its readouts of the light arriving, as a screen's
       mapScale: e.mapScale === 'log' || e.mapScale === 'log60' ? e.mapScale : 'lin',
       vectorFocus: ['auto', 'on', 'off'].includes(e.vectorFocus) ? e.vectorFocus : 'auto',
@@ -79,7 +81,7 @@ export const MIRROR = {
     steerF0: 'Hz: a steering mirror\u2019s resonance (0 or left out: it follows its drives at once).', steerQ: 'the Q of that resonance; 10 when left out.',
     coat: 'optional: its coating, as a lens face\u2019s (see Coatings): a protected metal is {"mode": "stack", "layers": [{"n": 1.46, "d": 188.4}, {"metal": "Ag", "d": 150}]}. Its reflectance and what it passes then come from its layers at each wavelength, angle and polarisation, and reflect and transmit are not used. Left out: reflect and transmit, the same at every wavelength. A new mirror is protected silver.',
     metal: 'an RF metal mirror: "Al", "Cu", "Au", "brass", "steel" or "ideal", for its loss by surface resistance.',
-    film: 'a film beam splitter (RF): { "n": index, "t": mm thickness } of a dielectric sheet, reflecting by its two faces\u2019 interference; then reflect is ignored.',
+    film: 'a pellicle: { "n": index, "um": thickness in microns } of a clear membrane on a ring, reflecting and passing by its two faces\u2019 interference (reflect is then ignored); its length is the clear aperture. Or a film beam splitter (RF): { "n": index, "t": mm thickness } of a dielectric sheet, reflecting by its two faces\u2019 interference; then reflect is ignored.',
     mapScale: '"lin", "log" (30 dB) or "log60" (60 dB): the irradiance map of the light arriving (its Diffraction tab, as a screen’s).', vectorFocus: '"auto", "on" or "off": the vector focus model for steep beams arriving.',
     mtfFreq: 'lp/mm at which its Diffraction tab quotes the MTF.' },
   },

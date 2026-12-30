@@ -196,6 +196,7 @@ export function popRoundEv(ev, nm) {
   if (!ev) return true;
   // off the plane: a part met above or below its centre, tipped or rolled, or a beam that rises
   if (ev.surf && ev.surf.tilt) return false;
+  if (ev.surf && ev.surf.tile) return false;                // a face of lenslets on square cells
   if (ev.surf && ev.surf.shadowOf) return false;            // an object's shadow is no round opening
   if (ev.surf && ev.surf.onFace && ev.cut < 1 - 1e-4) return false;            // nor is a face that takes a share of the beam
   // a face at a slant offers the beam an ellipse, which a rim that cuts the light shows (and the light that goes on past it)

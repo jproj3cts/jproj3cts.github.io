@@ -1,6 +1,8 @@
 import { BEAM_Z } from '../core/constants.js';
 import { linesPerMm } from '../core/modulators.js';
 import { rawDsag, rawSag, zoneHit } from '../core/geometry.js';
+import { ffGrad, ffSag } from '../core/freeform.js';
+import { tileGrad, tileSag } from '../core/lenslets.js';
 import { dpBend, dpPhase, dpSlopeOverR } from '../core/diffractive.js';
 import { faceFrame, rollFrame, tipFrame, zOf } from './trace.js';
 
@@ -92,7 +94,7 @@ function sagNums(s) {
   return out;
 }
 function screenGeo(s, three, G) {
-  if (s.zone || s.ph || s.tilt || (!s.flat && !Array.isArray(s.A))) return null;
+  if (s.zone || s.ph || s.tilt || s.tile || s.FL || (!s.flat && !Array.isArray(s.A))) return null;
   const sagS = s.flat ? new Float64Array(26) : sagNums(s), sagC = s.cyl === 'out' ? sagNums(s.cylS) : new Float64Array(26);
   if (!sagS || !sagC) return null;
   const f = s.f;
@@ -120,8 +122,10 @@ function popScreen3(ev, invRx, invRy, lam0) {
     if (cyl === 'plane') { if (flat) { sS = 0; sY = 0; sZ = 0; } else { sS = rawSag(s, u) - sag0; sY = rawDsag(s, u); sZ = 0; } return; }
     const rho = Math.sqrt(u * u + lz * lz);
     if (flat) { sS = 0; sY = 0; sZ = 0; return; }
+    if (s.tile) { sS = tileSag(s.tile, u, lz); [sY, sZ] = tileGrad(s.tile, u, lz); return; }
     const Sp = rawDsag(s, rho);
     sS = rawSag(s, rho) - sag0; sY = rho > 0 ? Sp * u / rho : 0; sZ = rho > 0 ? Sp * lz / rho : 0;
+    if (s.FL) { const g = ffGrad(s.FL, lz, u); sS += ffSag(s.FL, lz, u) - (y0 ? ffSag(s.FL, 0, y0) : 0); sY += g[1]; sZ += g[0]; }      // a freeform's own terms
   };
   const geo = screenGeo(s, true, { H, di, dO, exi, eyi, exo, eyo, invRx, invRy, n1, n2, D0, y0, sag0, bend, fn,
     gk: bend === 'grating' ? (ev.order || 0) * lam0 * linesPerMm(s.el) / n1 : 0, gsign: bend === 'grating' && s.el.mode === 'reflect' ? -1 : 1, rk: s.kind === 'grating' && !s.maskFn ? (ev.order || 0) * linesPerMm(s.el) : null });
@@ -204,8 +208,10 @@ export function popScreen(ev, invRx, invRy, lam0) {
     if (cyl === 'plane') { if (flat) { sS = 0; sY = 0; sZ = 0; } else { sS = rawSag(s, u) - sag0; sY = rawDsag(s, u); sZ = 0; } return; }
     const rho = Math.sqrt(u * u + lz * lz);
     if (flat) { sS = 0; sY = 0; sZ = 0; return; }
+    if (s.tile) { sS = tileSag(s.tile, u, lz); [sY, sZ] = tileGrad(s.tile, u, lz); return; }
     const Sp = rawDsag(s, rho);
     sS = rawSag(s, rho) - sag0; sY = rho > 0 ? Sp * u / rho : 0; sZ = rho > 0 ? Sp * lz / rho : 0;
+    if (s.FL) { const g = ffGrad(s.FL, lz, u); sS += ffSag(s.FL, lz, u) - (y0 ? ffSag(s.FL, 0, y0) : 0); sY += g[1]; sZ += g[0]; }      // a freeform's own terms
   };
   const geo = screenGeo(s, false, { H: [Hx, Hy, 0], di: [di[0], di[1], 0], dO: [dO[0], dO[1], 0], invRx, invRy, n1, n2, D0, y0, sag0, bend, fn,
     gk: bend === 'grating' ? (ev.order || 0) * lam0 * linesPerMm(s.el) / n1 : 0, gsign: bend === 'grating' && s.el.mode === 'reflect' ? -1 : 1, rk: s.kind === 'grating' && !s.maskFn ? (ev.order || 0) * linesPerMm(s.el) : null });

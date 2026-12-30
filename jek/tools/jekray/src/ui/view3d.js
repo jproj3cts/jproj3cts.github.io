@@ -1,9 +1,10 @@
+import { PEL_RING, isPellicle, ringR } from '../core/pellicle.js';
 import { blockPieces } from '../core/part-solids.js';
 import { motionOn, settleLeft, settling } from './motion.js';
 import { plainBeam, shownBeams } from '../engines/travel.js';
 import { particleAz } from '../core/traps.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
-import { ccdHeight, ccdWidth } from '../parts/ccd.js';
+import { arrDepth, ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from '../core/freeform.js';
 import { grinDesign } from '../core/grin.js';
 import { VOL_ROWS, BEAM_Z, Z_MAX } from '../core/constants.js';
@@ -23,7 +24,8 @@ import { netAccent, netSize, netSwitched } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
 import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { laserHoused, laserJacks, laserLabels, laserPieces, laserStand, laserTop, letteringInk, paintLaserWarning } from '../core/laser-housing.js';
-import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
+import { DET_HOUSING, detHeight, detHoused, detJacks, detPowerJack, detWidth, diodeBarrel, pairBore } from '../core/det-housing.js';
+import { isPair } from '../core/det-pair.js';
 import { BASE_SLOT, hBox, holderPieces, partHousing } from '../core/holders.js';
 import { PDVA_LABEL, PDVA_MESH } from './pdva-model.js';
 import { isPdva, pdvaPlace } from '../core/pd-model.js';
@@ -3102,6 +3104,14 @@ export const V3D = (() => {
           add(...sagSolid(cut, s.semi, -D - Math.max(2, 0.15 * L), false, sheenMat(metalRgb('Ag'), s.semi), mat.matte(0x3a3f45)));
           return g;
         }
+        // a pellicle: its membrane across the front of its ring
+        if (isPellicle(el)) {
+          const a = s.semi, R = ringR(el), d = PEL_RING.d, P = [[a, 0], [R, 0], [R, -d], [a, -d], [a, 0]];
+          for (let i = 0; i < 4; i++) { const w = new T.LatheGeometry([P[i], P[i + 1]].map(p => new T.Vector2(p[0], p[1])), 96); w.rotateZ(-Math.PI / 2); const m = mat.anodised(); m.side = T.DoubleSide; add(mesh(w, m)); }
+          const film = new T.CircleGeometry(a, 96); film.rotateY(Math.PI / 2);
+          add(mesh(film, Object.assign(inRoom(mat.metal(0xd8e4ea, 0.05)), { transparent: true, opacity: 0.16, side: T.DoubleSide, depthWrite: false })));
+          return g;
+        }
         const sg = sag3(s);
         let lo = sg(0, 0); for (let j = 0; j < 32; j++) lo = Math.min(lo, sg(s.semi * Math.cos(j * Math.PI / 16), s.semi * Math.sin(j * Math.PI / 16)));
         const t = Math.max(2, Math.min(10, L * 0.25)), R0 = el.reflect >= 100;
@@ -3178,6 +3188,16 @@ export const V3D = (() => {
       case 'ccd': {
         // the chip in the front of the camera's body: a black block, its chip in a frame between four screws, its socket behind
         const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2, [x0, x1, y0, y1, z0, z1] = partHousing(el), rf = Math.min(y1, z1) - 0.8;
+        // (a wavefront sensor: a well in its front with the pixels at the bottom, and the plate of lenslets over it)
+        const D = arrDepth(el);
+        if (D) {
+          const bl = mat.anodised(), pa = hw + 1, pb = hz + 1;
+          add(solidOf(hBox(x0, -D - 0.32, y0, y1, z0, z1, 0.6), bl), mesh(boxG(-D - 0.32, x1, pa, y1, z0, z1), bl), mesh(boxG(-D - 0.32, x1, y0, -pa, z0, z1), bl), mesh(boxG(-D - 0.32, x1, -pa, pa, pb, z1), bl), mesh(boxG(-D - 0.32, x1, -pa, pa, z0, -pb), bl));
+          const chip = new T.Group(); chip.position.x = -D; chip.add(mesh(boxG(-0.3, 0, -hw, hw, -hz, hz), mat.matte(0x4a5a86)), ccdFace(el, hw, hz)); add(chip);
+          add(mesh(boxG(-el.arr.t, 0, -pa, pa, -pb, pb), mat.glass(0xd3e4e8, 0.16)), lensletFace(el.arr.pitch, el.arr.R, pa, pb, 0.02));
+          add(mesh(boxG(x0 - 0.6, x0 + 0.2, -4.5, 4.5, -1.6, 1.6), mat.metal(0xb9bdc1, 0.35)), mesh(boxG(x0 - 0.65, x0 - 0.55, -3.9, 3.9, -1.1, 1.1), mat.matte(0x0c0c0c)));
+          return g;
+        }
         add(solidOf(hBox(x0, x1, y0, y1, z0, z1, 1.2), mat.anodised()));
         if (Math.hypot(hw, hz) + 1 < rf) { const ri = Math.hypot(hw, hz) + 0.8, w = Math.min(0.9, (rf - ri) / 3); add(turned([[x1, rf], [x1 + 0.2, rf - 0.2], [x1 + 0.2, ri], [x1, ri]], mat.anodised()), turned([[x1 + 0.2, ri + w], [x1 + 0.26, ri + w], [x1 + 0.26, ri], [x1, ri]], 'steel')); }
         for (const a of [-1, 1]) for (const b of [-1, 1]) add(mesh(disc(0.1, 1, x1 + 0.05).translate(0, a * (y1 - 2.2), b * (z1 - 2.2)), mat.metal(0xc4c8cc, 0.35)), mesh(boxG(x1 + 0.1, x1 + 0.13, -0.7, 0.7, -0.15, 0.15).translate(0, a * (y1 - 2.2), b * (z1 - 2.2)), mat.matte(0x111111)));
@@ -3220,38 +3240,49 @@ export const V3D = (() => {
         if (detHoused(el)) {
           // an amplified photodetector (core/det-housing.js, as the trace meets it): a black anodised box with its corners
           // rounded, the diode behind an SM1-threaded bore in its front; its outputs, power, gain switch and LED on it
-          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = Math.max(D.bore, Lr), xb = -3.4, rc = 5;
+          // (a balanced one's is wider, a bore in front of each of its two diodes)
+          const addAt = (y, m) => { m.position.y += y; add(m); };
+          const pair = isPair(el), W = detWidth(el), Hh = detHeight(el), ats = pair ? [el.sep / 2, -el.sep / 2] : [0], D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - Hh, rb = pair ? pairBore(el) : Math.max(D.bore, Lr), xb = -3.4, rc = 5;
           // the box's outline across it (y, z), corners rounded, drawn out along its depth (x): solid behind the diode's can,
           // and in front of it a plate with the bore through it, so the diode shows down the bore
-          const outline = (i = 0) => { const s = new T.Shape(), a = -D.w / 2 + i, b = D.w / 2 - i, lo = zbot + i, hi = zt - i;
+          const outline = (i = 0) => { const s = new T.Shape(), a = -W / 2 + i, b = W / 2 - i, lo = zbot + i, hi = zt - i;
             s.moveTo(a + rc, lo); s.lineTo(b - rc, lo); s.quadraticCurveTo(b, lo, b, lo + rc); s.lineTo(b, hi - rc); s.quadraticCurveTo(b, hi, b - rc, hi);
             s.lineTo(a + rc, hi); s.quadraticCurveTo(a, hi, a, hi - rc); s.lineTo(a, lo + rc); s.quadraticCurveTo(a, lo, a + rc, lo); return s; };
           // (each edge broken by e, so it catches the light)
           const e = 0.9, along = (q, xa, xz) => { const E = new T.ExtrudeGeometry(q, { depth: xz - xa - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelOffset: -e, bevelSegments: 4, curveSegments: 40 }); E.applyMatrix4(ACROSS()); E.translate(xa + e, 0, 0); return E; };
-          const plate = outline(), hole = new T.Path(); hole.absarc(0, 0, rb, 0, 2 * Math.PI, true); plate.holes.push(hole);
-          add(solidOf(along(outline(), x0, xb).getAttribute('position').array, black), solidOf(along(plate, x0 + 2, D.front).getAttribute('position').array, black), mesh(disc(0.05, rb + e, xb + 0.03), mat.matte(0x101214)));
+          const plate = outline(); for (const y of ats) { const hole = new T.Path(); hole.absarc(y, 0, rb, 0, 2 * Math.PI, true); plate.holes.push(hole); }
+          add(solidOf(along(outline(), x0, xb).getAttribute('position').array, black), solidOf(along(plate, x0 + 2, D.front).getAttribute('position').array, black), ...ats.map(y => mesh(disc(0.05, rb + e, xb + 0.03).translate(0, y, 0), mat.matte(0x101214))));
           // the bore's thread: fine rings down it
-          for (let k = 0; k < 6; k++) add(turned([[D.front - 0.5 - k * 0.55 - e, rb + 0.05], [D.front - 0.25 - k * 0.55 - e, rb - 0.35], [D.front - k * 0.55 - e, rb + 0.05]], black));
+          for (const y of ats) for (let k = 0; k < 6; k++) addAt(y, turned([[D.front - 0.5 - k * 0.55 - e, rb + 0.05], [D.front - 0.25 - k * 0.55 - e, rb - 0.35], [D.front - k * 0.55 - e, rb + 0.05]], black));
           // its front, printed in white: a line round it, what it is, and a mark at each side of the bore
-          const cv = document.createElement('canvas'), k = 16; cv.width = D.w * k; cv.height = D.h * k;
-          const c = cv.getContext('2d'), at = (y, z) => [(y + D.w / 2) * k, (zt - z) * k], ink = '#e8eaeb';
+          const cv = document.createElement('canvas'), k = 16; cv.width = W * k; cv.height = Hh * k;
+          const c = cv.getContext('2d'), at = (y, z) => [(y + W / 2) * k, (zt - z) * k], ink = '#e8eaeb';
           c.strokeStyle = c.fillStyle = ink; c.lineWidth = 0.35 * k; c.lineJoin = 'round';
-          { const [a, b] = at(-D.w / 2 + 3, zt - 3), w = (D.w - 6) * k, h = (D.h - 6) * k, q = 3 * k; c.beginPath(); c.moveTo(a + q, b); c.arcTo(a + w, b, a + w, b + h, q); c.arcTo(a + w, b + h, a, b + h, q); c.arcTo(a, b + h, a, b, q); c.arcTo(a, b, a + w, b, q); c.closePath(); c.stroke(); }
-          for (let m = 0; m < 4; m++) { const t = m * Math.PI / 2, u = [Math.cos(t), Math.sin(t)]; c.beginPath(); c.moveTo(...at(u[0] * (rb + 1.8), u[1] * (rb + 1.8))); c.lineTo(...at(u[0] * (rb + 3.4), u[1] * (rb + 3.4))); c.stroke(); }
+          { const [a, b] = at(-W / 2 + 3, zt - 3), w = (W - 6) * k, h = (Hh - 6) * k, q = 3 * k; c.beginPath(); c.moveTo(a + q, b); c.arcTo(a + w, b, a + w, b + h, q); c.arcTo(a + w, b + h, a, b + h, q); c.arcTo(a, b + h, a, b, q); c.arcTo(a, b, a + w, b, q); c.closePath(); c.stroke(); }
+          for (const y of ats) for (let m = 0; m < 4; m++) { const t = m * Math.PI / 2, u = [Math.cos(t), Math.sin(t)]; c.beginPath(); c.moveTo(...at(y + u[0] * (rb + 1.8), u[1] * (rb + 1.8))); c.lineTo(...at(y + u[0] * (rb + 3.4), u[1] * (rb + 3.4))); c.stroke(); }
           c.textAlign = 'center'; c.textBaseline = 'middle';
-          const say = (t, z, mm, w) => { c.font = w + ' ' + mm * k + 'px Arial, sans-serif'; c.fillText(t, ...at(0, z), (D.w - 12) * k); };
-          say(el.qpd ? 'Quadrant detector' : 'Amplified detector', zbot + 16, 4, 600);
-          if (el.material !== 'custom') say((DETECTOR_MATERIALS[el.material] || {}).name || '', zbot + 10, 3, 400);
+          const say = (t, z, mm, w, y = 0) => { c.font = w + ' ' + mm * k + 'px Arial, sans-serif'; c.fillText(t, ...at(y, z), (W - 12) * k); };
+          if (pair) { say('+', 0, 6, 600, ats[0] + rb + 7); say('\u2212', 0, 6, 600, ats[1] - rb - 7); }
+          say(pair ? 'Balanced detector' : el.qpd ? 'Quadrant detector' : 'Amplified detector', zbot + (pair ? 10.5 : 16), 4, 600);
+          if (el.material !== 'custom') say((DETECTOR_MATERIALS[el.material] || {}).name || '', zbot + (pair ? 5.6 : 10), 3, 400);
           const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8;
-          const face = new T.Mesh(new T.PlaneGeometry(D.w, D.h).translate(0, (zt + zbot) / 2, 0).applyMatrix4(ACROSS()).translate(D.front + 0.03, 0, 0), decal(new T.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
+          const face = new T.Mesh(new T.PlaneGeometry(W, Hh).translate(0, (zt + zbot) / 2, 0).applyMatrix4(ACROSS()).translate(D.front + 0.03, 0, 0), decal(new T.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
           face.receiveShadow = true; face.userData.texs = [tx]; add(face);
           // the diode in its can, set back in the bore
-          add(mesh(chipOf(), chip));
+          for (const y of ats) addAt(y, mesh(chipOf(), chip));
           // (a QPD's gap between its quarters: a dark cross on the chip, at least a line to see)
           if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }
-          add(mesh(lathe([[-3.2, Math.max(Lr + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(Lr + 1.6, 3)]]), mat.metal(0xd9b45a, 0.35)));
+          for (const y of ats) addAt(y, mesh(lathe([[-3.2, Math.max(Lr + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(Lr + 1.6, 3)]]), mat.metal(0xd9b45a, 0.35)));
           const bright = brightMetal();
-          for (const [jx, jy, jz, back] of detJacks(el)) add(bncJackAt(jx, jy, jz, back));   // (a QPD's three on its back: X, Y and the sum)
+          for (const [jx, jy, jz, back] of detJacks(el)) add(bncJackAt(jx, jy, jz, back));   // (a QPD's three on its back: X, Y and the sum; a balanced one's on its top, each with its name)
+          if (pair) {
+            const cl = document.createElement('canvas'), q = 16, wide = 86, deep = 5; cl.width = wide * q; cl.height = deep * q;
+            const l = cl.getContext('2d'); l.fillStyle = ink; l.textAlign = 'center'; l.textBaseline = 'middle'; l.font = '600 ' + 2.9 * q + 'px Arial, sans-serif';
+            [...detJacks(el).map(J => J[1]), detPowerJack(el)[1]].forEach((y, n) => l.fillText(['MON +', 'MON \u2212', 'OUTPUT', 'POWER'][n], (y + wide / 2) * q, deep / 2 * q));
+            const tl = new T.CanvasTexture(cl); tl.colorSpace = T.SRGBColorSpace; tl.anisotropy = 8;
+            const top = new T.Mesh(new T.PlaneGeometry(wide, deep).rotateZ(Math.PI / 2).translate(D.front - 3.6, 0, zt + 0.03), decal(new T.MeshStandardMaterial({ map: tl, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
+            top.receiveShadow = true; top.userData.texs = [tl]; add(top);
+          }
           // its power socket: a round three-pin connector, the pins in a dark insert
           const [px, py] = detPowerJack(el);
           add(mesh(new T.CylinderGeometry(5.2, 5.2, 1.6, 6).rotateX(Math.PI / 2).translate(px, py, zt + 0.8), nickel),
@@ -3259,7 +3290,7 @@ export const V3D = (() => {
             mesh(new T.CylinderGeometry(3.4, 3.4, 6.2, 32).rotateX(Math.PI / 2).translate(px, py, zt + 4.2), mat.matte(0x16181a)));
           for (let k = 0; k < 3; k++) { const a = Math.PI / 2 + k * 2 * Math.PI / 3; add(mesh(new T.CylinderGeometry(0.45, 0.45, 1.2, 10).rotateX(Math.PI / 2).translate(px + 1.6 * Math.cos(a), py + 1.6 * Math.sin(a), zt + 7.5), gold)); }
           // on its side: the gain switch, a fluted knob with a white line, its steps marked round it, and the power LED
-          const xs = x0 + D.d / 2, ys = -D.w / 2, zk = zbot + 18;
+          const xs = x0 + D.d / 2, ys = -W / 2, zk = zbot + 18;
           const knob = new T.CylinderGeometry(5.6, 6, 7.5, 24); knob.translate(xs, ys - 3.75, zk);   // (a cylinder's axis is its y: out of the side)
           const fl = new T.MeshStandardMaterial({ color: 0x1a1c1f, metalness: 0.2, roughness: 0.6, flatShading: true });
           add(mesh(knob, fl), mesh(new T.CylinderGeometry(7.2, 7.2, 1, 40).translate(xs, ys - 0.5, zk), nickel));
@@ -3377,7 +3408,7 @@ export const V3D = (() => {
         add(mesh(p, Object.assign(inRoom(mat.metal(0xd8e4ea, 0.1)), { transparent: true, opacity: 0.12 + 0.3 * (el.reflect || 50) / 100, envMapIntensity: 0.8, depthWrite: false })));
         return g;
       }
-      case 'prism': add(mesh(upright(polyVerts(el), el.size), mat.of(el.material))); return g;
+      case 'prism': add(mesh(upright(polyVerts(el), el.size), mat.of(el.material))); if (el.lenslets) add(lensletFace(el.lenslets.pitch, el.lenslets.R, el.size / 2, el.size / 2, el.thickness / 2 + 0.02)); return g;
       case 'stl': {
         // its own triangles, at its scale, in its own frame (the group turns it as the trace does)
         const M = meshOf(el); if (!M || !M.n) return g;
@@ -4400,6 +4431,22 @@ export const V3D = (() => {
         uBayer: { value: o.pat ? 1 : 0 }, uPat: { value: new T.Vector4(...(o.pat || [1, 1, 1, 1])) },
         uL: { value: CCD_LIGHTS.map(l => new T.Vector3(l[0], l[1], l[2]).normalize()) }, uW: { value: CCD_LIGHTS.map(l => l[3]) } } },
       o.glass ? { transparent: true, blending: T.AdditiveBlending, depthWrite: false } : {})));
+  }
+  /* a face of lenslets: each one's curve as the light sees it, by how its surface leans across its cell. The lenses are
+     microns deep, so the face is flat and only its shading is theirs (a lean drawn no gentler than can be seen) */
+  function lensletFace(p, R, hw, hz, x) {
+    const n = 64, cv = document.createElement('canvas'); cv.width = cv.height = n;
+    const c = cv.getContext('2d'), im = c.createImageData(n, n), s = Math.sign(R) * Math.max(0.35, Math.min(1, p / Math.abs(R)));
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = s * (2 * (i + 0.5) / n - 1), b = -s * (2 * (j + 0.5) / n - 1), l = Math.hypot(a, b, 1); im.data.set([127.5 + 127.5 * a / l, 127.5 + 127.5 * b / l, 127.5 + 127.5 / l, 255], 4 * (j * n + i)); }
+    c.putImageData(im, 0, 0);
+    const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8;
+    const geo = new T.BufferGeometry(), U = hw / p + 0.5, W = hz / p + 0.5;
+    geo.setAttribute('position', new T.Float32BufferAttribute([x, -hw, -hz, x, hw, -hz, x, hw, hz, x, -hw, hz], 3));
+    geo.setAttribute('normal', new T.Float32BufferAttribute([1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0], 3));
+    geo.setAttribute('uv', new T.Float32BufferAttribute([0.5 - U + 0.5, 0.5 - W + 0.5, U, 0.5 - W + 0.5, U, W, 0.5 - U + 0.5, W], 2));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    const m = mat.glass(0xd3e4e8, 0.3); m.normalMap = t; m.roughness = 0.18;
+    return mesh(geo, m);
   }
   function ccdFace(el, hw, hz) {
     const on = el.bayer && el.bayer !== 'none';

@@ -272,6 +272,8 @@ export function field2Line2(F, axis) {
    the axis), worked out from the spectrum they hold: never further apart than the coarser grid's, and thirty or more to
    the finest fringe. */
 const SLIT_SUB = 8;
+/* and the light past a face of lenslets (core/lenslets.js) at LETS_SUB, along both */
+export const LETS_SUB = 4;
 /* A line of n samples at s samples to each, by its spectrum. The transform's end frequency goes half to each side. */
 export function lineBetween(re, im, s) {
   const n = re.length, m = n * s, WK = fieldWasm(), a = Float64Array.from(re), b = Float64Array.from(im), p = new Float64Array(m), q = new Float64Array(m);
@@ -1050,8 +1052,12 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   const farShadow = !replay && ev.surf && ev.surf.shadowOf && !swapped && ev.surf.maskMargin(isFinite(ev.ly) ? ev.ly : 0, ev.hz !== undefined ? ev.hz - zOf(ev.surf.el) : 0) >= 3 * Math.max(wix, wiy, statsIn().wx, statsIn().wy);
   if (farShadow) { ax.d = F.ax.d; ay.d = F.ay.d; }
   // (and it is read between its samples past this surface too: a lens leaves as few of them to a fringe as the slit did)
-  if (F.ax.sub || Ai && F.ay.sub) ax.sub = SLIT_SUB;
-  if (F.ay.sub || Ai && F.ax.sub) ay.sub = SLIT_SUB;
+  // (nor does a face of lenslets: each sends its piece out at slopes as steep as the samples carry, all over the beam)
+  if (ev.mfit && ev.surf.tile) ax.sub = ay.sub = LETS_SUB;
+  else {
+    if (F.ax.sub || Ai && F.ay.sub) ax.sub = F.ax.sub || F.ay.sub;
+    if (F.ay.sub || Ai && F.ax.sub) ay.sub = F.ay.sub || F.ax.sub;
+  }
   // An edge that cuts the beam sends out fringes: the first is sqrt(lam t) wide at the next
   // surface, t on, and the later ones finer. The guard band that keeps a clean beam well
   // sampled near and far leaves too few samples inside the beam for them, so here the
@@ -1115,6 +1121,15 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     // than three samples and its height is wrong (the round field carries the disc's light on
     // a grid of its own and gets it right; this one does not)
     if (M.shape === 'disc' && tNext > 0 && isFinite(tNext) && 0.38 * (F.lam0 / ev.n2) * tNext / (M.a * Math.min(aAx, aAy)) < 3 * Math.max(ax.d, ay.d)) coarse = 1;
+  }
+  // A face of lenslets: sixteen samples or more across each, and eight to a turn of the steepest slope they give, as far as a
+  // grid that still spans the beam allows
+  if (!replay && ev.mfit && ev.surf.tile) {
+    const Sin = statsIn();
+    for (const [st, w, c, k] of [[ax, Sin.wx, Sin.cx, ev.cth * aAx], [ay, Sin.wy, Sin.cy, aAy]]) {
+      st.d = Math.min(st.d, Math.max(Math.min(st.d / 2, ev.surf.tile.p * k / 16), (6 * w + 2 * Math.abs(c)) * k / ev.cth / N));
+      if (ev.surf.tile.p * k < 6 * st.d) coarse = 1;
+    }
   }
   // and a mask's openings, where they are all it lets through, as a slit's: finer, 64 samples across, since a sample its
   // edge crosses keeps the power but not the amplitude of what passes, which makes the slit look wider by part of a sample
@@ -1535,7 +1550,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   // spreads faster than the pilot would (whose own M^2, by the light's width here, is
   // pi w^2 Im(-1/q) / lambda), the pilot is refitted exactly as behind an edge.
   let mxS = 0, myS = 0, spread = false;
-  if (!fixed && !clipped && maskFn && traced && S.power > 0) {
+  if (!fixed && !clipped && (maskFn || ev.mfit) && traced && S.power > 0) {
     const own = (q, w) => Math.max(1, Math.PI * w * w * q[1] / ((q[0] * q[0] + q[1] * q[1]) * lam2));
     mxS = M2('x'); myS = M2('y');
     spread = mxS > SPREAD_M2 * own(qxo, S.wx) || myS > SPREAD_M2 * own(qyo, S.wy);

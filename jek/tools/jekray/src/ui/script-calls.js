@@ -11,7 +11,7 @@ import { onTab } from '../state/tabs.js';
 import { getPath, setParam } from '../state/params.js';
 import { faceArrivals } from '../engines/fibre-face.js';
 import { shownReading } from '../engines/elec.js';
-import { ccdRead } from '../engines/ccd.js';
+import { ccdRead, wfsRead } from '../engines/ccd.js';
 import { linkBudget, rfSweep } from '../engines/rf-sweep.js';
 import { antennaNow } from '../engines/antenna-field.js';
 import { metricRaw } from './optimise.js';
@@ -160,7 +160,13 @@ export function scriptCalls() {
       return { nx: r.nx, ny: r.ny, mw: r.mW, max: r.max, last: r.last, mean: r.mean, gain: r.gain, peak: Math.min(r.S.well, r.peak), peakAt: r.peakAt, snr: r.snr, full: r.full, top: r.top,
         ...(opts && opts.frame ? { counts: Array.from(r.counts), electrons: Array.from(r.e) } : {}) };
     },
-    detector(name) { const el = this.byName(name); if (!el || el.type !== 'detector') return null; const r = shownReading(el); return { mw: r.mw, ...(r.span ? { swing: r.span } : {}), ...(r.qpd ? { qpd: { x: { V: r.qpd.x.V, mw: r.qpd.x.mw }, y: { V: r.qpd.y.V, mw: r.qpd.y.mw }, sum: { V: r.qpd.sum.V, mw: r.qpd.sum.mw }, quarters: r.qpd.q4, noiseV: r.qpd.noiseV } } : {}), scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
+    /* a wavefront sensor's reading: the wavefront its spots say (heights in nm, tilts in mrad, the radius in mm: over 0 converging) */
+    wavefront(name, opts) {
+      traceScene(); const el = this.byName(name), W = el && el.arr ? wfsRead(el) : null, F = W && W.fit; if (!F) return null;
+      return { spots: W.spots.length, tilt: F.tiltU * 1e3, tiltUp: F.tiltV === null ? null : F.tiltV * 1e3, radius: F.curv ? 1 / F.curv : Infinity, rms: F.line ? null : F.rms * 1e6, pv: F.line ? null : F.pv * 1e6,
+        zernike: F.line ? null : F.coef.map(c => c * 1e6), pupil: F.line ? null : 2 * F.a, ...(opts && opts.slopes ? { slopes: W.spots.map(s => [s.i * W.p, s.j * W.p, -s.du / W.d, -s.dv / W.d]) } : {}) };
+    },
+    detector(name) { const el = this.byName(name); if (!el || el.type !== 'detector') return null; const r = shownReading(el); return { mw: r.mw, ...(r.span ? { swing: r.span } : {}), ...(r.qpd ? { qpd: { x: { V: r.qpd.x.V, mw: r.qpd.x.mw }, y: { V: r.qpd.y.V, mw: r.qpd.y.mw }, sum: { V: r.qpd.sum.V, mw: r.qpd.sum.mw }, quarters: r.qpd.q4, noiseV: r.qpd.noiseV } } : {}), ...(r.pair ? { plus: r.pair[0].mw, minus: r.pair[1].mw } : {}), scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
     // an RF lens as an antenna, from the bench's field: worked out now and kept for its panel
     lensAntenna(name) {
       traceScene(); const A = antennaNow(this.byName(name), 'ant');

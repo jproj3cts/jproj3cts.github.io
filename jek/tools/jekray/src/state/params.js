@@ -35,7 +35,7 @@ export function getPath(el, path) {
    not reflect). Read as such, a sweep of one has a place to stand at and to go back to; as nothing at all it read NaN,
    would not play, and was lost with the file */
 const ABSENT = { angularSize: [0, 'source'], height: [0, 'mirror'], hole: [0, 'mirror'], transmit: [null, 'mirror'], fresnel: [null, 'lens'], lift: [0, 'fcomp', 'elec', 'pic'],
-  modBw: [0, 'source', 'fcomp', 'eom'], fmBw: [0, 'source', 'fcomp'], fmF0: [0, 'source', 'fcomp'], fmQ: [10, 'source', 'fcomp'], rfBw: [0, 'aom', 'fcomp'],
+  modBw: [0, 'source', 'fcomp', 'eom'], fmBw: [0, 'source', 'fcomp'], fmF0: [0, 'source', 'fcomp'], fmQ: [10, 'source', 'fcomp'], rfBw: [0, 'aom', 'fcomp'], retBw: [0, 'waveplate'],
   steerF0: [0, 'mirror'], steerQ: [10, 'mirror'], piezoF0: [0, 'mirror', 'fcomp'], piezoQ: [10, 'mirror', 'fcomp'] };
 /* The same for those whose usual figure is shown in the box while it is not kept (an EOM's V\u03c0 of 5 V). A panel never writes
    one into the part as it opens: that is a change to the bench, and the light, the field and a servo's loop of the better

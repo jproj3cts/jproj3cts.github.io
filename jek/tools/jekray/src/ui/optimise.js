@@ -1,3 +1,4 @@
+import { diodesOf, isPair } from '../core/det-pair.js';
 import { fieldLine, fieldSays } from './readouts.js';
 import { runKept } from './drives.js';
 import { swBusyNow, sweepsListChanged, sweepsSync } from './sweeps-window.js';
@@ -28,7 +29,7 @@ import { scatterStudied } from '../engines/scatter.js';
 import { ELEC, apartOf, apartSays, loopReading, mixerSays, servoSays, shownNet, shownReading } from '../engines/elec.js';
 import { readingWhen, readingWhenOf, whenSaid } from './when.js';
 import { loopEnded, loopOf, loopStand, loopWaits } from '../engines/loop.js';
-import { ccdRead } from '../engines/ccd.js';
+import { ccdRead, wfsRead } from '../engines/ccd.js';
 import { findCavities, laserAt } from '../engines/cavity.js';
 import { NO_BEAM, darkLine, everLit, mostMisses, noSource, underFloor } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
@@ -68,6 +69,7 @@ export function refNm() {
   return s0 ? s0.wavelength : 587.6;
 }
 
+const wfsFig = el => { const W = notRead(el) ? null : wfsRead(el); return W && W.fit; };
 export const METRICS = [
   { key: 'rms', fam: 'rays', on: 'screen', label: 'RMS spot', fmt: fmtLen, goals: ['min', 'match'], get: st => st.rms },
   { key: 'full', fam: 'rays', on: 'screen', label: 'Full width', name: el => widthName(screenStats(el)), fmt: fmtLen, goals: ['min', 'match'], get: st => st.full },
@@ -142,6 +144,9 @@ export const METRICS = [
   { key: 'cmax', fam: 'device', on: 'ccd', label: 'Highest count', fmt: plainTxt, goals: ['match', 'max', 'min'], getEl: el => notRead(el) ? null : ccdRead(el).max },
   { key: 'cwell', fam: 'device', on: 'ccd', label: 'Brightest pixel, share of the full well', fmt: pctTxt, goals: ['match', 'max', 'min'], getEl: el => notRead(el) ? null : 100 * ccdRead(el).fillOfWell },
   { key: 'csnr', fam: 'device', on: 'ccd', label: 'Signal to noise at the brightest pixel', fmt: plainTxt, goals: ['max', 'match'], getEl: el => notRead(el) ? null : ccdRead(el).snr },
+  { key: 'wtilt', fam: 'device', on: 'ccd', has: el => !!el.arr, label: 'Wavefront tilt across the bench (mrad)', fmt: plainTxt, goals: ['match', 'min', 'max'], getEl: el => { const F = wfsFig(el); return F ? 1e3 * F.tiltU : null; } },
+  { key: 'wcurv', fam: 'device', on: 'ccd', has: el => !!el.arr, label: 'Wavefront curvature (1/m, over 0 converging)', fmt: plainTxt, goals: ['match', 'min', 'max'], getEl: el => { const F = wfsFig(el); return F ? 1e3 * F.curv : null; } },
+  { key: 'wrms', fam: 'device', on: 'ccd', has: el => !!el.arr, label: 'Wavefront error, RMS (nm)', fmt: plainTxt, goals: ['min', 'match'], getEl: el => { const F = wfsFig(el); return F && !F.line ? 1e6 * F.rms : null; } },
   { key: 'dsnr', fam: 'device', on: 'detector', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'],
     getEl: el => shownReading(el).snr },
   // a servo's loop through the light, solved at each step (engines/loop.js), and what a detector reads with it closed: the
@@ -246,8 +251,10 @@ export function partHeadline(el) {
   const v = k => metricRaw(el, k), t = (k, x) => (x !== null && isFinite(x) && metricByKey(k).per ? fmtMw(x) : metricText(k, x));      // (a power as the Readout has it)
   // (what a crossed polariser's rounding lets by is nothing)
   // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)
+  const v2 = d => metricRaw(d, 'dmw');
   const reads = { screen: ['power', x => x > 1e-12], detector: ['dmw', x => x > 1e-20], ccd: ['cmw', x => x > 1e-20], fibre: ['couple', x => x !== null] }[el.type];
-  if (reads && (noSource() || !reads[1](v(reads[0])))) { const why = darkLine(el); if (why) return why; if (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el) && !reads[1](v('dmw'))) return NO_BEAM; }
+  // (a balanced detector's light may be the same on both its diodes, and their difference nothing)
+  if (reads && (noSource() || !(isPair(el) ? diodesOf(el).some(d => reads[1](v2(d))) : reads[1](v(reads[0]))))) { const why = darkLine(el); if (why) return why; if (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el)) return NO_BEAM; }
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   const no = el.type === 'detector' || el.type === 'ccd' ? notRead(el) : '';
   if (no) return 'Not read in Rays: ' + no[0].toLowerCase() + no.slice(1).replace(/: (rays carry no phase|read it with).*$/, (m, a) => a[0] === 'r' && a[1] === 'a' ? ', and rays carry no phase' : '');
@@ -261,7 +268,7 @@ export function partHeadline(el) {
   if (el.type === 'fibre' && facePending(el)) return 'Its light is being worked out\u2026';
   // (held by a servo's loop: read where that leaves the bench)
   const loop = el.type === 'detector' ? loopReading(el) : null;
-  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
+  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + (isPair(el) ? ', + less \u2212' : ' on it') + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + whenSaid(readingWhen()) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
   const spot = () => {
     const r = v('rms'), p = v('power'); if (r === null) return '';

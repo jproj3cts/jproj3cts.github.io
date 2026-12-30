@@ -1,3 +1,4 @@
+import { diodesOf, isPair } from '../core/det-pair.js';
 import { pdLimit } from '../core/pd-model.js';
 import { fmtTime } from '../core/format.js';
 import { hooks } from '../core/hooks.js';
@@ -81,7 +82,9 @@ export function loopSystem() {
       if (E.type !== 'elec') {
         if (!isDet(E) || !ELEC.extra(E).length) return false;
         const n = portsOf(E).length, ch = E.qpd ? QPD_CH[src[1] - (n - QPD_CH.length)] : null;
-        if (!dets.some(d => d.el === E && d.ch === ch)) dets.push({ el: E, ch, idx: src[1] });
+        // (a balanced detector's monitors: each diode on its own)
+        const mon = isPair(E) ? diodesOf(E)[src[1] - (n - 3)] : null, el = mon || E;
+        if (!dets.some(d => d.el.id === el.id && d.ch === ch)) dets.push({ el, ch, idx: src[1] });
         return true;
       }
       if (E === S || !ELEC_KINDS[E.kind]) return false;
@@ -277,6 +280,7 @@ function featureWidth(a) {
     const lam = (project.elements.find(isLaser) || {}).wavelength || 1000;
     W0.push(lam * 1e-6 / 4 / Math.abs(K));                   // a fringe as the arm moves: lambda/2 of path a quarter wave of travel
   }
+  if (el.type === 'waveplate') W0.push(0.25 / Math.max(1e-9, Math.abs(num(el.retK, 0.1))));       // from half the light to all of it, between polarisers
   if (port === 'mod' && (el.type === 'eom' || el.kind === 'eom') || el.kind === 'ps') W0.push(Math.max(1e-6, num(el.vpi, 5)) / 2);
   return W0.length ? Math.min(...W0) : Infinity;
 }
@@ -681,6 +685,7 @@ export function actUnit(el, port) {
   if (isLaser(el) && port === 'mod') return { k: ELEC_IN.modk(el), unit: '%', what: 'power' };
   if (el.type === 'mirror' && port === 'piezo') return { k: ELEC_IN.piezoK(el), unit: 'nm', what: 'position' };
   if (el.type === 'mirror' && (port === 'turn' || port === 'tip')) return { k: num(el.steerK, 1), unit: '°', what: port === 'turn' ? 'turn' : 'tip' };
+  if (el.type === 'waveplate') return { k: num(el.retK, 0.1), unit: 'waves', what: 'retardance' };
   return { k: 1, unit: 'V', what: 'drive' };
 }
 
@@ -716,7 +721,7 @@ function loopRun0(finer, had = 0) {
   // a signal into the loop that is not worked out (clipped upstream past what can be followed, or a photodiode the light
   // model does not read): the loop is not closed on it
   for (const D of Sys.dets) {
-    const S = R0.out.get(pkey(D.el.id, D.idx)), why = D.el.type === 'detector' ? detectorReading(D.el).refused : '';
+    const S = R0.out.get(pkey(D.el.pairOf || D.el.id, D.idx)), why = D.el.type === 'detector' ? detectorReading(D.el).refused : '';
     if (why) return fail(D.el.name + ' reads nothing in the bench\u2019s light model (' + why + '): the loop is not closed on it, and is not solved');
     if (S && S.refused) return fail(D.el.name + '\u2019s output is not worked out (' + S.refused + '): the loop is not closed on it, and is not solved');
   }
@@ -892,7 +897,7 @@ function blockStatic(el, In, note) {
 }
 function staticPorts(Sys, R0, u, dets) {
   const P = new Map();
-  if (dets) Sys.dets.forEach((D, j) => P.set(pkey(D.el.id, D.idx), dets[j]));
+  if (dets) Sys.dets.forEach((D, j) => P.set(pkey(D.el.pairOf || D.el.id, D.idx), dets[j]));
   Sys.servos.forEach((S, i) => P.set(pkey(S.id, nInOf(S)), flat(u[i])));
   for (const E of Sys.order) {
     if (E.kind === 'servo') continue;
@@ -932,7 +937,7 @@ function linear(Sys, R0, M, x, u, cavPole, quick, limits, end) {
   const servoC = Sys.servos.map((S, i) => railed[i] ? () => [0, 0] : I.servoH(S, !limit[i]));
   const noiseSrc = [];
   // the photodiodes' own noise (shot, the amplifier's), at their outputs
-  Sys.dets.forEach((D, j) => { if (E0[j].psd) noiseSrc.push({ key: pkey(D.el.id, D.idx), psd: E0[j].psd }); });
+  Sys.dets.forEach((D, j) => { if (E0[j].psd) noiseSrc.push({ key: pkey(D.el.pairOf || D.el.id, D.idx), psd: E0[j].psd }); });
   // the blocks' own noise, at their outputs; and what comes in from outside the loops, at the inputs it reaches
   for (const E of Sys.order) {
     if (E.kind === 'amp') noiseSrc.push({ key: lpOutKeys(E)[0], psd: Float64Array.from(I.FG, f => { const h = I.pole(E.gain, E.bw)(f); return (E.en * 1e-9) ** 2 * (h[0] ** 2 + h[1] ** 2); }) });
@@ -983,7 +988,7 @@ function linear(Sys, R0, M, x, u, cavPole, quick, limits, end) {
     dx = A.map((a, k) => { const s = srcKey(Sys, a.el, a.idx), c = at(s ? D.get(s) : null), h = factorsH(actF[k], f); return cmul(c, h); });
     // the photodiodes, by the drives' slopes (through the cavity's storage, and their amplifier's own bandwidth)
     Sys.dets.forEach((Dt, j) => {
-      const key = pkey(Dt.el.id, Dt.idx);
+      const key = pkey(Dt.el.pairOf || Dt.el.id, Dt.idx);
       if (inj.has(key)) return;
       const S = I.zero(), B = Dt.el.bandwidth || 1e15, amp = g => cdiv([1, 0], [1, g / B]);
       const cav = cavPole(Dt).reduce((h, fc) => cmul(h, cdiv([1, 0], [1, f / fc])), [1, 0]);
@@ -1143,12 +1148,12 @@ function holdOf(S, q, moving, osc, ring, cycle, short, tips) {
 function noSignal(Sys, R0, P0, E0, dS) {
   const says = [], big = T => { const pk = mostIn(T, t => Math.hypot(t.re, t.im), 0); return T.filter(t => t.f > 0 && Math.hypot(t.re, t.im) > 0.1 * pk).sort((a, b) => a.f - b.f)[0]; }, F = f => ELEC.fmtHz(f);
   Sys.dets.forEach((D, j) => {
-    if (!(E0[j].mw > 1e-12)) says.push('No light reaches ' + D.el.name);
+    if (!(E0[j].mw > 1e-12) && !(isPair(D.el) && diodesOf(D.el).some(d => detectorReading(d).mw > 1e-12))) says.push('No light reaches ' + D.el.name);
     else if (dS.every(q => !q[j].dc && !q[j].T.length)) says.push('The light on ' + D.el.name + ' does not change as ' + Sys.acts.map(a => a.el.name + '\u2019s ' + a.port).join(' and ') + ' input moves');
   });
   if (says.length) return says;
   // (what an input carries: the steady tones, and, where it comes from the light, those that move with the drives)
-  const from = (E, i, seen = new Set()) => { const s = lpSrc(Sys, E, i), G = s && getEl(s[0]); if (!G || seen.has(G)) return []; seen.add(G); const j = Sys.dets.findIndex(D => D.el === G && D.idx === s[1]); return j >= 0 ? [j] : Sys.blocks.has(G) && G.kind !== 'servo' ? lpInIdx(G).flatMap(k => from(G, k, seen)) : []; };
+  const from = (E, i, seen = new Set()) => { const s = lpSrc(Sys, E, i), G = s && getEl(s[0]); if (!G || seen.has(G)) return []; seen.add(G); const j = Sys.dets.findIndex(D => (D.el.pairOf || D.el.id) === G.id && D.idx === s[1]); return j >= 0 ? [j] : Sys.blocks.has(G) && G.kind !== 'servo' ? lpInIdx(G).flatMap(k => from(G, k, seen)) : []; };
   for (const E of Sys.order) {
     if (E.kind !== 'mixer' && E.kind !== 'lockin') continue;
     const side = i => {
@@ -1233,7 +1238,7 @@ function timeRun(Sys, R0, M, o) {
   // the photodiodes: a cavity's storage on each drive, their amplifier's own bandwidth, their own noise
   const dets = Sys.dets.map(D => {
     const fcs = cavPole(D), lag = axes.map(() => chain(fcs.map(fc => poleFac(1, fc)), dt)), amp = chain(D.el.bandwidth > 0 ? [poleFac(1, D.el.bandwidth)] : [], dt);
-    return { D, key: pkey(D.el.id, D.idx), lag, amp, nz: null, V: 0, mw: 0, lim: !D.ch && D.el.diode ? 0 : num(pdLimit(D.el), 0) };
+    return { D, key: pkey(D.el.pairOf || D.el.id, D.idx), lag, amp, nz: null, V: 0, mw: 0, lim: !D.ch && D.el.diode ? 0 : num(pdLimit(D.el), 0) };
   });
   const E0 = M.read(o.x0);
   if (!E0) return { t: [0], n: 0, tEnd: 0, xEnd: o.x0, uEnd: Sv.map(offOf), eEnd: Sv.map(() => 0), eRmsEnd: Sv.map(() => 0), e: Sv.map(() => []), u: Sv.map(() => []), x: A.map(() => []), osc: Sv.map(() => null), rings: Sv.map(() => null), tones: Sv.map(() => []), cycle: Sv.map(() => null), moving: Sv.map(() => null), limits: Sv.map(() => false), left: [] };

@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>711 changes</small></summary>
+<summary>3D benches, STL models and data export <small>717 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -41,20 +41,26 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The Optics designer’s <b>optimiser stops when it has all but ended</b>: less than 0.1% off the merit in 200 cycles.</li>
 <li>The Optics designer’s <b>working F-number</b> is from the real rays at the pupil’s edge, and with it the Airy radius, the FFT PSF and the MTF’s cutoff. At f/1 they could be 23% out. The paraxial F-number is shown beside it.</li>
 <li><b>Ctrl+O</b> opens JEKray’s own Open. The browser’s put the chosen file’s text in place of the page.</li>
+<li>A <b>Wavefront sensor</b>, in the Detectors group: a plate of microlenses over a camera’s pixels. Its panel shows the wavefront its spots say, with its tilt, radius, RMS and Zernike terms, and it can be a measure for the optimiser. A <b>Microlens array</b> on its own is in the Shaping and filtering group.</li>
+<li>Fixed: a <b>freeform face’s own terms</b> were left out of the diffracted field, which saw the face without them. They are now in it, as they were for rays.</li>
+<li><b>New icons for every part</b> in Add and the parts bar’s lists: a line drawing of what each does to the light, in the bar’s own style, in place of a small picture of it on the bench.</li>
+<li>A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.</li>
+<li>A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.</li>
+<li>A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.</li>
 <li>In the Optics designer an <b>analysis already open follows every change</b>. After a freeform term or a tilt alone was changed, the spot diagram, the MTF and the others went on showing the design as it was before.</li>
 <li>The Optics designer can be worked <b>from the keyboard</b>: Return, Undo, the V buttons and a solve’s panel keep your place, Escape gives an entry up, and the arrows go along the tabs.</li>
 <li>In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.</li>
 <li>The Optics designer says under its figures <b>when light is lost and why</b>: an edge that cuts it, a mirror in the way, a mirror that needs a hole, or a glass used outside the wavelengths it was measured at.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>697</small></summary>
+<ul>
 <li>The Optics designer’s <b>image height</b> is read at the image plane, wherever that is put; it was always the height at the focus.</li>
 <li>In the Optics designer the <b>first lens can be tilted and decentred</b>, a field has one colour on every plot and in the report, and a lens too wide for its faces is said wherever it is drawn.</li>
 <li>In the Optics designer a <b>mirror can have a hole</b>, typed in its row, and the mirror a design starts from can be tilted.</li>
 <li>A <b>silvered lens</b> (a Mangin mirror) in a design with a stop in front of it had the wrong focal length: its way back out was not by its own front face. It can be taken out again too.</li>
 <li>A <b>GRIN rod</b> put into a design keeps its index and its gradient, and a glass can be given as an index alone (1.608).</li>
 <li>The <b>Optics designer reads telescopes from .zmx files</b>: mirrors, folds, tilted and decentred parts come in as they stand in the file. A Cassegrain used to come in as its primary alone.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>691</small></summary>
-<ul>
 <li>In the Optics designer, <b>off-axis mirrors, mirrors with holes and fisheye lenses</b> trace as they should: an off-axis paraboloid focuses to a point, light passes a hole from behind, and rays are found out to 85°.</li>
 <li>In the Optics designer, <b>Undo brings back a design</b> cleared by File › New design, each entry is one step, and the table keeps its place as you type. A telescope can be made of mirrors alone.</li>
 <li>The Optics designer’s <b>spot diagram says when lenses block the beam</b>, how much and where; its largest radius takes in the edge of the pupil, and wavelengths are coloured in their own order.</li>

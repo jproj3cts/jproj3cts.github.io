@@ -1,3 +1,4 @@
+import { filmAmps } from './pellicle.js';
 import { faceAmps } from '../../../shared/core/face-pol.js';
 import { refIndex } from './glass.js';
 import { cabs2 } from '../../../shared/core/numeric.js';
@@ -40,6 +41,7 @@ export function coatOpaque(coat, nm = 550) {
 }
 /* a mirror's power reflectance and transmittance square on, at nm: its coating's, or as set by hand */
 export function mirrorRT(el, nm) {
+  if (el.film) { const F = filmAmps(el.film, 1, nm); return { R: cabs2(F.rs), T: cabs2(F.ts) }; }
   if (!mirrorCoated(el)) { const R = Math.min(1, el.reflect / 100); return { R, T: el.transmit != null ? el.transmit / 100 : 1 - R }; }
   const F = mirrorCoatAmps(el.coat, 1, nm, false);
   return { R: (cabs2(F.rs) + cabs2(F.rp)) / 2, T: (cabs2(F.ts) + cabs2(F.tp)) / 2 };

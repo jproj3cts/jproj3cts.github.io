@@ -6191,6 +6191,57 @@ const TESTS = [
     },
   },
   {
+    name: 'A balanced photodetector is added from the Detectors group, reads the difference of its two diodes',
+    why: 'Add › Balanced puts one on the bench with Spacing and Common-mode rejection rows; 3 mW on its + diode and 2 mW on its − one read 1 mW, each shown in its readout and in J.detector; the same light on both reads nothing, with no word of a dark detector (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), frame = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      const lit = (n, y, power) => src({ id: n, name: n, x: -60, y, power, width: 1, rays: 1, gauss: true, w0: 0.5 });
+      const put = async P => { J.load(bench('bal', [lit('A', -15, 3), lit('B', 15, P)], { minPower: 1e-6 })); const n = J.add('balanced'); Object.assign(J.byName(n), { x: 0, y: 0, angle: 180 }); await frame(); return n; };
+      const side = (n, t) => { J.select(n, t); return D.getElementById('panel').textContent; };
+      const n = await put(2), el = J.byName(n), set = side(n, 'params'), figs = side(n, 'figs'), r = J.detector(n);
+      const made = el.balanced === true && !el.model && /Spacing/.test(set) && /Common-mode rejection/.test(set) && /Light on \+/.test(figs);
+      const reads = Math.abs(r.plus - 3) < 0.01 && Math.abs(r.minus - 2) < 0.01 && Math.abs(r.mw - 1) < 0.01;
+      const m = await put(3), q = J.detector(m), none = Math.abs(q.mw) < 1e-9 && !/No beam|The light ends|meets its back/.test(side(m, 'params') + side(m, 'figs'));
+      if (!(made && reads && none)) console.log('balanced', JSON.stringify({ made, reads, none, r, q }));
+      return made && reads && none ? 1 : 0;
+    },
+  },
+  {
+    name: 'A pellicle and a beam sampler are added from their group, and their panels hold what they are',
+    why: 'Add › Pellicle puts a membrane on a ring with Thickness and Index rows and what it reflects of s and p; Add › Beam sampler a window with a Wedge and a coating for each face, whose front face\u2019s reflection is seen with ghosts off; taking its back coating away leaves one coating for both (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), txt = n => { J.select(n, 'params'); return D.getElementById('panel').textContent; };
+      J.load(bench('pel', [src({ id: 'L', name: 'L', x: -60, y: 0, power: 1, width: 1, rays: 1, gauss: true, w0: 0.3 }), { id: 'D', type: 'detector', name: 'D', x: -2.5 * Math.SQRT2, y: 80, angle: 270, diode: true, length: 10 }], { ghosts: false }));
+      const p = J.add('pellicle'), t = txt(p), pel = /Clear aperture/.test(t) && /Thickness/.test(t) && /Reflects s at 45/.test(t);
+      const n = J.add('sampler'); Object.assign(J.byName(n), { x: 0, y: 0, angle: 135 });
+      await new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      const s = txt(n), mw = J.detector('D').mw, sam = /Wedge/.test(s) && /Front coating/.test(s) && /Back coating/.test(s), seen = mw > 0.005 && mw < 0.1;
+      [...D.querySelectorAll('#panel button')].find(b => /Coat both faces alike/.test(b.textContent)).click();
+      const one = /Face coating/.test(txt(n)) && !J.byName(n).coatBack;
+      if (!(pel && sam && seen && one)) console.log('pellicle', JSON.stringify({ pel, sam, seen, one, mw }));
+      return pel && sam && seen && one ? 1 : 0;
+    },
+  },
+  {
+    name: 'A wavefront sensor and a microlens array are added from their groups, and the sensor reads a tilt',
+    why: 'Add › Microlens array makes a window with Lenslets rows; Add › Wavefront sensor one whose Readout draws the wavefront and says its tilt, 2 mrad for a beam turned by 2 mrad, whose Spots view draws the frame, and whose Setup has Lenslets and Reading (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), txt = () => D.getElementById('panel').textContent, wait = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      J.load(bench('wfs', [src({ id: 'L', name: 'L', x: -100, y: -0.2, angle: 0.002 * 180 / Math.PI, power: 1, width: 1, rays: 1, gauss: true, w0: 1 })]));
+      const m = J.add('mla'); Object.assign(J.byName(m), { x: 0, y: 60 }); J.select(m, 'params'); const mla = /Lenslets/.test(txt()) && /Focal length/.test(txt());
+      const n = J.add('wfs'); Object.assign(J.byName(n), { x: 0, y: 0, angle: 180, noise: false }); J.select(n, 'params'); const set = /Plate to pixels/.test(txt()) && /Centroid cut/.test(txt());
+      J.select(n, 'frame'); await wait(); await wait();
+      const W = J.wavefront(n), tilt = Math.abs(Math.abs(W.tilt) - 2) < 0.03 && Math.abs(W.tiltUp) < 0.01, cv = D.querySelector('#panel canvas'), map = cv.width === 160 && /Tilt across/.test(txt()) && /Coma/.test(txt());
+      J.byName(n).arr.show = 'spots'; J.select(null); J.select(n, 'frame'); await wait(); await wait();
+      const spots = D.querySelector('#panel canvas').getAttribute('aria-label').includes('spots');
+      if (!(mla && set && tilt && map && spots)) console.log('wfs', JSON.stringify({ mla, set, tilt, map, spots, W }));
+      return mla && set && tilt && map && spots ? 1 : 0;
+    },
+  },
+  {
     name: 'A grating sends order +1 along the grating equation',
     why: '600 lines/mm at 633 nm, square on: sinθ = λ/d, so 22.321°',
     want: 22.321, tol: 0.002, unit: '°',
@@ -24371,8 +24422,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A change of theme shows its colours and its name at once, the parts’ symbols following',
-    why: 'a page opened afresh in a frame of its own, Add open in it, the other theme chosen: before the click is over the page’s colours, the bench’s, the bar’s icons and the menu’s tick are the new theme’s, while the symbols of the parts in Add still wait to be made on it, the old ones in their place; a little later all of them are new (1 when all hold)',
+    name: 'A change of theme shows its colours, its name and the parts’ icons in them at once',
+    why: 'a page opened afresh in a frame of its own, Add open in it, the other theme chosen: before the click is over the page’s colours, the bench’s, the bar’s icons and the menu’s tick are the new theme’s, and so is every part’s icon in Add (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
@@ -24383,24 +24434,21 @@ const TESTS = [
         const W = f.contentWindow, t0 = performance.now();
         for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.document.querySelector('#themeMenu [data-theme]') && W.document.getElementById('btnAddPart')); i++) await wait(25);       // (its script is there a moment before its parts bar)
         { const o = W.document; if (!o.getElementById('btnAddPart')) throw new Error('the page in the frame is not open: ' + JSON.stringify({ after: Math.round(performance.now() - t0), at: W.location.href, state: o.readyState, app: !!W.JEKray, length: o.body ? o.body.innerHTML.length : 0, rail: W.localStorage.getItem('jek-raytracer-rail') })); }
-        const D = W.document, imgs = () => [...D.querySelectorAll('#picker .rt-ptile img')], inks = () => { const g = D.querySelector('#rail .rt-rgroup.free .rt-gicon'); return W.getComputedStyle(g).color + W.getComputedStyle(g.querySelector('.a')).stroke; }, left = () => imgs().filter(i => i.hasAttribute('data-wait')).length;
+        const D = W.document, icons = () => [...D.querySelectorAll('#picker .rt-ptile .rt-picon')].map(i => W.getComputedStyle(i.querySelector('svg')).stroke), inks = () => { const g = D.querySelector('#rail .rt-rgroup.free .rt-gicon'); return W.getComputedStyle(g).color + W.getComputedStyle(g.querySelector('.a')).stroke; };
         D.getElementById('btnAddPart').click();
-        for (let i = 0; i < 400 && (left() || !imgs().length); i++) await wait(25);
-        const ink0 = inks(), was = imgs().map(i => i.src), bg0 = D.getElementById('stage').style.background;
+        const ink0 = inks(), was = icons(), bg0 = D.getElementById('stage').style.background;
         D.querySelector('#themeMenu [data-theme="dark"]').click();
-        const now = { theme: D.documentElement.dataset.rtTheme, bg: D.getElementById('stage').style.background !== bg0, tick: D.querySelector('#themeMenu [data-theme="dark"]').getAttribute('aria-checked'), bar: inks() !== ink0, wait: left(), old: imgs().filter((im, i) => im.src === was[i]).length };
-        for (let i = 0; i < 400 && left(); i++) await wait(25);
-        const end = { left: left(), fresh: imgs().filter((im, i) => im.src !== was[i]).length };
+        const now = { theme: D.documentElement.dataset.rtTheme, bg: D.getElementById('stage').style.background !== bg0, tick: D.querySelector('#themeMenu [data-theme="dark"]').getAttribute('aria-checked'), bar: inks() !== ink0, fresh: icons().filter((c, i) => c !== was[i]).length };
         D.querySelector('#themeMenu [data-theme="light"]').click();
-        const ok = now.theme === 'dark' && now.bg && now.tick === 'true' && now.bar && was.length > 20 && now.wait === was.length && now.old === was.length && !end.left && end.fresh === was.length;
-        if (!ok) console.warn('theme', JSON.stringify({ n: was.length, now, end }));
+        const ok = now.theme === 'dark' && now.bg && now.tick === 'true' && now.bar && was.length > 20 && now.fresh === was.length;
+        if (!ok) console.warn('theme', JSON.stringify({ n: was.length, now }));
         return ok ? 1 : 0;
       } finally { f.remove(); }
     },
   },
   {
-    name: 'The first Add opens with every name at once, its symbols coming after, and the search works meanwhile',
-    why: 'a page opened afresh in a frame of its own, Add clicked: before the click is over the window is open, with the names of all of the palette’s parts and symbols still to come; “lens” typed there and then lists lenses; and a little later every symbol on show is made (1 when all hold)',
+    name: 'The first Add opens with every name and icon at once, and the search works straight away',
+    why: 'a page opened afresh in a frame of its own, Add clicked: before the click is over the window is open, with the names of all of the palette’s parts and an icon drawn for each; “lens” typed there and then lists lenses, each with its icon (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
@@ -24411,15 +24459,12 @@ const TESTS = [
         const W = f.contentWindow, t0 = performance.now();
         for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.document.getElementById('btnAddPart')); i++) await wait(25);
         { const o = W.document; if (!o.getElementById('btnAddPart')) throw new Error('the page in the frame is not open: ' + JSON.stringify({ after: Math.round(performance.now() - t0), at: W.location.href, state: o.readyState, app: !!W.JEKray, length: o.body ? o.body.innerHTML.length : 0, rail: W.localStorage.getItem('jek-raytracer-rail') })); }
-        const D = W.document, P = D.getElementById('picker'), tiles = () => [...P.querySelectorAll('.rt-ptile')], left = () => P.querySelectorAll('.rt-ptile img[data-wait]').length;
+        const D = W.document, P = D.getElementById('picker'), tiles = () => [...P.querySelectorAll('.rt-ptile')], drawn = () => tiles().every(t => t.querySelector('.rt-picon .a, .rt-picon .dot'));
         D.getElementById('btnAddPart').click();
-        const n = tiles().length, open = !P.hidden && n > 20 && tiles().every(t => t.textContent.trim()), some = left();
+        const n = tiles().length, open = !P.hidden && n > 20 && tiles().every(t => t.textContent.trim()), all = drawn();
         const s = P.querySelector('input[type="search"]'); s.value = 'lens'; s.dispatchEvent(new W.Event('input', { bubbles: true }));
-        const found = tiles().length > 0 && tiles().length < n && tiles().some(t => t.dataset.add === 'lens');
-        s.value = ''; s.dispatchEvent(new W.Event('input', { bubbles: true }));
-        for (let i = 0; i < 400 && left(); i++) await wait(25);
-        const out = { n, open, some, found, left: left(), made: tiles().every(t => /^data:image\/png/.test(t.querySelector('img').src)) };
-        const ok = open && some > 0 && found && !out.left && out.made;
+        const found = tiles().length > 0 && tiles().length < n && tiles().some(t => t.dataset.add === 'lens') && drawn();
+        const out = { n, open, all, found }, ok = open && all && found;
         if (!ok) console.warn('first add', JSON.stringify(out));
         return ok ? 1 : 0;
       } finally { f.remove(); }
@@ -24685,7 +24730,8 @@ const TESTS = [
       // (traceInfo: count is every trace taken up, background twice those of them the worker made)
       const t1 = J.traceInfo(), sent = (t1.background - t0.background) / 2, here = t1.count - t0.count - sent;
       ev('pointerup', x0, y0, { buttons: 0 }); J.sweepPause(); await J.settled(60000);
-      const read = () => JSON.stringify(J.dataItems(['readouts', 'screens', 'beams']), (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)), shown = read(); J.trace(); const same = shown === read();
+      const read = () => JSON.stringify(J.dataItems(['readouts', 'screens', 'beams']), (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)), shown = read(); J.trace(); const full = read(), same = shown === full;
+      if (!same) { let q = 0; while (shown[q] === full[q]) q++; console.warn('dragged as sweeps play, the first reading that differs: ' + shown.slice(Math.max(0, q - 200), q + 60) + ' for ' + full.slice(Math.max(0, q - 20), q + 60)); }
       const ok = same && (!slow || (here <= 3 && sent >= 3 && swept.size >= 8 && dragged.size >= 8));
       if (!ok || !slow) console.log('dragged as sweeps play, ' + (slow ? '' : 'not slow: ') + lines + ' lines: traced on the page ' + here + ', by the worker ' + sent + ', places of the swept lens ' + swept.size + ', of the dragged one ' + dragged.size + ', readings as a full trace’s ' + same + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
       return ok;

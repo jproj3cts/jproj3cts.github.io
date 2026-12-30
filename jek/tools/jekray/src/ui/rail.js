@@ -11,7 +11,7 @@ import { V3D } from './view3d.js';
 import { h } from '../../../shared/ui/dom.js';
 import { addElement, turnToLight } from './actions.js';
 import {
-  PALETTE_NAMES, PART_DRAG, addPart, assignPalette, dropPoint, exp, palette, palettesOn, iconsAgain, partGroups,
+  PALETTE_NAMES, PART_DRAG, addPart, assignPalette, dropPoint, exp, palette, palettesOn, partGroups,
   partTile
 } from './experimental.js';
 import { groupIcon } from './group-icons.js';
@@ -228,7 +228,6 @@ export function wireRail() {
   });
 
   benchStyleShown();
-  document.addEventListener('rt-theme', iconsAgain);
 
   document.getElementById('btnNamesUp').addEventListener('click', () => labelSize(1.25));
 

@@ -1,14 +1,17 @@
+import { PEL_RING, isPellicle, ringR } from './pellicle.js';
 import { lensStacks, lensSurfaces, polyVerts, rawSag } from './geometry.js';
 import { crystalGeom, elementSurfaces } from './stl.js';
 import { stopBlades } from './mask.js';
 import { srcBody } from '../state/elements.js';
 import { PDVA, isPdva, pdvaPlace } from './pd-model.js';
-import { DET_HOUSING, detBox, detHoused } from './det-housing.js';
+import { DET_HOUSING, detBox, detHoused, detHeight, detWidth, pairBore } from './det-housing.js';
+import { isPair } from './det-pair.js';
 import { laserHoused, laserPieces } from './laser-housing.js';
 import { rotatorTube } from './rotator-housing.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
-import { ccdHeight, ccdWidth } from '../parts/ccd.js';
+import { arrDepth, ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from './freeform.js';
+import { tileSag } from './lenslets.js';
 
 /* ---------- Optics as solid bodies ----------
    A part's body as triangles in its own frame (x along its normal, y across the bench, z up), for drawing it on the
@@ -16,7 +19,7 @@ import { ffSag } from './freeform.js';
    triangles; it meets the part's surfaces (core/stl.js elementSurfaces). Pure: no page. */
 
 /* a surface's depth at a point of its face (y across, z up), its freeform terms and off-axis cut included */
-export const solidSag = s => (y, z) => (s.z || 0) + rawSag(s, Math.hypot(y + (s.y0 || 0), z)) - (s.y0 ? s.sag0 : 0) + (s.FL ? ffSag(s.FL, z, y + (s.y0 || 0)) - (s.y0 ? ffSag(s.FL, 0, s.y0) : 0) : 0);
+export const solidSag = s => (y, z) => (s.z || 0) + (s.tile ? tileSag(s.tile, y, z) : 0) + rawSag(s, Math.hypot(y + (s.y0 || 0), z)) - (s.y0 ? s.sag0 : 0) + (s.FL ? ffSag(s.FL, z, y + (s.y0 || 0)) - (s.y0 ? ffSag(s.FL, 0, s.y0) : 0) : 0);
 
 /* how thick a mirror's body is drawn for its width (the 3D view's too): a quarter of it, 2 to 10 mm */
 export const mirrorThick = L => Math.max(2, Math.min(10, L * 0.25));
@@ -47,6 +50,8 @@ export function sagSolidTris(sag, a, back, opt) {
 
 /* a mirror's body: its face as the light meets it (s, its surface), its glass behind */
 export function mirrorSolid(el, s) {
+  // (a pellicle: its ring)
+  if (isPellicle(el)) return Object.assign(sagSolidTris(() => 0, ringR(el), -PEL_RING.d, { hole: s.semi }), { back: -PEL_RING.d });
   const sg = solidSag(s);
   let lo = sg(0, 0); for (let j = 0; j < 32; j++) lo = Math.min(lo, sg(s.semi * Math.cos(j * Math.PI / 16), s.semi * Math.sin(j * Math.PI / 16)));
   return Object.assign(sagSolidTris(sg, s.semi, lo - mirrorThick(el.length), { up: s.zr > 0 ? s.zr / s.semi : 1, hole: s.hole || 0 }), { back: lo - mirrorThick(el.length) });
@@ -144,12 +149,17 @@ export function partSolids(el) {
           piece(put(knob), '#ffb347'), piece(put(sma), '#c9a859'), piece(boxTris(-0.4, 0, -el.length / 2, el.length / 2, -el.areaH / 2, el.areaH / 2), '#3f9a63')];
       }
       // an amplified one in its housing, the threaded ring of its mount on the front; a bare one in its small round mount
-      if (detHoused(el)) { const D = DET_HOUSING; return [piece(boxTris(D.front - D.d, D.front, -D.w / 2, D.w / 2, D.top - D.h, D.top), '#2b3338'), piece(discTris(3, 15, D.front + 1.5), '#2b3338'), piece(el.areaH > 0 ? boxTris(-0.4, 0, -L, L, -el.areaH / 2, el.areaH / 2) : discTris(0.4, Math.max(L, 0.5), -0.2), '#3f9a63')]; }
+      if (detHoused(el)) { const D = DET_HOUSING, W = detWidth(el), lo = D.top - detHeight(el);
+        // (a balanced one: a ring and a diode at each of its two bores)
+        if (isPair(el)) return [piece(boxTris(D.front - D.d, D.front, -W / 2, W / 2, lo, D.top), '#2b3338'), ...[1, -1].flatMap(s => { const by = T => { for (let i = 1; i < T.length; i += 3) T[i] += s * el.sep / 2; return T; }; return [piece(by(discTris(3, pairBore(el) + 1.5, D.front + 1.5)), '#2b3338'), piece(by(discTris(0.4, Math.max(L, 0.5), -0.2)), '#3f9a63')]; })];
+        return [piece(boxTris(D.front - D.d, D.front, -D.w / 2, D.w / 2, D.top - D.h, D.top), '#2b3338'), piece(discTris(3, 15, D.front + 1.5), '#2b3338'), piece(el.areaH > 0 ? boxTris(-0.4, 0, -L, L, -el.areaH / 2, el.areaH / 2) : discTris(0.4, Math.max(L, 0.5), -0.2), '#3f9a63')]; }
       const R = Math.max(9, L + 5);
       return [piece(discTris(14, R, -11), '#2b3338'), piece(discTris(4.6, 4.7, -1.7), '#c4ccd2'), piece(el.areaH > 0 ? boxTris(0, 0.4, -L, L, -el.areaH / 2, el.areaH / 2) : discTris(0.4, Math.max(L, 0.5), 0.2), '#3f9a63')];
     }
     case 'fibre': { const r = el.coll > 0 ? L + 2.5 : Math.max(L, 1.25), len = el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10; return [piece(discTris(len, r, -len / 2), '#cfd8dc')]; }
-    case 'ccd': { const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2; return [piece(boxTris(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-0.3, 0, -hw, hw, -hz, hz), '#4a5a86')]; }   // the chip on its carrier
+    case 'ccd': { const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2, D = arrDepth(el);
+      if (D) return [piece(boxTris(-D - 1.6, -D - 0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-D - 0.3, -D, -hw, hw, -hz, hz), '#4a5a86'), piece(boxTris(-el.arr.t, 0, -hw - 1, hw + 1, -hz - 1, hz + 1), '#73b9ca', true)];
+      return [piece(boxTris(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-0.3, 0, -hw, hw, -hz, hz), '#4a5a86')]; }   // the chip on its carrier
     case 'spectrometer': { const hw = SPEC_W / 2; return [piece(boxTris(-SPEC_L, 0, -hw, hw, -hw, hw), '#2b3338')]; }
     case 'source': { if (el.lamp || el.mmw || el.body === 'none') return null; if (laserHoused(el)) return laserPieces(el).map(p => piece(p.T, p.c)); const { L: len, hw } = srcBody(el); return [piece(discTris(len, hw, -len / 2), '#2b2622')]; }
   }

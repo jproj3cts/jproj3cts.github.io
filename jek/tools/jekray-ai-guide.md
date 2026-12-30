@@ -422,7 +422,7 @@ A free-space spectrometer: the light through its entrance (a slit, or a fibre co
 
 ### "ccd": CCD sensor
 
-A CCD sensor: a grid of pixels, or one row of them, that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray. line: true is the one row.
+A CCD sensor: a grid of pixels, or one row of them, that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray. line: true is the one row. arr: {} makes it a wavefront sensor (Shack–Hartmann): a plate of lenslets over its pixels.
 
 **angle:** the direction its face points: towards the light it records.
 

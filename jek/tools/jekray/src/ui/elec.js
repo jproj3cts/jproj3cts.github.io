@@ -529,15 +529,16 @@ function elecChopperPanel(el) {
 }
 /* how quickly a drive is followed (ACT_RESP: a pole, a resonance and its Q; nothing set, at once), as rows */
 const ACT_LABEL = { fmBw: 'Tuning bandwidth (Hz)', fmF0: 'Tuning resonance (Hz)', fmQ: 'Its Q', modBw: 'Modulation bandwidth (Hz)', rfBw: 'RF bandwidth (Hz)',
-  steerF0: 'Mount resonance (Hz)', steerQ: 'Its Q', piezoF0: 'Piezo resonance (Hz)', piezoQ: 'Its Q' };
+  steerF0: 'Mount resonance (Hz)', steerQ: 'Its Q', piezoF0: 'Piezo resonance (Hz)', piezoQ: 'Its Q', retBw: 'Bandwidth (Hz)' };
 const actRows = (el, keys) => keys.map(k => param(ACT_LABEL[k], el, k, { wide: true }));
 /* an optical part's electrical settings and ports, in its panel */
 function elecOpticPanel(el) {
   const X = elecExtra(el);
   const steerable = el.type === 'mirror' && !el.film && !el.metal && !el.retro;
   if (el.type === 'chopper') { panel.append(...driveSection(el)); return; }
-  if (!X.length && !isLaser(el) && !steerable) return;
-  if (!isLaser(el) && !steerable) panel.append(h('h3', null, 'Electronics'));   // a laser's, and a mirror's, has its tickbox first
+  const plate = el.type === 'waveplate' && !el.mod;
+  if (!X.length && !isLaser(el) && !steerable && !plate) return;
+  if (!isLaser(el) && !steerable && !plate) panel.append(h('h3', null, 'Electronics'));   // a laser's, and a mirror's, has its tickbox first
   const rows = h('div', { class: 'rt-rows' });
   let what = '';
   if (isDet(el)) {
@@ -567,6 +568,27 @@ function elecOpticPanel(el) {
     if (!el.ext) return;
     rows.append(param('Power modulation (%/V)', el, 'modk'), param('Frequency tuning (GHz/V)', el, 'fmk'), ...actRows(el, ['modBw', 'fmBw', 'fmF0', 'fmQ']));
     what = 'Its mod input sets the power: P = P₀ (1 + m v), never below zero. Its fm input tunes its frequency: Δν = k v (its wavelength shortens as the frequency rises), so a cell’s line, a cavity or an etalon turns it into a change in power.';
+  } else if (plate) {
+    // a waveplate set by a signal: offered on a bench with electronics (or one that is already)
+    if (!el.driven && !project.elements.some(e => e.type === 'elec')) return;
+    const tick = h('input', { type: 'checkbox' });
+    tick.checked = !!el.driven;
+    tick.addEventListener('change', () => {
+      checkpoint();
+      if (tick.checked) { el.driven = true; if (el.retK === undefined) el.retK = 0.1; }
+      else {
+        // its input goes, and the wire to it
+        const n = portsOfOptic(el).length;
+        project.fibres = (project.fibres || []).filter(F => !(F.wire && F.b[0] === el.id && F.b[1] >= n));
+        delete el.driven; delete el.retK; delete el.retBw;
+      }
+      changed(true);
+    });
+    panel.append(h('h3', null, 'Electronics'));
+    panel.append(h('label', { class: 'rt-check' }, tick, 'Set by a signal (liquid crystal)'));
+    if (!el.driven) return;
+    rows.append(param('Change per volt (waves/V)', el, 'retK', { wide: true }), ...actRows(el, ['retBw']));
+    what = 'Its retard input adds its change per volt times the voltage to the retardance, whatever its axis: between crossed polarisers with its axis at 45\u00b0 it is a variable attenuator. A liquid crystal takes milliseconds to follow, which its Bandwidth sets.';
   } else if (steerable) {
     // a mirror steered by a signal: offered on a bench with electronics (or a mirror that is one already, or stands on a piezo)
     if (!el.steer && !el.piezo && !project.elements.some(e => e.type === 'elec')) return;

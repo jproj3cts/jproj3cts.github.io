@@ -27,6 +27,8 @@
       url: /jek/docs/jekray/free-space/pellicle/
     - title: Beam sampler
       url: /jek/docs/jekray/free-space/beam-sampler/
+    - title: Microlens array
+      url: /jek/docs/jekray/free-space/microlens-array/
     - title: Balanced photodetector
       url: /jek/docs/jekray/free-space/balanced-detector/
     - title: QPD
@@ -39,6 +41,8 @@
       url: /jek/docs/jekray/free-space/spectrometer/
     - title: CCD sensor
       url: /jek/docs/jekray/free-space/ccd/
+    - title: Wavefront sensor
+      url: /jek/docs/jekray/free-space/wavefront-sensor/
     - title: Fibre tip
       url: /jek/docs/jekray/free-space/fibre-tip/
     - title: Mirror

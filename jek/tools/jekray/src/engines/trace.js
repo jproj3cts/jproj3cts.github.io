@@ -57,7 +57,7 @@ import { jonesOf, jonesRoll, rollJones } from './polarisation.js';
 import { diffCache } from './diffraction.js';
 import { faceFieldGen, statsCache } from './pd-cavity.js';
 import { binCache } from './screen-stats.js';
-import { tileCurv, tileGrad, tileSag, tileSteep } from '../core/lenslets.js';
+import { tileGrad, tileSag, tileSteep } from '../core/lenslets.js';
 import { cabs2, cmul } from '../../../shared/core/numeric.js';
 import { coatOpaque, mirrorCoatAmps, mirrorCoated } from '../core/mirror-coat.js';
 import {

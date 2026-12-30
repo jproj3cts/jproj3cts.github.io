@@ -14739,7 +14739,7 @@ function grMatrix(g2, n0, L) {
    cond: its design conditions }. Its parts are found by their group, so a record whose group has
    lost them all is dropped. */
 const ASM_FIELDS_MAX = 12, ASM_WAVES_MAX = 12;
-const asmKind = e => e.type === 'lens' ? 'lens' : e.type === 'mask' && e.grin ? 'grin' : e.type === 'stop' ? 'stop' : e.type === 'prism' && e.shape === 'window' && !e.wedge && !e.coatBack ? 'window' : e.type === 'mirror' ? 'mirror' : null;
+const asmKind = e => e.type === 'lens' ? 'lens' : e.type === 'mask' && e.grin ? 'grin' : e.type === 'stop' ? 'stop' : e.type === 'prism' && e.shape === 'window' && !e.wedge && !e.coatBack && !e.lenslets ? 'window' : e.type === 'mirror' ? 'mirror' : null;
 
 /* design conditions: the aperture (an entrance pupil diameter, mm, or an F-number), the fields
    (angles of the incoming light, degrees, each with a weight) and the wavelengths (nm, each with a
@@ -16537,10 +16537,12 @@ const CUBE = {
 /* Prism: A glass prism or window. */
 const PRISM = {
   type: 'prism', label: 'Prism',
-  picker: [{ key: 'prism', short: 'Prism' }, { key: 'sampler', short: 'Beam sampler', long: 'Beam sampler (a wedged window: its bare face takes off a few percent of a beam)' }],
-  keys: ['prism', 'sampler'],
+  picker: [{ key: 'prism', short: 'Prism' }, { key: 'sampler', short: 'Beam sampler', long: 'Beam sampler (a wedged window: its bare face takes off a few percent of a beam)' },
+    { key: 'mla', short: 'Microlens array', long: 'Microlens array (a plate whose front face is small lenses side by side)' }],
+  keys: ['prism', 'sampler', 'mla'],
   // (a sampler: uncoated in front, anti-reflection coated behind, half a degree of wedge between, as catalogue ones are)
-  make: (x, y, kind) => kind === 'sampler' ? { type: 'prism', name: nextName('Beam sampler'), x, y, angle: 135, shape: 'window', sampler: true, size: 25.4, thickness: 5, wedge: 0.5, material: { glass: 'Fused silica' }, coat: { mode: 'bare' }, coatBack: { mode: 'ar', R: 0.5 } } : ({ type: 'prism', name: nextName('Prism'), x, y, shape: 'right', size: 25.4, material: { glass: 'N-BK7' } }),
+  make: (x, y, kind) => kind === 'sampler' ? { type: 'prism', name: nextName('Beam sampler'), x, y, angle: 135, shape: 'window', sampler: true, size: 25.4, thickness: 5, wedge: 0.5, material: { glass: 'Fused silica' }, coat: { mode: 'bare' }, coatBack: { mode: 'ar', R: 0.5 } }
+    : kind === 'mla' ? { type: 'prism', name: nextName('Microlens array'), x, y, angle: 180, shape: 'window', size: 12, thickness: 1.2, material: { glass: 'Fused silica' }, coat: { mode: 'ar', R: 0.5 }, lenslets: { pitch: 0.3, R: 7, k: 0 } } : ({ type: 'prism', name: nextName('Prism'), x, y, shape: 'right', size: 25.4, material: { glass: 'N-BK7' } }),
   norm(e, base) {
     // a polygon's corners kept: 3 to 16 finite x, y pairs, else a small triangle
     const polyCorners = v => {
@@ -16551,13 +16553,15 @@ const PRISM = {
       let A = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; A += a[0] * b[1] - b[0] * a[1]; }
       return A < 0 ? [P[0], ...P.slice(1).reverse()] : P;
     };
+    const L = e.shape === 'window' && e.lenslets ? normLenslets(e.lenslets) : null;
     return Object.assign(base, {
       shape: PRISM_SHAPES[e.shape] ? e.shape : 'right',
       // a polygon's corners (mm, about its middle; 3 to 16), and the faces silvered (their indices from the first corner)
       ...(e.shape === 'polygon' ? { verts: polyCorners(e.verts) } : {}),
       ...(Array.isArray(e.mirrored) ? { mirrored: [...new Set(e.mirrored.map(Math.round).filter(i => i >= 0 && i < 16))].sort((a, b) => a - b) } : {}),
       size: Math.max(0.1, num(e.size, 20)),
-      thickness: Math.max(0.1, num(e.thickness, 5)),
+      // (under a face of lenslets, no thinner than they are deep)
+      thickness: Math.max(0.1, num(e.thickness, 5), L && L.R > 0 ? 1.2 * -tileDepth(tileOf(L, -1)) : 0),
       material: normMat(e.material),
       coat: normCoat(e.coat),
       source: typeof e.source === 'string' ? e.source : undefined,
@@ -16567,6 +16571,8 @@ const PRISM = {
       ...(e.shape === 'window' && e.coatBack && typeof e.coatBack === 'object' ? { coatBack: normCoat(e.coatBack) } : {}),
       // a beam sampler: what its front face reflects is followed, however weak
       ...(e.shape === 'window' && e.sampler === true ? { sampler: true } : {}),
+      // a microlens array: a window whose front face is lenslets on square cells (core/lenslets.js)
+      ...(L ? { lenslets: L } : {}),
       // a window's: what it is made to (core/part-make.js), its two faces
       ...(e.shape === 'window' && e.make ? { make: normPartMake(e.make, 2) } : {}),
     });
@@ -16578,7 +16584,7 @@ const PRISM = {
     angle: 'rotates the prism about its centre; check the result on the bench.',
     fields: { shape: 'one of the prism shapes below. The equilateral prism\'s apex points along +x at angle 0, so a beam along +x meets the apex; a pentaprism or Pellin–Broca prism takes light in along +x through its first face.', size: 'mm (a pentaprism\'s or Pellin–Broca\'s first face; ignored for a polygon).', thickness: 'mm (for a window).',
       verts: 'a polygon\'s corners, [[x, y], ...] in mm, 3 to 16, in order round it.', mirrored: 'the faces silvered, by index from the first corner\'s face (a pentaprism\'s two are by default).',
-      material: 'e.g. {"glass": "N-BK7"}.', coat: 'coating on its faces.', wedge: 'degrees, a window only: the angle between its two faces (its back one turned); 0 when left out.', coatBack: 'a window only: a coating of its back face\u2019s own, the one facing away from angle; left out, as coat.', sampler: 'true, a window only: a beam sampler. Its front face\u2019s reflection (the face towards angle) is always followed; without it a window\u2019s weak reflections are followed only with the bench\u2019s ghosts on.', make: 'optional, a window only: what it is made to, as a lens\u2019s "make" (its two faces).' },
+      material: 'e.g. {"glass": "N-BK7"}.', coat: 'coating on its faces.', wedge: 'degrees, a window only: the angle between its two faces (its back one turned); 0 when left out.', coatBack: 'a window only: a coating of its back face\u2019s own, the one facing away from angle; left out, as coat.', sampler: 'true, a window only: a beam sampler. Its front face\u2019s reflection (the face towards angle) is always followed; without it a window\u2019s weak reflections are followed only with the bench\u2019s ghosts on.', lenslets: 'a window only: a microlens array. { pitch (mm), R (mm: each lenslet\u2019s radius, over 0 a bump, under it a dimple), k (its conic) }: its front face, the one towards angle, is the same small lens over and over on square cells with no gap between them. An array on its own keeps a Gaussian beam as one beam: use rays or the diffracted field to see its spots.', make: 'optional, a window only: what it is made to, as a lens\u2019s "make" (its two faces).' },
   },
 };
 /* Lens: A lens of any number of surfaces (singlet, doublet, asphere, diffractive, cylinder, axicon) in real glass. */
@@ -16886,21 +16892,41 @@ const ccdRows = el => (el.line ? 1 : el.ny);
 const ccdWidth = el => el.nx * el.pitch * 1e-3;
 const ccdHeight = el => ccdRows(el) * (el.line ? el.pixH : el.pitch) * 1e-3;
 
+/* how far a wavefront sensor's pixels are behind its face, mm */
+const arrDepth = el => (el.arr ? el.arr.t + el.arr.gap : 0);
+
+/* a wavefront sensor's own settings: its plate of fused-silica lenslets, facing the light, over the pixels (engines/wfs.js), and how its
+   counts are read. A new one's focus on the pixels at 633 nm */
+function normArr(a) {
+  const L = normLenslets({ pitch: isFinite(a.pitch) ? a.pitch : 0.15, R: isFinite(a.R) && +a.R > 0 ? a.R : 2.3, k: a.k });
+  return { ...L, pitch: Math.max(0.05, L.pitch), t: clamp(num(a.t, 1), 0.01, 20), gap: clamp(num(a.gap, 4.346), 0.01, 500),
+    auto: a.auto !== false,                                      // the exposure set so the brightest pixel is at seven tenths of the well
+    cut: clamp(num(a.cut, 10), 0, 90),                           // %: counts under this much of a cell's brightest left out of its centroid
+    least: clamp(num(a.least, 5), 0.01, 100),                    // %: cells with less light than this of the brightest cell's left out
+    terms: Math.round(clamp(num(a.terms, 14), 2, 15)),           // Zernike terms fitted, from the tilts on
+    pupil: Math.max(0, num(a.pupil, 0)),                         // mm: the circle they are fitted over (0: round the lit lenslets)
+    show: ['map', 'spots', 'counts', 'log'].includes(a.show) ? a.show : 'map',
+    off: ['none', 'tilt', 'focus'].includes(a.off) ? a.off : 'tilt' };           // taken off the wavefront shown: nothing, its tilt, or its tilt and curve
+}
+
 /* CCD sensor: a grid of pixels (or one line of them) that turns the light landing on each into counts: photons to
    electrons at the quantum efficiency, with shot noise, dark current, the full well, read noise and the converter. The
    chain itself is core/ccd.js; the light on each pixel, engines/ccd.js. The defaults are a generic sensor, not a real one. */
 const CCD = {
   type: 'ccd', label: 'CCD sensor',
-  picker: [{ key: 'ccd', short: 'CCD sensor', long: 'CCD sensor (a grid of pixels: a camera)' }, { key: 'ccdline', short: 'Line sensor', long: 'Linear CCD sensor (one row of pixels)' }],
-  keys: ['ccd', 'ccdline'],
+  picker: [{ key: 'ccd', short: 'CCD sensor', long: 'CCD sensor (a grid of pixels: a camera)' }, { key: 'ccdline', short: 'Line sensor', long: 'Linear CCD sensor (one row of pixels)' },
+    { key: 'wfs', short: 'Wavefront sensor', long: 'Wavefront sensor (Shack\u2013Hartmann: a plate of lenslets over a sensor)' }],
+  keys: ['ccd', 'ccdline', 'wfs'],
   make: (x, y, kind) => kind === 'ccdline'
     ? { type: 'ccd', name: nextName('Line sensor'), x, y, angle: 180, line: true, nx: 2048, pitch: 14, pixH: 200, well: 60000, read: 30, dark: 50, bits: 16 }
+    : kind === 'wfs' ? { type: 'ccd', name: nextName('Wavefront sensor'), x, y, angle: 180, arr: {} }
     : { type: 'ccd', name: nextName('CCD'), x, y, angle: 180 },
   norm(e, base) {
-    const line = e.line === true;
+    const line = e.line === true, arr = !line && e.arr && typeof e.arr === 'object' ? normArr(e.arr) : null;
     const nx = Math.round(clamp(num(e.nx, 1024), 1, 8192)), pitch = clamp(num(e.pitch, 5), 0.5, 1000);
     const o = Object.assign(base, {
       ...(line ? { line: true } : {}),
+      ...(arr ? { arr } : {}),
       nx, ny: line ? 1 : Math.round(clamp(num(e.ny, 1024), 1, Math.min(8192, Math.floor(CCD_MOST / nx)))),
       pitch,                                                       // µm: pixel to pixel, along the bench (and up it, an area sensor)
       pixH: clamp(num(e.pixH, 200), 0.5, 10000),                   // µm: a line sensor's pixel height
@@ -16916,7 +16942,7 @@ const CCD = {
       offset: Math.round(clamp(num(e.offset, 50), 0, 65535)),      // counts with no light
       noise: e.noise !== false,                                    // false: the mean frame, no noise drawn
       seed: Math.round(clamp(num(e.seed, 1), 0, 1e9)),
-      bayer: !line && CCD_BAYER.includes(e.bayer) ? e.bayer : 'none',
+      bayer: !line && !arr && CCD_BAYER.includes(e.bayer) ? e.bayer : 'none',
       fR: clamp(num(e.fR, 600), 200, 2000), fG: clamp(num(e.fG, 540), 200, 2000), fB: clamp(num(e.fB, 460), 200, 2000),   // nm: the colour filters' centres
       fW: clamp(num(e.fW, 90), 1, 1000),                           // nm: their full width at half maximum
       fT: clamp(num(e.fT, 90), 0, 100),                            // %: their peak transmission
@@ -16929,9 +16955,10 @@ const CCD = {
   zSquare: true,
   guide: {
     what: 'A CCD sensor: a grid of pixels, or one row of them, that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray.',
-    how: 'line: true is the one row.',
+    how: 'line: true is the one row. arr: {} makes it a wavefront sensor (Shack\u2013Hartmann): a plate of lenslets over its pixels.',
     angle: 'the direction its face points: towards the light it records.',
     fields: {
+      arr: 'a wavefront sensor\u2019s lenslets and reading: { pitch (mm, square cells), R (mm, each lenslet\u2019s radius), k (conic), t (mm, the fused-silica plate), gap (mm, plate to pixels), auto (exposure set by the light), cut (%, counts left out of a centroid), least (%, faint cells left out), terms (Zernike terms, 2 to 15), pupil (mm across, 0 round the lit lenslets), show ("map", "spots", "counts" or "log"), off ("none", "tilt" or "focus": what is taken off the wavefront shown) }. Left out: a plain sensor.',
       line: 'true: a linear sensor, one row of nx pixels each pixH tall.', nx: 'pixels along the bench.', ny: 'pixel rows out of the bench plane (1 on a line sensor).',
       pitch: 'µm: pixel pitch (pixels are square on an area sensor).', pixH: 'µm: a line sensor’s pixel height.', fill: '%: the sensitive part of each pixel’s area, a rectangle at its middle.',
       length: 'mm: the sensor’s width, nx × pitch (worked out; set nx and pitch).',
@@ -17476,11 +17503,11 @@ const TYPE_LABEL = Object.fromEntries(PART_ORDER.map(t => [t, PARTS[t].label]));
 const FREE_PARTS = [SOURCE, MIRROR, LENS, CUBE, PRISM, WAVEPLATE, POLARISER, STOP, BLOCK, MASK, SCREEN, GRATING, CRYSTAL, FILTER, FARADAY, ISOLATOR, GAIN, CELL, NLC_PART, PARTICLE, FIBRE, DETECTOR, SPECTROMETER, CCD, CHOPPER, AOM, EOM, LINK];
 const FREE_GROUPS = [['Sources', ['source', 'lamp']],
   ['Screens', ['screen', 'phosphor']],
-  ['Detectors', ['detector', 'photodiode', 'balanced', 'qpd', 'spectrometer', 'ccd', 'ccdline']],
+  ['Detectors', ['detector', 'photodiode', 'balanced', 'qpd', 'spectrometer', 'ccd', 'ccdline', 'wfs']],
   ['Mirrors', ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'dichroic', 'retro']],
   ['Lenses', ['lens', 'diverging', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon']],
   ['Splitting and polarisation', ['cube', 'pellicle', 'sampler', 'waveplate', 'halfwave', 'polariser', 'crystal', 'faraday', 'isolator']],
-  ['Shaping and filtering', ['stop', 'block', 'mask', 'filter', 'grating', 'prism']],
+  ['Shaping and filtering', ['stop', 'block', 'mask', 'filter', 'grating', 'prism', 'mla']],
   ['Active and atomic', ['gain', 'cell', 'nlc', 'particle']],
   ['Modulators', ['aom', 'eom', 'chopper']],
   ['Tabs', ['link', 'fibre', 'collimator']]];
@@ -17511,7 +17538,7 @@ const uid = () => 'e' + Math.random().toString(36).slice(2, 9);
 
 const PRISM_SHAPES = { right: 'Right-angle prism', equilateral: 'Equilateral prism', window: 'Window', dove: 'Dove prism', penta: 'Pentaprism', amici: 'Amici roof prism', pellin: 'Pellin\u2013Broca prism', polygon: 'Polygon (its corners)' };
 const DOVE_RATIO = 4.224;              // a Dove prism's length over its height, for N-BK7 (as catalogue ones are)
-const typeLabel = el => el.mod ? modName(el) : el.type === 'source' && el.lamp ? 'Lamp' : el.type === 'mirror' && el.retro ? 'Retroreflector' : el.type === 'mirror' && el.film && el.film.um ? 'Pellicle' : el.type === 'prism' && el.sampler ? 'Beam sampler' : el.type === 'lens' && el.mmw ? 'RF lens' : el.grin ? 'GRIN lens' : el.mmw && !el.mmw.part ? (el.type === 'source' ? 'Feed horn' : 'Receiving horn') : el.type === 'draw' ? DRAW_SHAPES[el.shape] : el.type === 'chopper' ? 'Optical chopper' : el.type === 'fcomp' ? (el.kind === 'pd' && el.balanced ? 'Balanced photodetector' : el.kind === 'pd' && el.diode ? 'Fibre photodiode' : el.led ? 'Fibre-coupled LED' : el.kind === 'amp' && el.soa ? 'Semiconductor optical amplifier' : el.kind === 'split' ? (el.combine ? 'Combiner, ' + el.ways + '\u00d71' : 'Splitter, 1\u00d7' + el.ways) : FC[el.kind].label) : el.type === 'detector' && el.balanced ? 'Balanced photodetector' : el.type === 'detector' && el.diode ? 'Photodiode' : el.type === 'pic' ? PIC.label(el) : el.type === 'elec' ? ELEC.label(el) : el.type === 'lens' ? lensKind(el) : el.type === 'prism' ? PRISM_SHAPES[el.shape]
+const typeLabel = el => el.mod ? modName(el) : el.type === 'source' && el.lamp ? 'Lamp' : el.type === 'mirror' && el.retro ? 'Retroreflector' : el.type === 'mirror' && el.film && el.film.um ? 'Pellicle' : el.type === 'prism' && el.sampler ? 'Beam sampler' : el.type === 'prism' && el.lenslets ? 'Microlens array' : el.type === 'ccd' && el.arr ? 'Wavefront sensor' : el.type === 'lens' && el.mmw ? 'RF lens' : el.grin ? 'GRIN lens' : el.mmw && !el.mmw.part ? (el.type === 'source' ? 'Feed horn' : 'Receiving horn') : el.type === 'draw' ? DRAW_SHAPES[el.shape] : el.type === 'chopper' ? 'Optical chopper' : el.type === 'fcomp' ? (el.kind === 'pd' && el.balanced ? 'Balanced photodetector' : el.kind === 'pd' && el.diode ? 'Fibre photodiode' : el.led ? 'Fibre-coupled LED' : el.kind === 'amp' && el.soa ? 'Semiconductor optical amplifier' : el.kind === 'split' ? (el.combine ? 'Combiner, ' + el.ways + '\u00d71' : 'Splitter, 1\u00d7' + el.ways) : FC[el.kind].label) : el.type === 'detector' && el.balanced ? 'Balanced photodetector' : el.type === 'detector' && el.diode ? 'Photodiode' : el.type === 'pic' ? PIC.label(el) : el.type === 'elec' ? ELEC.label(el) : el.type === 'lens' ? lensKind(el) : el.type === 'prism' ? PRISM_SHAPES[el.shape]
   : el.type === 'crystal' ? CRYSTAL_SHAPES[el.shape] : el.type === 'filter' ? (el.ftype === 'mesh' ? 'Metal mesh filter' : FILTER_TYPES[el.ftype] + ' filter') : TYPE_LABEL[el.type];
 
 /* ---------- Suppressed parts ----------
@@ -18673,6 +18700,35 @@ function pellicleRingParts(doc) {
   }
   return out;
 }
+/* ---------- A face of lenslets ----------
+   A microlens array's face: the same small lens over and over, side by side on square cells a pitch apart with no gap
+   between them, one of them on the face's middle. A surface carries it as its tile { p, c, k }: the pitch (mm) and each
+   lenslet's own curvature and conic, about its own middle. Neighbours meet at the same height along the edge they share,
+   so the face is one unbroken sheet with a crease there. Rays, the field and the 3D view all take the face from here. */
+const LENSLET_MIN = 0.02;                                       // mm: the finest pitch
+const cellOff = (T, y) => y - T.p * Math.round(y / T.p);
+// which lenslet a point is on: its column and row from the middle one
+const lensletAt = (T, y) => Math.round(y / T.p);
+function tileSag(T, y, h) { const u = cellOff(T, y), v = cellOff(T, h); return sagR2(T.c, T.k, 0, [], null, u * u + v * v, true); }
+/* its slopes, across and up */
+function tileGrad(T, y, h) {
+  const u = cellOff(T, y), v = cellOff(T, h), g = T.c / Math.sqrt(Math.max(1e-12, 1 - (1 + T.k) * T.c * T.c * (u * u + v * v)));
+  return [g * u, g * v];
+}
+// how deep the corners of a cell lie, and the steepest slope, which is there
+const tileDepth = T => tileSag(T, T.p / 2, T.p / 2);
+const tileSteep = T => Math.hypot(...tileGrad(T, T.p / 2 * (1 - 1e-9), T.p / 2 * (1 - 1e-9)));
+/* its curvature in the bench plane where a beam meets it */
+function tileCurv(T, y) { const u = cellOff(T, y), g = tileGrad(T, u, 0)[0], q = Math.max(1e-12, 1 - (1 + T.k) * T.c * T.c * u * u); return T.c / (q * Math.sqrt(q)) / Math.pow(1 + g * g, 1.5); }
+/* the lenslets of a part (el.lenslets: pitch, R, k), as the face's tile; dir -1 where the face's own +x runs out of the glass */
+const tileOf = (L, dir) => (L && L.R ? { p: L.pitch, c: dir / L.R, k: L.k || 0 } : null);
+/* what the file keeps: a pitch, and a radius no tighter than reaches a cell's corners (R: over 0 a bump, under it a dimple) */
+function normLenslets(L) {
+  if (!L || typeof L !== 'object') return undefined;
+  const p = Math.max(LENSLET_MIN, Math.min(50, isFinite(L.pitch) ? +L.pitch : 0.3)), k = isFinite(L.k) ? Math.max(-100, Math.min(100, +L.k)) : 0;
+  const least = p * Math.SQRT1_2 * Math.sqrt(Math.max(0, 1 + k)) * 1.02, R = isFinite(L.R) && +L.R ? +L.R : 7;
+  return { pitch: p, R: Math.sign(R) * Math.max(least, Math.abs(R)), k };
+}
 /* ==========================================================================
    A mirror part's coating: its reflection and what it passes, from its layers
    A mirror (parts/mirror.js) with a coating (el.coat, a face coating as a lens face's) is that coating on a glass
@@ -19680,12 +19736,13 @@ function linkPartner(el) {
    ========================================================================== */
 
 function sagFn(s, y) {
+  if (s.tile) return tileSag(s.tile, y, 0);                                    // a face of lenslets (core/lenslets.js)
   // a freeform's terms in the plane (x = 0), about the parent surface's vertex as the rest
   const f = s.FL ? ffSag(s.FL, 0, y + (s.y0 || 0)) - (s.y0 ? ffSag(s.FL, 0, s.y0) : 0) : 0;
   if (s.y0) return rawSag(s, y + s.y0) - s.sag0 + f;
   return rawSag(s, y) + f;
 }
-function dsagFn(s, y) { return rawDsag(s, y + (s.y0 || 0)) + (s.FL ? ffGrad(s.FL, 0, y + (s.y0 || 0))[1] : 0); }
+function dsagFn(s, y) { return s.tile ? tileGrad(s.tile, y, 0)[0] : rawDsag(s, y + (s.y0 || 0)) + (s.FL ? ffGrad(s.FL, 0, y + (s.y0 || 0))[1] : 0); }
 
 /* the sag; a zoned RF lens's cut face (s.zone, from lensSurfaces) is the smooth face stepped back by the whole layers
    taken out at that radius, each step a sheer wall (its slope, rawDsag, is the smooth face's between the walls) */
@@ -19783,6 +19840,7 @@ function maskOf(s) {
 /* A surface's curvature in the bench plane, for the beam's pilot in it: a cylinder rolled about
    its axis keeps cos^2 of its power there (one curved out of the plane, sin^2) */
 function kapIn(s, y) {
+  if (s.tile) return tileCurv(s.tile, y);
   // any term that curves the face (not the conic alone: a2, the even and odd terms, a freeform's) gives it power; an
   // axicon's cone alone none (curvAt leaves its r term out)
   const curved = s.c || s.a2 || (s.A && s.A.some(v => v)) || (s.odd && s.odd.some((v, j) => j && v)) || s.FL;
@@ -19855,7 +19913,7 @@ function makeSurf(el, z, c, k, a2, A, semi, extra) {
   }
   s.semi = semi;
   s.sag0 = s.y0 ? rawSag(s, s.y0) : 0;
-  const plain = A.every(v => v === 0) && !(s.odd && s.odd.some(v => v !== 0)) && !s.FL && !s.zone;
+  const plain = A.every(v => v === 0) && !(s.odd && s.odd.some(v => v !== 0)) && !s.FL && !s.zone && !s.tile;
   s.flat = (c === 0 && a2 === 0 && plain && !s.y0);
   s.conicOnly = !s.flat && a2 === 0 && plain && !s.y0;
   let lo = 0, hi = 0;
@@ -19875,6 +19933,7 @@ function makeSurf(el, z, c, k, a2, A, semi, extra) {
       if (v > hi) hi = v;
     }
   }
+  if (s.tile) { lo = Math.min(0, tileDepth(s.tile)); hi = Math.max(0, tileDepth(s.tile)); }
   s.xmin = z + lo - 1e-9; s.xmax = z + hi + 1e-9;
   return s;
 }
@@ -20005,6 +20064,7 @@ function polySurfaces(el) {
       kind: 'refract', coat: mir.includes(i) ? { mode: 'mirror', R: 100, metal: 'Ag' } : i === 3 && el.coatBack || el.coat, front: el.material, back: { glass: 'AIR' },
       lf: { x: (x1 + x2) / 2, y: (y1 + y2) / 2, a: Math.atan2(ny, nx) },
       ...(el.sampler && i === 1 ? { keep: true } : {}),
+      ...(el.lenslets && i === 1 ? { tile: tileOf(el.lenslets, -1) } : {}),
     }));
   }
   if (el.type === 'cube') {
@@ -20952,7 +21012,7 @@ const DOC_FOLDER = { fcomp: 'fibre', elec: 'electronics', pic: 'chips' };
 function partDocs(el) {
   if (el.mod || el.type === 'draw') return '';
   const dir = DOC_FOLDER[el.type] || 'free-space';
-  const key = DOC_FOLDER[el.type] ? el.kind : el.type === 'source' && el.lamp ? 'lamp' : el.type === 'detector' && el.qpd ? 'qpd' : el.type === 'detector' && el.balanced ? 'balanced-detector'  : el.type === 'mirror' && el.film && el.film.um ? 'pellicle' : el.type === 'prism' && el.sampler ? 'beam-sampler' : el.type;
+  const key = DOC_FOLDER[el.type] ? el.kind : el.type === 'source' && el.lamp ? 'lamp' : el.type === 'detector' && el.qpd ? 'qpd' : el.type === 'detector' && el.balanced ? 'balanced-detector'  : el.type === 'mirror' && el.film && el.film.um ? 'pellicle' : el.type === 'prism' && el.sampler ? 'beam-sampler' : el.type === 'prism' && el.lenslets ? 'microlens-array' : el.type === 'ccd' && el.arr ? 'wavefront-sensor' : el.type;
   return '/jek/docs/jekray/' + dir + '/' + (DOC_NAMES[dir][key] || key) + '/';
 }
 /* ---------- Optics as solid bodies ----------
@@ -20961,7 +21021,7 @@ function partDocs(el) {
    triangles; it meets the part's surfaces (core/stl.js elementSurfaces). Pure: no page. */
 
 /* a surface's depth at a point of its face (y across, z up), its freeform terms and off-axis cut included */
-const solidSag = s => (y, z) => (s.z || 0) + rawSag(s, Math.hypot(y + (s.y0 || 0), z)) - (s.y0 ? s.sag0 : 0) + (s.FL ? ffSag(s.FL, z, y + (s.y0 || 0)) - (s.y0 ? ffSag(s.FL, 0, s.y0) : 0) : 0);
+const solidSag = s => (y, z) => (s.z || 0) + (s.tile ? tileSag(s.tile, y, z) : 0) + rawSag(s, Math.hypot(y + (s.y0 || 0), z)) - (s.y0 ? s.sag0 : 0) + (s.FL ? ffSag(s.FL, z, y + (s.y0 || 0)) - (s.y0 ? ffSag(s.FL, 0, s.y0) : 0) : 0);
 
 /* how thick a mirror's body is drawn for its width (the 3D view's too): a quarter of it, 2 to 10 mm */
 const mirrorThick = L => Math.max(2, Math.min(10, L * 0.25));
@@ -21099,7 +21159,9 @@ function partSolids(el) {
       return [piece(discTris(14, R, -11), '#2b3338'), piece(discTris(4.6, 4.7, -1.7), '#c4ccd2'), piece(el.areaH > 0 ? boxTris(0, 0.4, -L, L, -el.areaH / 2, el.areaH / 2) : discTris(0.4, Math.max(L, 0.5), 0.2), '#3f9a63')];
     }
     case 'fibre': { const r = el.coll > 0 ? L + 2.5 : Math.max(L, 1.25), len = el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10; return [piece(discTris(len, r, -len / 2), '#cfd8dc')]; }
-    case 'ccd': { const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2; return [piece(boxTris(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-0.3, 0, -hw, hw, -hz, hz), '#4a5a86')]; }   // the chip on its carrier
+    case 'ccd': { const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2, D = arrDepth(el);
+      if (D) return [piece(boxTris(-D - 1.6, -D - 0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-D - 0.3, -D, -hw, hw, -hz, hz), '#4a5a86'), piece(boxTris(-el.arr.t, 0, -hw - 1, hw + 1, -hz - 1, hz + 1), '#73b9ca', true)];
+      return [piece(boxTris(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-0.3, 0, -hw, hw, -hz, hz), '#4a5a86')]; }   // the chip on its carrier
     case 'spectrometer': { const hw = SPEC_W / 2; return [piece(boxTris(-SPEC_L, 0, -hw, hw, -hw, hw), '#2b3338')]; }
     case 'source': { if (el.lamp || el.mmw || el.body === 'none') return null; if (laserHoused(el)) return laserPieces(el).map(p => piece(p.T, p.c)); const { L: len, hw } = srcBody(el); return [piece(discTris(len, hw, -len / 2), '#2b2622')]; }
   }
@@ -21235,7 +21297,7 @@ function partHousing(el) {
   const L = (el.length || 10) / 2;
   if (el.type === 'aom') return [-11, 11, -(L + 14), L + 7, -Math.max(0.6 * L + 4, 9), Math.max(0.6 * L + 4, 9)];
   if (el.type === 'eom') { const h = Math.max(L * 0.5 + 4, 13), w = Math.max(L + 5, 14); return [-20, 20, -w, w, -h, h]; }
-  if (el.type === 'ccd') { const w = Math.max(ccdWidth(el) / 2 + 5, 14), h = Math.max(ccdHeight(el) / 2 + 5, 14); return [-24, -0.3, -w, w, -h, h]; }
+  if (el.type === 'ccd') { const w = Math.max(ccdWidth(el) / 2 + 5, 14), h = Math.max(ccdHeight(el) / 2 + 5, 14); return [-24 - arrDepth(el), -0.3, -w, w, -h, h]; }
   return null;
 }
 /* the optic's own body (the one the 3D view shows), as lists of triangles in its frame: x the way it faces, y across
@@ -23613,7 +23675,7 @@ function qUpEnd(B, b) {
 let footsMet = new WeakMap();
 const NO_FIGS = Object.freeze([]);
 function beamFootprintT(s, F, n1, n2, nm, ly, lz, d, tn, qr, qi, n, bire, sLoc, up) {
-  if (s.coatAt || s.cyl || s.zone || s.ph || s.tilt || bire || s.kind !== 'refract') return F;
+  if (s.coatAt || s.cyl || s.zone || s.tile || s.ph || s.tilt || bire || s.kind !== 'refract') return F;
   const bw = beamAt(qr, qi, n, nm, 1), w = bw ? bw.w : 0, q2 = qr * qr + qi * qi, invR = q2 > 0 ? qr / q2 : 0;
   if (!(w > 0)) return F;
   // (its width and its curvature up it, where they are not those across it: past a face met at a slant, or a cylinder)
@@ -24099,6 +24161,7 @@ function slopeMax(s, three) {
   if (!Object.prototype.hasOwnProperty.call(s, key)) {
     let g = 0;
     const take = v => { if (v > g && Number.isFinite(v)) g = v; };
+    if (s.tile) take(tileSteep(s.tile)); else
     if (three) {
       const M = 16;
       for (let i = -M; i <= M; i++) for (let j = -M; j <= M; j++) {
@@ -24701,6 +24764,7 @@ function cylSpan(s) {
 // the sag of a surface at y across and h up from its centre: a surface of revolution about its
 // axis (an off-axis segment's parent's axis), or a cylinder's profile up and down
 function sag3(s, y, h) {
+  if (s.tile) return tileSag(s.tile, y, h);
   if (s.cylS) return rawSag(cylOut(s), h);
   if (s.cyl === 'plane') return sagFn(s, y);
   // a freeform's terms, x up (h) and y across, about the parent surface's vertex
@@ -24713,6 +24777,7 @@ function normal3(s, y, h) {
   let nx = 1, ny = 0, nz = 0;
   if (s.cylS) nz = -rawDsag(cylOut(s), h);
   else if (s.cyl === 'plane') ny = -dsagFn(s, y);
+  else if (s.tile) { const [gy, gh] = tileGrad(s.tile, y, h); ny = -gy; nz = -gh; }
   else {
     const Y = y + (s.y0 || 0), r = Math.hypot(Y, h);
     if (r > 1e-12) { const m = rawDsag(s, r) / r; ny = -m * Y; nz = -m * h; }
@@ -25048,6 +25113,21 @@ function hitNormal(s, px, py, hS) {
   if (hS && zCurved(s)) return normal3(s, ly, hS);
   const ny = -dsagFn(s, ly), nl = Math.hypot(1, ny);
   return [1 / nl, ny / nl, 0];
+}
+/* A beam that covers several of a face's lenslets (core/lenslets.js) is not bent by the slope its own ray happens to meet, nor
+   focused by the one lenslet there: like a mask finer than the beam (maskBeamFit, whose answer this is, the face taken as
+   the delay it gives), it takes the mean of their slopes over its footprint and the trend of them across it. What each
+   lenslet does to its own piece is the field's to work out, from the face itself. Null where one lenslet holds the beam:
+   it is then a lens like any other. N the face's normal so leant, kap its curve, fit(n) the slopes as the delay of a face
+   that adds n mm of path per mm of its height, for the field's grid. */
+function tileFit(s, px, py, hS, ldx, ldy, ldz, qr, qi, n, nm, src) {
+  const bw = beamAt(qr, qi, n, nm, m2Env(src)), lam = nm * 1e-6;
+  if (!bw || !(bw.w > 0)) return null;
+  if (!s._td) Object.defineProperty(s, '_td', { value: (u, v, l) => [1, tileSag(s.tile, u, v) / l], enumerable: false });
+  const [, ly] = toLocal(s.f, px, py), F = maskBeamFit(s._td, ly, hS, bw.w / (Math.abs(ldx) || 1), bw.w, lam);
+  if (!F) return null;
+  const gy = F.gu * lam, gz = Math.abs(hS) > 1e-12 || ldz ? F.gv * lam : 0, l = Math.hypot(1, gy, gz);
+  return { N: [1 / l, -gy / l, -gz / l], kap: F.cu * lam, fit: q => ({ gu: F.gu * q, gv: F.gv * q, cu: F.cu * q, cv: F.cv * q, su: F.su * Math.abs(q), sv: F.sv * Math.abs(q), ku: F.ku, kv: F.kv }) };
 }
 // where a line from (X, Y, Z) along d first meets face q, and the glass on the side it comes from (null: not met)
 function meetSide(q, X, Y, Z, d, own) {
@@ -26105,7 +26185,9 @@ function traceSceneAsPosed() {
         const hS = anyZ ? zh - zOf(s.el) : 0;
         ldz = uz || 0;                         // (dx, dy, uz) is the ray's direction, a unit vector in 3D
         // surface normal pointing towards local +x (in 3D where the ray is off a curved part's centre)
-        const [nx, ny, nz] = hitNormal(s, px, py, hS);
+        // (a beam wider than a face's lenslets: the lean and the curve the whole of it takes from them, see tileFit)
+        const lets = isQ && s.tile ? tileFit(s, px, py, hS, ldx, ldy, ldz, qr, qi, nCur, nm, src) : null;
+        const [nx, ny, nz] = lets ? lets.N : hitNormal(s, px, py, hS);
         const cosd = ldx * nx + ldy * ny + ldz * nz;
         // (into a glass whose formula gives no index at this wavelength: past one of its resonances, where it absorbs too
         // strongly to have one. It is opaque there, and the light ends on it: ui/readouts.js rangeRows says so)
@@ -26610,10 +26692,10 @@ function traceSceneAsPosed() {
             return { q, ev: Object.defineProperty({ el: s.el.id, kind: s.kind, semi: s.semi, ly, cth: Math.abs(cosd) || 1, A, C, D, back: (s.kind === 'mirror' || s.kind === 'filter' || s.kind === 'grid') && cosd >= 0,
               n1: n1 === undefined ? nCur : n1, n2, mode, hx: px, hy: py, dIn: [dx, dy], sn: [...toWorldDir(s.f, nx, ny), nz], ...cutTold }, 'surf', { value: s, enumerable: false }) };
           };
-          const kap = kapIn(s, ly);
+          const kap = lets ? lets.kap : kapIn(s, ly);
           const cth = Math.abs(cosd) || 1;
           // a face met out of the plane (tipped, off its middle's height, or by light that rises): see abcd3
-          const F3 = (Math.abs(ldz) > 1e-12 || Math.abs(nz) > 1e-12) && !(s.odd && s.odd[0]) ? faceShape(s, px, py, hS, [nx, ny, nz]) : null;
+          const F3 = (Math.abs(ldz) > 1e-12 || Math.abs(nz) > 1e-12) && !(s.odd && s.odd[0]) && !lets ? faceShape(s, px, py, hS, [nx, ny, nz]) : null;
           const back3 = cosd < 0 ? 1 : -1, r3 = F3 && abcd3(F3, [ldx, ldy, ldz], [ldx - 2 * cosd * nx, ldy - 2 * cosd * ny, ldz - 2 * cosd * nz], -2 * cth * back3, 0, 1, 1);
           const rf = r3 ? abcd(...r3, nCur, 'R') : abcd(1, -2 * (cosd < 0 ? kap : -kap) / cth, 1, nCur, 'R');   // a concave face focuses what it reflects
           let tr = abcd(1, 0, 1, nCur, 'T');
@@ -26635,6 +26717,7 @@ function traceSceneAsPosed() {
             // both media, so the field can work out each sample's own Fresnel coefficients
             rf.ev.nIn = tr.ev.nIn = n1; rf.ev.nOut = tr.ev.nOut = n2;
           }
+          if (lets) { const sg = cosd > 0 ? 1 : -1; tr.ev.mfit = lets.fit(sg * (nCur - tr.ev.n2)); rf.ev.mfit = lets.fit(sg * 2 * nCur); }
           qT = tr.q; evT = tr.ev; qRf = rf.q; evR = rf.ev;
         }
         // what a reflecting sheet sends back, s and p: a mirror's reflectance (a metal one's by its
@@ -28836,7 +28919,7 @@ function bodyOutline(el) {
   if (el.type === 'chopper') return rect(-2.5, 2.5, r);
   if (el.type === 'particle') return rect(-r, r, r);
   if (el.type === 'spectrometer') return rect(-SPEC_L, 0, SPEC_W / 2);
-  if (el.type === 'ccd') return rect(-1.6, 0, r + 1.5);
+  if (el.type === 'ccd') return rect(-1.6 - arrDepth(el), 0, r + 1.5);
   if (el.type === 'fibre') return rect(portsOfOptic(el)[0].x, 0, Math.max(el.length / 2, 0.6));      // its ferrule, and the fibre out of its back as far as its port
   if (el.retro) return [[0, -r], [-elementSurfaces(el)[0].retro, 0], [0, r]];       // a corner cube: the triangle its mirrors close
   const views = partBody(el);
@@ -35859,7 +35942,7 @@ function mmShareOf(el, A) {
    (segFieldAt: its samples, with the phase of its path, its slope across the face and its curvature), in power per unit
    face area like a Gaussian arrival's. So the mode overlaps and the slit's sum below are the same sums in both models, and
    what clips, aberrates or diffracts the light before the face counts as it does to the light. */
-const readsFaceField = el => !!el && (el.type === 'fibre' || el.type === 'spectrometer' || (!!el.mmw && !el.mmw.part && el.type === 'detector'));
+const readsFaceField = el => !!el && (el.type === 'fibre' || el.type === 'spectrometer' || !!el.arr || (!!el.mmw && !el.mmw.part && el.type === 'detector'));
 const FIELD_ARR = new WeakMap();
 let fieldLegsN = 0;
 function fieldArrivals(el) {
@@ -47682,6 +47765,16 @@ const V3D = (() => {
       case 'ccd': {
         // the chip in the front of the camera's body: a black block, its chip in a frame between four screws, its socket behind
         const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2, [x0, x1, y0, y1, z0, z1] = partHousing(el), rf = Math.min(y1, z1) - 0.8;
+        // (a wavefront sensor: a well in its front with the pixels at the bottom, and the plate of lenslets over it)
+        const D = arrDepth(el);
+        if (D) {
+          const bl = mat.anodised(), pa = hw + 1, pb = hz + 1;
+          add(solidOf(hBox(x0, -D - 0.32, y0, y1, z0, z1, 0.6), bl), mesh(boxG(-D - 0.32, x1, pa, y1, z0, z1), bl), mesh(boxG(-D - 0.32, x1, y0, -pa, z0, z1), bl), mesh(boxG(-D - 0.32, x1, -pa, pa, pb, z1), bl), mesh(boxG(-D - 0.32, x1, -pa, pa, z0, -pb), bl));
+          const chip = new T.Group(); chip.position.x = -D; chip.add(mesh(boxG(-0.3, 0, -hw, hw, -hz, hz), mat.matte(0x4a5a86)), ccdFace(el, hw, hz)); add(chip);
+          add(mesh(boxG(-el.arr.t, 0, -pa, pa, -pb, pb), mat.glass(0xd3e4e8, 0.16)), lensletFace(el.arr.pitch, el.arr.R, pa, pb, 0.02));
+          add(mesh(boxG(x0 - 0.6, x0 + 0.2, -4.5, 4.5, -1.6, 1.6), mat.metal(0xb9bdc1, 0.35)), mesh(boxG(x0 - 0.65, x0 - 0.55, -3.9, 3.9, -1.1, 1.1), mat.matte(0x0c0c0c)));
+          return g;
+        }
         add(solidOf(hBox(x0, x1, y0, y1, z0, z1, 1.2), mat.anodised()));
         if (Math.hypot(hw, hz) + 1 < rf) { const ri = Math.hypot(hw, hz) + 0.8, w = Math.min(0.9, (rf - ri) / 3); add(turned([[x1, rf], [x1 + 0.2, rf - 0.2], [x1 + 0.2, ri], [x1, ri]], mat.anodised()), turned([[x1 + 0.2, ri + w], [x1 + 0.26, ri + w], [x1 + 0.26, ri], [x1, ri]], 'steel')); }
         for (const a of [-1, 1]) for (const b of [-1, 1]) add(mesh(disc(0.1, 1, x1 + 0.05).translate(0, a * (y1 - 2.2), b * (z1 - 2.2)), mat.metal(0xc4c8cc, 0.35)), mesh(boxG(x1 + 0.1, x1 + 0.13, -0.7, 0.7, -0.15, 0.15).translate(0, a * (y1 - 2.2), b * (z1 - 2.2)), mat.matte(0x111111)));
@@ -47892,7 +47985,7 @@ const V3D = (() => {
         add(mesh(p, Object.assign(inRoom(mat.metal(0xd8e4ea, 0.1)), { transparent: true, opacity: 0.12 + 0.3 * (el.reflect || 50) / 100, envMapIntensity: 0.8, depthWrite: false })));
         return g;
       }
-      case 'prism': add(mesh(upright(polyVerts(el), el.size), mat.of(el.material))); return g;
+      case 'prism': add(mesh(upright(polyVerts(el), el.size), mat.of(el.material))); if (el.lenslets) add(lensletFace(el.lenslets.pitch, el.lenslets.R, el.size / 2, el.size / 2, el.thickness / 2 + 0.02)); return g;
       case 'stl': {
         // its own triangles, at its scale, in its own frame (the group turns it as the trace does)
         const M = meshOf(el); if (!M || !M.n) return g;
@@ -48915,6 +49008,22 @@ const V3D = (() => {
         uBayer: { value: o.pat ? 1 : 0 }, uPat: { value: new T.Vector4(...(o.pat || [1, 1, 1, 1])) },
         uL: { value: CCD_LIGHTS.map(l => new T.Vector3(l[0], l[1], l[2]).normalize()) }, uW: { value: CCD_LIGHTS.map(l => l[3]) } } },
       o.glass ? { transparent: true, blending: T.AdditiveBlending, depthWrite: false } : {})));
+  }
+  /* a face of lenslets: each one's curve as the light sees it, by how its surface leans across its cell. The lenses are
+     microns deep, so the face is flat and only its shading is theirs (a lean drawn no gentler than can be seen) */
+  function lensletFace(p, R, hw, hz, x) {
+    const n = 64, cv = document.createElement('canvas'); cv.width = cv.height = n;
+    const c = cv.getContext('2d'), im = c.createImageData(n, n), s = Math.sign(R) * Math.max(0.35, Math.min(1, p / Math.abs(R)));
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = s * (2 * (i + 0.5) / n - 1), b = -s * (2 * (j + 0.5) / n - 1), l = Math.hypot(a, b, 1); im.data.set([127.5 + 127.5 * a / l, 127.5 + 127.5 * b / l, 127.5 + 127.5 / l, 255], 4 * (j * n + i)); }
+    c.putImageData(im, 0, 0);
+    const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8;
+    const geo = new T.BufferGeometry(), U = hw / p + 0.5, W = hz / p + 0.5;
+    geo.setAttribute('position', new T.Float32BufferAttribute([x, -hw, -hz, x, hw, -hz, x, hw, hz, x, -hw, hz], 3));
+    geo.setAttribute('normal', new T.Float32BufferAttribute([1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0], 3));
+    geo.setAttribute('uv', new T.Float32BufferAttribute([0.5 - U + 0.5, 0.5 - W + 0.5, U, 0.5 - W + 0.5, U, W, 0.5 - U + 0.5, W], 2));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    const m = mat.glass(0xd3e4e8, 0.3); m.normalMap = t; m.roughness = 0.18;
+    return mesh(geo, m);
   }
   function ccdFace(el, hw, hz) {
     const on = el.bayer && el.bayer !== 'none';
@@ -53562,15 +53671,29 @@ const BLOCK_UI = {
 };
 /* Beam splitter cube on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/cube.js */
 
+/* the creases between lenslets on a face at x, as short lines into the glass, while they are far enough apart to tell */
+function lensletTicks(f, p, a, x) {
+  if (p * V().scale < 4) return;
+  const k = 3 / V().scale;
+  ctx.lineWidth = 1;
+  for (let i = -Math.ceil(a / p); i <= Math.ceil(a / p); i++) { const y = (i + 0.5) * p; if (Math.abs(y) < a) { pathLocal(f, [[x - k, y], [x, y]]); ctx.stroke(); } }
+}
 function drawBlock(el, sel) {
   const f = frame(el);
-  const V = polyVerts(el);
-  pathLocal(f, V, true);
+  let P = polyVerts(el);
+  // (a face of lenslets: its own shape, once a lenslet is wide enough on the page to see)
+  if (el.lenslets && el.lenslets.pitch * V().scale >= 5) {
+    const T = tileOf(el.lenslets, -1), a = el.size / 2, x = P[1][0], n = Math.round(a / T.p) + 1, E = [];
+    for (let i = -n; i <= n; i++) for (let q = -4; q < 4; q++) { const y = (i + q / 8) * T.p; if (y > -a && y < a) E.push([x + tileSag(T, y, 0), y]); }
+    P = [P[0], [x + tileSag(T, a, 0), -a], ...E, [x + tileSag(T, a, 0), a], P[3]];
+  }
+  pathLocal(f, P, true);
   ctx.fillStyle = 'rgba(115,185,202,0.16)';
   ctx.fill();
   ctx.strokeStyle = sel ? selInk() : getCss('--rt-glass');
   ctx.lineWidth = sel ? 2 : 1.4;
   ctx.stroke();
+  if (el.lenslets) lensletTicks(f, el.lenslets.pitch, el.size / 2, P[1][0]);
   if (el.type === 'cube') {
     const a = el.size / 2;
     pathLocal(f, [[-a, -a], [a, a]]);
@@ -53604,7 +53727,7 @@ const CUBE_UI = {
 /* Prism on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/prism.js */
 
 function prismPanel(el) {
-  panel.append(h('h3', null, el.sampler ? 'Window' : 'Prism'));
+  panel.append(h('h3', null, el.sampler || el.lenslets ? 'Window' : 'Prism'));
   const rows = h('div', { class: 'rt-rows' },
     selectField('Shape', Object.entries(PRISM_SHAPES), () => el.shape, v => { removeSweeps(el, 'thickness'); el.shape = v; }, { wide: true }),
     param(el.shape === 'window' || el.shape === 'dove' ? 'Height (mm)' : el.shape === 'right' || el.shape === 'amici' ? 'Leg length (mm)' : el.shape === 'polygon' ? 'Height (mm)' : el.shape === 'penta' || el.shape === 'pellin' ? 'First face (mm)' : 'Side (mm)', el, 'size', { wide: el.shape !== 'window' }),
@@ -53624,6 +53747,17 @@ function prismPanel(el) {
   rows.append(h('div', { class: 'rt-f wide' }, h('label', null, 'Silvered faces (numbers, the first face 0)'), mir));
   if (el.shape === 'amici') rows.append(h('p', { class: 'note' }, 'On the bench, a right-angle prism: its roof turns the image over out of the bench\u2019s plane, which the 2D bench does not show.'));
   panel.append(rows);
+  if (el.lenslets) {
+    const L = el.lenslets, nm = benchNms()[0], f = () => Math.abs(L.R) / (refIndex(el.material, nm) - 1);
+    panel.append(h('h3', null, 'Lenslets'), propTable(el, [
+      { name: 'Pitch', path: 'lenslets.pitch', unit: 'mm', dflt: 0.3, title: 'From one lenslet to the next, across and up: square cells with no gap between them, on the face towards the light.' },
+      { name: 'Radius', path: 'lenslets.R', unit: 'mm', dflt: 7, title: 'Each lenslet\u2019s radius of curvature. Over 0 a bump, which focuses; under 0 a dimple. No tighter than reaches the cell\u2019s corners.' },
+      { name: 'Conic', path: 'lenslets.k', dflt: 0 },
+      { name: 'Focal length', unit: 'mm', read: () => (L.R < 0 ? '\u2212' : '') + f().toPrecision(4), title: 'At ' + (+nm.toPrecision(5)) + ' nm.' },
+      { name: 'Focal ratio', read: () => 'f/' + (f() / L.pitch).toPrecision(3) },
+      { name: 'Lenslets across', read: () => String(Math.floor(el.size / L.pitch + 1e-9)) },
+    ]));
+  }
   panel.append(materialRows(el));
   if (el.shape === 'window' && el.coatBack) {
     panel.append(coatingRows(el, el, 'Front coating'), coatingRows(el, backFace(el), 'Back coating'));
@@ -54129,13 +54263,137 @@ function spectrometerPanel(el) {
 const SPECTROMETER_UI = {
   draw: drawSpectrometer, hit: hitSpectrometer, panel: spectrometerPanel, rank: 1,
 };
+/* A wavefront sensor's panel: a CCD sensor with a plate of lenslets over it (parts/ccd.js, el.arr). Its light and its reading:
+   engines/wfs.js. Its pixels, response and read-out are the sensor's own sections (ccd.js). */
+const nmOf = () => benchNms()[0] || 633, fig = (v, n = 3) => String(+v.toPrecision(n)).replace('-', '\u2212');
+
+function wfsSetup(el) {
+  const A = el.arr, nm = nmOf(), G = () => ccdGrid(el), at = 'At ' + (+nm.toPrecision(5)) + ' nm.';
+  panel.append(h('h3', null, 'Lenslets'), propTable(el, [
+    { name: 'Pitch', path: 'arr.pitch', unit: 'mm', dflt: 0.15, title: 'From one lenslet to the next, across and up: square cells with no gap between them.' },
+    { name: 'Radius', path: 'arr.R', unit: 'mm', dflt: 2.3, title: 'Each lenslet\u2019s radius of curvature, in fused silica, facing the light.' },
+    { name: 'Conic', path: 'arr.k', dflt: 0 },
+    { name: 'Plate', path: 'arr.t', unit: 'mm', dflt: 1, title: 'The plate\u2019s thickness.' },
+    { name: 'Plate to pixels', path: 'arr.gap', unit: 'mm', dflt: 4.346 },
+    { name: 'Focal length', unit: 'mm', read: () => fig(arrFocal(A, nm), 4), title: at },
+    { name: 'Lenslets to pixels', unit: 'mm', read: () => fig(arrDistance(A, nm), 4), title: 'As the light goes: the plate\u2019s thickness over its index, and the gap. The spots are sharpest where this is the focal length.' },
+    { name: 'Spot width', unit: '\u00b5m', read: () => fig(2 * nm * 1e-3 * arrDistance(A, nm) / A.pitch), title: 'Between the first dark lines either side of a spot: 2\u03bbd/p. ' + at },
+    { name: 'Steepest slope', unit: 'mrad', read: () => fig(1e3 * wfsMost(A, nm)), title: 'The wavefront slope that puts a spot against the edge of its own cell. ' + at },
+    { name: 'Lenslets', read: () => { const c = arrCells(A, G()); return (2 * c.nu + 1) + ' \u00d7 ' + (2 * c.nv + 1); }, title: 'How many whole ones are over the pixels.' },
+  ]));
+  panel.append(h('button', { class: 'rt-link', type: 'button', onclick: () => { checkpoint(); A.gap = Math.max(0.01, +(arrFocal(A, nm) - A.t / arrIndex(nm)).toFixed(4)); changed(true); } }, 'Put the pixels at the focus'));
+  panel.append(h('h3', null, 'Reading'), propTable(el, [
+    { name: 'Exposure set by the light', tick: () => A.auto, set: v => { A.auto = v; }, title: 'Its brightest pixel at seven tenths of the full well. Off: the exposure below.' },
+    { name: 'Centroid cut', path: 'arr.cut', unit: '%', dflt: 10, title: 'Counts under this share of a cell\u2019s brightest are left out of its spot\u2019s centroid: the noise, and the tails of its neighbours.' },
+    { name: 'Faintest cell', path: 'arr.least', unit: '%', dflt: 5, title: 'Lenslets with less light than this share of the brightest one\u2019s are left out.' },
+    { name: 'Zernike terms', path: 'arr.terms', dflt: 14, opts: { noSweep: true }, title: 'How many are fitted, from the tilts on: 2 the tilts, 3 the curve too, 14 to second coma.' },
+    { name: 'Pupil', path: 'arr.pupil', unit: 'mm', dflt: 0, opts: { blank: 0, placeholder: 'round the light' }, title: 'The circle they are fitted over, about the sensor\u2019s middle. Blank: the circle round the lit lenslets.' },
+  ]));
+}
+
+// the width the picture may take: its panel's, not its own, which a small one has shrunk
+const panelWide = cv => (cv.nextSibling ? cv.nextSibling.clientWidth : 0);
+
+const OFF_SAYS = { none: 'nothing taken off', tilt: 'tilt taken off', focus: 'tilt and curve taken off' };
+/* the wavefront's height, or the spots on the frame, or the frame */
+function wfsSection(el, picture) {
+  const A = el.arr, cv = h('canvas', { style: 'width:100%;display:block', role: 'img' }), key = h('div', { class: 'rt-lkeybar' }), rows = h('div', { class: 'rt-readout' }), terms = h('div'), busy = h('p', { class: 'rt-lsub', hidden: '' }, 'Working out the field on its face\u2026');
+  panel.append(cv, key, plotSaveRow(cv), busy, propTable(el, [
+    { name: 'Show', choose: [['map', 'Wavefront'], ['spots', 'Spots'], ['counts', 'Counts'], ['log', 'Counts, log']], get: () => A.show, set: v => { A.show = v; }, title: 'Spots: the frame with each lenslet\u2019s cell and the centroid found in it.' },
+    { name: 'Taken off', choose: [['none', 'Nothing'], ['tilt', 'Tilt'], ['focus', 'Tilt and curve']], get: () => A.off, set: v => { A.off = v; }, title: 'What is taken off the wavefront before it is shown and its RMS worked out.' },
+    ...(A.auto ? [] : [{ name: 'Exposure', path: 'exposure', unit: 'ms' }]),
+    { name: 'Noise', tick: () => el.noise, set: v => { el.noise = v; }, title: 'Off: the mean frame, with no shot, dark or read noise drawn.' },
+    ...(el.noise ? [{ name: 'Seed', path: 'seed', opts: { noSweep: true }, title: 'One seed, one frame.' }] : []),
+  ]), rows, terms);
+  const map = (C, W) => {
+    const F = W && W.fit, n = 160, img = new ImageData(n, n), H = new Float64Array(n * n).fill(NaN), from = WFS_OFF[A.off];
+    let lo = Infinity, hi = -Infinity;
+    if (F && !F.line) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = 2 * (i + 0.5) / n - 1, y = 1 - 2 * (j + 0.5) / n; if (x * x + y * y <= 1) { const v = H[j * n + i] = 1e6 * F.height(F.cu + x * F.a, F.cv + y * F.a, from); lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+    const mid = (lo + hi) / 2, half = Math.max(1e-3, (hi - lo) / 2);
+    H.forEach((v, o) => { if (isFinite(v)) img.data.set([...diverge((v - mid) / half), 255], 4 * o); });
+    cv.width = cv.height = n; cv.getContext('2d').putImageData(img, 0, 0);
+    const w = Math.min(240, cv.parentNode ? cv.parentNode.clientWidth || 240 : 240); Object.assign(cv.style, { width: w + 'px', height: (F && !F.line ? w : 0) + 'px', margin: '0 auto', imageRendering: 'auto' });
+    cv.setAttribute('aria-label', F && !F.line ? 'The wavefront: RMS ' + fig(F.rms * 1e6) + ' nm' : 'No wavefront');
+    key.replaceChildren(...(F && !F.line ? [h('span', { class: 'mono' }, '\u2212' + fig(half)), h('i', { 'aria-hidden': 'true' }), h('span', { class: 'mono' }, '+' + fig(half) + ' nm')] : []));
+    plotCsv(cv, el.name + ' wavefront', ['across_mm', 'up_mm', 'height_nm'], () => { const o = []; H.forEach((v, q) => { if (isFinite(v)) o.push([F.cu + (2 * (q % n + 0.5) / n - 1) * F.a, F.cv + (1 - 2 * (Math.floor(q / n) + 0.5) / n) * F.a, v]); }); return o; });
+  };
+  const frame = (C, W) => {
+    key.replaceChildren();
+    const spots = A.show === 'spots' && W && W.spots.length, G = ccdGrid(el), p = A.pitch, w = (cv.parentNode && panelWide(cv)) || 280, k = window.devicePixelRatio || 1;
+    // (the spots: the part of the frame the lit lenslets are over, and one more all round)
+    let x0 = 0, x1 = C.nx, y0 = 0, y1 = C.ny, D = C;
+    if (spots) {
+      const I = W.spots.map(q => q.i), J = W.spots.map(q => q.j), at = (v, d, n) => Math.max(0, Math.min(n, Math.round(v / d + n / 2)));
+      x0 = at((Math.min(...I) - 1.5) * p, G.px, C.nx); x1 = at((Math.max(...I) + 1.5) * p, G.px, C.nx); y0 = at(-(Math.max(...J) + 1.5) * p, G.py, C.ny); y1 = at(-(Math.min(...J) - 1.5) * p, G.py, C.ny);
+      const nx = x1 - x0, ny = y1 - y0, counts = new Float64Array(nx * ny);
+      for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) counts[y * nx + x] = C.counts[(y + y0) * C.nx + x + x0];
+      D = { nx, ny, counts, last: C.last };
+    }
+    const tall = Math.min(420, Math.max(8, Math.round(w * D.ny / D.nx))), wide = spots ? Math.round(tall * D.nx / D.ny) : w, cw = Math.max(1, spots ? Math.round(wide * k) : Math.min(D.nx, Math.round(w * k))), ch = Math.max(1, Math.round(cw * D.ny / D.nx)), c = cv.getContext('2d');
+    cv.width = cw; cv.height = ch; Object.assign(cv.style, { width: spots ? wide + 'px' : '100%', height: tall + 'px', margin: '0 auto', imageRendering: 'pixelated' });
+    c.putImageData(picture({ ...el, view: A.show === 'log' ? 'log' : 'counts' }, D, cw, ch), 0, 0);
+    if (spots) {
+      const s = cw / (D.nx * G.px), X = u => (u / G.px + C.nx / 2 - x0) * G.px * s, Y = v => (C.ny / 2 - v / G.py - y0) * G.py * s, one = cw / wide, r = Math.max(2 * one, 0.1 * p * s);
+      c.lineWidth = one; c.strokeStyle = 'rgba(120,170,255,0.55)'; c.beginPath();
+      for (const q of W.spots) c.rect(X((q.i - 0.5) * p), Y((q.j + 0.5) * p), p * s, p * s);
+      c.stroke(); c.strokeStyle = '#ff8a3c'; c.beginPath();
+      for (const q of W.spots) { c.moveTo(X(q.u) - r, Y(q.v)); c.lineTo(X(q.u) + r, Y(q.v)); c.moveTo(X(q.u), Y(q.v) - r); c.lineTo(X(q.u), Y(q.v) + r); }
+      c.stroke();
+    }
+    cv.setAttribute('aria-label', 'One exposure of the sensor' + (spots ? ', with the spots found' : ''));
+    if (spots && W) plotCsv(cv, el.name + ' spots', ['lenslet_across_mm', 'lenslet_up_mm', 'spot_across_mm', 'spot_up_mm', 'slope_across_rad', 'slope_up_rad'], () => W.spots.map(q => [q.i * A.pitch, q.j * A.pitch, q.u, q.v, -q.du / W.d, -q.dv / W.d]));
+    else plotCsv(cv, el.name + ' frame', Array.from({ length: C.nx }, (_, i) => 'column_' + i), () => Array.from({ length: C.ny }, (_, j) => Array.from(C.counts.subarray(j * C.nx, (j + 1) * C.nx))));
+  };
+  let sig = '', shown = null, drawn = '';
+  bindSync(cv, () => {
+    const { C, busy: b } = ccdReadLater(el);
+    setProp(busy, 'hidden', !b);
+    if (!C) return;
+    const W = wfsRead(el, C), F = W && W.fit, r = [];
+    if (!(C.mW > 0)) r.push(['Light', 'None reaches its pixels']);
+    else if (!F) r.push(['Lenslets lit', String(W.spots.length)], ['', 'Too few to say how the wavefront lies.']);
+    else {
+      r.push(['Lenslets lit', String(W.spots.length)], ['Tilt across', fig(F.tiltU * 1e3) + ' mrad']);
+      if (!F.line) r.push(['Tilt up', fig(F.tiltV * 1e3) + ' mrad']);
+      r.push(['Wavefront radius', Math.abs(F.curv) < 1e-7 ? 'flat' : fig(1 / Math.abs(F.curv), 4) + ' mm, ' + (F.curv > 0 ? 'converging' : 'diverging')]);
+      if (F.line) r.push(['', 'Its light is a fan of rays in the bench\u2019s plane, on one row of lenslets. For the whole wavefront, use Gaussian beams or the diffracted field.']);
+      else {
+        const s = F.rms / (W.nm * 1e-6);
+        r.push(['RMS', fig(F.rms * 1e6) + ' nm (' + fig(s) + ' waves), ' + OFF_SAYS[A.off]], ['Peak to valley', fig(F.pv * 1e6) + ' nm']);
+        if (s < 0.1) r.push(['Strehl ratio', Math.exp(-((2 * Math.PI * s) ** 2)).toFixed(3) + ' (from the RMS)']);
+        r.push(['Pupil', fig(2 * F.a) + ' mm across'], ['Left of the slopes', fig(F.left * 1e6) + ' \u00b5rad RMS']);
+      }
+      const near = W.spots.filter(q => Math.max(Math.abs(q.du), Math.abs(q.dv)) > 0.8 * wfsMost(A, W.nm) * W.d).length;
+      if (near) r.push(['', near + (near === 1 ? ' spot is near the edge of its cell' : ' spots are near the edges of their cells') + '. A steeper wavefront would move spots into the next cell, and be read wrongly.']);
+    }
+    if (C.mW > 0) r.push(['Exposure', C.exposure < 1e-3 ? fig(C.exposure * 1e6) + ' ns' : C.exposure < 1 ? fig(C.exposure * 1e3) + ' \u00b5s' : fig(C.exposure) + ' ms']);
+    if (C.full || C.top) r.push(['', 'Saturated: ' + (A.auto ? 'too bright for the shortest exposure, so dim the light.' : 'shorten the exposure or dim the light.')]);
+    const s2 = JSON.stringify([r, F && F.coef]);
+    if (s2 !== sig) {
+      sig = s2; rows.replaceChildren(h('dl', null, ...r.flatMap(([a, b2]) => [h('dt', null, a), h('dd', null, b2)])));
+      terms.replaceChildren(...(F && F.coef ? [h('h3', null, 'Zernike terms'), h('table', { class: 'rt-ltable rt-lzern' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Term'), h('th', { scope: 'col' }, 'nm'))), h('tbody', null, ...F.coef.map((v, i) => h('tr', null, h('td', null, ZERNIKE_NAMES[i + 1]), h('td', { class: 'mono' }, (v * 1e6).toFixed(1).replace('-', '\u2212'))))))] : []));
+    }
+    const d = A.show + '|' + A.off;
+    if (C !== shown || d !== drawn) { shown = C; drawn = d; (A.show === 'map' ? map : frame)(C, W); }
+  });
+  panel.append(helpLine('How it reads the wavefront.', ['Each lenslet makes a spot on the pixels. Where the wavefront leans over a lenslet, its spot moves by that slope times the distance to the pixels. The wavefront shown is the sum of Zernike terms whose slopes fit the spots\u2019 best.']));
+}
 /* CCD sensor on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/ccd.js; the
    light on its pixels: engines/ccd.js; its chain from watts to counts: core/ccd.js */
 
 const CCD_BACK = 1.2;                     // mm: the chip and its carrier behind the face, as drawn
 
 function drawCcd(el, sel) {
-  const f = frame(el), L = ccdWidth(el) / 2, k = 1 / V().scale;
+  const L = ccdWidth(el) / 2, k = 1 / V().scale, f = frame(el);
+  if (el.arr) {
+    // the plate of lenslets on its face, and its pixels behind it
+    const F = { ...f }, T = { p: el.arr.pitch, c: 1 / el.arr.R, k: el.arr.k }, near = T.p * V().scale >= 5, E = [];
+    if (near) for (let i = -Math.ceil(L / T.p); i <= Math.ceil(L / T.p); i++) for (let q = -4; q < 4; q++) { const y = (i + q / 8) * T.p; if (y > -L && y < L) E.push([-tileSag(T, y, 0), y]); }
+    pathLocal(F, [[-el.arr.t, -L - 0.6], [0, -L - 0.6], ...E, [0, L + 0.6], [-el.arr.t, L + 0.6]], true);
+    ctx.fillStyle = 'rgba(115,185,202,0.16)'; ctx.fill(); ctx.strokeStyle = sel ? selInk() : getCss('--rt-glass'); ctx.lineWidth = 1.2; ctx.stroke();
+    lensletTicks(F, T.p, L, 0);
+    [f.ox, f.oy] = toWorld(F, -arrDepth(el), 0);
+  }
   // the carrier behind the chip, then the sensitive face as a line
   pathLocal(f, [[-CCD_BACK, -L - 0.6], [0, -L - 0.6], [0, L + 0.6], [-CCD_BACK, L + 0.6]], true);
   ctx.fillStyle = 'rgba(40,52,74,0.85)'; ctx.fill();
@@ -54149,10 +54407,11 @@ function drawCcd(el, sel) {
     ctx.stroke();
   }
   const hits = lastTrace.screens[el.id] || [];
+  if (el.arr) return;
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   for (const t of hits) { if (t.chief) continue; const [x1, y1] = toWorld(f, 0, t.y); ctx.fillRect(sx(x1) - 1.5, sy(y1) - 1.5, 3, 3); }
 }
-const hitCcd = (el, lx, ly, tol) => lx <= tol + 0.4 && lx >= -CCD_BACK - tol && Math.abs(ly) <= ccdWidth(el) / 2 + 0.6 + tol;
+const hitCcd = (el, lx, ly, tol) => lx <= tol + 0.4 && lx >= -arrDepth(el) - CCD_BACK - tol && Math.abs(ly) <= ccdWidth(el) / 2 + 0.6 + tol;
 
 const ccdFmtMw = v => { if (!(v > 0)) return '0 mW'; for (const [k, u] of [[1, 'mW'], [1e-3, 'µW'], [1e-6, 'nW'], [1e-9, 'pW']]) if (v >= k) return +(v / k).toPrecision(3) + ' ' + u; return +(v * 1e12).toPrecision(3) + ' fW'; };
 const ccdFmtN = v => (v >= 1e6 ? v.toExponential(2) : String(+v.toPrecision(4)));
@@ -54236,7 +54495,8 @@ function ccdFrameSection(el) {
 }
 
 function ccdPanel(el) {
-  if (vs(el).screenTab !== 'params') { ccdFrameSection(el); return; }
+  if (vs(el).screenTab !== 'params') { if (el.arr) wfsSection(el, ccdPicture); else ccdFrameSection(el); return; }
+  if (el.arr) wfsSetup(el);
   const S = () => ccdSensorOf(el), colour = CCD_BAYER.includes(el.bayer);
   panel.append(h('h3', null, 'Pixels'), propTable(el, [
     { name: 'Pixels across', path: 'nx', opts: { noSweep: true, commit: true } },
@@ -54249,7 +54509,7 @@ function ccdPanel(el) {
   panel.append(h('h3', null, 'Response'), propTable(el, [
     { name: 'Sensor', choose: [...Object.entries(SPEC_SENSORS).map(([k, s]) => [k, s.name]), ['flat', 'Flat']], get: () => el.sensor, set: v => { el.sensor = v; }, title: 'Its quantum efficiency by wavelength. Flat: one figure at every wavelength.' },
     ...(el.sensor === 'flat' ? [{ name: 'Quantum efficiency', path: 'qe', unit: '%' }] : []),
-    ...(el.line ? [] : [{ name: 'Colour mosaic', choose: [['none', 'None'], ...CCD_BAYER.map(b => [b, b])], get: () => el.bayer, set: v => { el.bayer = v; }, title: 'A Bayer mosaic of red, green and blue filters over the pixels: its top-left four, row by row.' }]),
+    ...(el.line || el.arr ? [] : [{ name: 'Colour mosaic', choose: [['none', 'None'], ...CCD_BAYER.map(b => [b, b])], get: () => el.bayer, set: v => { el.bayer = v; }, title: 'A Bayer mosaic of red, green and blue filters over the pixels: its top-left four, row by row.' }]),
     ...(colour ? [{ name: 'Red centre', path: 'fR', unit: 'nm' }, { name: 'Green centre', path: 'fG', unit: 'nm' }, { name: 'Blue centre', path: 'fB', unit: 'nm' },
       { name: 'Filter width', path: 'fW', unit: 'nm', title: 'Each filter’s full width at half maximum: a Gaussian passband.' }, { name: 'Filter peak', path: 'fT', unit: '%', title: 'Each filter’s transmission at its centre.' }] : []),
   ]));
@@ -55702,6 +55962,7 @@ function refNm() {
   return s0 ? s0.wavelength : 587.6;
 }
 
+const wfsFig = el => { const W = notRead(el) ? null : wfsRead(el); return W && W.fit; };
 const METRICS = [
   { key: 'rms', fam: 'rays', on: 'screen', label: 'RMS spot', fmt: fmtLen, goals: ['min', 'match'], get: st => st.rms },
   { key: 'full', fam: 'rays', on: 'screen', label: 'Full width', name: el => widthName(screenStats(el)), fmt: fmtLen, goals: ['min', 'match'], get: st => st.full },
@@ -55776,6 +56037,9 @@ const METRICS = [
   { key: 'cmax', fam: 'device', on: 'ccd', label: 'Highest count', fmt: plainTxt, goals: ['match', 'max', 'min'], getEl: el => notRead(el) ? null : ccdRead(el).max },
   { key: 'cwell', fam: 'device', on: 'ccd', label: 'Brightest pixel, share of the full well', fmt: pctTxt, goals: ['match', 'max', 'min'], getEl: el => notRead(el) ? null : 100 * ccdRead(el).fillOfWell },
   { key: 'csnr', fam: 'device', on: 'ccd', label: 'Signal to noise at the brightest pixel', fmt: plainTxt, goals: ['max', 'match'], getEl: el => notRead(el) ? null : ccdRead(el).snr },
+  { key: 'wtilt', fam: 'device', on: 'ccd', has: el => !!el.arr, label: 'Wavefront tilt across the bench (mrad)', fmt: plainTxt, goals: ['match', 'min', 'max'], getEl: el => { const F = wfsFig(el); return F ? 1e3 * F.tiltU : null; } },
+  { key: 'wcurv', fam: 'device', on: 'ccd', has: el => !!el.arr, label: 'Wavefront curvature (1/m, over 0 converging)', fmt: plainTxt, goals: ['match', 'min', 'max'], getEl: el => { const F = wfsFig(el); return F ? 1e3 * F.curv : null; } },
+  { key: 'wrms', fam: 'device', on: 'ccd', has: el => !!el.arr, label: 'Wavefront error, RMS (nm)', fmt: plainTxt, goals: ['min', 'match'], getEl: el => { const F = wfsFig(el); return F && !F.line ? 1e6 * F.rms : null; } },
   { key: 'dsnr', fam: 'device', on: 'detector', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'],
     getEl: el => shownReading(el).snr },
   // a servo's loop through the light, solved at each step (engines/loop.js), and what a detector reads with it closed: the
@@ -71415,7 +71679,7 @@ function sagNums(s) {
   return out;
 }
 function screenGeo(s, three, G) {
-  if (s.zone || s.ph || s.tilt || (!s.flat && !Array.isArray(s.A))) return null;
+  if (s.zone || s.ph || s.tilt || s.tile || s.FL || (!s.flat && !Array.isArray(s.A))) return null;
   const sagS = s.flat ? new Float64Array(26) : sagNums(s), sagC = s.cyl === 'out' ? sagNums(s.cylS) : new Float64Array(26);
   if (!sagS || !sagC) return null;
   const f = s.f;
@@ -71443,8 +71707,10 @@ function popScreen3(ev, invRx, invRy, lam0) {
     if (cyl === 'plane') { if (flat) { sS = 0; sY = 0; sZ = 0; } else { sS = rawSag(s, u) - sag0; sY = rawDsag(s, u); sZ = 0; } return; }
     const rho = Math.sqrt(u * u + lz * lz);
     if (flat) { sS = 0; sY = 0; sZ = 0; return; }
+    if (s.tile) { sS = tileSag(s.tile, u, lz); [sY, sZ] = tileGrad(s.tile, u, lz); return; }
     const Sp = rawDsag(s, rho);
     sS = rawSag(s, rho) - sag0; sY = rho > 0 ? Sp * u / rho : 0; sZ = rho > 0 ? Sp * lz / rho : 0;
+    if (s.FL) { const g = ffGrad(s.FL, lz, u); sS += ffSag(s.FL, lz, u) - (y0 ? ffSag(s.FL, 0, y0) : 0); sY += g[1]; sZ += g[0]; }      // a freeform's own terms
   };
   const geo = screenGeo(s, true, { H, di, dO, exi, eyi, exo, eyo, invRx, invRy, n1, n2, D0, y0, sag0, bend, fn,
     gk: bend === 'grating' ? (ev.order || 0) * lam0 * linesPerMm(s.el) / n1 : 0, gsign: bend === 'grating' && s.el.mode === 'reflect' ? -1 : 1, rk: s.kind === 'grating' && !s.maskFn ? (ev.order || 0) * linesPerMm(s.el) : null });
@@ -71527,8 +71793,10 @@ function popScreen(ev, invRx, invRy, lam0) {
     if (cyl === 'plane') { if (flat) { sS = 0; sY = 0; sZ = 0; } else { sS = rawSag(s, u) - sag0; sY = rawDsag(s, u); sZ = 0; } return; }
     const rho = Math.sqrt(u * u + lz * lz);
     if (flat) { sS = 0; sY = 0; sZ = 0; return; }
+    if (s.tile) { sS = tileSag(s.tile, u, lz); [sY, sZ] = tileGrad(s.tile, u, lz); return; }
     const Sp = rawDsag(s, rho);
     sS = rawSag(s, rho) - sag0; sY = rho > 0 ? Sp * u / rho : 0; sZ = rho > 0 ? Sp * lz / rho : 0;
+    if (s.FL) { const g = ffGrad(s.FL, lz, u); sS += ffSag(s.FL, lz, u) - (y0 ? ffSag(s.FL, 0, y0) : 0); sY += g[1]; sZ += g[0]; }      // a freeform's own terms
   };
   const geo = screenGeo(s, false, { H: [Hx, Hy, 0], di: [di[0], di[1], 0], dO: [dO[0], dO[1], 0], invRx, invRy, n1, n2, D0, y0, sag0, bend, fn,
     gk: bend === 'grating' ? (ev.order || 0) * lam0 * linesPerMm(s.el) / n1 : 0, gsign: bend === 'grating' && s.el.mode === 'reflect' ? -1 : 1, rk: s.kind === 'grating' && !s.maskFn ? (ev.order || 0) * linesPerMm(s.el) : null });
@@ -73938,6 +74206,8 @@ function field2Line2(F, axis) {
    the axis), worked out from the spectrum they hold: never further apart than the coarser grid's, and thirty or more to
    the finest fringe. */
 const SLIT_SUB = 8;
+/* and the light past a face of lenslets (core/lenslets.js) at LETS_SUB, along both */
+const LETS_SUB = 4;
 /* A line of n samples at s samples to each, by its spectrum. The transform's end frequency goes half to each side. */
 function lineBetween(re, im, s) {
   const n = re.length, m = n * s, WK = fieldWasm(), a = Float64Array.from(re), b = Float64Array.from(im), p = new Float64Array(m), q = new Float64Array(m);
@@ -74709,8 +74979,12 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   const farShadow = !replay && ev.surf && ev.surf.shadowOf && !swapped && ev.surf.maskMargin(isFinite(ev.ly) ? ev.ly : 0, ev.hz !== undefined ? ev.hz - zOf(ev.surf.el) : 0) >= 3 * Math.max(wix, wiy, statsIn().wx, statsIn().wy);
   if (farShadow) { ax.d = F.ax.d; ay.d = F.ay.d; }
   // (and it is read between its samples past this surface too: a lens leaves as few of them to a fringe as the slit did)
-  if (F.ax.sub || Ai && F.ay.sub) ax.sub = SLIT_SUB;
-  if (F.ay.sub || Ai && F.ax.sub) ay.sub = SLIT_SUB;
+  // (nor does a face of lenslets: each sends its piece out at slopes as steep as the samples carry, all over the beam)
+  if (ev.mfit && ev.surf.tile) ax.sub = ay.sub = LETS_SUB;
+  else {
+    if (F.ax.sub || Ai && F.ay.sub) ax.sub = F.ax.sub || F.ay.sub;
+    if (F.ay.sub || Ai && F.ax.sub) ay.sub = F.ay.sub || F.ax.sub;
+  }
   // An edge that cuts the beam sends out fringes: the first is sqrt(lam t) wide at the next
   // surface, t on, and the later ones finer. The guard band that keeps a clean beam well
   // sampled near and far leaves too few samples inside the beam for them, so here the
@@ -74774,6 +75048,15 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     // than three samples and its height is wrong (the round field carries the disc's light on
     // a grid of its own and gets it right; this one does not)
     if (M.shape === 'disc' && tNext > 0 && isFinite(tNext) && 0.38 * (F.lam0 / ev.n2) * tNext / (M.a * Math.min(aAx, aAy)) < 3 * Math.max(ax.d, ay.d)) coarse = 1;
+  }
+  // A face of lenslets: sixteen samples or more across each, and eight to a turn of the steepest slope they give, as far as a
+  // grid that still spans the beam allows
+  if (!replay && ev.mfit && ev.surf.tile) {
+    const Sin = statsIn();
+    for (const [st, w, c, k] of [[ax, Sin.wx, Sin.cx, ev.cth * aAx], [ay, Sin.wy, Sin.cy, aAy]]) {
+      st.d = Math.min(st.d, Math.max(Math.min(st.d / 2, ev.surf.tile.p * k / 16), (6 * w + 2 * Math.abs(c)) * k / ev.cth / N));
+      if (ev.surf.tile.p * k < 6 * st.d) coarse = 1;
+    }
   }
   // and a mask's openings, where they are all it lets through, as a slit's: finer, 64 samples across, since a sample its
   // edge crosses keeps the power but not the amplitude of what passes, which makes the slit look wider by part of a sample
@@ -75186,7 +75469,7 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   // spreads faster than the pilot would (whose own M^2, by the light's width here, is
   // pi w^2 Im(-1/q) / lambda), the pilot is refitted exactly as behind an edge.
   let mxS = 0, myS = 0, spread = false;
-  if (!fixed && !clipped && maskFn && traced && S.power > 0) {
+  if (!fixed && !clipped && (maskFn || ev.mfit) && traced && S.power > 0) {
     const own = (q, w) => Math.max(1, Math.PI * w * w * q[1] / ((q[0] * q[0] + q[1] * q[1]) * lam2));
     mxS = M2('x'); myS = M2('y');
     spread = mxS > SPREAD_M2 * own(qxo, S.wx) || myS > SPREAD_M2 * own(qyo, S.wy);
@@ -75463,6 +75746,7 @@ function popRoundEv(ev, nm) {
   if (!ev) return true;
   // off the plane: a part met above or below its centre, tipped or rolled, or a beam that rises
   if (ev.surf && ev.surf.tilt) return false;
+  if (ev.surf && ev.surf.tile) return false;                // a face of lenslets on square cells
   if (ev.surf && ev.surf.shadowOf) return false;            // an object's shadow is no round opening
   if (ev.surf && ev.surf.onFace && ev.cut < 1 - 1e-4) return false;            // nor is a face that takes a share of the beam
   if (ev.hz !== undefined && ev.surf && ev.surf.el && Math.abs(ev.hz - zOf(ev.surf.el)) > 1e-9) return false;
@@ -78889,7 +79173,7 @@ function popDiffraction(el, R, opts) {
   }
   const lam0 = G.lam0, airy = NA ? 0.61 * lam0 / NA : null, cuts = [NA ? 2 * NA / lam0 : opened.x, NA && !byY ? 2 * NA / lam0 : opened.y];
   // (behind a slit, whose far fringes reach well past its pattern's middle, more rings the further they go: see slitReach)
-  const nR = sg.eng === '2d' && (G.ax.sub || G.ay.sub) ? 512 * clamp(Math.ceil(G.N / 2 * Math.min(G.ax.d, G.ay.d) / Math.min(G.ax.sub ? slitReach(G, 'x') : Infinity, G.ay.sub ? slitReach(G, 'y') : Infinity)), 1, 4) : 512, rho = new Float64Array(nR), psf = new Float64Array(nR), ee = new Float64Array(nR);
+  const nR = sg.eng === '2d' && (G.ax.sub || G.ay.sub) && G.ax.sub !== LETS_SUB ? 512 * clamp(Math.ceil(G.N / 2 * Math.min(G.ax.d, G.ay.d) / Math.min(G.ax.sub ? slitReach(G, 'x') : Infinity, G.ay.sub ? slitReach(G, 'y') : Infinity)), 1, 4) : 512, rho = new Float64Array(nR), psf = new Float64Array(nR), ee = new Float64Array(nR);
   let peak, pkX = 0, pkY = 0, px = 0, py = 0, fwhmX, fwhmY, cutX = null, cutY = null, freq, mtf, mtfY, wx = st.wx || st.w, wy = st.wy || st.w;
   const half = (xs, ys) => {                                 // half width at half maximum of a curve from its peak
     let k = 0; for (let i = 1; i < ys.length; i++) if (ys[i] > ys[k]) k = i;
@@ -79155,8 +79439,8 @@ function popDiffraction(el, R, opts) {
     const gx = two ? h2.G.N / 2 * h2.G.ax.d : h2.G.R, gy = two ? h2.G.N / 2 * h2.G.ay.d : h2.G.R;
     // (behind a slit, as far as its reach: the light's mean square radius takes in the tails without end of a slit's pattern)
     const F = h2.G, slit = two && (F.ax.sub || F.ay.sub);
-    const ex = slit && F.ax.sub ? Math.min(gx, slitReach(F, 'x')) : Math.min(gx, Math.max(2 * (h2.st.wx || h2.st.w), airy ? 6 * airy : 0, 3 * (fwhmX || 0)));
-    const ey = slit && F.ay.sub ? Math.min(gy, slitReach(F, 'y')) : Math.min(gy, Math.max(2 * (h2.st.wy || h2.st.w), airy ? 6 * airy : 0, 3 * (fwhmY || 0)));
+    const ex = slit && F.ax.sub && F.ax.sub !== LETS_SUB ? Math.min(gx, slitReach(F, 'x')) : Math.min(gx, Math.max(2 * (h2.st.wx || h2.st.w), airy ? 6 * airy : 0, 3 * (fwhmX || 0)));
+    const ey = slit && F.ay.sub && F.ay.sub !== LETS_SUB ? Math.min(gy, slitReach(F, 'y')) : Math.min(gy, Math.max(2 * (h2.st.wy || h2.st.w), airy ? 6 * airy : 0, 3 * (fwhmY || 0)));
     const cu = h2.ly + (h2.st.cx || 0) / (h2.p || 1), cv = (h2.st.cy || 0) + (h2.lz || 0);
     H = Math.max(H, Math.abs(cu - cU) + ex / Math.abs(h2.p || 1), Math.abs(cv - cV) + ey);
   }
@@ -79193,7 +79477,11 @@ function popDiffraction(el, R, opts) {
   // (a size that is not a number, from an extent or fringe that is not, is the usual one: a NaN size made an empty map that
   // the page could not draw)
   // (its size at the bench's accuracy: 128 incoherent at Normal, at least 256 coherent, fringes three pixels apart)
-  const MAP_NA = accN(MAP_N, 32, 512, 'map'), MNc = coherent ? Math.max(accN(256, 64, 1024, 'map'), Math.min(1024, Math.ceil(3 * 2 * H / pFine))) : MAP_NA, MN = Number.isFinite(MNc) ? MNc : MAP_NA;
+  const MAP_NA = accN(MAP_N, 32, 512, 'map'), MNc = coherent ? Math.max(accN(256, 64, 1024, 'map'), Math.min(1024, Math.ceil(3 * 2 * H / pFine))) : MAP_NA, MN0 = Number.isFinite(MNc) ? MNc : MAP_NA;
+  // (past a face of lenslets: spots all over the beam, each far finer than it. A point to each of the field's own samples, or
+  // to a sensor's pixel where those are wider)
+  const fineD = hits.reduce((a, h2) => (h2.sg.eng === '2d' && h2.G.ax.sub === LETS_SUB ? Math.min(a, h2.G.ax.d, h2.G.ay.d) : a), Infinity);
+  const MN = fineD < Infinity ? clamp(Math.ceil(2 * H / Math.max(fineD, el.type === 'ccd' ? el.pitch * 1e-3 : 0)), MN0, Math.max(MN0, 1024)) : MN0;
   // (a field with samples closer than the map's pixels, a small spot or fine rings: nine points a pixel, meant below. Where
   // beams interfere the map has pixels enough already, and its fringes are meant pair by pair)
   const near = h2 => { const F = h2.Gm || h2.G, p = Math.abs(h2.p) || 1; return h2.sg.eng === '2d' ? Math.min(F.ax.d / p, F.ay.d) : F.R / F.re.length; };
@@ -88867,6 +89155,185 @@ function trapReport(el, T) {
 }
 
 const lastTraceNm = el => { const all = (lastTrace.screens && lastTrace.screens[el.id]) || []; const c = all.find(t => t.chief); return c ? c.nm : 1064; };
+/* ==========================================================================
+   A wavefront sensor (Shack-Hartmann): a plate of lenslets on square cells in front of a sensor's pixels (parts/ccd.js, el.arr).
+   Its light. The field on its front (the Gaussian beams' own, or the diffracted field, as a photodetector takes them) gets the path
+   the lenslets' glass gives it (the face's true height, core/lenslets.js) and is carried on to the pixels as the plane waves it is made
+   of, so a spot has the shape its square lenslet diffracts it to and neighbours' tails interfere. A ray is refracted at the lenslet it meets
+   and at the plate's back. Nothing here knows where a spot should be.
+   Its reading. From the counts alone, as a real one's software has them: each lenslet's spot is the centroid of the counts in
+   its own cell, its slope is how far that stands from the lenslet's own middle over the distance to the pixels, and the
+   wavefront is the sum of Zernike polynomials whose mean slopes over the cells fit those best.
+   ========================================================================== */
+const ARR_GLASS = { glass: 'Fused silica' };
+const arrIndex = nm => refIndex(ARR_GLASS, nm);
+/* the lenslets' focal length, and how far the pixels are from them as the light goes (the plate's thickness over its index, and the gap), mm */
+const arrFocal = (A, nm) => A.R / (arrIndex(nm) - 1);
+const arrDistance = (A, nm) => A.t / arrIndex(nm) + A.gap;
+/* the lenslets over the pixels: how many columns and rows either side of the middle one */
+const arrCells = (A, G) => ({ nu: Math.max(0, Math.floor(G.nx * G.px / 2 / A.pitch - 0.5 + 1e-9)), nv: Math.max(0, Math.floor(G.ny * G.py / 2 / A.pitch - 0.5 + 1e-9)) });
+const tileOfArr = A => ({ p: A.pitch, c: 1 / A.R, k: A.k });
+
+/* the first Zernike term left when nothing, the tilt, or the tilt and the curve are taken off */
+const WFS_OFF = { none: 2, tilt: 4, focus: 5 };
+const FAINT = 3e-5;                                // light under this of the brightest's is not followed
+const LAG = 6;                                     // points of the coarse grid each fine one is read from, along each axis
+// a grid transformed in place, rows then columns; only rows j0 to j1 hold anything on the way in
+function wfsTurn(re, im, N, sign, j0 = 0, j1 = N) {
+  const WK = fieldWasm(), one = (a, b) => { if (WK) WK.fft(a, b, sign, false); else fft(a, b, sign); };
+  for (let j = j0; j < j1; j++) one(re.subarray(j * N, j * N + N), im.subarray(j * N, j * N + N));
+  const B = 16, a = Array.from({ length: B }, () => new Float64Array(N)), b = Array.from({ length: B }, () => new Float64Array(N));
+  for (let i = 0; i < N; i += B) {
+    for (let j = 0, o = i; j < N; j++, o += N) for (let q = 0; q < B; q++) { a[q][j] = re[o + q]; b[q][j] = im[o + q]; }
+    for (let q = 0; q < B; q++) one(a[q], b[q]);
+    for (let j = 0, o = i; j < N; j++, o += N) for (let q = 0; q < B; q++) { re[o + q] = a[q][j]; im[o + q] = b[q][j]; }
+  }
+}
+/* the beams' light on the pixels: G the pixels (ccdGrid), band(nm) the watts on each to add to. One grid over the lit part of
+   the face, its samples the pixels' own middles (or finer, so that a lenslet's light is followed two lenslets to either side),
+   so the light on it adds up to the light sent on; the way to the pixels taken as plane waves, each its own phase over the distance */
+function wfsField(el, G, band) {
+  const A = el.arr, T = tileOfArr(A), { nu, nv } = arrCells(A, G), p = A.pitch, eU = (nu + 0.5) * p, eV = (nv + 0.5) * p;
+  for (const g of groupsOf(faceArrivals(el))) {
+    if (!g.length) continue;
+    const nm = g[0].nm || g[0].b.nm, lam = nm * 1e-6, k = 2 * Math.PI / lam, n = arrIndex(nm), d = arrDistance(A, nm);
+    // the narrowest beam's width, and the light on a grid of its own, a twelfth of a lenslet at most
+    let w = Infinity; for (const q of g) { const Q = arrivalWindow([q], Infinity); w = Math.min(w, (Q[1] - Q[0]) / 8, (Q[3] - Q[2]) / 8); }
+    const W = arrivalWindow(g, Infinity), a0 = Math.max(W[0], -eU), a1 = Math.min(W[1], eU), b0 = Math.max(W[2], -eV), b1 = Math.min(W[3], eV);
+    if (!(a1 > a0) || !(b1 > b0)) continue;
+    const H = Math.max(Math.min(p / 12, w / 5), Math.max(a1 - a0, b1 - b0) / 1200), cu = Math.ceil((a1 - a0) / H) + LAG + 1, cv = Math.ceil((b1 - b0) / H) + LAG + 1, o0 = a0 - (LAG / 2) * H, p0 = b0 - (LAG / 2) * H;
+    const E = [0, 1, 2, 3].map(() => new Float64Array(cu * cv)), S = [0, 0];
+    let top = 0, r0 = cv, r1 = -1, c0 = cu, c1 = -1;
+    for (let j = 0, o = 0; j < cv; j++) for (let i = 0; i < cu; i++, o++) {
+      let a = 0, b = 0, c = 0, e = 0;
+      for (const q of g) { const F = arrivalField(q, o0 + i * H, p0 + j * H); a += F[0]; b += F[1]; c += F[2]; e += F[3]; }
+      E[0][o] = a; E[1][o] = b; E[2][o] = c; E[3][o] = e;
+      const s = a * a + b * b, t = c * c + e * e; S[0] += s; S[1] += t; if (s + t > top) top = s + t;
+    }
+    if (!(top > 0)) continue;
+    for (let j = 0, o = 0; j < cv; j++) for (let i = 0; i < cu; i++, o++) if (E[0][o] ** 2 + E[1][o] ** 2 + E[2][o] ** 2 + E[3][o] ** 2 > FAINT * top) { r0 = Math.min(r0, j); r1 = Math.max(r1, j); c0 = Math.min(c0, i); c1 = Math.max(c1, i); }
+    const u0 = Math.max(a0, o0 + (c0 - 1) * H), u1 = Math.min(a1, o0 + (c1 + 1) * H), v0 = Math.max(b0, p0 + (r0 - 1) * H), v1 = Math.min(b1, p0 + (r1 + 1) * H);
+    // the fine grid: q samples to a pixel, N a side, with a lenslet and a half's room all round
+    let q = Math.max(1, Math.ceil(G.px / Math.min(lam * d / (4 * p), p / 16) - 0.05)), N = 64;
+    const need = () => (Math.max(u1 - u0, v1 - v0) + 3 * p) / (G.px / q);
+    while (q > 1 && need() > 4096) q--;
+    while (N < need() && N < 8192) N *= 2;
+    const h = G.px / q, iu = Math.round((u0 + u1) / 2 / h) - N / 2, iv = Math.round((v0 + v1) / 2 / h) - N / 2;         // (sample i across is at (iu + i + 1/2 - shift) h, on the pixels' own places)
+    const su = (G.nx * q % 2) / 2, sv = (G.ny * q % 2) / 2, uOf = i => (iu + i + 0.5 - su) * h, vOf = j => (iv + j + 0.5 - sv) * h;
+    const near = (x, e) => { const f = (x - e) / H, i = Math.floor(f) - LAG / 2 + 1, c = []; for (let a = 0; a < LAG; a++) { let l = 1; for (let b = 0; b < LAG; b++) if (b !== a) l *= (f - i - b) / (a - b); c.push(l); } return [i, c]; };
+    const IU = [], IV = []; for (let i = 0; i < N; i++) { const u = uOf(i), v = vOf(i); IU.push(u >= u0 && u <= u1 ? near(u, o0) : null); IV.push(v >= v0 && v <= v1 ? near(v, p0) : null); }
+    const j0 = IV.findIndex(Boolean), j1 = N - [...IV].reverse().findIndex(Boolean), B = band(nm), scale = (g[0].b.lmw || 0) * 1e-3 * h * h * (G.ax * G.ay) / (G.px * G.py);
+    if (j0 < 0) continue;
+    // the way to the pixels: exp(-i d kz), kz the plane wave's own along the axis
+    const f1 = Float64Array.from({ length: N }, (_, i) => ((i < N / 2 ? i : i - N) * lam / (N * h)) ** 2);
+    for (let s = 0; s < 2; s++) {
+      if (!(S[s] > 1e-12 * (S[0] + S[1]))) continue;
+      const re = new Float64Array(N * N), im = new Float64Array(N * N), Er = E[2 * s], Ei = E[2 * s + 1], lr = new Float64Array(cu), li = new Float64Array(cu);
+      for (let j = j0; j < j1; j++) {
+        const [y, cy] = IV[j], v = vOf(j);
+        lr.fill(0); li.fill(0);
+        for (let a = 0; a < LAG; a++) { const r = Math.min(cv - 1, Math.max(0, y + a)) * cu, c = cy[a]; for (let i = 0; i < cu; i++) { lr[i] += c * Er[r + i]; li[i] += c * Ei[r + i]; } }
+        for (let i = 0, o = j * N; i < N; i++, o++) {
+          if (!IU[i]) continue;
+          const [x, cx] = IU[i]; let a = 0, b = 0;
+          for (let e = 0; e < LAG; e++) { const m = Math.min(cu - 1, Math.max(0, x + e)); a += cx[e] * lr[m]; b += cx[e] * li[m]; }
+          const f = k * (n - 1) * tileSag(T, uOf(i), v), c = Math.cos(f), z = Math.sin(f);
+          re[o] = a * c - b * z; im[o] = a * z + b * c;
+        }
+      }
+      wfsTurn(re, im, N, -1, j0, j1);
+      for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o++) {
+        const r = f1[i] + f1[j];
+        if (r >= 1) { re[o] = 0; im[o] = 0; continue; }
+        const f = k * d * r / (1 + Math.sqrt(1 - r)), c = Math.cos(f), z = Math.sin(f), a = re[o], b = im[o];          // (against the wave straight on: kz - k)
+        re[o] = a * c - b * z; im[o] = a * z + b * c;
+      }
+      wfsTurn(re, im, N, 1);
+      const c = scale / (N * N) ** 2;
+      for (let j = 0; j < N; j++) {
+        const y = G.ny - 1 - Math.floor((iv + j - sv + G.ny * q / 2 + 1e-6) / q);
+        if (y < 0 || y >= G.ny) continue;
+        for (let i = 0, o = j * N; i < N; i++, o++) { const x = Math.floor((iu + i - su + G.nx * q / 2 + 1e-6) / q); if (x >= 0 && x < G.nx) B[y * G.nx + x] += c * (re[o] * re[o] + im[o] * im[o]); }
+      }
+    }
+  }
+}
+/* where a ray at (u, v) on the front, along (du, dv) a unit vector's parts across and up, lands on the pixels: null where it does not */
+function wfsRay(A, u, v, du, dv, nm) {
+  const T = tileOfArr(A), n = arrIndex(nm);
+  let w = Math.sqrt(Math.max(0, 1 - du * du - dv * dv)), t = 0;
+  if (!(w > 0)) return null;
+  for (let i = 0; i < 30; i++) { const s = tileSag(T, u + t * du, v + t * dv) / w; if (Math.abs(s - t) < 1e-13) break; t = s; }
+  u += t * du; v += t * dv;
+  const [gu, gv] = tileGrad(T, u, v), l = Math.hypot(1, gu, gv), N = [-gu / l, -gv / l, 1 / l], c = du * N[0] + dv * N[1] + w * N[2], e = 1 / n, m = Math.sqrt(1 - e * e * (1 - c * c)) - e * c;
+  du = e * du + m * N[0]; dv = e * dv + m * N[1]; const z = e * w + m * N[2], a = (A.t - tileSag(T, u, v)) / z;
+  u += a * du; v += a * dv; du *= n; dv *= n; w = 1 - du * du - dv * dv;
+  return w > 0 ? [u + A.gap * du / Math.sqrt(w), v + A.gap * dv / Math.sqrt(w)] : null;
+}
+
+/* What the counts say. C: the exposure (engines/ccd.js), G its pixels. Each lenslet's spot from its own cell's counts, above
+   the offset and the cut (a share of the brightest pixel in the cell, which leaves out its neighbours' tails and the noise).
+   { spots: [{ i, j, u, v, du, dv, share }], d, fit }, places and shifts in mm */
+function wfsSpots(el, C, G, nm) {
+  const A = el.arr, { nu, nv } = arrCells(A, G), p = A.pitch, spots = [], off = C.S.offset, floor = 3 * Math.sqrt(C.S.read * C.S.read + C.S.dark * C.S.exposure) / C.gain;
+  let most = 0;
+  const col = u => Math.max(0, Math.min(G.nx, Math.round(u / G.px + G.nx / 2))), row = v => Math.max(0, Math.min(G.ny, Math.round(G.ny / 2 - v / G.py)));
+  for (let j = nv; j >= -nv; j--) for (let i = -nu; i <= nu; i++) {
+    const a = col((i - 0.5) * p), b = col((i + 0.5) * p), c = row((j + 0.5) * p), e = row((j - 0.5) * p);
+    let top = 0, s = 0, su = 0, sv = 0, all = 0;
+    for (let y = c; y < e; y++) for (let x = a; x < b; x++) { const q = C.counts[y * G.nx + x] - off; if (q > top) top = q; }
+    if (!(top > (el.noise ? floor : 0))) continue;
+    const cut = Math.max(el.noise ? floor : 0, A.cut / 100 * top);
+    for (let y = c; y < e; y++) for (let x = a; x < b; x++) { const q = C.counts[y * G.nx + x] - off; if (q <= 0) continue; if (q > floor || !el.noise) all += q; const r = q - cut; if (r > 0) { s += r; su += r * G.u(x); sv += r * G.v(y); } }
+    if (!(s > 0)) continue;
+    most = Math.max(most, all);
+    spots.push({ i, j, u: su / s, v: sv / s, du: su / s - i * p, dv: sv / s - j * p, light: all });
+  }
+  const lit = spots.filter(s => s.light >= A.least / 100 * most);
+  for (const s of lit) s.share = s.light / most;
+  return { spots: lit, d: arrDistance(A, nm), p };
+}
+/* The wavefront those slopes belong to: its height ahead of flat along the light's way, mm, so light runs down its slope.
+   A sum of n Zernike polynomials (Fringe order, from the tilts on) over the circle round the spots (or the pupil set,
+   about the sensor's middle), each one's mean slope over a lenslet's cell being its rise from side to side; least squares.
+   Spots in one row only (a fan of rays in the bench's plane) say nothing of up and down: a tilt and a curve along it, no more */
+function wfsFit(el, R) {
+  const { spots, d, p } = R, A = el.arr, m = spots.length;
+  if (m < 2) return null;
+  const rows = new Set(spots.map(s => s.j)), cols = new Set(spots.map(s => s.i));
+  if (rows.size < 3 || cols.size < 3) {
+    if (cols.size < 2) return null;
+    let s0 = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (const s of spots) { const x = s.i * p, y = -s.du / d; s0++; sx += x; sy += y; sxx += x * x; sxy += x * y; }
+    const c = (s0 * sxy - sx * sy) / (s0 * sxx - sx * sx);
+    return { line: true, tiltU: -sy / s0, tiltV: null, curv: c };
+  }
+  const set = A.pupil > 0, cu = set ? 0 : spots.reduce((a, s) => a + s.i * p, 0) / m, cv = set ? 0 : spots.reduce((a, s) => a + s.j * p, 0) / m;
+  const a = set ? A.pupil / 2 : Math.max(...spots.map(s => Math.hypot(s.i * p - cu, s.j * p - cv))) + p / 2;
+  const on = set ? spots.filter(s => Math.hypot(s.i * p, s.j * p) <= a) : spots, n = Math.min(A.terms, on.length - 1, 15);
+  if (n < 2) return null;
+  const Z = (j, x, y) => zernike(j, Math.hypot(x, y), Math.atan2(y, x)), wt = [5 / 18, 8 / 18, 5 / 18];
+  // (three points up each side, Gauss's)
+  const gs = [-1, 0, 1].map(q => q * Math.sqrt(0.15) * p / a);
+  const N = Array.from({ length: n }, () => new Array(n).fill(0)), B = new Array(n).fill(0), J = on.map(s => {
+    const x = (s.i * p - cu) / a, y = (s.j * p - cv) / a, h = p / a / 2, gu = [], gv = [];
+    for (let q = 0; q < n; q++) { let r = 0, t = 0; for (let e = 0; e < 3; e++) { r += wt[e] * (Z(q + 2, x + h, y + gs[e]) - Z(q + 2, x - h, y + gs[e])); t += wt[e] * (Z(q + 2, x + gs[e], y + h) - Z(q + 2, x + gs[e], y - h)); } gu.push(r / p); gv.push(t / p); }
+    return { s, gu, gv };
+  });
+  for (const { s, gu, gv } of J) for (let q = 0; q < n; q++) { B[q] += -gu[q] * s.du / d - gv[q] * s.dv / d; for (let e = 0; e < n; e++) N[q][e] += gu[q] * gu[e] + gv[q] * gv[e]; }
+  const c = solveLinear(N, B);
+  if (!c || c.some(v => !isFinite(v))) return null;
+  // what the polynomials leave of the slopes, rms, rad
+  let res = 0; for (const { s, gu, gv } of J) { let x = s.du / d, y = s.dv / d; for (let q = 0; q < n; q++) { x += gu[q] * c[q]; y += gv[q] * c[q]; } res += x * x + y * y; }
+  const height = (u, v, from = 2) => { const x = (u - cu) / a, y = (v - cv) / a; let w = 0; for (let q = from - 2; q < n; q++) w += c[q] * Z(q + 2, x, y); return w; };
+  // rms and peak to valley over the pupil, what the panel takes off (its tilt, or its tilt and curve) taken off
+  const from0 = WFS_OFF[A.off] || 4;
+  let s1 = 0, s2 = 0, lo = Infinity, hi = -Infinity, k = 0;
+  for (let i = 0; i < 65; i++) for (let j = 0; j < 65; j++) { const x = (i / 32 - 1) * a, y = (j / 32 - 1) * a; if (x * x + y * y > a * a) continue; const w = height(cu + x, cv + y, from0); s1 += w; s2 += w * w; k++; lo = Math.min(lo, w); hi = Math.max(hi, w); }
+  return { cu, cv, a, coef: c, tiltU: -c[0] / a, tiltV: -c[1] / a, curv: n > 2 ? 4 * c[2] / (a * a) : 0, rms: Math.sqrt(Math.max(0, s2 / k - (s1 / k) ** 2)), pv: hi - lo, left: Math.sqrt(res / (2 * on.length)), height, used: on.length };
+}
+/* the steepest slope it can follow: a spot at the edge of its own cell by its half width, rad */
+const wfsMost = (A, nm) => Math.max(0, A.pitch / 2 - nm * 1e-6 * arrDistance(A, nm) / A.pitch) / arrDistance(A, nm);
 /* A CCD sensor on the bench: the light the bench puts on each pixel, handed to the sensor's chain (core/ccd.js).
    What arrives follows the bench's light model. In the diffracted field, beams arrive as the field on the sensor's face
    (the screen's own map, engines/diffraction.js, a wavelength at a time), added up over each pixel's sensitive area; with
@@ -88925,7 +89392,9 @@ function ccdBands(el, D) {
   const G = ccdGrid(el), n = G.nx * G.ny, by = new Map();
   const band = nm => { if (!by.has(nm)) by.set(nm, new Float64Array(n)); return by.get(nm); };
   if (notRead(el)) return [];
-  if (lightMode() === 'gauss') gaussOnSensor(el, G, band);
+  // (a wavefront sensor: its lenslets are met first, by the field on its front or by each ray, engines/wfs.js)
+  if (el.arr && lightMode() !== 'rays') wfsField(el, G, band);
+  else if (lightMode() === 'gauss') gaussOnSensor(el, G, band);
   if (D && D.map && D.map.n && D.laser) {
     // the map is per mm² for each mW of its strongest laser: its watts are that laser's power times it
     const k = D.laser.mW * 1e-3;
@@ -88934,18 +89403,27 @@ function ccdBands(el, D) {
   }
   // the light of a source with no field here (a lamp) arrives ray by ray: each launched ray carries its share of its
   // source's power to the pixel it lands on
-  const job = D ? popScreenPrep(el) : null, asField = new Set(job ? job.srcs.map(e => e.id) : []);
+  const job = D ? popScreenPrep(el) : null, asField = new Set(job ? job.srcs.map(e => e.id) : el.arr ? faceArrivals(el).map(A => A.src.id) : []);
   for (const t of (lastTrace.screens[el.id] || [])) {
     if (t.chief) continue;
     const src = getEl(t.id.split(':')[0]);
     if (!src || asField.has(src.id)) continue;
-    const i = Math.floor(t.y / G.px + G.nx / 2), j = Math.floor(G.ny / 2 - (t.z || 0) / G.py);
+    const at = el.arr ? throughLenslets(el.arr, G, t) : [t.y, t.z || 0];
+    if (!at) continue;
+    const i = Math.floor(at[0] / G.px + G.nx / 2), j = Math.floor(G.ny / 2 - at[1] / G.py);
     if (i < 0 || j < 0 || i >= G.nx || j >= G.ny) continue;
     // (a ray is a point: it lands on the sensitive part of its pixel or beside it)
-    if (Math.abs(t.y - G.u(i)) > G.ax / 2 || Math.abs((t.z || 0) - G.v(j)) > G.ay / 2) continue;
+    if (Math.abs(at[0] - G.u(i)) > G.ax / 2 || Math.abs(at[1] - G.v(j)) > G.ay / 2) continue;
     band(t.nm)[j * G.nx + i] += t.w * (sourceMw(splitRoot(src)) || 0) / (raysLaunched(src) * sourceLines(src).length) * 1e-3;
   }
   return [...by].map(([nm, W]) => ({ nm, W }));
+}
+
+// (t.dly its way across the bench, a part of a unit vector in the plane; t.dz how it rises along it)
+function throughLenslets(A, G, t) {
+  const { nu, nv } = arrCells(A, G), z = t.z || 0, r = 1 / Math.hypot(1, t.dz || 0);
+  if (Math.abs(Math.round(t.y / A.pitch)) > nu || Math.abs(Math.round(z / A.pitch)) > nv) return null;
+  return wfsRay(A, t.y, z, t.dly * r, (t.dz || 0) * r, t.nm);
 }
 
 /* With Gaussian beams: each launch's beams on the face added as fields (groupsOf), launches as powers. A map of
@@ -88979,12 +89457,14 @@ function gaussOnSensor(el, G, band) {
 
 /* One exposure: the frame and what it comes to. Kept until the light or the sensor changes. */
 const ccdKept = new WeakMap();
-const CHAIN = ['nx', 'ny', 'line', 'pitch', 'pixH', 'fill', 'sensor', 'qe', 'exposure', 'well', 'read', 'dark', 'gain', 'bits', 'offset', 'noise', 'seed', 'bayer', 'fR', 'fG', 'fB', 'fW', 'fT'];
+const CHAIN = ['nx', 'ny', 'line', 'pitch', 'pixH', 'fill', 'sensor', 'qe', 'exposure', 'well', 'read', 'dark', 'gain', 'bits', 'offset', 'noise', 'seed', 'bayer', 'fR', 'fG', 'fB', 'fW', 'fT', 'arr'];
 function ccdOf(el, D) {
   const c = ccdKept.get(el), key = JSON.stringify(CHAIN.map(k => el[k]));
   const hits = lastTrace.screens[el.id] || null;
   if (c && c.key === key && c.D === D && c.hits === hits) return c.out;
   const S = ccdSensorOf(el), bands = ccdBands(el, D), mu = ccdMean(S, bands);
+  // (a wavefront sensor sets its own exposure: its brightest pixel at seven tenths of the full well)
+  if (el.arr && el.arr.auto) { let m = 0; for (const v of mu) if (v > m) m = v; if (m > 0) { const f = Math.max(1e-9 / S.exposure, Math.min(3600 / S.exposure, 0.7 * S.well / m)); S.exposure *= f; for (let o = 0; o < mu.length; o++) mu[o] *= f; } }
   const F = ccdFrame(S, mu, { noise: el.noise, seed: el.seed }), n = S.nx * S.ny;
   let watts = 0, sig = 0, peak = 0, at = 0, sum = 0;
   for (const b of bands) for (let o = 0; o < n; o++) watts += b.W[o];
@@ -88995,7 +89475,7 @@ function ccdOf(el, D) {
     mW: watts * 1e3, electrons: sig, peak, peakAt: [at % S.nx, Math.floor(at / S.nx)], mean: sum / n,
     // the brightest pixel's signal against its noise, and the largest signal against the noise in the dark
     snr: peak > 0 ? Math.min(S.well, peak) / noise : 0, range: S.well / ccdNoise(S, 0), fillOfWell: held / S.well,
-    nms: bands.map(b => b.nm),
+    nms: bands.map(b => b.nm), nm: bands.reduce((a, b) => { let s = 0; for (const v of b.W) s += v; return s > a[1] ? [b.nm, s] : a; }, [0, 0])[0], exposure: S.exposure * 1e3,
     rgb: S.bayer ? () => out.rgbKept || (out.rgbKept = ccdDemosaic(S, F.counts)) : null,
   };
   ccdKept.set(el, { key, D, hits, out });
@@ -89008,11 +89488,24 @@ function ccdMeanOf(el) {
   if (C && !C.rgb && C.S.bayer) C.rgb = () => C.rgbKept || (C.rgbKept = ccdDemosaic(C.S, C.counts));
   return C;
 }
-const ccdRead = el => ccdMeanOf(el) || ccdOf(el, diffraction(el));
+const ccdRead = el => ccdMeanOf(el) || ccdOf(el, el.arr ? null : diffraction(el));
 function ccdReadLater(el) {
   if (lightMode() !== 'field') { const C = ccdMeanOf(el); if (C) return { C, busy: false }; if (steadyWaits()) return { C: null, busy: true }; }
+  if (el.arr) { const busy = facePending(el), C = busy && !fieldArrivals(el) ? null : ccdOf(el, null); return { C, busy }; }
   const r = diffractionLater(el);
   return { C: r.D || !r.busy ? ccdOf(el, r.D) : null, busy: r.busy };
+}
+/* A wavefront sensor's reading of an exposure (ccdRead's, or the one given): its spots and the wavefront they say; the light's
+   wavelength, for the distance its lenslets' light goes, is the strongest one's on it */
+const wfsKept = new WeakMap();
+function wfsRead(el, C = ccdRead(el)) {
+  if (!el.arr || !C || !(C.mW > 0)) return null;
+  let W = wfsKept.get(C);
+  if (!W || W.key !== JSON.stringify(el.arr)) {
+    const nm = C.nm || C.nms[0], R = wfsSpots(el, C, ccdGrid(el), nm);
+    wfsKept.set(C, W = { key: JSON.stringify(el.arr), nm, ...R, fit: wfsFit(el, R) });
+  }
+  return W;
 }
 /* ==========================================================================
    The bench's numbers as data: tables and arrays for File › Export › Data (io/data-export.js), a script's
@@ -89157,6 +89650,11 @@ function readoutsData() {
       add(el, 'Light on its pixels', r.mW, 'mW'); add(el, 'Signal in the brightest pixel', Math.min(r.S.well, r.peak), 'e⁻'); add(el, 'Signal to noise there', r.snr, '');
       add(el, 'Highest count', r.max, 'counts'); add(el, 'Mean count', r.mean, 'counts'); add(el, 'Pixels at the full well', r.full, ''); add(el, 'Pixels at the last count', r.top, '');
       add(el, 'Gain', r.gain, 'e⁻/count');
+      const W = el.arr && wfsRead(el, r), F = W && W.fit;
+      if (F) {
+        add(el, 'Lenslets lit', W.spots.length, ''); add(el, 'Wavefront tilt across', 1e3 * F.tiltU, 'mrad'); if (!F.line) add(el, 'Wavefront tilt up', 1e3 * F.tiltV, 'mrad'); add(el, 'Wavefront curvature', 1e3 * F.curv, '1/m', 'over 0 converging');
+        if (!F.line) { add(el, 'Wavefront RMS', 1e6 * F.rms, 'nm', { none: 'nothing taken off', tilt: 'tilt taken off', focus: 'tilt and curve taken off' }[el.arr.off]); add(el, 'Wavefront peak to valley', 1e6 * F.pv, 'nm'); }
+      }
     } else if (el.type === 'spectrometer') {
       const r = studyNow(() => specReading(el));
       add(el, 'Peak', r.peak, 'nm'); add(el, 'Peak width (FWHM)', r.fwhm, 'nm'); add(el, 'Resolution', r.R, 'nm');
@@ -93384,7 +93882,7 @@ function zmxSystem(els) {
     if (els.length > 1) throw new Error('A mirror can only be exported on its own.');
     return { mirror: mirrors[0], name: mirrors[0].name || 'Mirror', warnings: new Set() };
   }
-  const ok = e => (e.type === 'lens' && !e.cyl) || (e.type === 'prism' && e.shape === 'window' && !e.wedge && !e.coatBack);
+  const ok = e => (e.type === 'lens' && !e.cyl) || (e.type === 'prism' && e.shape === 'window' && !e.wedge && !e.coatBack && !e.lenslets);
   const bad = els.find(e => !ok(e));
   if (bad) {
     throw new Error(bad.type === 'lens' ? (bad.name || 'A lens') + ' is cylindrical, which a rotationally symmetric prescription can’t hold.'
@@ -94004,6 +94502,7 @@ const PART_USES = {
   steering: 'steer scan galvo galvanometer piezo tip tilt fast steering mirror fsm point beam signal drive',
   dichroic: 'dichroic mirror reflect one colour pass another combine separate wavelengths long pass short pass',
   pellicle: 'pellicle membrane thin film beam splitter pick off no ghost no beam shift nitrocellulose',
+  mla: 'microlens array lenslet fly eye homogeniser spots grid shack hartmann',
   sampler: 'beam sampler pick off sample monitor power few percent wedged window wedge fresnel reflection beamsplitter',
   retro: 'retroreflector retro reflect back return corner cube hollow cat eye delay line interferometer arm',
   lens: 'focus collimate image converge diverge magnify expand telescope relay objective',
@@ -94040,6 +94539,7 @@ const PART_USES = {
   balanced: USE_DETECT + ' two diodes difference subtract homodyne heterodyne interferometer common mode rejection shot noise',
   qpd: USE_DETECT + ' quadrant position beam pointing optical lever tracking alignment X Y sum',
   ccd: 'camera image sensor pixels picture frame counts noise exposure cmos array detector photograph colour bayer',
+  wfs: 'wavefront sensor shack hartmann lenslets microlens aberration zernike tilt focus collimation curvature strehl adaptive optics',
   ccdline: 'linear line array sensor pixels row scan camera counts noise exposure profile',
   spectrometer: 'spectrum measure wavelength colour spectral analyse analyze',
   chopper: 'chop modulate modulator on off pulse lock in reference wheel',
@@ -94659,6 +95159,7 @@ const PART_ICONS = {
   'spectrometer': icP('M9 6h19v20H9z') + icA('M2 16h10l12-6M12 16h12') + icB('M12 16l12 6'),
   'ccd': icP('M8 8h16v16H8zM11 5v3M16 5v3M21 5v3M11 24v3M16 24v3M21 24v3') + icD('M13.3 8v16M18.7 8v16M8 13.3h16M8 18.7h16') + '<path class="dot" d="M13.3 13.3h5.4v5.4h-5.4z"/>',
   'ccdline': icP('M3 11h26v8H3zM7 19v5M16 19v5M25 19v5') + icD('M7.3 11v8M11.7 11v8M16 11v8M20.3 11v8M24.7 11v8') + '<path class="dot" d="M11.7 11H16v8h-4.3z"/>',
+  'wfs': icG('M9 4q-4 3 0 6q-4 3 0 6q-4 3 0 6q-4 3 0 6h3V4z') + icP('M22 4h5v24h-5z') + icA('M1 7h5M1 13h5M1 19h5M1 25h5M12 7l10-1M12 13l10-.5M12 19l10 1M12 25l10 1.5'),
   'mirror': icP('M8 8l16 16') + icD('M11 8.5h3M14.5 12h3M18 15.5h3M21.5 19h3') + icA('M2 16h14v14'),
   'spherical': icP('M22 4q7 12 0 24') + icD('M26 9.5h3M27 14h3M27 18h3M26 22.5h3') + icA('M3 9h21.3L9 16l15.3 7H3'),
   'parabolic': icP('M12 6q3 13 14 17V6z') + icA('M2 12h11.8L11 29M2 18.5h16.3L11 29'),
@@ -94688,6 +95189,7 @@ const PART_ICONS = {
   'filter': icG('M13 4h6v24h-6z') + icA('M2 16h28') + icB('M2 10.5h11M2 21.5h11'),
   'grating': icP('M20 4h4v24h-4l-3-4h3l-3-4h3l-3-4h3l-3-4h3l-3-4z') + icA('M2 20h14L6 6') + icB('M16 20L13 4'),
   'prism': icG('M16 5l11 20H5z') + icA('M1 20l9.5-5h11l9 2') + icB('M21.5 15l8 7'),
+  'mla': icG('M12 4q-5 3 0 6q-5 3 0 6q-5 3 0 6q-5 3 0 6h4V4z') + icA('M1 5h9L27 7L10 9H1M1 11h9l17 2-17 2H1M1 17h9l17 2-17 2H1M1 23h9l17 2-17 2H1'),
   'gain': icG('M7 12h18v9H7z') + icP('M12 3v5.5M10 6.5l2 2 2-2M20 3v5.5M18 6.5l2 2 2-2') + icA('M1 16.5h6M25 14h6M25 16.5h6M25 19h6'),
   'cell': icG('M7 9h18a2.5 7 0 0 1 0 14H7a2.5 7 0 0 1 0-14z') + icA('M1 16h30') + [[9, 12.5], [13, 19.5], [15, 12], [19, 19.8], [21.5, 12.8], [24, 19]].map(q => icO(q[0], q[1], 1, 'ink')).join(''),
   'nlc': icG('M10 11h12v10H10z') + icP('M10 11l3-3h12l-3 3M25 8v10l-3 3') + icA('M1 16q2.2-6 4.5 0t4.5 0') + icB('M22 16q1-6 2 0t2 0 2 0 2 0'),
@@ -95766,12 +96268,13 @@ const PART_WORDS = {
   "mirror": {"length":"Width|mm","film.um":"Thickness|µm","film.n":"Film index","film.t":"Thickness|mm","height":"Height|mm","R":"Radius|mm","k":"Conic","offset":"Off-axis offset|mm","hole":"Hole through it|mm","gdd":"GDD a reflection|fs²"},
   "nlc": {"period":"Poling period|µm","temp":"Temperature|°C","nlLen":"Length|mm","length":"Diameter|mm"},
   "particle": {"trapD":"Diameter|nm","trapLen":"Length|nm","trapTilt":"Axis tilt up|°","trapP":"Pressure|mbar","trapRho":"Density|kg/m³","trapT":"Temperature|K"},
-  "prism": {"thickness":"Thickness|mm","wedge":"Wedge|°"},
+  "prism": {"thickness":"Thickness|mm","wedge":"Wedge|°","lenslets.pitch":"Pitch|mm","lenslets.R":"Radius|mm","lenslets.k":"Conic"},
   "source": {"power":"Power|mW","lampCone":"Opening across|°","lampConeUp":"Opening tipped up|°","wavelength":"Wavelength|nm","lampD":"Diameter|mm","lampL":"Length|mm","lampTip":"Axis tipped up|°","elev":"Up and down to|°","rings":"Rings each way","soft":"Edge softness|mm","bodyL":"Length|mm","bodyH":"Height|mm","bodyB":"Beam above its base|mm","width":"Beam width|mm","divergence":"Divergence|°","angularSize":"Angular size|°","angularRays":"Rays across it","fibre.core":"Fibre core|µm","fibre.na":"Fibre NA","w0":"Waist radius|mm","z0":"Waist at|mm","m2":"M² (beam quality)","hm":"m (in the plane)","hn":"n (out of it)","lp":"p (radial order)","ll":"l (vortex charge)","polAngle":"Angle from p|°","splitPhase":"Phase against it|°","splitPath":"Extra fibre|mm","tau":"Duration|fs","rep":"Rep. rate|MHz","gdd0":"Chirp, GDD|fs²"},
   "spectrometer": {"core":"Core|µm","slit":"Slit width|µm","slitH":"Slit height|mm","na":"NA it takes in","wmin":"From|nm","wmax":"To|nm","pixels":"Pixels","pitch":"Pitch|µm","tint":"Integration|ms","well":"Full well|e⁻","read":"Read noise|e⁻","dark":"Dark|e⁻/s"},
   "stl": {"scale":"mm per unit"},
   "stop": {"sep":"Separation|mm","pitch":"Pitch|mm","count":"Number of slits","height":"Height|mm","outer":"Outer size|mm"},
   "waveplate": {"retard":"Retardance (waves)","length":"Diameter|mm","grid.g":"Pitch g|mm","grid.a":"Wire radius a|mm"},
+  "wfs": {"arr.pitch":"Pitch|mm","arr.R":"Radius|mm","arr.k":"Conic","arr.t":"Plate|mm","arr.gap":"Plate to pixels|mm","arr.cut":"Centroid cut|%","arr.least":"Faintest cell|%","arr.terms":"Zernike terms","arr.pupil":"Pupil|mm","exposure":"Exposure|ms","seed":"Seed"},
   "fcomp:laser": {"wavelength":"Wavelength|nm","power":"Power|mW","coh":"Coherence length|mm","polAngle":"Polarisation angle from s|°","tau":"Pulse duration|fs","rep":"Repetition rate|MHz","gdd0":"Chirp at the laser|fs²"},
   "fcomp:coupler": {"ratio":"Coupled across|%","loss":"Excess loss|dB"},
   "fcomp:split": {"ways":"Branches","loss":"Excess loss|dB"},
@@ -98864,7 +99367,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["<b>New icons for every part</b> in Add and the parts bar’s lists: a line drawing of what each does to the light, in the bar’s own style, in place of a small picture of it on the bench.","A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.","A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.","A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.","The <b>2D diffracted field uses your graphics card</b> where that is quicker, in a browser with WebGPU: a 512 grid comes about three times sooner, a 1024 grid about five. It was an experimental feature. The card is checked against the processor first, and a field it fails is worked out by the processor. Settings › Field rendering has the choice.","A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.","<b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.","A <b>laser below threshold</b> looks dark. Its seed’s light, a microwatt or so, was the strongest on the bench and drawn as brightly as a working laser’s. It is drawn faint now.","A <b>particle’s scattered light</b> is drawn fainter in the colours it scatters less of. Red and blue were equally bright, though a small sphere scatters ten times as much at 400 nm as at 700 nm.","<b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.","In the <b>diffracted field</b>, Scan, Optimise and Tolerance open on the field’s own measures, so they agree with the part’s panel. They opened on the Gaussian beams’, which are still there and say so.","The panel of <b>every part that reads something</b> is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part. A scope, an analyser, a lock-in and a servo keep their screen beside their knobs.","A <b>mesh filter’s</b> readout gives its frequency in GHz. At 150 GHz it said 1999 THz.","In the <b>diffracted field</b> a screen’s and a mirror’s main figures are now the field’s own. They were the Gaussian beams’: behind a double slit the panel gave a spot of 252 µm where the field is 4 mm across.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],673],
+  ["1.1","12 October 2026",["A <b>Wavefront sensor</b>, in the Detectors group: a plate of microlenses over a camera’s pixels. Its panel shows the wavefront its spots say, with its tilt, radius, RMS and Zernike terms, and it can be a measure for the optimiser. A <b>Microlens array</b> on its own is in the Shaping and filtering group.","Fixed: a <b>freeform face’s own terms</b> were left out of the diffracted field, which saw the face without them. They are now in it, as they were for rays.","<b>New icons for every part</b> in Add and the parts bar’s lists: a line drawing of what each does to the light, in the bar’s own style, in place of a small picture of it on the bench.","A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.","A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.","A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.","The <b>2D diffracted field uses your graphics card</b> where that is quicker, in a browser with WebGPU: a 512 grid comes about three times sooner, a 1024 grid about five. It was an experimental feature. The card is checked against the processor first, and a field it fails is worked out by the processor. Settings › Field rendering has the choice.","A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.","<b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.","A <b>laser below threshold</b> looks dark. Its seed’s light, a microwatt or so, was the strongest on the bench and drawn as brightly as a working laser’s. It is drawn faint now.","A <b>particle’s scattered light</b> is drawn fainter in the colours it scatters less of. Red and blue were equally bright, though a small sphere scatters ten times as much at 400 nm as at 700 nm.","<b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.","In the <b>diffracted field</b>, Scan, Optimise and Tolerance open on the field’s own measures, so they agree with the part’s panel. They opened on the Gaussian beams’, which are still there and say so.","The panel of <b>every part that reads something</b> is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part. A scope, an analyser, a lock-in and a servo keep their screen beside their knobs.","A <b>mesh filter’s</b> readout gives its frequency in GHz. At 150 GHz it said 1999 THz.","In the <b>diffracted field</b> a screen’s and a mirror’s main figures are now the field’s own. They were the Gaussian beams’: behind a double slit the panel gave a spot of 252 µm where the field is 4 mm across.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],675],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -99651,6 +100154,12 @@ function scriptCalls() {
       traceScene(); const el = this.byName(name); if (!el || el.type !== 'ccd') return null; const r = ccdRead(el);
       return { nx: r.nx, ny: r.ny, mw: r.mW, max: r.max, last: r.last, mean: r.mean, gain: r.gain, peak: Math.min(r.S.well, r.peak), peakAt: r.peakAt, snr: r.snr, full: r.full, top: r.top,
         ...(opts && opts.frame ? { counts: Array.from(r.counts), electrons: Array.from(r.e) } : {}) };
+    },
+    /* a wavefront sensor's reading: the wavefront its spots say (heights in nm, tilts in mrad, the radius in mm: over 0 converging) */
+    wavefront(name, opts) {
+      traceScene(); const el = this.byName(name), W = el && el.arr ? wfsRead(el) : null, F = W && W.fit; if (!F) return null;
+      return { spots: W.spots.length, tilt: F.tiltU * 1e3, tiltUp: F.tiltV === null ? null : F.tiltV * 1e3, radius: F.curv ? 1 / F.curv : Infinity, rms: F.line ? null : F.rms * 1e6, pv: F.line ? null : F.pv * 1e6,
+        zernike: F.line ? null : F.coef.map(c => c * 1e6), pupil: F.line ? null : 2 * F.a, ...(opts && opts.slopes ? { slopes: W.spots.map(s => [s.i * W.p, s.j * W.p, -s.du / W.d, -s.dv / W.d]) } : {}) };
     },
     detector(name) { const el = this.byName(name); if (!el || el.type !== 'detector') return null; const r = shownReading(el); return { mw: r.mw, ...(r.span ? { swing: r.span } : {}), ...(r.qpd ? { qpd: { x: { V: r.qpd.x.V, mw: r.qpd.x.mw }, y: { V: r.qpd.y.V, mw: r.qpd.y.mw }, sum: { V: r.qpd.sum.V, mw: r.qpd.sum.mw }, quarters: r.qpd.q4, noiseV: r.qpd.noiseV } } : {}), ...(r.pair ? { plus: r.pair[0].mw, minus: r.pair[1].mw } : {}), scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
     // an RF lens as an antenna, from the bench's field: worked out now and kept for its panel

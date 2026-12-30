@@ -1,6 +1,9 @@
 import { frame, toWorld } from '../../core/mask.js';
 import { lastTrace } from '../../engines/trace.js';
-import { CCD_BAYER, ccdHeight, ccdWidth } from '../../parts/ccd.js';
+import { CCD_BAYER, arrDepth, ccdHeight, ccdWidth } from '../../parts/ccd.js';
+import { tileSag } from '../../core/lenslets.js';
+import { lensletTicks } from './cube.js';
+import { wfsSection, wfsSetup } from './wfs.js';
 import { SPEC_SENSORS } from '../../parts/spectrometer.js';
 import { ccdGain, ccdNoise } from '../../core/ccd.js';
 import { ccdReadLater, ccdSensorOf } from '../../engines/ccd.js';
@@ -17,7 +20,16 @@ import { setProp } from '../say.js';
 export const CCD_BACK = 1.2;                     // mm: the chip and its carrier behind the face, as drawn
 
 function drawCcd(el, sel) {
-  const f = frame(el), L = ccdWidth(el) / 2, k = 1 / V().scale;
+  const L = ccdWidth(el) / 2, k = 1 / V().scale, f = frame(el);
+  if (el.arr) {
+    // the plate of lenslets on its face, and its pixels behind it
+    const F = { ...f }, T = { p: el.arr.pitch, c: 1 / el.arr.R, k: el.arr.k }, near = T.p * V().scale >= 5, E = [];
+    if (near) for (let i = -Math.ceil(L / T.p); i <= Math.ceil(L / T.p); i++) for (let q = -4; q < 4; q++) { const y = (i + q / 8) * T.p; if (y > -L && y < L) E.push([-tileSag(T, y, 0), y]); }
+    pathLocal(F, [[-el.arr.t, -L - 0.6], [0, -L - 0.6], ...E, [0, L + 0.6], [-el.arr.t, L + 0.6]], true);
+    ctx.fillStyle = 'rgba(115,185,202,0.16)'; ctx.fill(); ctx.strokeStyle = sel ? selInk() : getCss('--rt-glass'); ctx.lineWidth = 1.2; ctx.stroke();
+    lensletTicks(F, T.p, L, 0);
+    [f.ox, f.oy] = toWorld(F, -arrDepth(el), 0);
+  }
   // the carrier behind the chip, then the sensitive face as a line
   pathLocal(f, [[-CCD_BACK, -L - 0.6], [0, -L - 0.6], [0, L + 0.6], [-CCD_BACK, L + 0.6]], true);
   ctx.fillStyle = 'rgba(40,52,74,0.85)'; ctx.fill();
@@ -31,10 +43,11 @@ function drawCcd(el, sel) {
     ctx.stroke();
   }
   const hits = lastTrace.screens[el.id] || [];
+  if (el.arr) return;
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   for (const t of hits) { if (t.chief) continue; const [x1, y1] = toWorld(f, 0, t.y); ctx.fillRect(sx(x1) - 1.5, sy(y1) - 1.5, 3, 3); }
 }
-const hitCcd = (el, lx, ly, tol) => lx <= tol + 0.4 && lx >= -CCD_BACK - tol && Math.abs(ly) <= ccdWidth(el) / 2 + 0.6 + tol;
+const hitCcd = (el, lx, ly, tol) => lx <= tol + 0.4 && lx >= -arrDepth(el) - CCD_BACK - tol && Math.abs(ly) <= ccdWidth(el) / 2 + 0.6 + tol;
 
 const ccdFmtMw = v => { if (!(v > 0)) return '0 mW'; for (const [k, u] of [[1, 'mW'], [1e-3, 'µW'], [1e-6, 'nW'], [1e-9, 'pW']]) if (v >= k) return +(v / k).toPrecision(3) + ' ' + u; return +(v * 1e12).toPrecision(3) + ' fW'; };
 const ccdFmtN = v => (v >= 1e6 ? v.toExponential(2) : String(+v.toPrecision(4)));
@@ -118,7 +131,8 @@ function ccdFrameSection(el) {
 }
 
 function ccdPanel(el) {
-  if (vs(el).screenTab !== 'params') { ccdFrameSection(el); return; }
+  if (vs(el).screenTab !== 'params') { if (el.arr) wfsSection(el, ccdPicture); else ccdFrameSection(el); return; }
+  if (el.arr) wfsSetup(el);
   const S = () => ccdSensorOf(el), colour = CCD_BAYER.includes(el.bayer);
   panel.append(h('h3', null, 'Pixels'), propTable(el, [
     { name: 'Pixels across', path: 'nx', opts: { noSweep: true, commit: true } },
@@ -131,7 +145,7 @@ function ccdPanel(el) {
   panel.append(h('h3', null, 'Response'), propTable(el, [
     { name: 'Sensor', choose: [...Object.entries(SPEC_SENSORS).map(([k, s]) => [k, s.name]), ['flat', 'Flat']], get: () => el.sensor, set: v => { el.sensor = v; }, title: 'Its quantum efficiency by wavelength. Flat: one figure at every wavelength.' },
     ...(el.sensor === 'flat' ? [{ name: 'Quantum efficiency', path: 'qe', unit: '%' }] : []),
-    ...(el.line ? [] : [{ name: 'Colour mosaic', choose: [['none', 'None'], ...CCD_BAYER.map(b => [b, b])], get: () => el.bayer, set: v => { el.bayer = v; }, title: 'A Bayer mosaic of red, green and blue filters over the pixels: its top-left four, row by row.' }]),
+    ...(el.line || el.arr ? [] : [{ name: 'Colour mosaic', choose: [['none', 'None'], ...CCD_BAYER.map(b => [b, b])], get: () => el.bayer, set: v => { el.bayer = v; }, title: 'A Bayer mosaic of red, green and blue filters over the pixels: its top-left four, row by row.' }]),
     ...(colour ? [{ name: 'Red centre', path: 'fR', unit: 'nm' }, { name: 'Green centre', path: 'fG', unit: 'nm' }, { name: 'Blue centre', path: 'fB', unit: 'nm' },
       { name: 'Filter width', path: 'fW', unit: 'nm', title: 'Each filter’s full width at half maximum: a Gaussian passband.' }, { name: 'Filter peak', path: 'fT', unit: '%', title: 'Each filter’s transmission at its centre.' }] : []),
   ]));

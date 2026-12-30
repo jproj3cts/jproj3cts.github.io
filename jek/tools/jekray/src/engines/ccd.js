@@ -1,10 +1,11 @@
 import { ccdCurve, ccdDemosaic, ccdFrame, ccdMean, ccdNoise } from '../core/ccd.js';
 import { splitRoot } from '../core/coherence.js';
 import { getEl, lightMode } from '../state/elements.js';
-import { arrivalField, arrivalWindow, faceArrivals, groupsOf, notRead } from './fibre-face.js';
+import { arrivalField, arrivalWindow, faceArrivals, facePending, fieldArrivals, groupsOf, notRead } from './fibre-face.js';
 import { popScreenPrep } from './diffraction.js';
 import { CCD_BAYER, ccdRows } from '../parts/ccd.js';
 import { SPEC_SENSORS } from '../parts/spectrometer.js';
+import { arrCells, wfsField, wfsFit, wfsRay, wfsSpots } from './wfs.js';
 import { steadyFig, steadyWaits } from './steady.js';
 import { lastTrace, raysLaunched, sourceLines, sourceMw } from './trace.js';
 import { diffraction, diffractionLater } from './pd-cavity.js';
@@ -67,7 +68,9 @@ export function ccdBands(el, D) {
   const G = ccdGrid(el), n = G.nx * G.ny, by = new Map();
   const band = nm => { if (!by.has(nm)) by.set(nm, new Float64Array(n)); return by.get(nm); };
   if (notRead(el)) return [];
-  if (lightMode() === 'gauss') gaussOnSensor(el, G, band);
+  // (a wavefront sensor: its lenslets are met first, by the field on its front or by each ray, engines/wfs.js)
+  if (el.arr && lightMode() !== 'rays') wfsField(el, G, band);
+  else if (lightMode() === 'gauss') gaussOnSensor(el, G, band);
   if (D && D.map && D.map.n && D.laser) {
     // the map is per mm² for each mW of its strongest laser: its watts are that laser's power times it
     const k = D.laser.mW * 1e-3;
@@ -76,18 +79,27 @@ export function ccdBands(el, D) {
   }
   // the light of a source with no field here (a lamp) arrives ray by ray: each launched ray carries its share of its
   // source's power to the pixel it lands on
-  const job = D ? popScreenPrep(el) : null, asField = new Set(job ? job.srcs.map(e => e.id) : []);
+  const job = D ? popScreenPrep(el) : null, asField = new Set(job ? job.srcs.map(e => e.id) : el.arr ? faceArrivals(el).map(A => A.src.id) : []);
   for (const t of (lastTrace.screens[el.id] || [])) {
     if (t.chief) continue;
     const src = getEl(t.id.split(':')[0]);
     if (!src || asField.has(src.id)) continue;
-    const i = Math.floor(t.y / G.px + G.nx / 2), j = Math.floor(G.ny / 2 - (t.z || 0) / G.py);
+    const at = el.arr ? throughLenslets(el.arr, G, t) : [t.y, t.z || 0];
+    if (!at) continue;
+    const i = Math.floor(at[0] / G.px + G.nx / 2), j = Math.floor(G.ny / 2 - at[1] / G.py);
     if (i < 0 || j < 0 || i >= G.nx || j >= G.ny) continue;
     // (a ray is a point: it lands on the sensitive part of its pixel or beside it)
-    if (Math.abs(t.y - G.u(i)) > G.ax / 2 || Math.abs((t.z || 0) - G.v(j)) > G.ay / 2) continue;
+    if (Math.abs(at[0] - G.u(i)) > G.ax / 2 || Math.abs(at[1] - G.v(j)) > G.ay / 2) continue;
     band(t.nm)[j * G.nx + i] += t.w * (sourceMw(splitRoot(src)) || 0) / (raysLaunched(src) * sourceLines(src).length) * 1e-3;
   }
   return [...by].map(([nm, W]) => ({ nm, W }));
+}
+
+// (t.dly its way across the bench, a part of a unit vector in the plane; t.dz how it rises along it)
+function throughLenslets(A, G, t) {
+  const { nu, nv } = arrCells(A, G), z = t.z || 0, r = 1 / Math.hypot(1, t.dz || 0);
+  if (Math.abs(Math.round(t.y / A.pitch)) > nu || Math.abs(Math.round(z / A.pitch)) > nv) return null;
+  return wfsRay(A, t.y, z, t.dly * r, (t.dz || 0) * r, t.nm);
 }
 
 /* With Gaussian beams: each launch's beams on the face added as fields (groupsOf), launches as powers. A map of
@@ -121,12 +133,14 @@ function gaussOnSensor(el, G, band) {
 
 /* One exposure: the frame and what it comes to. Kept until the light or the sensor changes. */
 const ccdKept = new WeakMap();
-const CHAIN = ['nx', 'ny', 'line', 'pitch', 'pixH', 'fill', 'sensor', 'qe', 'exposure', 'well', 'read', 'dark', 'gain', 'bits', 'offset', 'noise', 'seed', 'bayer', 'fR', 'fG', 'fB', 'fW', 'fT'];
+const CHAIN = ['nx', 'ny', 'line', 'pitch', 'pixH', 'fill', 'sensor', 'qe', 'exposure', 'well', 'read', 'dark', 'gain', 'bits', 'offset', 'noise', 'seed', 'bayer', 'fR', 'fG', 'fB', 'fW', 'fT', 'arr'];
 function ccdOf(el, D) {
   const c = ccdKept.get(el), key = JSON.stringify(CHAIN.map(k => el[k]));
   const hits = lastTrace.screens[el.id] || null;
   if (c && c.key === key && c.D === D && c.hits === hits) return c.out;
   const S = ccdSensorOf(el), bands = ccdBands(el, D), mu = ccdMean(S, bands);
+  // (a wavefront sensor sets its own exposure: its brightest pixel at seven tenths of the full well)
+  if (el.arr && el.arr.auto) { let m = 0; for (const v of mu) if (v > m) m = v; if (m > 0) { const f = Math.max(1e-9 / S.exposure, Math.min(3600 / S.exposure, 0.7 * S.well / m)); S.exposure *= f; for (let o = 0; o < mu.length; o++) mu[o] *= f; } }
   const F = ccdFrame(S, mu, { noise: el.noise, seed: el.seed }), n = S.nx * S.ny;
   let watts = 0, sig = 0, peak = 0, at = 0, sum = 0;
   for (const b of bands) for (let o = 0; o < n; o++) watts += b.W[o];
@@ -137,7 +151,7 @@ function ccdOf(el, D) {
     mW: watts * 1e3, electrons: sig, peak, peakAt: [at % S.nx, Math.floor(at / S.nx)], mean: sum / n,
     // the brightest pixel's signal against its noise, and the largest signal against the noise in the dark
     snr: peak > 0 ? Math.min(S.well, peak) / noise : 0, range: S.well / ccdNoise(S, 0), fillOfWell: held / S.well,
-    nms: bands.map(b => b.nm),
+    nms: bands.map(b => b.nm), nm: bands.reduce((a, b) => { let s = 0; for (const v of b.W) s += v; return s > a[1] ? [b.nm, s] : a; }, [0, 0])[0], exposure: S.exposure * 1e3,
     rgb: S.bayer ? () => out.rgbKept || (out.rgbKept = ccdDemosaic(S, F.counts)) : null,
   };
   ccdKept.set(el, { key, D, hits, out });
@@ -150,9 +164,22 @@ function ccdMeanOf(el) {
   if (C && !C.rgb && C.S.bayer) C.rgb = () => C.rgbKept || (C.rgbKept = ccdDemosaic(C.S, C.counts));
   return C;
 }
-export const ccdRead = el => ccdMeanOf(el) || ccdOf(el, diffraction(el));
+export const ccdRead = el => ccdMeanOf(el) || ccdOf(el, el.arr ? null : diffraction(el));
 export function ccdReadLater(el) {
   if (lightMode() !== 'field') { const C = ccdMeanOf(el); if (C) return { C, busy: false }; if (steadyWaits()) return { C: null, busy: true }; }
+  if (el.arr) { const busy = facePending(el), C = busy && !fieldArrivals(el) ? null : ccdOf(el, null); return { C, busy }; }
   const r = diffractionLater(el);
   return { C: r.D || !r.busy ? ccdOf(el, r.D) : null, busy: r.busy };
+}
+/* A wavefront sensor's reading of an exposure (ccdRead's, or the one given): its spots and the wavefront they say; the light's
+   wavelength, for the distance its lenslets' light goes, is the strongest one's on it */
+const wfsKept = new WeakMap();
+export function wfsRead(el, C = ccdRead(el)) {
+  if (!el.arr || !C || !(C.mW > 0)) return null;
+  let W = wfsKept.get(C);
+  if (!W || W.key !== JSON.stringify(el.arr)) {
+    const nm = C.nm || C.nms[0], R = wfsSpots(el, C, ccdGrid(el), nm);
+    wfsKept.set(C, W = { key: JSON.stringify(el.arr), nm, ...R, fit: wfsFit(el, R) });
+  }
+  return W;
 }

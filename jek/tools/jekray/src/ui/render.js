@@ -19,6 +19,7 @@ import { tableEdges } from '../core/bench-size.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshAcross, meshHull, meshRay } from '../core/stl.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
+import { arrDepth } from '../parts/ccd.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmMembers, assemblies } from '../core/assembly.js';
 import { exporting, lastTrace, traceOther, zOf } from '../engines/trace.js';
@@ -1254,7 +1255,7 @@ export function bodyOutline(el) {
   if (el.type === 'chopper') return rect(-2.5, 2.5, r);
   if (el.type === 'particle') return rect(-r, r, r);
   if (el.type === 'spectrometer') return rect(-SPEC_L, 0, SPEC_W / 2);
-  if (el.type === 'ccd') return rect(-1.6, 0, r + 1.5);
+  if (el.type === 'ccd') return rect(-1.6 - arrDepth(el), 0, r + 1.5);
   if (el.type === 'fibre') return rect(portsOfOptic(el)[0].x, 0, Math.max(el.length / 2, 0.6));      // its ferrule, and the fibre out of its back as far as its port
   if (el.retro) return [[0, -r], [-elementSurfaces(el)[0].retro, 0], [0, r]];       // a corner cube: the triangle its mirrors close
   const views = partBody(el);

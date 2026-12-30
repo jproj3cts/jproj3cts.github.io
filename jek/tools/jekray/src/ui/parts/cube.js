@@ -1,4 +1,6 @@
 import { polyVerts } from '../../core/geometry.js';
+import { tileOf, tileSag } from '../../core/lenslets.js';
+import { V } from '../../state/project.js';
 import { frame } from '../../core/mask.js';
 import { ctx, getCss, metal, pathLocal, selInk } from '../render.js';
 import { hitBlock } from './hits.js';
@@ -8,15 +10,29 @@ import { blockNote, coatingRows, materialRows, readoutBox } from '../panels.js';
 
 /* Beam splitter cube on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/cube.js */
 
+/* the creases between lenslets on a face at x, as short lines into the glass, while they are far enough apart to tell */
+export function lensletTicks(f, p, a, x) {
+  if (p * V().scale < 4) return;
+  const k = 3 / V().scale;
+  ctx.lineWidth = 1;
+  for (let i = -Math.ceil(a / p); i <= Math.ceil(a / p); i++) { const y = (i + 0.5) * p; if (Math.abs(y) < a) { pathLocal(f, [[x - k, y], [x, y]]); ctx.stroke(); } }
+}
 export function drawBlock(el, sel) {
   const f = frame(el);
-  const V = polyVerts(el);
-  pathLocal(f, V, true);
+  let P = polyVerts(el);
+  // (a face of lenslets: its own shape, once a lenslet is wide enough on the page to see)
+  if (el.lenslets && el.lenslets.pitch * V().scale >= 5) {
+    const T = tileOf(el.lenslets, -1), a = el.size / 2, x = P[1][0], n = Math.round(a / T.p) + 1, E = [];
+    for (let i = -n; i <= n; i++) for (let q = -4; q < 4; q++) { const y = (i + q / 8) * T.p; if (y > -a && y < a) E.push([x + tileSag(T, y, 0), y]); }
+    P = [P[0], [x + tileSag(T, a, 0), -a], ...E, [x + tileSag(T, a, 0), a], P[3]];
+  }
+  pathLocal(f, P, true);
   ctx.fillStyle = 'rgba(115,185,202,0.16)';
   ctx.fill();
   ctx.strokeStyle = sel ? selInk() : getCss('--rt-glass');
   ctx.lineWidth = sel ? 2 : 1.4;
   ctx.stroke();
+  if (el.lenslets) lensletTicks(f, el.lenslets.pitch, el.size / 2, P[1][0]);
   if (el.type === 'cube') {
     const a = el.size / 2;
     pathLocal(f, [[-a, -a], [a, a]]);

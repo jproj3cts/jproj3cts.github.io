@@ -14,6 +14,6 @@ const DOC_FOLDER = { fcomp: 'fibre', elec: 'electronics', pic: 'chips' };
 export function partDocs(el) {
   if (el.mod || el.type === 'draw') return '';
   const dir = DOC_FOLDER[el.type] || 'free-space';
-  const key = DOC_FOLDER[el.type] ? el.kind : el.type === 'source' && el.lamp ? 'lamp' : el.type === 'detector' && el.qpd ? 'qpd' : el.type === 'detector' && el.balanced ? 'balanced-detector'  : el.type === 'mirror' && el.film && el.film.um ? 'pellicle' : el.type === 'prism' && el.sampler ? 'beam-sampler' : el.type;
+  const key = DOC_FOLDER[el.type] ? el.kind : el.type === 'source' && el.lamp ? 'lamp' : el.type === 'detector' && el.qpd ? 'qpd' : el.type === 'detector' && el.balanced ? 'balanced-detector'  : el.type === 'mirror' && el.film && el.film.um ? 'pellicle' : el.type === 'prism' && el.sampler ? 'beam-sampler' : el.type === 'prism' && el.lenslets ? 'microlens-array' : el.type === 'ccd' && el.arr ? 'wavefront-sensor' : el.type;
   return '/jek/docs/jekray/' + dir + '/' + (DOC_NAMES[dir][key] || key) + '/';
 }

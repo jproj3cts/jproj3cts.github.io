@@ -9,7 +9,7 @@ import { isPair } from './det-pair.js';
 import { laserHoused, laserPieces } from './laser-housing.js';
 import { rotatorTube } from './rotator-housing.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
-import { ccdHeight, ccdWidth } from '../parts/ccd.js';
+import { arrDepth, ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from './freeform.js';
 import { tileSag } from './lenslets.js';
 
@@ -157,7 +157,9 @@ export function partSolids(el) {
       return [piece(discTris(14, R, -11), '#2b3338'), piece(discTris(4.6, 4.7, -1.7), '#c4ccd2'), piece(el.areaH > 0 ? boxTris(0, 0.4, -L, L, -el.areaH / 2, el.areaH / 2) : discTris(0.4, Math.max(L, 0.5), 0.2), '#3f9a63')];
     }
     case 'fibre': { const r = el.coll > 0 ? L + 2.5 : Math.max(L, 1.25), len = el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10; return [piece(discTris(len, r, -len / 2), '#cfd8dc')]; }
-    case 'ccd': { const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2; return [piece(boxTris(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-0.3, 0, -hw, hw, -hz, hz), '#4a5a86')]; }   // the chip on its carrier
+    case 'ccd': { const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2, D = arrDepth(el);
+      if (D) return [piece(boxTris(-D - 1.6, -D - 0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-D - 0.3, -D, -hw, hw, -hz, hz), '#4a5a86'), piece(boxTris(-el.arr.t, 0, -hw - 1, hw + 1, -hz - 1, hz + 1), '#73b9ca', true)];
+      return [piece(boxTris(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-0.3, 0, -hw, hw, -hz, hz), '#4a5a86')]; }   // the chip on its carrier
     case 'spectrometer': { const hw = SPEC_W / 2; return [piece(boxTris(-SPEC_L, 0, -hw, hw, -hw, hw), '#2b3338')]; }
     case 'source': { if (el.lamp || el.mmw || el.body === 'none') return null; if (laserHoused(el)) return laserPieces(el).map(p => piece(p.T, p.c)); const { L: len, hw } = srcBody(el); return [piece(discTris(len, hw, -len / 2), '#2b2622')]; }
   }

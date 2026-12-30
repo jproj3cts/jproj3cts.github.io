@@ -21,7 +21,7 @@ import { allParts, normCoat, project } from '../state/project.js';
    cond: its design conditions }. Its parts are found by their group, so a record whose group has
    lost them all is dropped. */
 export const ASM_FIELDS_MAX = 12, ASM_WAVES_MAX = 12;
-export const asmKind = e => e.type === 'lens' ? 'lens' : e.type === 'mask' && e.grin ? 'grin' : e.type === 'stop' ? 'stop' : e.type === 'prism' && e.shape === 'window' && !e.wedge && !e.coatBack ? 'window' : e.type === 'mirror' ? 'mirror' : null;
+export const asmKind = e => e.type === 'lens' ? 'lens' : e.type === 'mask' && e.grin ? 'grin' : e.type === 'stop' ? 'stop' : e.type === 'prism' && e.shape === 'window' && !e.wedge && !e.coatBack && !e.lenslets ? 'window' : e.type === 'mirror' ? 'mirror' : null;
 
 /* design conditions: the aperture (an entrance pupil diameter, mm, or an F-number), the fields
    (angles of the incoming light, degrees, each with a weight) and the wavelengths (nm, each with a

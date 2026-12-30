@@ -4,7 +4,7 @@ import { motionOn, settleLeft, settling } from './motion.js';
 import { plainBeam, shownBeams } from '../engines/travel.js';
 import { particleAz } from '../core/traps.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
-import { ccdHeight, ccdWidth } from '../parts/ccd.js';
+import { arrDepth, ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from '../core/freeform.js';
 import { grinDesign } from '../core/grin.js';
 import { VOL_ROWS, BEAM_Z, Z_MAX } from '../core/constants.js';
@@ -3188,6 +3188,16 @@ export const V3D = (() => {
       case 'ccd': {
         // the chip in the front of the camera's body: a black block, its chip in a frame between four screws, its socket behind
         const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2, [x0, x1, y0, y1, z0, z1] = partHousing(el), rf = Math.min(y1, z1) - 0.8;
+        // (a wavefront sensor: a well in its front with the pixels at the bottom, and the plate of lenslets over it)
+        const D = arrDepth(el);
+        if (D) {
+          const bl = mat.anodised(), pa = hw + 1, pb = hz + 1;
+          add(solidOf(hBox(x0, -D - 0.32, y0, y1, z0, z1, 0.6), bl), mesh(boxG(-D - 0.32, x1, pa, y1, z0, z1), bl), mesh(boxG(-D - 0.32, x1, y0, -pa, z0, z1), bl), mesh(boxG(-D - 0.32, x1, -pa, pa, pb, z1), bl), mesh(boxG(-D - 0.32, x1, -pa, pa, z0, -pb), bl));
+          const chip = new T.Group(); chip.position.x = -D; chip.add(mesh(boxG(-0.3, 0, -hw, hw, -hz, hz), mat.matte(0x4a5a86)), ccdFace(el, hw, hz)); add(chip);
+          add(mesh(boxG(-el.arr.t, 0, -pa, pa, -pb, pb), mat.glass(0xd3e4e8, 0.16)), lensletFace(el.arr.pitch, el.arr.R, pa, pb, 0.02));
+          add(mesh(boxG(x0 - 0.6, x0 + 0.2, -4.5, 4.5, -1.6, 1.6), mat.metal(0xb9bdc1, 0.35)), mesh(boxG(x0 - 0.65, x0 - 0.55, -3.9, 3.9, -1.1, 1.1), mat.matte(0x0c0c0c)));
+          return g;
+        }
         add(solidOf(hBox(x0, x1, y0, y1, z0, z1, 1.2), mat.anodised()));
         if (Math.hypot(hw, hz) + 1 < rf) { const ri = Math.hypot(hw, hz) + 0.8, w = Math.min(0.9, (rf - ri) / 3); add(turned([[x1, rf], [x1 + 0.2, rf - 0.2], [x1 + 0.2, ri], [x1, ri]], mat.anodised()), turned([[x1 + 0.2, ri + w], [x1 + 0.26, ri + w], [x1 + 0.26, ri], [x1, ri]], 'steel')); }
         for (const a of [-1, 1]) for (const b of [-1, 1]) add(mesh(disc(0.1, 1, x1 + 0.05).translate(0, a * (y1 - 2.2), b * (z1 - 2.2)), mat.metal(0xc4c8cc, 0.35)), mesh(boxG(x1 + 0.1, x1 + 0.13, -0.7, 0.7, -0.15, 0.15).translate(0, a * (y1 - 2.2), b * (z1 - 2.2)), mat.matte(0x111111)));
@@ -3398,7 +3408,7 @@ export const V3D = (() => {
         add(mesh(p, Object.assign(inRoom(mat.metal(0xd8e4ea, 0.1)), { transparent: true, opacity: 0.12 + 0.3 * (el.reflect || 50) / 100, envMapIntensity: 0.8, depthWrite: false })));
         return g;
       }
-      case 'prism': add(mesh(upright(polyVerts(el), el.size), mat.of(el.material))); return g;
+      case 'prism': add(mesh(upright(polyVerts(el), el.size), mat.of(el.material))); if (el.lenslets) add(lensletFace(el.lenslets.pitch, el.lenslets.R, el.size / 2, el.size / 2, el.thickness / 2 + 0.02)); return g;
       case 'stl': {
         // its own triangles, at its scale, in its own frame (the group turns it as the trace does)
         const M = meshOf(el); if (!M || !M.n) return g;
@@ -4421,6 +4431,22 @@ export const V3D = (() => {
         uBayer: { value: o.pat ? 1 : 0 }, uPat: { value: new T.Vector4(...(o.pat || [1, 1, 1, 1])) },
         uL: { value: CCD_LIGHTS.map(l => new T.Vector3(l[0], l[1], l[2]).normalize()) }, uW: { value: CCD_LIGHTS.map(l => l[3]) } } },
       o.glass ? { transparent: true, blending: T.AdditiveBlending, depthWrite: false } : {})));
+  }
+  /* a face of lenslets: each one's curve as the light sees it, by how its surface leans across its cell. The lenses are
+     microns deep, so the face is flat and only its shading is theirs (a lean drawn no gentler than can be seen) */
+  function lensletFace(p, R, hw, hz, x) {
+    const n = 64, cv = document.createElement('canvas'); cv.width = cv.height = n;
+    const c = cv.getContext('2d'), im = c.createImageData(n, n), s = Math.sign(R) * Math.max(0.35, Math.min(1, p / Math.abs(R)));
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = s * (2 * (i + 0.5) / n - 1), b = -s * (2 * (j + 0.5) / n - 1), l = Math.hypot(a, b, 1); im.data.set([127.5 + 127.5 * a / l, 127.5 + 127.5 * b / l, 127.5 + 127.5 / l, 255], 4 * (j * n + i)); }
+    c.putImageData(im, 0, 0);
+    const t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8;
+    const geo = new T.BufferGeometry(), U = hw / p + 0.5, W = hz / p + 0.5;
+    geo.setAttribute('position', new T.Float32BufferAttribute([x, -hw, -hz, x, hw, -hz, x, hw, hz, x, -hw, hz], 3));
+    geo.setAttribute('normal', new T.Float32BufferAttribute([1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0], 3));
+    geo.setAttribute('uv', new T.Float32BufferAttribute([0.5 - U + 0.5, 0.5 - W + 0.5, U, 0.5 - W + 0.5, U, W, 0.5 - U + 0.5, W], 2));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    const m = mat.glass(0xd3e4e8, 0.3); m.normalMap = t; m.roughness = 0.18;
+    return mesh(geo, m);
   }
   function ccdFace(el, hw, hz) {
     const on = el.bayer && el.bayer !== 'none';

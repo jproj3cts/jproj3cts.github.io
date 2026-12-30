@@ -1122,7 +1122,7 @@ function mmShareOf(el, A) {
    (segFieldAt: its samples, with the phase of its path, its slope across the face and its curvature), in power per unit
    face area like a Gaussian arrival's. So the mode overlaps and the slit's sum below are the same sums in both models, and
    what clips, aberrates or diffracts the light before the face counts as it does to the light. */
-export const readsFaceField = el => !!el && (el.type === 'fibre' || el.type === 'spectrometer' || (!!el.mmw && !el.mmw.part && el.type === 'detector'));
+export const readsFaceField = el => !!el && (el.type === 'fibre' || el.type === 'spectrometer' || !!el.arr || (!!el.mmw && !el.mmw.part && el.type === 'detector'));
 const FIELD_ARR = new WeakMap();
 let fieldLegsN = 0;
 export function fieldArrivals(el) {

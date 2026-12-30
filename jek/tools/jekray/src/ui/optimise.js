@@ -29,7 +29,7 @@ import { scatterStudied } from '../engines/scatter.js';
 import { ELEC, apartOf, apartSays, loopReading, mixerSays, servoSays, shownNet, shownReading } from '../engines/elec.js';
 import { readingWhen, readingWhenOf, whenSaid } from './when.js';
 import { loopEnded, loopOf, loopStand, loopWaits } from '../engines/loop.js';
-import { ccdRead } from '../engines/ccd.js';
+import { ccdRead, wfsRead } from '../engines/ccd.js';
 import { findCavities, laserAt } from '../engines/cavity.js';
 import { NO_BEAM, darkLine, everLit, mostMisses, noSource, underFloor } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
@@ -69,6 +69,7 @@ export function refNm() {
   return s0 ? s0.wavelength : 587.6;
 }
 
+const wfsFig = el => { const W = notRead(el) ? null : wfsRead(el); return W && W.fit; };
 export const METRICS = [
   { key: 'rms', fam: 'rays', on: 'screen', label: 'RMS spot', fmt: fmtLen, goals: ['min', 'match'], get: st => st.rms },
   { key: 'full', fam: 'rays', on: 'screen', label: 'Full width', name: el => widthName(screenStats(el)), fmt: fmtLen, goals: ['min', 'match'], get: st => st.full },
@@ -143,6 +144,9 @@ export const METRICS = [
   { key: 'cmax', fam: 'device', on: 'ccd', label: 'Highest count', fmt: plainTxt, goals: ['match', 'max', 'min'], getEl: el => notRead(el) ? null : ccdRead(el).max },
   { key: 'cwell', fam: 'device', on: 'ccd', label: 'Brightest pixel, share of the full well', fmt: pctTxt, goals: ['match', 'max', 'min'], getEl: el => notRead(el) ? null : 100 * ccdRead(el).fillOfWell },
   { key: 'csnr', fam: 'device', on: 'ccd', label: 'Signal to noise at the brightest pixel', fmt: plainTxt, goals: ['max', 'match'], getEl: el => notRead(el) ? null : ccdRead(el).snr },
+  { key: 'wtilt', fam: 'device', on: 'ccd', has: el => !!el.arr, label: 'Wavefront tilt across the bench (mrad)', fmt: plainTxt, goals: ['match', 'min', 'max'], getEl: el => { const F = wfsFig(el); return F ? 1e3 * F.tiltU : null; } },
+  { key: 'wcurv', fam: 'device', on: 'ccd', has: el => !!el.arr, label: 'Wavefront curvature (1/m, over 0 converging)', fmt: plainTxt, goals: ['match', 'min', 'max'], getEl: el => { const F = wfsFig(el); return F ? 1e3 * F.curv : null; } },
+  { key: 'wrms', fam: 'device', on: 'ccd', has: el => !!el.arr, label: 'Wavefront error, RMS (nm)', fmt: plainTxt, goals: ['min', 'match'], getEl: el => { const F = wfsFig(el); return F && !F.line ? 1e6 * F.rms : null; } },
   { key: 'dsnr', fam: 'device', on: 'detector', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'],
     getEl: el => shownReading(el).snr },
   // a servo's loop through the light, solved at each step (engines/loop.js), and what a detector reads with it closed: the

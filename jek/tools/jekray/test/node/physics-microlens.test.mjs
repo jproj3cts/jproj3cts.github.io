@@ -1,0 +1,101 @@
+/* A face of lenslets (core/lenslets.js), the microlens array made of it, and the wavefront sensor (engines/wfs.js), against
+   what is known of them: a spot a pitch from the next, a spot's shift f tan(tilt), a square lenslet's diffraction, and a
+   beam's own tilt and radius of curvature read back from the counts. Also a freeform face in the diffracted field. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { workerShim } from '../../../shared/worker/shim.js';
+globalThis.self = globalThis; globalThis.location = { hostname: '', hash: '', search: '', href: '' };
+workerShim();
+const { loadProject, getEl } = await import('../../src/state/elements.js');
+const TR = await import('../../src/engines/trace.js');
+const { ccdRead, wfsRead } = await import('../../src/engines/ccd.js');
+const { arrFocal, arrDistance, wfsRay } = await import('../../src/engines/wfs.js');
+const { normLenslets, tileGrad, tileSag, tileOf } = await import('../../src/core/lenslets.js');
+const { refIndex } = await import('../../src/core/glass.js');
+const { makeElement } = await import('../../src/state/elements.js');
+const { diffraction } = await import('../../src/engines/pd-cavity.js');
+const near = (a, b, tol, m) => assert.ok(Math.abs(a - b) <= tol, `${m}: ${a} against ${b} (within ${tol})`);
+let n = 0;
+const open = (light, elements) => { loadProject({ format: 'jekray', version: 1, name: 'm' + n++, light: { rays: light === 'rays', envelope: light !== 'rays', field: light === 'field' }, fibres: [], elements }); TR.setLastTraceKey(null); TR.traceScene(); };
+const laser = o => ({ id: 'L', type: 'source', name: 'L', x: -100, y: 0, angle: 0, wavelength: 633, power: 1, gauss: true, w0: 1, width: 3, rays: 201, pol: 's', popN: 512, ...o });
+const tilted = a => ({ angle: a * 180 / Math.PI, y: -Math.tan(a) * 100 });
+const wfs = (arr = {}, o = {}) => ({ id: 'W', type: 'ccd', name: 'W', x: 0, y: 0, angle: 180, noise: false, arr, ...o });
+const read = (light, els) => { open(light, els); return wfsRead(getEl('W')); };
+
+test('a face of lenslets repeats every pitch, meets its neighbours at one height, and has the slope of its height', () => {
+  const T = tileOf(normLenslets({ pitch: 0.3, R: 7, k: -0.5 }), 1);
+  for (const [y, h] of [[0.02, 0.05], [-0.11, 0.14], [0.149, -0.149]]) {
+    near(tileSag(T, y + 0.6, h - 0.9), tileSag(T, y, h), 1e-12, 'the same lenslet over');
+    const e = 1e-6, g = tileGrad(T, y, h);
+    near(g[0], (tileSag(T, y + e, h) - tileSag(T, y - e, h)) / (2 * e), 1e-7, 'slope across'); near(g[1], (tileSag(T, y, h + e) - tileSag(T, y, h - e)) / (2 * e), 1e-7, 'slope up');
+  }
+  near(tileSag(T, 0.15 - 1e-9, 0.04), tileSag(T, 0.15 + 1e-9, 0.04), 1e-9, 'one height at the crease');
+});
+
+test('rays through a microlens array make spots a pitch apart, moved f tan(tilt) by a tilt', () => {
+  const L = { pitch: 0.3, R: 7, k: 0 }, f = 7 / (refIndex({ glass: 'Fused silica' }, 633) - 1), t = 1.2, idx = refIndex({ glass: 'Fused silica' }, 633);
+  const mids = a => {
+    open('rays', [laser({ gauss: false, width: 1.6, rays: 401, ...tilted(a) }), { id: 'A', type: 'prism', name: 'A', x: 0, y: 0, angle: 180, shape: 'window', size: 12, thickness: t, material: { glass: 'Fused silica' }, coat: { mode: 'ar', R: 0 }, lenslets: L },
+      { id: 'S', type: 'screen', name: 'S', x: -t / 2 + t + f - t / idx, y: 0, angle: 180, length: 20 }]);
+    const H = TR.lastTrace.screens.S.filter(q => !q.chief).map(q => -q.y), out = [];
+    for (let i = -2; i <= 2; i++) { const g = H.filter(y => Math.abs(y - i * 0.3) < 0.1); assert.ok(g.length > 20, 'a spot under lenslet ' + i); out.push(g.reduce((s, y) => s + y, 0) / g.length); }
+    return out;
+  };
+  const flat = mids(0), lean = mids(2e-3);
+  flat.forEach((y, i) => near(y, (i - 2) * 0.3, 5e-4, 'spot ' + i));
+  lean.forEach((y, i) => near(Math.abs(y - flat[i]), f * Math.tan(2e-3), 1e-3, 'shift ' + i));
+});
+
+test('the array keeps the light: what a sensor at its focus takes in the diffracted field', () => {
+  open('field', [laser({ w0: 0.8 }), { id: 'A', type: 'prism', name: 'A', x: 0, y: 0, angle: 180, shape: 'window', size: 12, thickness: 1.2, material: { glass: 'Fused silica' }, coat: { mode: 'ar', R: 0 }, lenslets: { pitch: 0.3, R: 7, k: 0 } },
+    { id: 'C', type: 'ccd', name: 'C', x: 15, y: 0, angle: 180, nx: 1000, ny: 1000, pitch: 6, noise: false, exposure: 1e-6 }]);
+  const c = ccdRead(getEl('C'));
+  near(c.mW, 1, 0.05, 'mW on the pixels');
+  // the middle spots, by centroid of each cell's counts
+  for (let i = -1; i <= 1; i++) { let s = 0, m = 0; for (let y = 475; y < 525; y++) for (let x = 0; x < 50; x++) { const q = 500 + i * 50 - 25 + x, v = c.mu[y * 1000 + q]; s += v; m += v * (q + 0.5 - 500) * 0.006; } near(m / s, i * 0.3, 0.004, 'spot ' + i); }
+});
+
+test('a spot on the wavefront sensor is the square lenslet\u2019s diffraction, and no light is lost on the way', () => {
+  // one lit lenslet alone would give sinc^2 across: its neighbours here are lit too, so the light in a cell is compared as a whole
+  open('gauss', [laser()]); open('gauss', [laser(), wfs({}, { pitch: 2.5, nx: 2048, ny: 2048 })]);
+  const c = ccdRead(getEl('W')); near(c.mW, 1, 2e-3, 'mW');
+  // the middle spot's half width: sinc^2 is a half at 0.4429 lambda d / p, and a flat wave's neighbours leave it within a tenth
+  const row = Array.from({ length: 60 }, (_, i) => c.mu[1024 * 2048 + 1024 - 30 + i]), top = Math.max(...row);
+  const w = row.filter(v => v > top / 2).length * 0.0025, d = arrDistance(getEl('W').arr, 633);
+  near(w, 2 * 0.4429 * 633e-6 * d / 0.15, 0.1 * w + 0.0025, 'full width at half maximum');
+});
+
+for (const light of ['gauss', 'field']) test('the wavefront sensor reads a tilt, a radius and nothing of a flat beam: ' + light, () => {
+  const F = read(light, [laser(), wfs()]).fit;
+  near(F.tiltU, 0, 2e-6, 'flat, across'); near(F.tiltV, 0, 2e-6, 'flat, up'); assert.ok(F.rms < 8e-6, 'flat: ' + F.rms * 1e6 + ' nm');
+  for (const a of [1e-3, 3e-3]) { const T = read(light, [laser(tilted(a)), wfs()]).fit; near(T.tiltU, read(light, [laser(tilted(-a)), wfs()]).fit.tiltU * -1, 1e-5, 'either way alike'); near(Math.abs(T.tiltU), a, 0.01 * a, 'tilt ' + a); near(T.tiltV, 0, 5e-6, 'none up'); }
+  // a beam spreading from a waist of 30 µm 100 mm away: R = z + zR^2 / z
+  const zR = Math.PI * 0.03 ** 2 / 633e-6, D = read(light, [laser({ w0: 0.03 }), wfs()]).fit;
+  assert.ok(D.curv < 0, 'diverging'); near(-1 / D.curv, 100 + zR * zR / 100, 2.5, 'its radius');
+});
+
+test('the wavefront sensor read ray by ray: a tilt and a radius from one row, each ray by its own lenslet', () => {
+  const a = 4e-3, R = read('rays', [laser(tilted(a)), wfs()]); assert.equal(R.fit.line, true); near(Math.abs(R.fit.tiltU), a, 0.006 / R.d, 'within a pixel or so');
+  const A = getEl('W').arr, at = wfsRay(A, 0.3, 0.15, 0.002, -0.001, 633);
+  near(at[0], 0.3 + 0.002 * arrFocal(A, 633), 2e-5, 'a ray by its lenslet\u2019s middle'); near(at[1], 0.15 - 0.001 * arrFocal(A, 633), 2e-5, 'and up');
+  const e = wfsRay(A, 0.34, 0.15, 0, 0, 633); near(e[0], 0.3, 2e-4, 'one off its middle comes to the same spot');
+});
+
+test('noise leaves the reading near where it was, and one seed gives one frame', () => {
+  const go = seed => read('gauss', [laser(tilted(2e-3)), wfs({}, { noise: true, seed })]).fit.tiltU, a = go(1);
+  assert.equal(go(1), a); assert.notEqual(go(2), a); near(Math.abs(a), 2e-3, 3e-5, 'tilt');
+});
+
+test('a freeform face\u2019s own terms are in the diffracted field: r^4 written as x and y terms spreads the light as the aspheric term does', () => {
+  const width = s => { open('field', [laser({ w0: 1.5 }), { id: 'N', type: 'lens', name: 'N', x: 0, y: 0, angle: 0, diameter: 12, surfaces: [{ R: 50, ...s }, { R: null }], gaps: [3], materials: [{ glass: 'N-BK7' }] }, { id: 'S', type: 'screen', name: 'S', x: 70, y: 0, angle: 180, length: 10 }]); return diffraction(getEl('S')); };
+  const a = 1.5e-4, plain = width({}), asph = width({ A: [a] }), free = width({ F: { 40: a, 22: 2 * a, '04': a } });
+  assert.ok(Math.abs(asph.ee80 - plain.ee80) > 0.1 * plain.ee80, 'the term matters: ' + asph.ee80 + ' against ' + plain.ee80);
+  near(free.ee80, asph.ee80, 0.02 * asph.ee80, 'radius holding 80% of the light'); near(free.peak, asph.peak, 0.03 * asph.peak, 'peak');
+});
+
+test('files: an array and a sensor keep their lenslets, plain ones carry none, and new ones have theirs', () => {
+  open('rays', [{ id: 'P', type: 'prism', name: 'P', x: 0, y: 0, shape: 'window', size: 10 }, { id: 'C', type: 'ccd', name: 'C', x: 50, y: 0 }, wfs({ pitch: 0.2, R: 5 })]);
+  assert.ok(!('lenslets' in getEl('P')) && !('arr' in getEl('C'))); assert.equal(getEl('W').arr.pitch, 0.2);
+  const m = makeElement('mla', 0, 0), w = makeElement('wfs', 0, 0);
+  assert.equal(m.lenslets.pitch, 0.3); near(arrDistance(w.arr, 633), arrFocal(w.arr, 633), 0.01, 'a new sensor\u2019s pixels at its focus');
+});

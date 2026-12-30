@@ -15,8 +15,6 @@ How to keep it:
 
 ## In progress
 
-- **JEKray's side of the coating faults, FJ-1 to 18** (owner's QA session, `claude/intelligent-brahmagupta-h1s4f4`, 30 Dec 2026): built, being tested; what is left of them is at the top of
-  `jek/tools/jekfilm/test/usersim/FOR-JEKRAY-QA.md`. A face sent to the Coating designer carries a token in the bench's file (`forCoat`), which is how it is found again.
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
   then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main, and since 30 Dec 2026 (4ec5558c)
   so is what the QA session made of it: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving
@@ -219,6 +217,8 @@ would open a new tab beside the bench they are meant for.
   between the two until the trace's own limit (26,000 stretches of beam): 19 s with a cube and a plate, over a minute with two cubes, most of it in `hardShare` and `regionAt` (`engines/beam-cut.js`).
   Laid out as a bench is, neither takes a tenth of a second. Not looked into: keeping a cut beam's shares as an uncut one's are (`regionShares`), or tracing in the page's worker when an added part makes it long.
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
+  - "A sweep's row says the rate its field plays at when each step holds the clock…" and "On a short bench the scattering's bar stands clear of the low-resolution preview's box" (GitHub, 30 Dec 2026, in one run):
+    the second's page drew no frame in 2 s, so most likely a starved machine; not proved.
   - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026): it looks at work while it goes on, and a quick machine may be done too
     soon. Not proved: it now logs what it saw. ("The bench’s bar counts a heavy field’s beam segments…" was that, proved by its log on 29 Dec 2026 and mended; again the same evening, as its second try had a finer grid, which a sweep's 128-point preview does not feel: it adds lenses now.)
   - "Going to 3D and back while a sweep’s field renders keeps the steps finished for each view" (Sweep store): once in a full

@@ -265,3 +265,21 @@ test('OD-46: the share of rays stopped at a surface is of the light: rays aimed 
   const beam = foot(40).beam, u = foot(2 * beam - 0.01);
   assert.ok(u.edge, 'the rim’s own rays are cut'); assert.equal(u.stopped, 0);
 });
+test('OD-49: a hole typed for a mirror is made, on the part too, and the light goes back through it', () => {
+  const a = load([stopAt('S', 0, 120), { id: 'P', name: 'P', type: 'mirror', x: 0, y: 0, angle: 180, length: 124, R: 1000, k: -1 }, { id: 'Q', name: 'Q', type: 'mirror', x: -400, y: 0, angle: 0, length: 30, R: -250 }], star(120), 'P');
+  let P = D.designPrescription(a); const i = P.surfaces.findIndex(s => s.from.id === 'P');
+  assert.equal(P.solid.length, 1);
+  D.setV(P, { q: 'h', i }, 20); D.commitDesign(a, P); P = D.designPrescription(a);
+  assert.equal(P.surfaces[i].hole, 20); assert.equal(ST.project.elements.find(e => e.id === 'P').hole, 40); assert.equal((P.solid || []).length, 0);
+});
+test('OD-50: a mirror the design is read from can be tilted: the light still comes the way it came, and the axis folds by twice the tilt', () => {
+  const a = load([stopAt('S', 0, 10), { id: 'P', name: 'P', type: 'mirror', x: 46, y: 0, angle: 180, length: 12, R: 400 }], star(10), 'P');
+  for (const t of [16.7, -10, 0]) {
+    let P = D.designPrescription(a); D.setV(P, { q: 'T', i: 1 }, t);
+    D.commitDesign(a, P); D.commitDesign(a, D.designPrescription(a));             // (read back and written again: the same)
+    [a.turn] = A.normAssemblies([JSON.parse(JSON.stringify(a))], A.asmMembers(a)).map(r => r.turn);
+    P = D.designPrescription(a); close(P.gaps[0], 46, 1e-9, 'the gap'); close(P.dir[0], 1, 1e-12, 'the light in'); close(D.getV(P, { q: 'T', i: 1 }), t, 1e-9, 'the tilt');
+    const d = A.asmAxisAt(P, 60).d; close(Math.abs(Math.atan2(d[1], -d[0])) * 180 / Math.PI, 2 * Math.abs(t), 1e-9, 'the fold');
+    const M = ST.project.elements; assert.equal(M[0].x, 0); close(Math.abs((M[1].angle - 180)), Math.abs(t), 1e-9, 'the part');
+  }
+});

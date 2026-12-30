@@ -72,7 +72,8 @@ export function editable(P, q, i) {
   if (q === 'D' || q === 'U' || q === 'X') return sp.j === 0 && (sp.kind === 'lens' || sp.kind === 'window');
   if (q === 'g') return sp.kind !== 'stop' && sp.j < sp.n - 1;
   // a lens surface's clear radius and hole (what light gets through, not how it is bent)
-  if (q === 'c' || q === 'h') return sp.kind === 'lens';
+  if (q === 'c') return sp.kind === 'lens';
+  if (q === 'h') return sp.kind === 'lens' || sp.kind === 'mirror';
   return true;
 }
 export function getV(P, at) {

@@ -1,5 +1,5 @@
 import { RFD } from '../core/constants.js';
-import { assemblies, asmAxisAt, asmCheck, asmMembers, mirrorSecApply, normCond, normRfCond } from '../core/assembly.js';
+import { assemblies, asmAxisAt, asmCheck, asmWay, asmMembers, mirrorSecApply, normCond, normRfCond } from '../core/assembly.js';
 import { C_NM_GHZ, PRINTER, RF_HORNS, RF_MAT, applyRf, hornGeom, lensZones, mountVolume, mountedDia, normMount, normZoned, printedMatch, rfBeam } from '../core/rf.js';
 import { lensThickness, lensVolume } from './readouts.js';
 import { orderRow } from '../io/order.js';
@@ -107,7 +107,7 @@ export const rfDesignAsm = () => (RW ? RW.asm : null);
 export const rfPlaceOnBench = asm => rwPlace(asm);
 export const rfFollowHorns = asm => rwToBench(asm, designPrescription(asm));
 export function openRfDesign(asm, opts) {
-  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev, seq: asm.seq });
+  const C = asmCheck(asmMembers(asm), asmWay(asm));
   if (!C.ok) { toast('Its parts are no longer on one axis: ' + C.why, true); return false; }
   designOf(asm); track('designer', 'rf');
   const P = designPrescription(asm);
@@ -173,7 +173,7 @@ export function rwRender() {
 }
 function rwDraw() {
   const sec = document.getElementById('rfWs'), asm = RW.asm;
-  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev, seq: asm.seq });
+  const C = asmCheck(asmMembers(asm), asmWay(asm));
   if (!C.ok) { closeRfDesign(); toast('Its parts are no longer on one axis: ' + C.why, true); return; }
   const P = designPrescription(asm), T = rfBand(asm, P);
   const scroll = sec.querySelector('.rt-lbody') ? sec.querySelector('.rt-lbody').scrollTop : 0;

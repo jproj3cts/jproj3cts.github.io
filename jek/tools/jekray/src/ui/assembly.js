@@ -1,5 +1,5 @@
 import { fmtLen } from '../core/format.js';
-import { asmAxisZ, asmCheck, asmKind, asmMembers, asmOf, asmParaxial, asmPrescription, condSummary, normCond } from '../core/assembly.js';
+import { asmAxisZ, asmCheck, asmWay, asmKind, asmMembers, asmOf, asmParaxial, asmPrescription, condSummary, normCond } from '../core/assembly.js';
 import { deg } from '../core/maths.js';
 import { V, project, typeLabel, uid } from '../state/project.js';
 import { benchNms, normElement } from '../state/elements.js';
@@ -80,7 +80,7 @@ export function newLensDesign(kind = 'singlet') {
 export function asmPlace(asm) {
   const M = asmMembers(asm);
   // (a panel's field read again after its assembly has gone: nothing to place)
-  if (!M.length || !asmCheck(M, { ref: asm.ref, rev: asm.rev, seq: asm.seq, min: 1 }).ok) return null;
+  if (!M.length || !asmCheck(M, { ...asmWay(asm), min: 1 }).ok) return null;
   const P = asmPrescription(asm);
   return { x: P.origin[0], y: P.origin[1], angle: Math.atan2(P.dir[1], P.dir[0]) / deg, z: asmAxisZ(asm, M) };      // its axis's height (a part with no height of its own is at the bench's 75 mm)
 }
@@ -110,7 +110,7 @@ function asmPlaceFields(asm, M, P) {
 
 /* its panel: what it is made of, its first-order figures at its primary wavelength, its conditions */
 export function assemblyPanel(asm) {
-  const M = asmMembers(asm), C = asmCheck(M, { ref: asm.ref, rev: asm.rev, seq: asm.seq });
+  const M = asmMembers(asm), C = asmCheck(M, asmWay(asm));
   const title = h('h2', null, h('span', null, asm.name), h('span', { class: 'kind' }, 'Assembly'));
   panel.append(title);
   panel.append(h('div', { class: 'rt-rows' }, textField('Name', () => asm.name, v => { asm.name = String(v || 'Assembly').slice(0, 80); title.firstChild.textContent = asm.name; }, { wide: true })));

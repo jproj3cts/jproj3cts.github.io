@@ -1,6 +1,6 @@
 import {
   ASM_FIELDS_MAX, ASM_WAVES_MAX, ASPH_ORDERS, MERIT_AT_FIELD, MERIT_AT_FREQ, MERIT_AT_PUPIL, MERIT_OPS, SOLVE_KINDS,
-  assemblies, asmAxisAt, asmCheck, asmKind, asmMembers, normCond, normLims, normMerit, lensPathed
+  assemblies, asmAxisAt, asmCheck, asmWay, asmKind, asmMembers, normCond, normLims, normMerit, lensPathed
 } from '../core/assembly.js';
 import { OPTIC } from '../core/constants.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
@@ -81,7 +81,7 @@ export function openLensDesign(asm, opts) {
   if (!(opts && opts.optical) && isRfAsm(asm)) return openRfDesign(asm, opts);
   // a graded-index RF disc is the RF designer's alone (the optical designer has no such part)
   if (asmMembers(asm).some(e => asmKind(e) === 'grin')) { toast(isRfAsm(asm) ? 'A graded-index RF disc is designed in the RF designer only.' : 'A graded-index RF disc can be designed only with RF parts, in the RF designer.', true); return false; }
-  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev, seq: asm.seq });
+  const C = asmCheck(asmMembers(asm), asmWay(asm));
   if (!C.ok) { toast('Its parts are no longer on one axis: ' + C.why, true); return false; }
   designOf(asm); track('designer', 'optical');
   // (in the Optics designer the design is the document: never a draft waiting for a bench)
@@ -192,7 +192,7 @@ function drawLive() {
   if (!WS) return;
   if (wsPressed) { wsOwed = true; return; }
   const sec = document.getElementById('lensWs'), asm = WS.asm, main = sec.querySelector('.rt-lmain'), cond = sec.querySelector('.rt-lcond');
-  if (!main || !cond || main.children.length !== 4 || !asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev, seq: asm.seq }).ok) { renderWs(); return; }
+  if (!main || !cond || main.children.length !== 4 || !asmCheck(asmMembers(asm), asmWay(asm)).ok) { renderWs(); return; }
   const P = designPrescription(asm), F = designFigures(asm, P), [layout, figs, , card] = main.children;
   rendering = true;
   try {
@@ -208,7 +208,7 @@ const lateRedraw = Object.assign(() => renderWs(), { late: () => liveRender() })
 const nameSize = t => String(Math.max(6, Math.min(40, t.length + 1)));
 function drawWs() {
   const sec = document.getElementById('lensWs'), asm = WS.asm;
-  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev, seq: asm.seq });
+  const C = asmCheck(asmMembers(asm), asmWay(asm));
   if (!C.ok) {
     // a step just made that the light can no longer be followed through is not kept: the design as it was, and why
     const step = history[history.length - 1];
@@ -305,6 +305,8 @@ function edit(fn) {
     const notes = commitDesign(asm, P);
     if (faceBack(step, faces)) return;
     if (notes.length) toast(notes.join(' '), true);
+    // (what was wrong before this step, and is not said again of it, is put right)
+    else { const s = document.getElementById('lensToast'); if (s && s.classList.contains('bad')) s.classList.remove('show', 'act', 'bad'); }
   }
   if (noStep(step, ahead)) { renderWs(); return; }
   changed(false);
@@ -587,7 +589,7 @@ function drawLayout(cv, asm, P, F) {
 function lightNotes(asm, P) {
   const out = [], c = asm.cond;
   let A; try { A = anaSystems(asm, P); } catch (e) { return out; }
-  const worst = c.fields.map(f => spotDiagram(A, f.deg, 11)).filter(s => s.blocked >= 0.01 && s.blockedAt >= 0).sort((a, b) => (a.blockedHow === 'shade') - (b.blockedHow === 'shade') || b.blocked - a.blocked)[0];
+  const worst = c.fields.map(f => spotDiagram(A, f.deg, 21)).filter(s => s.blocked >= 0.01 && s.blockedAt >= 0).sort((a, b) => (a.blockedHow === 'shade') - (b.blockedHow === 'shade') || b.blocked - a.blocked)[0];
   if (worst) out.push([worst.blockedHow !== 'shade', 'At ' + wsFmt(worst.deg, 4) + (A.finite ? ' mm' : '°') + ', ' + blockedSays(worst, P) + (worst.blockedHow === 'clip' ? '. The figures are for the light that gets through; a wider clear radius there lets the rest in.' : '.')]);
   for (const q of P.solid || []) if (q.to || q.at < P.image) { const m = getEl(q.id); if (m) out.push([true, 'The light goes back through ' + m.name + ', which has no hole: on the bench it stops there. Give it a hole in the element data.']); }
   const said = new Set();
@@ -636,6 +638,12 @@ function saidPut(el) {
   const P = designPrescription(WS.asm), sps = surfaceParts(P), i = sps.findIndex(s => s.id === el.id);
   if (i < 0) return;
   toast(el.name + (i ? ' is ' + wsFmt(P.gaps[i - 1], 5) + ' mm after ' + surfaceName(P, sps, i - 1) : ' is in front, ' + wsFmt(P.gaps[sps[i].n - 1], 5) + ' mm before ' + surfaceName(P, sps, sps[i].n)) + '. Type over the thickness to move it.');
+}
+
+/* after a part is taken out: the others have not moved, so the thickness before it is now all the way to the next */
+function saidGone(i) {
+  const P = WS && designPrescription(WS.asm); if (!P || !(i > 0 && i < P.surfaces.length)) return;
+  toast('Taken out. The parts either side have not moved: ' + surfaceName(P, surfaceParts(P), i - 1) + '’s thickness is now ' + wsFmt(P.gaps[i - 1], 5) + ' mm.');
 }
 
 /* a button that opens a small menu above itself (a drop-up) of the kinds to choose from: [key, label, title] each */
@@ -700,7 +708,7 @@ function dataCard(asm, P) {
   const moved = P.surfaces.some(s => s.mirror || s.tilt || s.dec) || !!WS.poseOn;
   // the columns some part here can take (a mirror alone: its tilt)
   const PQ = moved ? POSE_QS.filter(q => P.surfaces.some((_, i) => editable(P, q, i))) : [];
-  tbl.append(h('thead', null, h('tr', null, ...['', 'Surface', 'Radius (mm)', 'Thickness (mm)', 'Glass', 'Coating', 'Clear radius (mm)', 'Hole (mm)', 'Conic'].map(t => h('th', { scope: 'col' }, t)), ...PQ.map(q => { const [t, tip] = POSE_HEADS[POSE_QS.indexOf(q)]; return h('th', { scope: 'col', class: 'pose', title: tip }, t); }))));
+  tbl.append(h('thead', null, h('tr', null, ...['', 'Surface', 'Radius (mm)', 'Thickness (mm)', 'Glass', 'Coating', 'Clear radius (mm)', 'Hole (mm)', 'Conic'].map(t => h('th', { scope: 'col', title: COL_TIPS[t] || null }, t)), ...PQ.map(q => { const [t, tip] = POSE_HEADS[POSE_QS.indexOf(q)]; return h('th', { scope: 'col', class: 'pose', title: tip }, t); }))));
   const tb = h('tbody');
   const obj = h('tr', { class: 'obj' + (WS.sel === -2 ? ' sel' : ''), 'aria-selected': String(WS.sel === -2), title: 'Select it to insert a singlet in front of the first surface' },
     h('td', { class: 'n' }, 'OBJ'), h('td', { class: 'nm' }, 'Object'), h('td', { class: 'mono' }, 'Flat'), h('td', { class: 'mono', title: asm.cond.object ? 'The object’s distance, set in the design conditions' : 'At infinity' }, asm.cond.object ? wsFmt(asm.cond.object.d, 7) : '∞'), h('td'), h('td'), h('td'), h('td'), h('td'), ...PQ.map(() => h('td')));
@@ -822,6 +830,7 @@ function dataCard(asm, P) {
       { const hi = wsNumInput(s.semiX > 0 ? s.semiX : s.semi, v => edit(PP => { if (!(v > 0)) return 'A half-height is more than 0.'; if (Math.abs(v - PP.surfaces[i].semi) < 1e-9) delete PP.surfaces[i].semiX; else PP.surfaces[i].semiX = v; }), { label: 'Half-height of surface ' + (i + 1) });
         hi.title = 'Its half-height out of the plane of the fields. The same as the clear radius: a round mirror; another: an ellipse (a Newtonian\u2019s diagonal is \u221a2 times as wide as it is high)';
         ctd.append(h('span', { class: 'rt-lsub', style: 'margin:0 0.2rem' }, '\u00d7'), hi); ctd.style.whiteSpace = 'nowrap'; }
+      htd.title = COL_TIPS['Hole (mm)'];
       htd.append(wsNumInput(s.hole || 0, v => edit(PP => { if (!(v >= 0)) return 'A hole radius is 0 or more.'; if (v >= PP.surfaces[i].semi) return 'The hole reaches the edge: less than ' + wsFmt(PP.surfaces[i].semi, 4) + ' mm.'; setV(PP, { q: 'h', i }, v); }), { label: 'Hole radius of surface ' + (i + 1) }));
     }
     else ctd.append(h('span', { class: 'mono ro', title: sp.kind === 'stop' ? 'Set by the aperture in the design conditions' : sp.kind === 'mirror' ? 'Half the mirror’s length' : 'The window’s own size' }, wsFmt(s.semi, 5)));
@@ -893,7 +902,7 @@ function dataCard(asm, P) {
         checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidPut(r);
       }),
     h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => {
-      checkpoint(); const r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
+      checkpoint(); const r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel);
     } }, 'Remove'),
     h('button', { class: 'rt-btn', type: 'button', 'aria-pressed': String(moved), disabled: P.surfaces.some(x => x.mirror || x.tilt || x.dec) ? '' : null,
       title: 'Each part’s tilt (degrees) and decentre (mm) about its first vertex: in the plane of the fields (across the bench) and out of it (up and down): to type, or to vary', onclick: () => { WS.poseOn = !WS.poseOn; renderWs(); } }, 'Tilts and decentres'),
@@ -902,6 +911,11 @@ function dataCard(asm, P) {
   return card;
 }
 const POSE_QS = ['T', 'D', 'U', 'X'];
+const COL_TIPS = {
+  'Radius (mm)': 'A lens face: positive when its centre of curvature is further on along the light. A mirror: negative is concave, positive convex, whichever way the light runs',
+  'Thickness (mm)': 'Along the light to the next surface, positive after a mirror too', 'Clear radius (mm)': 'Half the width light gets through, or a mirror reflects over',
+  'Hole (mm)': 'The radius of a hole through the middle: light inside it goes on through', Conic: '0 a sphere, -1 a paraboloid, below -1 a hyperboloid'
+};
 const POSE_HEADS = [['Tilt (°)', 'In the plane of the fields: turned across the bench, about its first vertex'], ['Decentre (mm)', 'In the plane of the fields: moved across the bench'],
   ['Tilt up (°)', 'Out of the plane of the fields: tipped up, about its first vertex'], ['Decentre up (mm)', 'Out of the plane of the fields: raised']];
 /* a lens surface's own clear radius or hole: typed, and its V (no solves; the optimiser varies it for the light it lets through,

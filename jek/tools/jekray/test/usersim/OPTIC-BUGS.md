@@ -88,6 +88,9 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 | OD-46 | medium | Footprints said 5.56% of the rays were stopped where the beam was 0.01 mm over the rim: the rays aimed at the very edge were counted | M42S | fixed |
 | OD-47 | low | A perfect mirror's ray fan was filled with rounding (1e-8 nm); a phase of -6 was rewritten -6e+0, with no unit; "faces 1 and 2" for surfaces 6 and 7 | M42S, X43E, C43S | fixed |
 | OD-48 | medium | The table still jumped up to 200 px as a value was typed, when the layout above grew shorter and the page was at its end | M42S, M46E, K44E | fixed; `test/optic-hand.mjs` |
+| OD-49 | high | No mirror could be given a hole: the box went back to 0 without a word while the page asked for one | M45E, M44S | fixed |
+| OD-50 | high | Tilting the mirror a design is read from (a mirror telescope's first) closed the designer: the light was taken to come in square to the mirror whichever way it was turned | M49E | fixed: the angle is kept with the design (`turn`) |
+| OD-51 | low | A long name pushed the account to a second line and the page down; the red "afocal" stayed after it was cured; the spot's caption ran two sentences together, 8% there and 9% above; nothing said why the largest ray was far outside the RMS; Remove told a visitor to "split the assembly", which the designer has not; nothing said that the gaps either side of a part taken out are joined | R43D, M46E, M44S, C45D, T43S, S48E | fixed |
 | OD-39 | medium | The FFT PSF, the Airy radius and the "working" F-number of a very fast lens (f/1) are paraxial: 23% out against the rays' own cone; Huygens is right | R49E | open: see decisions |
 | FJ-3, FJ-4 | medium | Make the part's false 0% yield; the drawing's note left out what the light comes from | JEKfilm's QA | fixed |
 

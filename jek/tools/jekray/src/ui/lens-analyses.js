@@ -35,7 +35,7 @@ export function waveInks(waves) {
 const VIEWS = [['spot', 'Spot diagram'], ['fans', 'Ray fans'], ['opd', 'OPD fans'], ['field', 'Field curvature and distortion'], ['long', 'Longitudinal and colour'],
   ['wave', 'Wavefront'], ['psf', 'PSF'], ['mtf', 'MTF'], ['tfm', 'Through-focus MTF'], ['ri', 'Relative illumination'], ['foot', 'Footprints'], ['seidel', 'Seidel'], ['ghost', 'Ghosts'], ['pol', 'Polarisation'], ['therm', 'Thermal'], ['imsim', 'Image simulation']];
 const anFmt = (v, p) => fmtSig(v, p || 4);
-const um = v => anFmt(1000 * v, 4) + ' µm';
+const um = v => (Math.abs(v) < 1e-9 ? '0' : anFmt(1000 * v, 4)) + ' µm';          // (under a picometre is rounding)
 
 const anaCache = new Map();
 function cached(key, fn) {
@@ -210,6 +210,7 @@ function fanView(body, A, F, opd) {
     : 'Where each ray lands on the image plane, from the primary wavelength’s chief ray: its error across the field (tangential, against the pupil’s y) and out of it (sagittal, against its x).'));
 }
 function fieldView(body, A, C) {
+  if (!(Math.max(...C.degs.map(Math.abs)) > 0)) { body.append(h('p', { class: 'rt-lnote' }, 'Field curvature and distortion are seen off the axis, and the only field here is on it: add a field in the design conditions.')); return; }
   const [a, b] = pair(body), c = A.c, ys = C.degs, inks = waveInks(c.waves);
   const series = [];
   C.waves.forEach((w, i) => { series.push({ label: anFmt(w.nm, 5) + ' T', colour: inks[i], xs: w.tan, ys }); series.push({ label: anFmt(w.nm, 5) + ' S', colour: inks[i], dash: true, xs: w.sag, ys }); });

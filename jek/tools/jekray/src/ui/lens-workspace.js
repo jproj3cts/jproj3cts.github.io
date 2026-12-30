@@ -16,7 +16,7 @@ import { stackOrder } from '../core/sag.js';
 import { ghostPath, ghostsTraceable } from '../engines/lens-ghost.js';
 import {
   FOUND_MAX, GLASS_MAKERS, LIMITED, atLimits, glassCandidates, isModel, keepFound, limitKey, meritReport, modelOf,
-  nearestGlass, optApply, optProblem, optRun, optValues, optVars, sameDesign, substIndices, withGlass
+  nearestGlass, optApply, optProblem, optRun, optValues, optVars, foundApply, foundGlasses, foundHere, substIndices, withGlass
 } from '../engines/lens-opt.js';
 import {
   cfgSolved, mcAdd, mcKey, mcOf, mcRemove, mcSwitch, mcValue, startAs, startOf, designFaces, facesRefused, conicMost,
@@ -558,9 +558,11 @@ function drawLayout(cv, asm, P, F) {
 
 function figuresStrip(F, P) {
   const row = (a, b, t) => h('div', { title: t || '' }, h('span', null, a), h('b', { class: 'mono' }, b));
+  // (a cylinder bends light one way only: these are for the plane drawn)
+  const cy = P.surfaces.some(s => s.cyl);
   return h('div', { class: 'rt-lfig' },
-    row('EFL', isFinite(F.efl) ? wsFmt(F.efl, 6) + ' mm' : 'afocal', 'Effective focal length at the primary wavelength'),
-    row('BFL', isFinite(F.bfl) ? wsFmt(F.bfl, 6) + ' mm' : '—', 'From the last surface to the paraxial focus (of an object at infinity)'),
+    row(cy ? 'EFL, in the plane drawn' : 'EFL', isFinite(F.efl) ? wsFmt(F.efl, 6) + ' mm' : 'afocal', 'Effective focal length at the primary wavelength'),
+    row(cy ? 'BFL, in the plane drawn' : 'BFL', isFinite(F.bfl) ? wsFmt(F.bfl, 6) + ' mm' : '—', 'From the last surface to the paraxial focus (of an object at infinity)'),
     ...(F.object ? [row('Image distance', isFinite(F.imgDist) ? wsFmt(F.imgDist, 6) + ' mm' : '—', 'From the last surface to the paraxial image of the object'),
       row('Magnification', wsFmt(F.mag, 5), 'Paraxial: the image\u2019s height over the object\u2019s')] : []),
     row('Working F-number', isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—'),
@@ -711,7 +713,7 @@ function dataCard(asm, P) {
       const gk = keyAt(P, 'g', gi), gv = D.vars.includes(gk), lab = 'glass after surface ' + (i + 1);
       gtd.append(h('div', { class: 'rt-lcell' }, glassInput(P.materials[gi], 'Glass after surface ' + (i + 1), name => edit(PP => { const m = parseGlass(name); if (!m) return 'No glass called ' + name + '. Type a catalogue name, or a model glass as nd/Vd (1.62/60). To take the glass out, select its row and press Remove.'; PP.materials[gi] = m; })),
         h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(gv), 'aria-label': (gv ? 'Fix ' : 'Vary ') + lab, title: gv ? 'A variable: the optimiser may change this model glass’s nd and Vd. Click to fix it.' : 'Click to let the optimiser change it: it becomes a model glass (its nd and Vd), to be replaced by the nearest real glass afterwards',
-          onclick: () => edit((PP, a) => { const dd = designOf(a); if (gv) dd.vars = dd.vars.filter(k => k !== gk); else { PP.materials[gi] = modelOf(PP.materials[gi]); dd.vars = dd.vars.concat([gk]); } }) }, 'V')));
+          onclick: () => { const was = P.materials[gi], real = !gv && !isModel(was); edit((PP, a) => { const dd = designOf(a); if (gv) dd.vars = dd.vars.filter(k => k !== gk); else { PP.materials[gi] = modelOf(PP.materials[gi]); dd.vars = dd.vars.concat([gk]); } }); if (real) toast(matLabel(was) + ' is now a model glass of its nd and Vd, so the optimiser can change it, and the figures move a little. Substitute glasses, or Replace model glasses, puts real ones back; Undo brings ' + matLabel(was) + ' back.'); } }, 'V')));
     }
     else if (sp.kind === 'window' && sp.j === 0) gtd.append(h('span', { class: 'mono' }, matLabel(P.materials[i])));
     else if (sp.kind === 'mirror') gtd.append(h('span', { class: 'mono ro', title: 'A reflecting surface: the light turns back along the axis it folds' }, 'Mirror'));
@@ -1183,7 +1185,7 @@ function optBatch() {
     }
     O.now = out.outside ? out.merit : Math.min(O.now, out.merit); O.cycles += out.iters; O.trials += out.tried; O.better += out.better; O.lambda = out.lambda;
     // the global search's designs, kept with the design: the best distinct ones it has reached
-    if (out.found && out.found.length) { const dd = designOf(asm), L = dd.found || (dd.found = []), t = Date.now(); for (const f of out.found) keepFound(L, { vars: out.vars, x: f.x, merit: f.merit, t }); changed(false); }
+    if (out.found && out.found.length) { const dd = designOf(asm), L = dd.found || (dd.found = []), t = Date.now(); for (const f of out.found) keepFound(L, { vars: out.vars, x: f.x, merit: f.merit, t, glasses: foundGlasses(prob.P, out.vars) }); changed(false); }
     if (O.mode === 'dls' && out.done) { O.running = false; O.note = 'Done: no step makes it better.'; }
     if (O.mode === 'global' && O.trials >= O.maxTrials) { O.running = false; O.note = 'Done: ' + O.trials + ' trials.'; }
     // while it runs, redrawn a few times a second (so its Stop button stays put), and at once when it ends
@@ -1275,20 +1277,19 @@ function foundCard(asm, P, prob, V, running) {
   const D = designOf(asm), L = D.found || [], wrap = h('div', { class: 'rt-lfound' });
   const keep = h('button', { class: 'rt-btn', type: 'button', disabled: running || !V.length ? '' : null, title: 'Keep the design as it is now in this list, to come back to',
     onclick: () => edit((PP, a) => { const pr = optProblem(a, PP), VV = optVars(pr), dd = designOf(a), x = optValues(pr);
-      keepFound(dd.found || (dd.found = []), { vars: VV.map(v => ({ k: v.k, part: v.part || null, cfg: v.cfg === undefined ? null : v.cfg })), x, merit: meritReport(pr).merit, t: Date.now(), by: 'hand' }); return false; }) }, 'Keep this design');
+      keepFound(dd.found || (dd.found = []), { vars: VV.map(v => ({ k: v.k, part: v.part || null, cfg: v.cfg === undefined ? null : v.cfg })), glasses: foundGlasses(PP, VV), x, merit: meritReport(pr).merit, t: Date.now(), by: 'hand' }); return false; }) }, 'Keep this design');
   wrap.append(h('div', { class: 'rt-lrow' }, h('b', null, 'Designs kept'), keep,
     L.length ? h('button', { class: 'rt-link', type: 'button', disabled: running ? '' : null, onclick: () => edit((PP, a) => { delete designOf(a).found; return false; }) }, 'Clear the list') : null));
   if (!L.length) { wrap.append(h('p', { class: 'rt-lsub' }, 'A global search keeps here the ' + FOUND_MAX + ' best distinct designs it reaches, best first, saved with the design: a design a little worse may be easier to make. Keep this design adds the design as it is now.')); return wrap; }
   const now = meritReport(prob).merit, tb = h('tbody');
-  const curX = optValues(prob);
   L.forEach((f, i) => {
-    const same = f.vars.length === V.length && f.vars.every((v, j) => v.k === V[j].k && (v.part || null) === (V[j].part || null)), here = same && sameDesign(f.x, curX);
+    const same = f.vars.length === V.length && f.vars.every((v, j) => v.k === V[j].k && (v.part || null) === (V[j].part || null)), here = same && foundHere(P, prob, f);
     const vals = f.vars.slice(0, 4).map((v, j) => foundLabel(v) + ' ' + foundVal(v, f.x[j])).join(', ') + (f.vars.length > 4 ? ', \u2026' : '');
     tb.append(h('tr', { class: here ? 'on' : '' }, h('td', null, String(i + 1)), h('td', { class: 'mono' }, wsFmt(f.merit, 5)),
       h('td', null, (f.by === 'hand' ? 'kept by hand' : 'global search') + (f.t ? ', ' + new Date(f.t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '')),
-      h('td', { class: 'rt-lsub' }, vals + (same ? '' : ' (other variables than now)')),
+      h('td', { class: 'rt-lsub' }, vals + (same ? '' : ' (other variables than now)') + (f.glasses && f.glasses.length ? ' · ' + f.glasses.map(g => matLabel(g.m)).join(', ') : '')),
       h('td', null, here ? h('span', { class: 'rt-lsub' }, 'the design now') : h('button', { class: 'rt-link', type: 'button', disabled: running ? '' : null, 'aria-label': 'Use design ' + (i + 1),
-        onclick: () => edit((PP, a) => { optApply(PP, optProblem(a, PP), f, designOf(a)); }) }, 'Use'),
+        onclick: () => edit((PP, a) => { foundApply(PP, optProblem(a, PP), f, designOf(a)); }) }, 'Use'),
         ' ', h('button', { class: 'rt-link', type: 'button', disabled: running ? '' : null, 'aria-label': 'Remove design ' + (i + 1), onclick: () => edit((PP, a) => { const dd = designOf(a); dd.found = (dd.found || []).filter(g => g !== dd.found[i]); if (!dd.found.length) delete dd.found; return false; }) }, 'Remove'))));
   });
   wrap.append(h('div', { class: 'rt-ltwrap' }, h('table', { class: 'rt-ltable rt-lfoundt' }, h('thead', null, h('tr', null, ...['', 'Merit when kept', 'From', 'Values', ''].map(t => h('th', { scope: 'col' }, t)))), tb)));
@@ -1321,7 +1322,7 @@ function optCard(asm, P) {
     : proMark(h('button', { class: 'rt-btn primary', type: 'button', disabled: (WS.method === 'subst' ? substIndices(prob).length : V.length) ? null : '', onclick: () => optStart(WS.method) }, WS.method === 'subst' ? 'Substitute the glasses' : 'Optimise the design'), WS.method === 'subst' ? 'substitute glasses' : 'optimise a design')));
   // (a run's figures while they are the design's: the merit or the design changed since, by hand or by Undo, and they are not)
   const R = running ? null : meritReport(prob), ran = O && (running || Math.abs(R.merit - O.now) <= 1e-6 * Math.max(Math.abs(O.now), 1e-9));
-  const rows = ran ? [['Merit at the start', wsFmt(O.start, 5)], ['Merit now', wsFmt(O.now, 5) + (O.start > 0 ? ' (' + (100 * (1 - O.now / O.start)).toFixed(1) + '% lower)' : '')],
+  const rows = ran ? [['From', { dls: 'Damped least squares', global: 'Global search', subst: 'Substitute glasses' }[O.mode]], ['Merit at the start', wsFmt(O.start, 5)], ['Merit now', wsFmt(O.now, 5) + (O.start > 0 ? ' (' + (100 * (1 - O.now / O.start)).toFixed(1) + '% lower)' : '')],
     O.mode === 'subst' ? ['Glasses tried', String(O.sub.log.reduce((a, l) => a + l.tried.length, 0) + (O.sub.cands ? O.sub.tried.length : 0))] : [O.mode === 'global' ? 'Trials' : 'Cycles', O.mode === 'global' ? O.trials + ' (' + O.better + ' better)' : String(O.cycles)]] : [['Merit now', wsFmt(R.merit, 5)]];
   card.append(h('div', { class: 'rt-readout' }, h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', { class: 'mono' }, b)]))));
   if (ran && (O.note || running) || O && /was changed/.test(O.note)) card.append(h('div', { class: 'rt-lnote', role: 'status' }, (running ? (O.mode === 'global' ? 'Searching… it carries on until you stop it.' : O.mode === 'subst' ? (O.trying || 'Substituting…') + '…' : 'Optimising…') : O.note)));

@@ -159,3 +159,28 @@ test('OD-10: a number typed or pasted: a typeset minus, commas between thousands
   const { typedNumber: n } = await import('../../src/core/format.js');
   for (const [t, v] of [['−51.5', -51.5], ['–51.5', -51.5], ['1,234.5', 1234.5], ['51,5', 51.5], ['80 mm', 80], ['5e1', 50], ['+.5', 0.5], ['587.56 nm', 587.56], ['abc', null], ['12 cm', null], ['1e', null], ['', null], ['1.2.3', null]]) assert.equal(n(t), v, t);
 });
+test('OD-11: the largest radius of a spot is the pupil edge’s, as the ray fan has it', () => {
+  const a = load([{ id: 'L', type: 'lens', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] }], star(10));
+  const X = LA.anaSystems(a, D.designPrescription(a)), fan = Math.max(...LA.rayFans(X, 0, 41).waves[0].tan.map(Math.abs));
+  close(LA.spotDiagram(X, 0, 21).geo / fan, 1, 1e-9, 'largest over the fan’s end');
+});
+
+/* ---------- Designs kept, and the boundaries ---------- */
+const O = await import('../../src/engines/lens-opt.js');
+const triplet = () => load([{ id: 'L', type: 'lens', x: 0, y: 0, angle: 0, diameter: 20, surfaces: [{ R: 60 }, { R: -45 }, { R: -130 }], gaps: [6, 2], materials: [{ glass: 'N-BK7' }, { glass: 'N-SF5' }] }], star(10));
+test('OD-12: a kept design comes back with its own glasses, and is not taken for the design now once they are changed', () => {
+  const a = triplet(); D.designOf(a).vars = ['R:L.0'];
+  const P = D.designPrescription(a), pr = O.optProblem(a, P), V = O.optVars(pr);
+  const f = { vars: V.map(v => ({ k: v.k, part: null, cfg: null })), x: O.optValues(pr), merit: 1, glasses: O.foundGlasses(P, V) };
+  const [back] = A.normFound([JSON.parse(JSON.stringify(f))]);
+  assert.deepEqual(back.glasses.map(g => g.m.glass), ['N-BK7', 'N-SF5'], 'kept in the file');
+  assert.ok(O.foundHere(P, pr, back));
+  const Q = D.designPrescription(a); Q.materials[1] = { glass: 'N-F2' };
+  assert.ok(!O.foundHere(Q, O.optProblem(a, Q), back), 'other glasses, another design');
+  O.foundApply(Q, O.optProblem(a, Q), back, D.designOf(a));
+  assert.equal(Q.materials[1].glass, 'N-SF5');
+});
+test('OD-13: glass standing on its least thickness is kept to it; a micrometre short is broken', () => {
+  const at = t => { const a = triplet(), P = D.designPrescription(a); P.gaps[1] = t; return O.meritReport(O.optProblem(a, P)).bounds.broken.filter(b => /after surface 2 is thinner than 1 mm$/.test(b.what)).length; };
+  assert.equal(at(0.9999995), 0); assert.equal(at(0.999), 1);
+});

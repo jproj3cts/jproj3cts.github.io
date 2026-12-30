@@ -178,7 +178,9 @@ export function normFound(L) {
     if (!f || typeof f !== 'object' || !Array.isArray(f.vars) || !Array.isArray(f.x) || f.vars.length !== f.x.length || f.x.length > 500) continue;
     const vars = f.vars.map(v => v && okKey(v.k) ? { k: v.k, part: v.part === 'nd' || v.part === 'vd' ? v.part : null, cfg: Number.isInteger(v.cfg) && v.cfg >= 0 && v.cfg < 16 ? v.cfg : null } : null);
     if (vars.some(v => !v) || !f.x.every(v => isFinite(+v) && v !== null)) continue;
-    out.push({ vars, x: f.x.map(v => clamp(+v, -1e9, 1e9)), merit: Math.max(0, num(f.merit, 0)), t: Math.max(0, Math.round(num(f.t, 0))), ...(f.by === 'hand' ? { by: 'hand' } : {}) });
+    // (the glasses it had that were not variables themselves: its values are only good with them)
+    const glasses = (Array.isArray(f.glasses) ? f.glasses : []).slice(0, 200).filter(g => g && okKey(g.k) && g.k[0] === 'g' && g.m && typeof g.m === 'object' && typeof g.m.glass === 'string').map(g => ({ k: g.k, m: g.m }));
+    out.push({ vars, x: f.x.map(v => clamp(+v, -1e9, 1e9)), merit: Math.max(0, num(f.merit, 0)), t: Math.max(0, Math.round(num(f.t, 0))), ...(f.by === 'hand' ? { by: 'hand' } : {}), ...(glasses.length ? { glasses } : {}) });
   }
   return out.sort((a, b) => a.merit - b.merit);
 }

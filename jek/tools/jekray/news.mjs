@@ -7,6 +7,12 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'The <b>Optics designer reads telescopes from .zmx files</b>: mirrors, folds, tilted and decentred parts come in as they stand in the file. A Cassegrain used to come in as its primary alone.',
+    'In the Optics designer, <b>off-axis mirrors, mirrors with holes and fisheye lenses</b> trace as they should: an off-axis paraboloid focuses to a point, light passes a hole from behind, and rays are found out to 85°.',
+    'In the Optics designer, <b>Undo brings back a design</b> cleared by File › New design, each entry is one step, and the table keeps its place as you type. A telescope can be made of mirrors alone.',
+    'The Optics designer’s <b>spot diagram says when lenses block the beam</b>, how much and where; its largest radius takes in the edge of the pupil, and wavelengths are coloured in their own order.',
+    'Numbers pasted into the Optics designer with a <b>typeset minus or thousands commas</b> are read as they stand. A radius of −51.5 could come in as Flat.',
+    'A <b>design kept</b> by the Optics designer’s global search keeps its glasses with its radii, and Use puts both back.',
     'The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.',
     'The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.',
     'The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.',

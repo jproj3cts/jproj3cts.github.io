@@ -139,6 +139,7 @@ Beside each radius, thickness and conic:
 - **V** marks a variable for the optimiser. A glass's V makes it a model glass.
 - **…** sets a **solve** or a **pickup**, shown as **S** or **P**, its value then worked out and shown in grey:
   - *Paraxial focus* (the image distance): the image plane where the primary wavelength's marginal ray crosses the axis. A new design has it. Typing a distance in its cell places the image plane there instead, and the solve is dropped.
+  - *Smallest spot* (the image distance): the image plane where the mean square of the rays' spots is least, over every field and wavelength at the weights set in the conditions, each field about its own centroid. Along straight rays that mean square is a parabola in the distance, so its least is found exactly, from 48 rays a field and wavelength, and found again after every change.
   - *Image plane held still* (the image distance): the image plane kept a set distance from the first surface along the axis. The image distance takes up whatever the gaps before it change, whether typed or moved by the optimiser, so the plane stays where it is. Typing a distance in its cell moves the plane and holds it there.
   - *F-number* (a radius): the curvature that gives the paraxial F-number asked for. The system's power is affine in one curvature, so two paraxial traces give it exactly.
   - *Edge thickness* (a thickness): the centre thickness that leaves the edge as thick as asked, $$t = e - \text{sag}_2(h) + \text{sag}_1(h)$$ at the smaller clear radius.

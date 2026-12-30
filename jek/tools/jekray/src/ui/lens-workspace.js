@@ -1004,11 +1004,11 @@ function valueCell(P, D, q, i) {
     return td; }
   const key = keyAt(P, q, i), at = posOf(P, key), v0 = getV(P, at), v = 'TDUX'.includes(q) && Math.abs(v0) < 1e-9 ? 0 : v0, sv = D.solves[key], pk = D.pickups[key], fixed = !!(sv || pk);
   // the image distance at the paraxial focus can still be typed: a distance typed places the image plane there instead
-  const typable = !!(at.image && sv && (sv.kind === 'focus' || sv.kind === 'hold') && !pk);
+  const typable = !!(at.image && sv && (sv.kind === 'focus' || sv.kind === 'spot' || sv.kind === 'hold') && !pk);
   const label = (q === 'R' ? 'Radius' : q === 't' ? (at.image ? 'Image distance' : 'Thickness') : q[0] === 'a' ? 'A' + q.slice(1) : q[0] === 'f' ? 'Freeform ' + ffLabel(q.slice(1)) : q[0] === 'p' ? 'Phase ' + dpLabel(+q[1] / 2 - 1) : q[0] === 'n' ? 'Gradient ' + grLabel(+q[1] / 2 - 1) : q === 'T' ? 'Tilt' : q === 'D' ? 'Decentre' : q === 'U' ? 'Tilt out of the plane' : q === 'X' ? 'Decentre out of the plane' : 'Conic') + (q[0] === 'n' ? ' after surface ' : ' of surface ') + (i + 1);
   const asp = q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n', expo = x => !x ? '0' : Math.abs(x) >= 1e-3 && Math.abs(x) < 1e5 ? wsFmt(x, 6) : x.toExponential(5).replace(/\.?0+e/, 'e'), MC = mcOf(D), inMc = !!(MC && MC.keys.includes(key));
   const inp = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum' + (asp ? ' wide' : '') + (fixed ? ' fixed' : '') + (inMc ? ' mc' : ''), value: q === 'R' ? fmtR(v) : asp ? expo(v) : wsFmt(v, 7), 'aria-label': label, spellcheck: 'false', readonly: fixed && !typable ? '' : null,
-    title: (q === 'R' && P.surfaces[at.i] && P.surfaces[at.i].mirror ? 'A mirror: negative is concave (it brings light to a focus), positive convex. ' : '') + (typable && sv.kind === 'hold' ? 'The image plane held still. Type a distance to move it, and hold it there.' : typable ? 'Solved: the image at the paraxial focus. Type a distance to place the image plane there instead.' : fixed ? (sv ? 'Solved: ' + solveText(sv) : 'Picked up: ' + pickText(pk)) + '. Clear it with the button beside.' : '') + (inMc ? (fixed ? ' ' : '') + 'Its own in each configuration: this is ' + MC.configs[MC.active].name + '’s.' : '') });
+    title: (q === 'R' && P.surfaces[at.i] && P.surfaces[at.i].mirror ? 'A mirror: negative is concave (it brings light to a focus), positive convex. ' : '') + (typable && sv.kind === 'hold' ? 'The image plane held still. Type a distance to move it, and hold it there.' : typable ? 'Solved: ' + solveText(sv) + '. Type a distance to place the image plane there instead.' : fixed ? (sv ? 'Solved: ' + solveText(sv) : 'Picked up: ' + pickText(pk)) + '. Clear it with the button beside.' : '') + (inMc ? (fixed ? ' ' : '') + 'Its own in each configuration: this is ' + MC.configs[MC.active].name + '’s.' : '') });
   inp.addEventListener('change', fromField(inp, () => {
     const t = inp.value.trim().toLowerCase();
     let val = q === 'R' && FLAT_SAID.test(t) ? null : parseNum(t);
@@ -1019,11 +1019,11 @@ function valueCell(P, D, q, i) {
   const vb = h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(isVar), 'aria-label': (isVar ? 'Fix ' : 'Vary ') + label.toLowerCase(), title: isVar ? 'A variable: the optimiser may change it. Click to fix it.' : 'Click to let the optimiser change it', disabled: fixed ? '' : null,
     onclick: () => { checkpoint(); D.vars = isVar ? D.vars.filter(k => k !== key) : D.vars.concat([key]); changed(false); renderWs(); } }, 'V');
   const sb = h('button', { type: 'button', class: 'rt-ls' + (fixed ? ' on' : ''), 'aria-label': 'Solve or pickup for ' + label.toLowerCase(), title: sv ? 'Solved: ' + solveText(sv) : pk ? 'Picked up: ' + pickText(pk) : 'A solve or a pickup for this value', onclick: e => openPop(e.currentTarget, P, D, key, q, i) },
-    sv ? 'S ' + (sv.kind === 'focus' ? 'focus' : sv.kind === 'hold' ? 'held' : sv.kind === 'fno' ? 'f/' + wsFmt(sv.v, 4) : 'edge') : pk ? 'P' : '…');
+    sv ? 'S ' + (sv.kind === 'focus' ? 'focus' : sv.kind === 'spot' ? 'spot' : sv.kind === 'hold' ? 'held' : sv.kind === 'fno' ? 'f/' + wsFmt(sv.v, 4) : 'edge') : pk ? 'P' : '…');
   td.append(h('div', { class: 'rt-lcell' }, inp, vb, sb));
   return td;
 }
-const solveText = s => s.kind === 'focus' ? 'the image at the paraxial focus' : s.kind === 'hold' ? 'the image plane held still, ' + wsFmt(s.v, 6) + ' mm from the first surface' : s.kind === 'fno' ? 'for an F-number of ' + wsFmt(s.v, 4) : 'for an edge thickness of ' + wsFmt(s.v, 4) + ' mm';
+const solveText = s => s.kind === 'focus' ? 'the image at the paraxial focus' : s.kind === 'spot' ? 'the image where the spots are smallest' : s.kind === 'hold' ? 'the image plane held still, ' + wsFmt(s.v, 6) + ' mm from the first surface' : s.kind === 'fno' ? 'for an F-number of ' + wsFmt(s.v, 4) : 'for an edge thickness of ' + wsFmt(s.v, 4) + ' mm';
 const pickText = p => p.scale + ' × ' + p.from.replace(/^R:/, 'radius ').replace(/^t:/, 'thickness ').replace(/^T:/, 'tilt ').replace(/^D:/, 'decentre ').replace(/^U:/, 'tilt out of the plane ').replace(/^X:/, 'decentre out of the plane ').replace(/^k:/, 'conic ').replace(/^a(\d+):/, 'A$1 ').replace(/^f(\d\d):/, (m, k) => 'freeform ' + ffLabel(k) + ' ').replace(/^p(\d):/, (m, k) => 'phase ' + dpLabel(+k / 2 - 1) + ' ').replace(/^n(\d):/, (m, k) => 'gradient ' + grLabel(+k / 2 - 1) + ' after ') + (p.off ? ' + ' + p.off : '');
 /* a surface's aspheric terms, a row under it: A4, A6 … each typed, varied, solved or picked up; one more, or the last taken off */
 /* a freeform's XY terms, a row under its surface: each typed, varied, solved or picked up, and taken off with its ×; another added from the list */
@@ -1542,8 +1542,8 @@ function openPop(btn, P, D, key, q, i) {
       body.append(h('label', null, 'From', srcs), h('label', null, 'Times', sc), h('label', null, 'Plus', off));
       ok.onclick = () => { const s = parseNum(sc.value), o = parseNum(off.value); if (s === null || o === null) return; apply(dd => { delete dd.solves[key]; dd.pickups[key] = { from: srcs.value, scale: s, off: o }; dd.vars = dd.vars.filter(z => z !== key); }); };
     } else {
-      body.append(h('p', null, k === 'focus' ? 'The image plane at the paraxial focus of the primary wavelength.' : 'The value as typed.'));
-      ok.onclick = () => apply(dd => { delete dd.pickups[key]; delete dd.solves[key]; if (k === 'focus') dd.solves[key] = { kind: 'focus' }; });
+      body.append(h('p', null, k === 'focus' ? 'The image plane at the paraxial focus of the primary wavelength.' : k === 'spot' ? 'The image plane where the RMS spot is smallest, over every field and wavelength at the weights set in the conditions. It is found again after every change.' : 'The value as typed.'));
+      ok.onclick = () => apply(dd => { delete dd.pickups[key]; delete dd.solves[key]; if (k === 'focus' || k === 'spot') { dd.solves[key] = { kind: k }; dd.vars = dd.vars.filter(z => z !== key); } });
     }
   };
   const apply = fn => { closePop(); edit((PP, asm) => { const dd = designOf(asm); fn(dd); }); };

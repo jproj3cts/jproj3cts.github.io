@@ -14816,6 +14816,8 @@ const ASPH_ORDERS = [4, 6, 8, 10, 12, 14, 16];
 const okKey = k => typeof k === 'string' && (k === 't:image' || DESIGN_KEY.test(k));
 const SOLVE_KINDS = {
   focus: { on: k => k === 't:image', label: 'Paraxial focus' },
+  // the image plane where the rays' spots are smallest over the fields and wavelengths, as weighted
+  spot: { on: k => k === 't:image', label: 'Smallest spot' },
   // the image plane held still: v mm from the first surface along the axis (the total track), whatever the gaps before it do
   hold: { on: k => k === 't:image', label: 'Image plane held still', v: 100 },
   fno: { on: k => k[0] === 'R', label: 'F-number', v: 4 },
@@ -14830,7 +14832,7 @@ function normDesign(d) {
   for (const k of Object.keys(sv).slice(0, 500)) {
     const s = sv[k], K = s && SOLVE_KINDS[s.kind];
     if (!okKey(k) || !K || !K.on(k)) continue;
-    if (s.kind === 'focus') { solves[k] = { kind: 'focus' }; continue; }
+    if (s.kind === 'focus' || s.kind === 'spot') { solves[k] = { kind: s.kind }; continue; }
     if (s.kind === 'hold') { solves[k] = { kind: 'hold', v: clamp(num(s.v, K.v), -1e6, 1e6) }; continue; }
     let v = clamp(num(s.v, K.v), -1e3, 1e3);
     if (s.kind === 'fno' && Math.abs(v) < 0.2) v = v < 0 ? -0.2 : 0.2;
@@ -61378,7 +61380,7 @@ function spotView(body, A, asm, P, spots) {
     if (!fi) cell.append(plotSaveRow(cv));
   });
   body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]]).concat([[isFinite(spots[0].airy) ? 'Airy disc (' + um(spots[0].airy) + ' radius)' : 'no Airy disc: the light comes to no focus', greyInk('#555')]])));
-  body.append(h('p', { class: 'rt-lsub' }, 'Each box ' + um(2 * ext) + ' across, about the centroid; ' + spots[0].rays + ' rays a wavelength aimed across the pupil. The image is where the table puts it' + ((designOf(asm).solves['t:image'] || {}).kind === 'focus' ? ', now the paraxial focus' : '') + '. RMS and largest radius are about the centroid of all the wavelengths, weighted; the largest is also of rays at the pupil’s very edge, which the dots and the RMS leave out.'));
+  body.append(h('p', { class: 'rt-lsub' }, 'Each box ' + um(2 * ext) + ' across, about the centroid; ' + spots[0].rays + ' rays a wavelength aimed across the pupil. The image is where the table puts it' + (({ focus: ', now the paraxial focus', spot: ', now where the spots are smallest' })[(designOf(asm).solves['t:image'] || {}).kind] || '') + '. RMS and largest radius are about the centroid of all the wavelengths, weighted; the largest is also of rays at the pupil’s very edge, which the dots and the RMS leave out.'));
 }
 function fanView(body, A, F, opd) {
   const [a, b] = pair(body), c = A.c, xs = F.p, inks = waveInks(c.waves);
@@ -63101,7 +63103,7 @@ function reportRecs(asm) {
   rows.push(['IMA', 'Image', 'Flat', '', '', rf(Math.abs(F.imgH), 5), '']);
   if (moved) rows.forEach(r => { while (r.length < cols.length) r.push(''); });
   rpTable(pg, cols, rows, { size: 7.5 });
-  rpPara(pg, 'Lengths in mm. Light from the left; a radius is positive with its centre to the right. The thickness after the last surface is the image distance' + (D.solves['t:image'] ? (D.solves['t:image'].kind === 'hold' ? ', solved to hold the image plane ' + D.solves['t:image'].v + ' mm from the first surface.' : ', solved for the paraxial focus.') : '.') + (moved ? ' A tilt (degrees, in the plane of the fields) and a decentre (across the axis) are each part’s, about its first vertex; a mirror’s tilt folds the axis.' : ''), { ink: RP_SOFT });
+  rpPara(pg, 'Lengths in mm. Light from the left; a radius is positive with its centre to the right. The thickness after the last surface is the image distance' + (D.solves['t:image'] ? (D.solves['t:image'].kind === 'hold' ? ', solved to hold the image plane ' + D.solves['t:image'].v + ' mm from the first surface.' : D.solves['t:image'].kind === 'spot' ? ', solved for the smallest RMS spot over the fields and wavelengths.' : ', solved for the paraxial focus.') : '.') + (moved ? ' A tilt (degrees, in the plane of the fields) and a decentre (across the axis) are each part’s, about its first vertex; a mirror’s tilt folds the axis.' : ''), { ink: RP_SOFT });
   const asph = P.surfaces.map((s, i) => [i, s]).filter(([, s]) => s.a2 || (s.A || []).some(a => a) || (s.odd && s.odd.some(a => a)));
   if (asph.length) {
     rpHead(pg, 'Aspheric terms');
@@ -65833,11 +65835,11 @@ function valueCell(P, D, q, i) {
     return td; }
   const key = keyAt(P, q, i), at = posOf(P, key), v0 = getV(P, at), v = 'TDUX'.includes(q) && Math.abs(v0) < 1e-9 ? 0 : v0, sv = D.solves[key], pk = D.pickups[key], fixed = !!(sv || pk);
   // the image distance at the paraxial focus can still be typed: a distance typed places the image plane there instead
-  const typable = !!(at.image && sv && (sv.kind === 'focus' || sv.kind === 'hold') && !pk);
+  const typable = !!(at.image && sv && (sv.kind === 'focus' || sv.kind === 'spot' || sv.kind === 'hold') && !pk);
   const label = (q === 'R' ? 'Radius' : q === 't' ? (at.image ? 'Image distance' : 'Thickness') : q[0] === 'a' ? 'A' + q.slice(1) : q[0] === 'f' ? 'Freeform ' + ffLabel(q.slice(1)) : q[0] === 'p' ? 'Phase ' + dpLabel(+q[1] / 2 - 1) : q[0] === 'n' ? 'Gradient ' + grLabel(+q[1] / 2 - 1) : q === 'T' ? 'Tilt' : q === 'D' ? 'Decentre' : q === 'U' ? 'Tilt out of the plane' : q === 'X' ? 'Decentre out of the plane' : 'Conic') + (q[0] === 'n' ? ' after surface ' : ' of surface ') + (i + 1);
   const asp = q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n', expo = x => !x ? '0' : Math.abs(x) >= 1e-3 && Math.abs(x) < 1e5 ? wsFmt(x, 6) : x.toExponential(5).replace(/\.?0+e/, 'e'), MC = mcOf(D), inMc = !!(MC && MC.keys.includes(key));
   const inp = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum' + (asp ? ' wide' : '') + (fixed ? ' fixed' : '') + (inMc ? ' mc' : ''), value: q === 'R' ? fmtR(v) : asp ? expo(v) : wsFmt(v, 7), 'aria-label': label, spellcheck: 'false', readonly: fixed && !typable ? '' : null,
-    title: (q === 'R' && P.surfaces[at.i] && P.surfaces[at.i].mirror ? 'A mirror: negative is concave (it brings light to a focus), positive convex. ' : '') + (typable && sv.kind === 'hold' ? 'The image plane held still. Type a distance to move it, and hold it there.' : typable ? 'Solved: the image at the paraxial focus. Type a distance to place the image plane there instead.' : fixed ? (sv ? 'Solved: ' + solveText(sv) : 'Picked up: ' + pickText(pk)) + '. Clear it with the button beside.' : '') + (inMc ? (fixed ? ' ' : '') + 'Its own in each configuration: this is ' + MC.configs[MC.active].name + '’s.' : '') });
+    title: (q === 'R' && P.surfaces[at.i] && P.surfaces[at.i].mirror ? 'A mirror: negative is concave (it brings light to a focus), positive convex. ' : '') + (typable && sv.kind === 'hold' ? 'The image plane held still. Type a distance to move it, and hold it there.' : typable ? 'Solved: ' + solveText(sv) + '. Type a distance to place the image plane there instead.' : fixed ? (sv ? 'Solved: ' + solveText(sv) : 'Picked up: ' + pickText(pk)) + '. Clear it with the button beside.' : '') + (inMc ? (fixed ? ' ' : '') + 'Its own in each configuration: this is ' + MC.configs[MC.active].name + '’s.' : '') });
   inp.addEventListener('change', fromField(inp, () => {
     const t = inp.value.trim().toLowerCase();
     let val = q === 'R' && FLAT_SAID.test(t) ? null : parseNum(t);
@@ -65848,11 +65850,11 @@ function valueCell(P, D, q, i) {
   const vb = h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(isVar), 'aria-label': (isVar ? 'Fix ' : 'Vary ') + label.toLowerCase(), title: isVar ? 'A variable: the optimiser may change it. Click to fix it.' : 'Click to let the optimiser change it', disabled: fixed ? '' : null,
     onclick: () => { checkpoint(); D.vars = isVar ? D.vars.filter(k => k !== key) : D.vars.concat([key]); changed(false); renderWs(); } }, 'V');
   const sb = h('button', { type: 'button', class: 'rt-ls' + (fixed ? ' on' : ''), 'aria-label': 'Solve or pickup for ' + label.toLowerCase(), title: sv ? 'Solved: ' + solveText(sv) : pk ? 'Picked up: ' + pickText(pk) : 'A solve or a pickup for this value', onclick: e => openPop(e.currentTarget, P, D, key, q, i) },
-    sv ? 'S ' + (sv.kind === 'focus' ? 'focus' : sv.kind === 'hold' ? 'held' : sv.kind === 'fno' ? 'f/' + wsFmt(sv.v, 4) : 'edge') : pk ? 'P' : '…');
+    sv ? 'S ' + (sv.kind === 'focus' ? 'focus' : sv.kind === 'spot' ? 'spot' : sv.kind === 'hold' ? 'held' : sv.kind === 'fno' ? 'f/' + wsFmt(sv.v, 4) : 'edge') : pk ? 'P' : '…');
   td.append(h('div', { class: 'rt-lcell' }, inp, vb, sb));
   return td;
 }
-const solveText = s => s.kind === 'focus' ? 'the image at the paraxial focus' : s.kind === 'hold' ? 'the image plane held still, ' + wsFmt(s.v, 6) + ' mm from the first surface' : s.kind === 'fno' ? 'for an F-number of ' + wsFmt(s.v, 4) : 'for an edge thickness of ' + wsFmt(s.v, 4) + ' mm';
+const solveText = s => s.kind === 'focus' ? 'the image at the paraxial focus' : s.kind === 'spot' ? 'the image where the spots are smallest' : s.kind === 'hold' ? 'the image plane held still, ' + wsFmt(s.v, 6) + ' mm from the first surface' : s.kind === 'fno' ? 'for an F-number of ' + wsFmt(s.v, 4) : 'for an edge thickness of ' + wsFmt(s.v, 4) + ' mm';
 const pickText = p => p.scale + ' × ' + p.from.replace(/^R:/, 'radius ').replace(/^t:/, 'thickness ').replace(/^T:/, 'tilt ').replace(/^D:/, 'decentre ').replace(/^U:/, 'tilt out of the plane ').replace(/^X:/, 'decentre out of the plane ').replace(/^k:/, 'conic ').replace(/^a(\d+):/, 'A$1 ').replace(/^f(\d\d):/, (m, k) => 'freeform ' + ffLabel(k) + ' ').replace(/^p(\d):/, (m, k) => 'phase ' + dpLabel(+k / 2 - 1) + ' ').replace(/^n(\d):/, (m, k) => 'gradient ' + grLabel(+k / 2 - 1) + ' after ') + (p.off ? ' + ' + p.off : '');
 /* a surface's aspheric terms, a row under it: A4, A6 … each typed, varied, solved or picked up; one more, or the last taken off */
 /* a freeform's XY terms, a row under its surface: each typed, varied, solved or picked up, and taken off with its ×; another added from the list */
@@ -66371,8 +66373,8 @@ function openPop(btn, P, D, key, q, i) {
       body.append(h('label', null, 'From', srcs), h('label', null, 'Times', sc), h('label', null, 'Plus', off));
       ok.onclick = () => { const s = parseNum(sc.value), o = parseNum(off.value); if (s === null || o === null) return; apply(dd => { delete dd.solves[key]; dd.pickups[key] = { from: srcs.value, scale: s, off: o }; dd.vars = dd.vars.filter(z => z !== key); }); };
     } else {
-      body.append(h('p', null, k === 'focus' ? 'The image plane at the paraxial focus of the primary wavelength.' : 'The value as typed.'));
-      ok.onclick = () => apply(dd => { delete dd.pickups[key]; delete dd.solves[key]; if (k === 'focus') dd.solves[key] = { kind: 'focus' }; });
+      body.append(h('p', null, k === 'focus' ? 'The image plane at the paraxial focus of the primary wavelength.' : k === 'spot' ? 'The image plane where the RMS spot is smallest, over every field and wavelength at the weights set in the conditions. It is found again after every change.' : 'The value as typed.'));
+      ok.onclick = () => apply(dd => { delete dd.pickups[key]; delete dd.solves[key]; if (k === 'focus' || k === 'spot') { dd.solves[key] = { kind: k }; dd.vars = dd.vars.filter(z => z !== key); } });
     }
   };
   const apply = fn => { closePop(); edit((PP, asm) => { const dd = designOf(asm); fn(dd); }); };
@@ -83636,8 +83638,34 @@ function designPrescription(asm) {
   // the image distance is the design's alone: kept at focus, or the image plane held where it is, whatever changed the parts on the bench
   const si = D.solves['t:image'];
   if (si && si.kind === 'hold') P.image = D.image = imageHeld(P, si.v);
-  else if (si) { const b = lensSystem(P, primaryNm(asm.cond), objOpts(asm.cond)).par.back; if (isFinite(b)) P.image = D.image = b; }
+  else if (si) { const b = imageSolved(P, asm.cond, si); if (isFinite(b)) P.image = D.image = b; }
   return P;
+}
+/* the image distance a focus solve gives: the paraxial focus of the primary wavelength ('focus'), or where the rays' mean
+   square spot is least ('spot'), over every field and wavelength at the weights the conditions give them, each field about
+   its own centroid. Along straight rays that mean square is a parabola in the distance, so its least is had in one step.
+   The rays are those that come through (all of them, where none does). Infinite for a system without a focus */
+function imageSolved(P, c, si) {
+  const nm0 = primaryNm(c), S0 = lensSystem(P, nm0, objOpts(c)), b = S0.par.back;
+  if (si.kind !== 'spot' || !isFinite(b)) return b;
+  const o = objOpts(c, { epd: designEpd(c, S0), image: b }), Sw = c.waves.map(w => lensSystem(P, w.nm, o)), pts = pupilRings(4, 12), R = new Float64Array(8);
+  const least = all => {
+    let num = 0, den = 0;
+    for (const f of c.fields) {
+      const L = []; let W = 0, x = 0, y = 0, u = 0, v = 0;
+      c.waves.forEach((wl, wi) => { for (const p of pts) {
+        const r = rayAt(Sw[wi], f.deg * deg, p[0], p[1], R, all); if (!r || r[7] !== 0 || !(Math.abs(r[5]) > 1e-6)) continue;
+        const w = wl.w * p[2], q = [w, r[0], r[1], r[3] / r[5], r[4] / r[5]];
+        L.push(q); W += w; x += w * q[1]; y += w * q[2]; u += w * q[3]; v += w * q[4];
+      } });
+      if (!(W > 0)) continue;
+      x /= W; y /= W; u /= W; v /= W;
+      for (const q of L) { const k = f.w * q[0] / W; num += k * ((q[1] - x) * (q[3] - u) + (q[2] - y) * (q[4] - v)); den += k * ((q[3] - u) ** 2 + (q[4] - v) ** 2); }
+    }
+    return den > 0 ? b - num / den : NaN;
+  };
+  const z = least(false), z1 = isFinite(z) ? z : least(true);
+  return isFinite(z1) ? z1 : b;
 }
 /* the image distance that puts the image plane v mm from the first surface along the axis: v less every gap before it */
 const imageHeld = (P, v) => v - P.gaps.reduce((a, b) => a + b, 0);
@@ -83692,8 +83720,8 @@ function solveDesign(asm, P) {
   const si = D.solves['t:image'];
   if (si && si.kind === 'hold') P.image = imageHeld(P, si.v);
   else if (si) {
-    const b = lensSystem(P, nm, objOpts(c)).par.back;
-    if (isFinite(b)) P.image = b; else notes.push('The system is afocal: it has no paraxial focus.');
+    const b = imageSolved(P, c, si);
+    if (isFinite(b)) P.image = b; else notes.push('The system is afocal: it has no ' + (si.kind === 'spot' ? '' : 'paraxial ') + 'focus.');
   }
   // the stop opens to suit the entrance pupil the conditions set
   if (P.stopIndex >= 0) {

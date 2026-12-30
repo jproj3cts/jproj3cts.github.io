@@ -4,7 +4,7 @@ import { deg } from '../core/maths.js';
 import { nextName, project, uid } from '../state/project.js';
 import { normElement } from '../state/elements.js';
 import { LENS } from '../parts/lens.js';
-import { lensSystem, seidel, workingCone } from './lens-engine.js';
+import { lensSystem, pupilRings, rayAt, seidel, workingCone } from './lens-engine.js';
 import { sagInPlane } from '../core/sag.js';
 
 /* ==========================================================================
@@ -186,8 +186,34 @@ export function designPrescription(asm) {
   // the image distance is the design's alone: kept at focus, or the image plane held where it is, whatever changed the parts on the bench
   const si = D.solves['t:image'];
   if (si && si.kind === 'hold') P.image = D.image = imageHeld(P, si.v);
-  else if (si) { const b = lensSystem(P, primaryNm(asm.cond), objOpts(asm.cond)).par.back; if (isFinite(b)) P.image = D.image = b; }
+  else if (si) { const b = imageSolved(P, asm.cond, si); if (isFinite(b)) P.image = D.image = b; }
   return P;
+}
+/* the image distance a focus solve gives: the paraxial focus of the primary wavelength ('focus'), or where the rays' mean
+   square spot is least ('spot'), over every field and wavelength at the weights the conditions give them, each field about
+   its own centroid. Along straight rays that mean square is a parabola in the distance, so its least is had in one step.
+   The rays are those that come through (all of them, where none does). Infinite for a system without a focus */
+export function imageSolved(P, c, si) {
+  const nm0 = primaryNm(c), S0 = lensSystem(P, nm0, objOpts(c)), b = S0.par.back;
+  if (si.kind !== 'spot' || !isFinite(b)) return b;
+  const o = objOpts(c, { epd: designEpd(c, S0), image: b }), Sw = c.waves.map(w => lensSystem(P, w.nm, o)), pts = pupilRings(4, 12), R = new Float64Array(8);
+  const least = all => {
+    let num = 0, den = 0;
+    for (const f of c.fields) {
+      const L = []; let W = 0, x = 0, y = 0, u = 0, v = 0;
+      c.waves.forEach((wl, wi) => { for (const p of pts) {
+        const r = rayAt(Sw[wi], f.deg * deg, p[0], p[1], R, all); if (!r || r[7] !== 0 || !(Math.abs(r[5]) > 1e-6)) continue;
+        const w = wl.w * p[2], q = [w, r[0], r[1], r[3] / r[5], r[4] / r[5]];
+        L.push(q); W += w; x += w * q[1]; y += w * q[2]; u += w * q[3]; v += w * q[4];
+      } });
+      if (!(W > 0)) continue;
+      x /= W; y /= W; u /= W; v /= W;
+      for (const q of L) { const k = f.w * q[0] / W; num += k * ((q[1] - x) * (q[3] - u) + (q[2] - y) * (q[4] - v)); den += k * ((q[3] - u) ** 2 + (q[4] - v) ** 2); }
+    }
+    return den > 0 ? b - num / den : NaN;
+  };
+  const z = least(false), z1 = isFinite(z) ? z : least(true);
+  return isFinite(z1) ? z1 : b;
 }
 /* the image distance that puts the image plane v mm from the first surface along the axis: v less every gap before it */
 export const imageHeld = (P, v) => v - P.gaps.reduce((a, b) => a + b, 0);
@@ -242,8 +268,8 @@ export function solveDesign(asm, P) {
   const si = D.solves['t:image'];
   if (si && si.kind === 'hold') P.image = imageHeld(P, si.v);
   else if (si) {
-    const b = lensSystem(P, nm, objOpts(c)).par.back;
-    if (isFinite(b)) P.image = b; else notes.push('The system is afocal: it has no paraxial focus.');
+    const b = imageSolved(P, c, si);
+    if (isFinite(b)) P.image = b; else notes.push('The system is afocal: it has no ' + (si.kind === 'spot' ? '' : 'paraxial ') + 'focus.');
   }
   // the stop opens to suit the entrance pupil the conditions set
   if (P.stopIndex >= 0) {

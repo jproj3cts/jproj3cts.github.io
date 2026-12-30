@@ -372,3 +372,19 @@ test('OD-39: a slow lens’s two F-numbers agree, and light that leaves parallel
   const b = load([stopAt('S', 0, 50), { id: 'A', name: 'A', type: 'mirror', x: 300, y: 0, angle: 180, length: 60, R: 400, k: -1 }, { id: 'B', name: 'B', type: 'mirror', x: 150, y: 0, angle: 0, length: 20, R: -100, k: -1 }], star(50), 'S');
   const v = look(b).F; if (!isFinite(v.fno)) assert.equal(v.wfno, Infinity); else assert.ok(v.wfno > 1e3, 'f/' + v.wfno);
 });
+test('decision 1: the smallest-spot solve puts the image where the weighted RMS spot over the fields and colours is least, and keeps it there; third-order theory for one thin-ish lens on the axis', () => {
+  const a = load([stopAt('S', 0, 20), lensAt('L', 5, 100, -100)], { aperture: { kind: 'epd', v: 20 }, fields: [{ deg: 0, w: 1 }, { deg: 5, w: 2 }], waves: [{ nm: 486.1, w: 1 }, { nm: 587.6, w: 2 }, { nm: 656.3, w: 1 }], primary: 1 });
+  a.design.solves = { 't:image': { kind: 'spot' } };
+  const sq = P => { const L = LA.anaSystems(a, P); return a.cond.fields.reduce((s, f) => s + f.w * LA.spotDiagram(L, f.deg, 41).rms ** 2, 0); };
+  let P = D.designPrescription(a); D.commitDesign(a, P); P = D.designPrescription(a);
+  const at = P.image, bfl = D.designFigures(a, P).bfl; assert.ok(at < bfl - 0.5, 'inside the paraxial focus: ' + at + ', ' + bfl);
+  const v = dz => { P.image = at + dz; return sq(P); }, d = 0.2, [m, z, p] = [v(-d), v(0), v(d)];
+  close(d * (m - p) / (2 * (m - 2 * z + p)), 0, 0.01, 'the least of the spots measured about it');
+  // it follows a change
+  P = D.designPrescription(a); P.surfaces[1].R = 80; D.commitDesign(a, P); const P2 = D.designPrescription(a); assert.ok(Math.abs(P2.image - at) > 5);
+  close(P2.image, D.imageSolved(P2, a.cond, { kind: 'spot' }), 1e-9, 'solved again');
+  // on the axis with third-order spherical aberration alone, the least RMS is 2/3 of the way from the paraxial to the marginal focus
+  const b = load([stopAt('S', 0, 4), lensAt('L', 5, 100, -100)], { aperture: { kind: 'epd', v: 4 }, fields: [{ deg: 0 }], waves: [{ nm: 587.6 }] }), Q = D.designPrescription(b), L = LA.anaSystems(b, Q), r = E.rayAt(L.Sp, 0, 0, 1, new Float64Array(8));
+  const lsa = -r[1] * r[5] / r[4]; close((D.imageSolved(Q, b.cond, { kind: 'spot' }) - Q.image) / lsa, 2 / 3, 0.003, 'of the longitudinal aberration');
+  assert.deepEqual(A.normDesign({ solves: { 't:image': { kind: 'spot' }, 'R:L.0': { kind: 'spot' } } }).solves, { 't:image': { kind: 'spot' } });
+});

@@ -80,6 +80,11 @@ How to keep it:
   CSV. Mocked up on the Michelson from what stock holders already keep (`stock.len`, `stock.hold`, `stock.axis`; `BASE_SLOT` in `core/holders.js`): the
   slot reaches a hole 20 to 41 mm from the post, so there is one for any post, but five of its six bases have to turn 5 to 22° to meet theirs.
   Proposed, not settled: a button that turns the bases so, part numbers for mounts and posts alone ("such as"), no prices, downloads for Pro.
+- **New parts** (owner, 30 Dec 2026), a part only where the bench cannot already be built from others: a delay stage and a beam expander were turned
+  down for that. First: a balanced photodetector in free space (the fibre one's electronics), a pellicle and beam sampler (the RF film's two faces
+  for a thin plate of glass or nitrocellulose), an avalanche photodiode (gain, excess noise). Then a microlens array and wavefront sensor, then a
+  deformable mirror: a mirror's face with a shape of its own, pushed by actuators, met by the rays, the beam and the field alike, and closed in a
+  loop with the sensor. Could be: a liquid crystal retarder (a waveplate with a voltage). Not decided: an etalon.
 - **Noise budget** (owner, 30 Dec 2026; wanted). For a detector or a locked cavity, the shot, electronic, laser and
   vibration noise against frequency on one plot, and which of them sets the limit. Its plan to be agreed first.
 

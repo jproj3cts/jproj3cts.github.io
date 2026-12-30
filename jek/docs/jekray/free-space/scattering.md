@@ -182,7 +182,7 @@ A [fibre tip](/jek/docs/jekray/free-space/fibre-tip/) takes in the overlap of th
 
 ### The picture
 
-**Draw the scattered light in every direction** shows the fan: 48 rays in the bench plane, and in the 3D view 84 more above and below it. Each is as bright as the pattern is along it, so the forward and back lobes show, and light polarised in the bench plane shows the gap along its polarisation. The fan is a picture. No reading uses it.
+**Draw the scattered light in every direction** shows the fan: 48 rays in the bench plane, and in the 3D view 84 more above and below it. Each is as bright as the pattern is along it, so the forward and back lobes show, and light polarised in the bench plane shows the gap along its polarisation. A colour the particle scatters less of is drawn fainter: a small sphere's 700 nm light has a tenth of the power of its 400 nm light, and is drawn at about half the strength. All of it is drawn far brighter than it is, as by its power it would not show beside the beam. The fan is a picture. No reading uses it.
 
 ### The scattered field
 
@@ -210,7 +210,7 @@ It is an estimate:
 
 The surface is drawn from the pattern over every direction, 49 steps from straight up to straight down by 96 round, in the scattered field's colours, brighter where it reaches further. A part in front of it hides it. Its largest radius is five times the particle's sign: about 180 pixels close in, and never more than 5 mm on the bench when you zoom out. It follows a sweep step by step. It is off unless you turn it on, it is saved with the bench, and it needs **Send its scattered light to the parts** on. The 2D bench does not show it. It is a picture: no reading uses it.
 
-The cones are drawn as rays. With **Fade weak rays and beams** on they are drawn at the faintest step that shows, because by power they would not show beside the beam at all. The 2D bench draws the two spokes of each cone nearest the bench plane, and the 3D view draws every ray.
+The cones are drawn as rays. With **Fade weak rays and beams** on they are drawn at the faintest step that shows, dimmed by their colour as the fan is, because by power they would not show beside the beam at all. The 2D bench draws the two spokes of each cone nearest the bench plane, and the 3D view draws every ray.
 
 ## Inside a cavity
 

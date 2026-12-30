@@ -170,8 +170,9 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
-- **"A part dragged while sweeps play on a bench slow to trace"** (Smoothness) failed once in a full run (30 Dec 2026, `new-parts`): the readings after the drag were not a full trace's. Alone it passed 12 of 12 there and
-  12 of 12 on main. The check now logs the first reading that differs.
+- **"A part dragged while sweeps play on a bench slow to trace"** (Smoothness) has failed twice, once in a full run here and once in CI (both 30 Dec 2026), and passes alone and in every other run. In CI the readings
+  after the drag differed from a full trace's only in the last digit (0.21939624851740158 for 0.21939624851740164). Where the two part is not known. Not it, by Node runs of the same bench: tracing it
+  again, loading it from its text, handing the trace over as the worker does, and separate processes tracing in opposite orders all agree to the last digit; nor does hot code round differently in Node or Chromium. Left to try: the drag itself in a real page.
 - **The 2D field on the graphics card**, on for everyone since 30 Dec 2026, has been tried on a software renderer alone since it was given its checks
   (`engines/field-card.js`): to be tried on a real card.
 - The browser check 'A polarisation sweep of a Mie particle: two solves…' passes with its group and fails on its own (`kept` 5 of 8 steps): it leans on what the checks

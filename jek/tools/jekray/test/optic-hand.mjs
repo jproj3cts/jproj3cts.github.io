@@ -97,6 +97,8 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   await key('Control+z'); out.push(await val('Radius') === was); await key('Control+y'); out.push(await val('Radius') === '70'); await key('Control+z'); out.push(await val('Radius') === was);
   await box('Radius').focus(); await type('99'); await key('Escape', 'Tab'); out.push(await val('Radius') === was);
   const tab = p.getByRole('tab', { name: 'Merit', exact: true }); await tab.focus(); await key('Enter'); out.push(await at() === 'Merit'); await key('ArrowRight'); out.push(await at() === 'Optimise the design' && await p.getByRole('tab', { name: 'Optimise the design' }).getAttribute('aria-selected') === 'true');
+  // the row of tabs is one stop of Tab, Home and End its ends
+  await tab.focus(); await key('End'); out.push(await at() === 'Drawings'); await key('Home'); out.push(await at() === 'Element data' && await p.locator('.rt-ltabs [tabindex="0"]').count() === 1);
   // a V pressed keeps its place; a solve's panel gives the place back, and Return in it applies it; a refused entry is ready to be typed over
   await p.getByRole('tab', { name: 'Element data' }).click(); await p.waitForTimeout(300);
   const v = p.locator('#lensWs button[aria-label^="Vary"]').first(), rest = (await v.getAttribute('aria-label')).slice(5); await v.focus(); await key('Space'); out.push(await at() === 'Fix ' + rest); await key('Space'); out.push(await at() === 'Vary ' + rest);
@@ -129,6 +131,11 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   {
     const p = await page(); await p.getByRole('button', { name: 'Tilts and decentres' }).click(); await p.waitForTimeout(300); const was = await spots(p);
     await put(p, p.locator('.rt-ldata input[aria-label*="ilt"]').first(), '6'); out.tilt = /RMS/.test(was) && await spots(p) !== was;
+  }
+  {
+    // the figures above the table are paraxial: said, once a lens is tilted
+    const p = await page(), said = () => p.evaluate(() => /tilted or decentred\. The figures above/.test(document.querySelector('.rt-lfigs').textContent)), before = await said();
+    await p.getByRole('button', { name: 'Tilts and decentres' }).click(); await p.waitForTimeout(300); await put(p, p.locator('.rt-ldata input[aria-label*="ilt"]').first(), '6'); out.said = !before && await said();
   }
   say('9 an analysis already seen follows every change', Object.values(out).every(Boolean), out);
 }

@@ -111,6 +111,10 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 | OD-69 | medium | The keyboard's place was lost on pressing a V and on closing a solve's panel; Return in that panel did nothing; a refused entry was not ready to type over; "Taken out…" stayed up after Undo | F56E, F51D | fixed; `test/optic-hand.mjs` 8 |
 | OD-70 | medium | On the bench, not in the designer: a beam cut by a stop reads an RMS spot of 1.24 µm and a width of 4.96 µm at its focus beside a waist radius of 2.992 µm: a cut beam's focus is wider, not narrower | F49E | open: the bench's readouts, the other branch's area |
 | OD-71 | low | The report's tolerance page says irregularity is off while its lens sheets ask for 3/3(1); a sheet does not print that a chamfer cuts into the clear aperture | F47S | open |
+| OD-72 | medium | A global search pushed a design kept by hand off the list; it said it carries on until stopped, and ended at 200 trials | F41E | fixed: kept until taken off by hand; the end is said |
+| OD-73 | low | Light lost through a mirror's hole was laid to its edge, with advice to widen it | F55E | fixed |
+| OD-74 | low | Messages with the wrong cause: a lens "off the axis" for a mirror coating on the one before it; "the parts have not moved" where a solve had moved them; a decentre never touched read -6.883 (e-15); a pickup's P did not say from where | F55E | fixed |
+| OD-75 | low | The tabs were eight stops of Tab; the Tilts and decentres button, greyed beside a mirror, did not say why; nothing said that the EFL, the focus and the Airy radius leave a tilt out | F56E, M49E | fixed |
 | OD-39 | medium | The FFT PSF, the Airy radius and the "working" F-number of a very fast lens (f/1) are paraxial: 23% out against the rays' own cone; Huygens is right | R49E | open: see decisions |
 | FJ-3, FJ-4 | medium | Make the part's false 0% yield; the drawing's note left out what the light comes from | JEKfilm's QA | fixed |
 
@@ -138,8 +142,10 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 21. The bench's own ways to the designer have three names: "Design as an assembly…", "Design…", "Optics designer…" (F50E).
 22. Kept designs of a search shown with a sketch and their figures (F42E); one press to make every radius a variable (F42E).
 23. Substituting glasses compares with the model glasses it started from, not the real ones before them (5.1% lower where it is 1.6%), and does not say how much is left to try (F43E).
-24. Ctrl+O opens the browser's own dialog, in every app; Ctrl+S on a file downloads another copy each time (F56E).
+24. Ctrl+O opens the browser's own dialog, in every app, and the file chosen there replaces the page with its text; Ctrl+S on a file downloads another copy each time (F56E).
 25. File › Export in the designer offers a picture and a video of the bench behind it, which has no light on it: export the layout instead, and leave the video out. Its File menu has no Share, and no CAD (both are on the bench) (F48E, F60S).
 26. A design changed in its designer moves on the bench, but the screen "Image of …" and the sources put there with it stay where they were (F49E): move them with it while they have not been moved by hand?
-27. The paraxial figures (EFL, the focus solve, the Airy radius) are for the design without its tilts (M49E): say so beside them when something is tilted?
+27. (taken: said under the figures, OD-75)
 28. "Visible (F, d, C)" weighs the three alike where a new design weighs d twice (K44E): give the link the same weights?
+29. Damped least squares creeps for thousands of cycles without saying that it has all but stopped (F43E, F41E): end it when the merit has fallen by less than, say, 0.1% in 200 cycles, with that said?
+30. The global search's ten best can all be one form (F41E): keep the best of each form apart?

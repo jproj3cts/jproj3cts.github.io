@@ -64150,8 +64150,8 @@ function shell() {
     else if (OPTIC && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); afterUndo(); }
     // Escape gives up what is being typed; the arrows go along the row of tabs
-    else if (!e.ctrlKey && !e.metaKey && !e.altKey && (k === 'arrowleft' || k === 'arrowright') && e.target.getAttribute('role') === 'tab') {
-      const T = [...e.target.parentElement.querySelectorAll('[role=tab]')], n = T[(T.indexOf(e.target) + (k === 'arrowright' ? 1 : T.length - 1)) % T.length]; e.preventDefault(); n.focus(); n.click();
+    else if (!e.ctrlKey && !e.metaKey && !e.altKey && /^(arrowleft|arrowright|home|end)$/.test(k) && e.target.getAttribute('role') === 'tab') {
+      const T = [...e.target.parentElement.querySelectorAll('[role=tab]')], n = T[k === 'home' ? 0 : k === 'end' ? T.length - 1 : (T.indexOf(e.target) + (k === 'arrowright' ? 1 : T.length - 1)) % T.length]; e.preventDefault(); n.focus(); n.click();
     }
     e.stopPropagation();
   };
@@ -64643,6 +64643,10 @@ function lightNotes(asm, P) {
   const unit = A.finite ? ' mm' : '°', others = cut.slice(1).map(s => Math.max(1, Math.round(100 * s.blocked)) + '% at ' + wsFmt(s.deg, 4) + unit).join(', ');
   if (worst) out.push([worst.blockedHow !== 'shade', 'At ' + wsFmt(worst.deg, 4) + unit + ', ' + blockedSays(worst, P) + (others ? ' (and ' + others + ')' : '') + (worst.blockedHow === 'clip' ? '. The figures are for the light that gets through; a wider clear radius there lets the rest in.' : '.')]);
   for (const q of P.solid || []) if (q.to || q.at < P.image) { const m = getEl(q.id); if (m) out.push([true, 'The light goes back through ' + m.name + ', which has no hole: on the bench it stops there. Give it a hole in the element data.']); }
+  // the paraxial figures know nothing of a tilt or a decentre: said where a part that focuses has one
+  const off = [...new Set(P.surfaces.filter((s, i) => s.from && (Math.abs(getV(P, { q: 'T', i })) > 0.01 || Math.abs(getV(P, { q: 'D', i })) > 1e-3 || Math.abs(getV(P, { q: 'U', i })) > 0.01 || Math.abs(getV(P, { q: 'X', i })) > 1e-3)
+    && P.surfaces.some(x => x.from && x.from.id === s.from.id && x.R)).map(s => s.from.id))].map(id => (getEl(id) || {}).name).filter(Boolean);
+  if (off.length) out.push([false, off.join(', ') + (off.length === 1 ? ' is' : ' are') + ' tilted or decentred. The figures above, the paraxial focus and the Airy radius leave that out; the layout and the analyses trace it.']);
   const said = new Set();
   P.materials.forEach(m => c.waves.forEach(w => { const r = outOfRange(m, w.nm), k = matLabel(m); if (r && !said.has(k)) { said.add(k); out.push([true, k + ' is not measured at ' + wsFmt(w.nm, 5) + ' nm (its catalogue gives ' + wsFmt(r[0], 4) + ' to ' + wsFmt(r[1], 4) + ' nm): its index there is a guess, and it may not let the light through.']); } }));
   return out;
@@ -64664,7 +64668,7 @@ function figuresStrip(F, P) {
     ...notes.map(([bad, text]) => h('div', { class: 'rt-lnote' + (bad ? ' bad' : ''), role: 'note' }, text)));
 }
 function tabsRow() {
-  const tab = (id, label) => h('button', { type: 'button', role: 'tab', class: 'rt-ltab', 'aria-selected': String(WS.tab === id), onclick: () => { WS.tab = id; track('analysis', 'optical.' + id); renderWs(); } }, label);
+  const tab = (id, label) => h('button', { type: 'button', role: 'tab', class: 'rt-ltab', 'aria-selected': String(WS.tab === id), tabindex: WS.tab === id ? '0' : '-1', onclick: () => { WS.tab = id; track('analysis', 'optical.' + id); renderWs(); } }, label);
   return h('div', { class: 'rt-ltabs', role: 'tablist', 'aria-label': 'Design' }, tab('data', 'Element data'), tab('cfg', 'Configurations'), tab('merit', 'Merit'), tab('opt', 'Optimise the design'), tab('analyses', 'Analyses'), tab('tol', 'Tolerance the design'), tab('stock', 'Stock lenses'), tab('draw', 'Drawings'));
 }
 /* the tabs, and while the optimiser works, from any other tab than its own, that it does and a Stop */
@@ -64980,7 +64984,7 @@ function dataCard(asm, P) {
       checkpoint(); const was = placesOf(designPrescription(asm)), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel, was);
     } }, 'Remove'),
     h('button', { class: 'rt-btn', type: 'button', 'aria-pressed': String(moved), disabled: P.surfaces.some(x => x.mirror || x.tilt || x.dec) ? '' : null,
-      title: 'Each part’s tilt (degrees) and decentre (mm) about its first vertex: in the plane of the fields (across the bench) and out of it (up and down): to type, or to vary', onclick: () => { WS.poseOn = !WS.poseOn; renderWs(); } }, 'Tilts and decentres'),
+      title: P.surfaces.some(x => x.mirror) ? 'A design with a mirror shows each part’s tilt already. A mirror is turned, not decentred: the axis is taken through its middle' : 'Each part’s tilt (degrees) and decentre (mm) about its first vertex: in the plane of the fields (across the bench) and out of it (up and down): to type, or to vary', onclick: () => { WS.poseOn = !WS.poseOn; renderWs(); } }, 'Tilts and decentres'),
     h('span', { class: 'rt-lkey' }, h('b', null, 'V'), ' a variable for the optimiser (' + D.vars.length + ' now) · ', h('b', null, 'S'), ' a solve · ', h('b', null, 'P'), ' a pickup'));
   card.append(bar);
   return card;

@@ -39,7 +39,7 @@ function cellPanel(el) {
   panel.append(readoutBox('cell'));
   const vsEl = vs(el);
   vsEl.cellSpan = vsEl.cellSpan || 'all';
-  const tabs = h('div', { class: 'rt-tabs', style: 'margin-top:0.6rem' });
+  const tabs = h('div', { class: 'rt-tabs', 'data-side': 'read', style: 'margin-top:0.6rem' });
   const cv = h('canvas', { height: '170', style: 'width:100%;display:block' });
   const draw = () => drawCellSpectrum(cv, el, vsEl.cellSpan);
   for (const [k, label] of [['all', 'Whole line'], ['laser', 'Round the laser']]) {

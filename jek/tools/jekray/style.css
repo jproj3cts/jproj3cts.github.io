@@ -387,6 +387,13 @@
     cursor: pointer;
   }
   .rt-tab.on { color: var(--jek-ink); border-bottom-color: var(--jek-cyan); }
+  /* a part's two sides, under its name: Setup (what it is set to) and Readout (what it reads) */
+  .rt-sides { display: grid; grid-template-columns: 1fr 1fr; margin: 0.35rem 0 0.7rem; border: 1px solid var(--jek-line); border-radius: 2px; overflow: hidden; }
+  .rt-side { padding: 0.4rem 0.5rem; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--jek-ink-soft); background: none; border: none; cursor: pointer; }
+  .rt-side:hover { color: var(--jek-ink); }
+  .rt-side.on { background: var(--rt-strong); color: var(--rt-on-strong); }
+  .rt-side:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--jek-cyan); }
+  .rt-mainfigs { margin-bottom: 0.8rem; }
   /* a view chosen inside a readout tab (the Diffraction tab's maps and plots): the same row of tabs */
   .rt-views { display: flex; flex-wrap: wrap; gap: 0 0.1rem; margin: 0 0 0.5rem; border-bottom: 1px solid var(--jek-line); }
   .rt-views { flex-wrap: nowrap; justify-content: space-between; }
@@ -755,6 +762,17 @@
   .rt-assumed .rt-link { font-size: 0.75rem; }
   .rt-glasswarn { margin: 0; padding: 0.4rem 0.55rem; font-size: 0.8125rem; color: var(--jek-ink); background: var(--rt-bad-bg); border-left: 3px solid var(--jek-red); border-radius: 0 2px 2px 0; }
   /* a group's name over its choices (View's Light, Accuracy), in line with the items' words */
+  /* narrower windows, in 3D: JEKsuite's mark without its word, the menus' names and the icons closer; then without the icons
+     that a menu has too (Fly through, View; the 3D view's picture, File › Export) */
+  .rt-app .rt-bar.rt-close .rt-switch .rt-switchword, .rt-app .rt-bar.rt-least #btn3dFly, .rt-app .rt-bar.rt-least #btn3dPng { display: none; }
+  .rt-app .rt-toolbar .rt-bar.rt-close .rt-menubar .rt-btn.rt-mbar { padding-left: 0.32rem; padding-right: 0.32rem; }
+  .rt-app .rt-bar.rt-close .rt-quick .rt-btn.rt-tbi { min-width: 1.8rem; }
+  /* (as tall whatever has given way: a bar a pixel shorter in 3D made the bench under it taller, and moved its 2D view) */
+  @media (min-width: 961px) { .rt-app .rt-toolbar .rt-bar { min-height: 1.9375rem; } }
+  /* the Display menu's 3D settings, in 3D alone; and a submenu greyed, shut */
+  .rt-app:not(.in3d) #displayMenu .rt-in3d { display: none; }
+  .rt-imenu > .rt-sub[aria-disabled="true"], .rt-imenu > .rt-sub[aria-disabled="true"]:is(:hover, :focus-within) { color: var(--jek-ink); background: none; opacity: 0.4; cursor: default; }
+  .rt-imenu > .rt-sub[aria-disabled="true"] > .rt-menu { display: none !important; }
   .rt-imenu > .rt-mhead { padding: 0.35rem 0.9rem 0.15rem 0.6rem; font: 600 0.72rem/1.3 var(--jek-sans); color: var(--jek-ink-soft); cursor: default; }
 
   .rt-ptile small { display: block; font-weight: 500; font-size: 0.66rem; color: var(--jek-ink-soft); }

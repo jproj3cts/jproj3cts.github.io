@@ -18,7 +18,9 @@ Add a Particle from the parts list (Active and atomic) and put it where the ligh
 - The part's **Angle** is the direction of a rod's or spheroid's axis in the bench plane, and **Axis tilt** its tilt up out of the plane. A tilt of 90° stands the rod upright, and past 90° (to 180°) it leans back over, so a sweep of the tilt can carry it through upright.
 - **Medium**: the bench's where the light is, vacuum, air or water.
 
-The Scattering tab has the **Model** (Auto, Rayleigh, Mie or Dipole array), **Where it is** (where the part is, or where the Trap tab finds the particle held) with three offsets across the beam, up and along it. Under the figure are its **Scale** (Linear, or Logarithmic over 30, 40, 60 or 90 dB; 40 dB is the default, and the scale benches saved before these choices keep) and the **Collection lens NA** and **Collection lens faces** of the Collected figure: a notional lens, which changes that figure alone. The particle is lit by every beam through it whatever they are set to. Under them, **On the bench** has **Send its scattered light to the parts**, **Draw the scattered light in every direction**, **Draw an estimate of its scattered field** and **Draw its radiation pattern in 3D**, described [below](#scattered-light-on-the-bench).
+On **Setup**, under what the particle is made of, are the **Model** (Auto, Rayleigh, Mie or Dipole array) and **Where it is** (where the part is, or where the Trap tab finds the particle held) with three offsets across the beam, up and along it. **Scattered light on the bench**, below them, has **Send its scattered light to the parts**, **Draw the scattered light in every direction**, **Draw an estimate of its scattered field** and **Draw its radiation pattern in 3D**, described [below](#scattered-light-on-the-bench).
+
+On **Readout** the Scattering tab has the figures and the figure. Under the figure are its **Scale** (Linear, or Logarithmic over 30, 40, 60 or 90 dB; 40 dB is the default, and the scale benches saved before these choices keep) and the **Collection lens NA** and **Collection lens faces** of the Collected figure: a notional lens, which changes that figure alone. The particle is lit by every beam through it whatever they are set to.
 
 On the bench the particle is drawn as a sign 16 pixels long, and in the 3D view 36 pixels long, in its shape and at its orientation. Zoomed out it shrinks with the bench, never larger than 1 mm there, down to 6 pixels (10 in 3D). At its true size it would not show on a bench measured in millimetres.
 
@@ -180,11 +182,11 @@ A [fibre tip](/jek/docs/jekray/free-space/fibre-tip/) takes in the overlap of th
 
 ### The picture
 
-**Draw the scattered light in every direction** shows the fan: 48 rays in the bench plane, and in the 3D view 84 more above and below it. Each is as bright as the pattern is along it, so the forward and back lobes show, and light polarised in the bench plane shows the gap along its polarisation. The fan is a picture. No reading uses it.
+**Draw the scattered light in every direction** shows the fan: 48 rays in the bench plane, and in the 3D view 84 more above and below it. Each is as bright as the pattern is along it, so the forward and back lobes show, and light polarised in the bench plane shows the gap along its polarisation. A colour the particle scatters less of is drawn fainter: a small sphere's 700 nm light has a tenth of the power of its 400 nm light, and is drawn at about half the strength. All of it is drawn far brighter than it is, as by its power it would not show beside the beam. The fan is a picture. No reading uses it.
 
 ### The scattered field
 
-**Draw an estimate of its scattered field**, under **On the bench** on the Scattering tab, draws the scattered light as the [diffracted field](/jek/docs/jekray/getting-started/) is drawn: on the 2D bench as a glow, and in the 3D view as glowing light. It has a colour ramp of its own, so it can be told from the beam where the two overlap. On the dark bench it runs from navy through blue and cyan to near white, and on the light bench from pale cyan through blue to navy. The beam's field keeps its own colours, and the ramp differs from them in blue and in lightness, so the two stay apart for colour-blind eyes too. It is off unless you turn it on, and it is saved with the bench.
+**Draw an estimate of its scattered field**, under **Scattered light on the bench** on Setup, draws the scattered light as the [diffracted field](/jek/docs/jekray/getting-started/) is drawn: on the 2D bench as a glow, and in the 3D view as glowing light. It has a colour ramp of its own, so it can be told from the beam where the two overlap. On the dark bench it runs from navy through blue and cyan to near white, and on the light bench from pale cyan through blue to navy. The beam's field keeps its own colours, and the ramp differs from them in blue and in lightness, so the two stay apart for colour-blind eyes too. It is off unless you turn it on, and it is saved with the bench.
 
 While the field is drawn, the particle's fan and its cones' rays are drawn at 30% of their usual strength, so they do not clutter the glow. They stay faintly visible because they still show where the light goes past a part. With the field off they are drawn as before.
 
@@ -204,11 +206,11 @@ It is an estimate:
 
 ### The radiation pattern in 3D
 
-**Draw its radiation pattern in 3D**, under **On the bench** on the Scattering tab, draws a see-through surface about the particle in the 3D view. Its distance from the particle in each direction is the scattered intensity that way against the strongest, so a lobe twice as long scatters twice as much. A small sphere draws a doughnut whose hole points along the polarisation, and a rod's lobes turn with its tilt and its angle on the bench. The scale is always linear, whatever the **Scale** above it is set to.
+**Draw its radiation pattern in 3D**, under **Scattered light on the bench** on Setup, draws a see-through surface about the particle in the 3D view. Its distance from the particle in each direction is the scattered intensity that way against the strongest, so a lobe twice as long scatters twice as much. A small sphere draws a doughnut whose hole points along the polarisation, and a rod's lobes turn with its tilt and its angle on the bench. The scale is always linear, whatever the **Scale** above it is set to.
 
 The surface is drawn from the pattern over every direction, 49 steps from straight up to straight down by 96 round, in the scattered field's colours, brighter where it reaches further. A part in front of it hides it. Its largest radius is five times the particle's sign: about 180 pixels close in, and never more than 5 mm on the bench when you zoom out. It follows a sweep step by step. It is off unless you turn it on, it is saved with the bench, and it needs **Send its scattered light to the parts** on. The 2D bench does not show it. It is a picture: no reading uses it.
 
-The cones are drawn as rays. With **Fade weak rays and beams** on they are drawn at the faintest step that shows, because by power they would not show beside the beam at all. The 2D bench draws the two spokes of each cone nearest the bench plane, and the 3D view draws every ray.
+The cones are drawn as rays. With **Fade weak rays and beams** on they are drawn at the faintest step that shows, dimmed by their colour as the fan is, because by power they would not show beside the beam at all. The 2D bench draws the two spokes of each cone nearest the bench plane, and the 3D view draws every ray.
 
 ## Inside a cavity
 

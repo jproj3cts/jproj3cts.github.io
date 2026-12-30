@@ -86,7 +86,7 @@ function picPanelFor(el) {
 /* the chip's spectrum between two of its ports, and the lines in it */
 function spectrumSection(el) {
   const c = chipOf(el);
-  panel.append(h('h3', null, 'Spectrum'));
+  panel.append(h('h3', { 'data-side': 'read' }, 'Spectrum'));
   if (!c || !c.ext.length) { panel.append(h('p', null, 'Nothing to put light in by: leave a port open or add a grating coupler.')); return; }
   // the grating couplers' fibre sides and the photodiodes first, then the chip ports left open
   // (what is picked is kept with the part, by part and port: a chip's ports are numbered afresh as parts join it)

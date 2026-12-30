@@ -126,6 +126,7 @@ The page exposes `window.JEKray` (the old name `JEKray2D` still works). Its func
 | `JEKray.trace()` | Traces it now (loading and changing a part trace on their own; this forces one). |
 | `JEKray.select(name)` | Selects a part, so its panel is open; `select(null)` clears the selection. |
 | `await JEKray.settled(ms)` | Waits until the page has caught up with the bench: the trace is current, nothing is being worked out in the background (the field, a cavity, a particle's scattering), a 3D view asked for is open and the bench and the readouts have been drawn since. `true` when so, `false` if `ms` (30 s unless given) pass first. Use it after a change and before reading a readout or taking a picture. |
+| `JEKray.view3d.style(style)` | Sets how the 3D view is drawn, `'line'` (line art) or `'realistic'`, as Display › Style does; with nothing given, says which it is, as `is`. |
 | `JEKray.stats(name)` | A screen's spot: count, centroid, rms, width (`full`: the 1/e² width of beams, the distance between the outermost rays in Rays), power (see below: not mW). |
 | `JEKray.detector(name)` | A photodetector's or receiving horn's reading: mW, volts, SNR. `null` when no detector has that name. |
 | `JEKray.spectrometer(name)` | A spectrometer's reading: the peak and its width (nm), the resolution, the power through its entrance, counts, saturation, SNR and the lines that get in. |

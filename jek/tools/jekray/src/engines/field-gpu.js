@@ -19,6 +19,7 @@ const turn = () => new Promise(r => {
   turnQ.push(r); turnCh.port2.postMessage(0);
 });
 
+const gpuInfoOf = info => ({ vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) });
 /* The card found and its passes compiled: true once it can be used. Asked once; a card lost is asked for again. */
 export function fieldGpuStart() {
   if (gpuStarted) return gpuStarted;
@@ -35,12 +36,29 @@ export function fieldGpuStart() {
       const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan, launch, at] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP, WGSL_PLAN, WGSL_FILLFFT, WGSL_MARG, WGSL_CUTPLAN, WGSL_LAUNCH, WGSL_AT].map(pipe));
       GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan, launch, at }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
         limit: want.maxStorageBufferBindingSize, ts: device.features.has('timestamp-query'),
-        info: { vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) } };
-      device.lost.then(() => { GPU = null; gpuStarted = null; });
+        info: gpuInfoOf(info) };
+      // (a refusal no call throws for, memory run out or a pass the driver will not do, leaves the numbers wrong: noted, see gpuFault)
+      const mine = GPU;
+      device.onuncapturederror = e => { mine.fault = (e.error && e.error.message) || 'refused'; };
+      device.lost.then(() => { if (GPU === mine) { GPU = null; gpuStarted = null; } });
       return true;
     } catch (err) { GPU = null; return false; }
   })();
   return gpuStarted;
+}
+/* what has gone wrong on the card since it was found, or '' */
+export const gpuFault = () => (GPU ? GPU.fault || '' : 'lost');
+/* The card let go of, with whatever it had under way: the next to ask for it starts it afresh */
+export function gpuDrop() { const G = GPU; GPU = null; gpuStarted = null; if (G) try { G.device.destroy(); } catch (err) { /* gone already */ } }
+/* Whether the browser has a card, and whether that is a software renderer, before anything is made for it: { soft } or null */
+let gpuPeek = null;
+export function fieldGpuPeek() {
+  return gpuPeek || (gpuPeek = (async () => {
+    try {
+      const ad = typeof navigator !== 'undefined' && navigator.gpu ? await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }) : null;
+      return ad ? gpuInfoOf(ad.info || {}) : null;
+    } catch (err) { return null; }
+  })());
 }
 /* the card's engine, or null (not asked for yet, none here, or switched off) */
 export const fieldGpu = () => (gpuOff ? null : GPU);

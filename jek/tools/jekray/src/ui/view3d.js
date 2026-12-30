@@ -54,7 +54,7 @@ import {
   H, W, getCss, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, FIBRE_HANDLE_3D, cableFeet, cableFeetKey, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, mostShare, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
-  otherHalves, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM, whiteRuns
+  otherHalves, scatFadeOf, fanFade, scatLevel, FSYM, whiteRuns
 } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
@@ -83,10 +83,12 @@ import { benchMenu, changed, fitView, hideCtxMenu, toast, typingIn } from './act
 import { accountGate } from '../../../shared/ui/pro.js';
 import { checkpoint, undo } from './tabs.js';
 import { qrLink } from '../io/share.js';
+import { menuIcons } from '../io/packs.js';
 import { exp, palette } from './experimental.js';
 import { fillRail, setPalette } from './rail.js';
 import { fieldWorker, fwBusy, fwGiveUp, fwProject, fwRequest, fwUnpackRun } from '../page/workers.js';
 import { sayText, setMark, setProp } from './say.js';
+import { lineArt } from './line-art.js';
 
 /* a computer drawing its 3D with no graphics card, its processor standing in for one (c: a WebGL context) */
 export const noCard = c => { const e = c.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|softpipe|basic render/i.test(String(c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER))); };
@@ -109,7 +111,7 @@ export const V3D = (() => {
   let D = null, R = null;                                 // the page's parts, and the renderer's
   const st = new Map();                                   // per tab: { on, cam: { p, t } }
   let ctrl = (() => { try { return localStorage.getItem('jek-3d-mouse') === 'trackpad' ? 'trackpad' : 'default'; } catch (e) { return 'default'; } })();
-  let names = false;                                    // (the parts' names over them: View › In 3D › Names in 3D)
+  let names = false;                                    // (the parts' names over them: Display › Names)
   // a tool of the view's own (the mate tool, ui/mate3d.js): it sees the canvas's presses and the keys first, and takes
   // those it wants (the left button, as a rule: turning and panning stay the view's)
   let tool = null;
@@ -168,19 +170,20 @@ export const V3D = (() => {
     const b2 = h('button', { type: 'button', class: 'on', 'aria-pressed': 'true', title: 'The bench, from above (2D)', onclick: () => setOn(false) }, '2D');
     const b3 = h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => setOn(true) }, '3D');
     const sw = h('div', { class: 'rt-v3dswitch', role: 'group', 'aria-label': 'View: 2D or 3D' }, b2, b3);
-    // the view's buttons, in the page's bar (page.html: Fly, the mouse, a picture); its parts' names in View; Fit is the bar's own
+    // the view's buttons, in the page's bar (page.html: Fly, the mouse, a picture); its parts' names in Display; Fit is the bar's own
     const byId = id => document.getElementById(id) || h('button', { type: 'button', hidden: true });
     const flyBtn = byId('btn3dFly'), mouse = byId('btn3dMouse'), pngBtn = byId('btn3dPng'), nm = byId('btnNames3d');
     const mouseSet = () => { mouse.setAttribute('aria-pressed', String(ctrl === 'trackpad')); mouse.classList.toggle('on', ctrl === 'trackpad'); cv.classList.toggle('turns', ctrl === 'trackpad');
       mouse.title = ctrl === 'trackpad' ? 'Mouse: trackpad (drag turns the view, Shift-drag pans). Click for a mouse' : 'Mouse: default (right-drag turns the view). Click for a trackpad'; };
-    mouseSet(); backMenu(); gfxMenu();
+    mouseSet(); backMenu(); gfxMenu(); styleMenu();
+    for (const id of ['back3dMenu', 'gfx3dMenu', 'style3dMenu']) { const m = document.getElementById(id); if (m) menuIcons(m); }      // (their ticks)
     mouse.addEventListener('click', () => { ctrl = ctrl === 'trackpad' ? 'default' : 'trackpad'; try { localStorage.setItem('jek-3d-mouse', ctrl); } catch (e) { /* kept for this visit */ } mouseSet(); hintText(); });
     nm.addEventListener('click', () => { names = !names; nm.setAttribute('aria-checked', String(names)); if (R) R.key = null; requestRender(); });
     // the diffracted field in the light's own colours, a setting of the bench's (light.field3d), as the Bench panel's Light ticks are
     const tc = byId('btnTrue3d');
     tc.addEventListener('click', () => { checkpoint(); const L = lightOf(); if (L.field3d === 'colour') delete L.field3d; else L.field3d = 'colour'; if (R) R.key = null; changed(false); });
     flyBtn.addEventListener('click', () => flyStart());
-    // (its item in View › In 3D, there in 2D too)
+    // (its item in the View menu, there in 2D too)
     byId('btnFly3d').addEventListener('click', async () => { if (!active()) await setOn(true); flyStart(); });
     pngBtn.addEventListener('click', png);
     const bar = [byId('v3dSep'), flyBtn, mouse, byId('btn3dMate'), pngBtn];
@@ -244,8 +247,10 @@ export const V3D = (() => {
     setProp(D.cv, 'hidden', !on || !R); if (!on || !R) setProp(D.cubeBar, 'hidden', true); setProp(D.hint, 'hidden', !on);
     for (const n of D.bar) setProp(n, 'hidden', !on || !R);
     if (D.touch) setProp(D.mouse, 'hidden', true);
-    setProp(D.nm, 'hidden', !there); setProp(D.tc, 'hidden', !there);
-    const sub3 = document.getElementById('view3dSub'); if (sub3) setProp(sub3, 'hidden', !there); const subG = document.getElementById('gfx3dSub'); if (subG) setProp(subG, 'hidden', !there);      // (View › In 3D, its names and true colour)
+    // the Display menu's 3D settings and Fly through: there where there is a 3D view (style.css shows the settings in 3D alone),
+    // and its names of the 2D bench greyed meanwhile
+    for (const n of document.querySelectorAll('#displayMenu .rt-in3d, #btnFly3d')) setProp(n, 'hidden', !there);
+    for (const id of ['btnNames', 'btnNamesFixed', 'btnNamesUp', 'btnNamesDown']) { const b = document.getElementById(id); if (b) setProp(b, 'disabled', on); }
     setMark(D.tc, 'aria-checked', String(lightOf().field3d === 'colour'));
     // drawings are 2D only: the rail's Draw palette goes while the 3D view shows, and comes back after
     if (on !== D.wasOn) { D.wasOn = on; if (on && palette === 'draw') setPalette('free'); else fillRail(); }
@@ -744,11 +749,11 @@ export const V3D = (() => {
     aside(gl => { gl.setRenderTarget(R.mRT); gl.setClearColor(0, 0); gl.clear(); gl.render(W.sc, R.camera); });
     BU.tR.value = R.mRT.texture; const z = R.gl.getDrawingBufferSize(new T.Vector2()); BU.uS.value = z;
   }
-  /* a photographed room behind it instead (View › In 3D › Background), out of focus: its picture fetched when it is first
+  /* a photographed room behind it instead (Display › Background), out of focus: its picture fetched when it is first
      picked, the plain one shown until then, or if it is not there */
   const BACKS = [['', 'Plain'], ['lab', 'Laboratory'], ['office', 'Office'], ['white', 'White room'], ['workshop', 'Workshop']], BACK_KEY = 'jek-3d-back';
   let backdrop = ''; try { const v = localStorage.getItem(BACK_KEY); if (BACKS.some(b => b[0] === v)) backdrop = v; } catch (e) { /* plain */ }
-  /* how finely the 3D view is drawn (View › 3D graphics), for the machine it is on: its looks alone, never the light worked
+  /* how finely the 3D view is drawn (Display › Quality), for the machine it is on: its looks alone, never the light worked
      out or how much of it is drawn. px: the most pixels to one of the page's; shadow: the sun's shadow map; high and soft: the
      heights the table's soft shadows are worked out from and their own picture, by so many lines out from each place in so many steps; space: lines out
      from each point of the light round the parts (0: no such light); table: the table's reflection, its picture's share of
@@ -771,13 +776,13 @@ export const V3D = (() => {
     gfxPicked = true; try { localStorage.setItem(GFX_KEY, k); } catch (e) { /* kept for this visit */ }
     gfxDraw(k);
   }
-  /* A computer that turns the view slowly at Fine, with none picked, is taken to Fast once the turn is done, and told so; the
+  /* A computer that turns the view slowly at Fine, with none picked (line art aside: the setting hardly changes it), is taken to Fast once the turn is done, and told so; the
      next visit starts there. Each frame drawn as the view turns is timed to the next one the browser gives, however slowly the
      hand moves, and only one with nothing else going on: no sweep playing, no part made again. (The bench's light being worked out is not that: it is the workers', and a
      bench can be at it for a minute, all of which is turned at the pace the person sees.) */
   let turnMs = [], turnTest = false;
   function turnTimed() {
-    if (gfxPicked || gfx !== 'fine' || TEST_MODE && !turnTest || playing.size || !(performance.now() - R.camMoved < 100)) return;
+    if (lined() || gfxPicked || gfx !== 'fine' || TEST_MODE && !turnTest || playing.size || !(performance.now() - R.camMoved < 100)) return;
     const t = performance.now(), n = R.builds;
     requestAnimationFrame(() => { if (R && R.builds === n && !playing.size && !answering() && !document.hidden) turnMs = turnMs.slice(1 - TURN_N).concat(performance.now() - t); });
   }
@@ -803,6 +808,37 @@ export const V3D = (() => {
     gfxTick();
   }
   function gfxTick() { for (const b of (document.getElementById('gfx3dMenu') || { children: [] }).children) b.setAttribute('aria-checked', String(b.dataset.gfx === gfx)); }
+  /* what the view looks like (Display › Style): the bench as it is, or a line drawing on paper (ui/line-art.js) */
+  const STYLES = [['', 'Realistic', 'The parts in their own materials, lit, on the breadboard'], ['line', 'Line art', 'A line drawing on paper: parts outlined in ink by what they are, the light as thin lines in its own colour']], STYLE_KEY = 'jek-3d-style';
+  let style = ''; try { if (localStorage.getItem(STYLE_KEY) === 'line') style = 'line'; } catch (e) { /* realistic */ }
+  const lined = () => style === 'line';
+  function setStyle(k) {
+    if (!STYLES.some(q => q[0] === k) || k === style) return;
+    style = k; try { if (k) localStorage.setItem(STYLE_KEY, k); else localStorage.removeItem(STYLE_KEY); } catch (e) { /* kept for this visit */ }
+    styleTick();
+    if (!R) return;
+    if (!k && R.lines) { R.lines.drop(); R.lines = null; }
+    R.gl.shadowMap.needsUpdate = true; R.litKey = null; if (R.volRT) R.volRT.depthOf = null;
+    R.key = null; requestRender();
+  }
+  function styleMenu() {
+    const el = document.getElementById('style3dMenu'); if (!el) return;
+    el.append(...STYLES.map(([k, name, title]) => h('button', { type: 'button', role: 'menuitemradio', 'data-icon': 'check', 'data-style': k, title, onclick: () => setStyle(k) }, name)));
+    styleTick();
+  }
+  function styleTick() {
+    for (const b of (document.getElementById('style3dMenu') || { children: [] }).children) b.setAttribute('aria-checked', String(b.dataset.style === style));
+    // (what it has no use for greyed, and why: its paper is plain, and it draws the field in the light's colours whatever is set)
+    const back = document.getElementById('back3dSub'), tc = document.getElementById('btnTrue3d'), say = (n, on, why) => { if (n.dataset.tip === undefined) n.dataset.tip = n.title; n.title = on ? why : n.dataset.tip; };
+    if (back) { back.setAttribute('aria-disabled', String(lined())); say(back, lined(), 'Line art is drawn on plain paper'); }
+    if (tc) { tc.disabled = lined(); say(tc, lined(), 'Line art always draws the field in the light\u2019s own colours'); }
+  }
+  /* a picture to keep, drawn twice as fine as it is wanted and brought down, so that thin lines are even and do not
+     shimmer from one frame of a clip to the next. draw: draws the view; take: given the canvas, as large as it was drawn */
+  function drawnFine(k, draw, take) {
+    const { gl } = R, pr = gl.getPixelRatio(), most = Math.min(8192, gl.capabilities.maxTextureSize) / 2 / Math.max(R.w, R.h), at = lined() ? Math.max(k, Math.min(2 * k, most)) : k, other = Math.abs(at - pr) > 1e-6;
+    try { if (other) gl.setPixelRatio(at); draw(); take(D.cv); } finally { if (other) gl.setPixelRatio(pr); }
+  }
   async function backdropShown() {
     if (!R || R.backIs === backdrop) return;
     const want = R.backIs = backdrop, im = want ? await picture(new URL(`../assets/vendor/cc0-surfaces/back-${want}.webp`, location.href).href) : null;
@@ -820,7 +856,12 @@ export const V3D = (() => {
   }
   /* the scene with the backdrop behind it: drawn after everything solid, so only where none of that is (the table covers
      most of the picture), and before what is seen through */
-  function drawScene() {
+  function drawScene(all) {
+    if (lined()) {
+      R.lines = R.lines || lineArt({ T, R, part: getEl, again: need0 });
+      R.lines.draw({ night: !benchLight(), box: R.partsBox && !R.partsBox.isEmpty() ? R.partsBox : contentBox(), all, over: () => R.gl.render(R.scene, R.camera) });
+      return;
+    }
     sky(); R.sky.q.visible = true;
     try { R.gl.render(R.scene, R.camera); } finally { R.sky.q.visible = false; }
   }
@@ -937,7 +978,7 @@ export const V3D = (() => {
     settleDown();
     particleSizes(camera);
     spreadNames(camera);
-    nearPlane(); volPass(); litTable(); if (benchHoles()) mirrored();
+    nearPlane(); noTable(() => volPass()); if (!lined()) { litTable(); if (benchHoles()) mirrored(); }
     // (no ambient occlusion: it darkened corners only once the view stood still, so the picture changed as it stopped)
     drawScene();
     // a tool's own overlay kept with the picture (as the view turns)
@@ -3721,7 +3762,7 @@ export const V3D = (() => {
     // (filed by the trace's light and the particle's scattered field it carries: a triangle sweep's step on the way up and its
     // twin on the way down trace to the same light but each with a field of its own, and filed by the light alone the two
     // took turns, the light built again at every step of every cycle)
-    const lk = [R.boardKey, benchLight(), whiteStep(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared(VL.data && !VL.busy ? VL.data : null) || {}).top, scatVolKey(), cycleGen()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
+    const lk = [R.boardKey, benchLight(), style, whiteStep(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared(VL.data && !VL.busy ? VL.data : null) || {}).top, scatVolKey(), cycleGen()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
     const sig = sig0 !== null ? sig0 + '|' + scatVolKey() : null, got = sig !== null ? lc.get(sig) : null;
     if (got && got.k === lk) { stepTouch('light3d', sig); stepClaim('light3d', sig); for (const o of got.objs) G.light.add(o); R.nRays = got.nRays; R.nBeams = got.nBeams; R.lightReused = (R.lightReused || 0) + 1; }
     else {
@@ -3871,8 +3912,8 @@ export const V3D = (() => {
       for (let i = 0; i < F.n; i++) {
         const o = 5 * i, w = F.rays[o + 4];
         if (!(w > 1e-4)) continue;
-        const lvl = Math.min(4, 1 + Math.floor(3.999 * Math.sqrt(w))), key = F.colour + '|fan' + lvl + (F.field ? 'f' : ''), L = F.rays[o + 3];
-        if (!groups.has(key)) groups.set(key, { colour: F.colour, alpha: 0.06 * lvl * (F.field ? SC_FIELD_FADE : 1), pos: [], kind: 'fan' });
+        const lvl = Math.min(4, 1 + Math.floor(3.999 * Math.sqrt(w))), key = F.colour + '|fan' + lvl + '/' + fanFade(F).toFixed(3), L = F.rays[o + 3];
+        if (!groups.has(key)) groups.set(key, { colour: F.colour, alpha: 0.06 * lvl * fanFade(F), pos: [], kind: 'fan' });
         const c = cut(F.pos[0], F.pos[1], F.pos[0] + F.rays[o] * L, F.pos[1] + F.rays[o + 1] * L, rb);
         if (c) { groups.get(key).pos.push(F.pos[0] + F.rays[o] * L * c[0], F.pos[1] + F.rays[o + 1] * L * c[0], F.pos[2] + F.rays[o + 2] * L * c[0], F.pos[0] + F.rays[o] * L * c[1], F.pos[1] + F.rays[o + 1] * L * c[1], F.pos[2] + F.rays[o + 2] * L * c[1]); R.nFan++; }
       }
@@ -3967,7 +4008,10 @@ export const V3D = (() => {
       }
       for (let s = 0; s < steps; s++) for (let j = 0; j < nt; j++) { const a = s * nt + j, b = s * nt + (j + 1) % nt; idx.push(a, a + nt, b + nt, a, b + nt, b); }
       const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.2 : 0.26) * skin, blending: blend, side: T.DoubleSide, depthWrite: false })));
+      const tube = new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.2 : 0.26) * skin, blending: blend, side: T.DoubleSide, depthWrite: false }));
+      const along = t => [seg.x0 + e[0] * t, seg.y0 + e[1] * t, seg.z0 !== undefined ? seg.z0 + e[2] * t : BEAM_H];
+      tube.userData.axis = [...along(c[0] * L3), ...along(c[1] * L3)]; tube.userData.skin = skin;      // (its middle, for the line art)
+      G.add(tube);
       R.nBeams++;
       geo.computeBoundingBox(); box.union(geo.boundingBox);
     });
@@ -4080,6 +4124,8 @@ export const V3D = (() => {
       // (over the dark bench light is added to what is behind it, as in 2D: laid over it, the key's low colours, near black,
       // made a faint beam a line darker than the table)
       if (uAdd > 0.5) { gl_FragColor = vec4(beam * smoothstep(0.0, 0.06, v) + texture2D(uMapS, vec2(w, 0.5)).rgb * aw * (1.0 - a), at); return; }
+      // (line art on light paper: its own colour, dark enough to read there, thinning out to the paper)
+      if (uTrue > 1.5) { vec3 k = c3 / max(v0, 1e-12); float L = dot(pow(k, vec3(2.2)), vec3(0.2126, 0.7152, 0.0722)); beam = k * pow(min(1.0, 0.36 / max(L, 1e-3)), 0.4545); a = clamp(v, 0.0, 0.95) * smoothstep(0.0, 0.06, v); at = a + aw * (1.0 - a); }
       gl_FragColor = vec4((beam * a + texture2D(uMapS, vec2(w, 0.5)).rgb * aw * (1.0 - a)) / max(at, 1e-6), at);
     }`;
   function volPlanes(s) {
@@ -4113,8 +4159,8 @@ export const V3D = (() => {
     }
     return magmaTexs[k];
   }
-  // the field in the light's own colours (View › In 3D › True colour field in 3D; kept with the bench as light.field3d)
-  const trueCol = () => lightOf().field3d === 'colour';
+  // the field in the light's own colours (Display › Field in true colour; kept with the bench as light.field3d)
+  const trueCol = () => lined() || lightOf().field3d === 'colour';
   const VOL_LOOK = () => ({ vertexShader: VOL_VS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
     blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor });
   function volMeshes(G) {
@@ -4158,7 +4204,7 @@ export const V3D = (() => {
     const dec = fieldDec(lightOf().scale), q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ vertexShader: VOLQ_VS, fragmentShader: VOLQ_FS, transparent: true, depthTest: false, depthWrite: false,
       // (added and never past white: each colour takes what room the one behind has left)
       ...(benchLight() ? {} : { blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcColorFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusSrcAlphaFactor }),
-      uniforms: { uAdd: { value: benchLight() ? 0 : 1 }, uAcc: { value: null }, uMap: { value: magmaMap() }, uTrue: { value: trueCol() ? 1 : 0 }, uDec: { value: dec }, uScat: { value: null }, uMapS: { value: scatMap(benchLight()) }, uDecS: { value: 2 }, uS: { value: 0 } } }));
+      uniforms: { uAdd: { value: benchLight() ? 0 : 1 }, uAcc: { value: null }, uMap: { value: magmaMap() }, uTrue: { value: trueCol() ? lined() && benchLight() ? 2 : 1 : 0 }, uDec: { value: dec }, uScat: { value: null }, uMapS: { value: scatMap(benchLight()) }, uDecS: { value: 2 }, uS: { value: 0 } } }));
     q.frustumCulled = false; q.renderOrder = 2; q.userData.volQuad = true;
     q.onBeforeRender = () => {
       const u = q.material.uniforms, sc = R.scatVols && R.scatVols.length && R.scatRT;
@@ -4533,6 +4579,8 @@ export const V3D = (() => {
     if (moving) { clearTimeout(R.volSharp); R.volSharp = setTimeout(need0, VOL_STILL_MS - (now - R.camMoved) + 20); }
     return moving || play ? 0.5 : 1;
   }
+  // (line art has no table: nothing of the light is behind it)
+  function noTable(f) { const b = R.groups.board, was = b.visible; if (lined()) b.visible = false; try { f(); } finally { b.visible = was; } }
   function volPass(full) {
     const ms = R.volMeshes, sv = R.scatVols;
     if ((!ms || !ms.length) && (!sv || !sv.length)) return;
@@ -5538,9 +5586,14 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   function png() {
     if (!R) return;
     if (!accountGate('save a picture of the 3D view')) return;
-    const { gl } = R;
-    gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear(); nearPlane(); volPass(true); drawScene();
-    D.cv.toBlob(b => {
+    // (line art: drawn finer and brought down, on a canvas of its own)
+    const { gl } = R; let from = D.cv;
+    drawnFine(gl.getPixelRatio(), () => { gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear(); nearPlane(); noTable(() => volPass(true)); drawScene(true); }, cv => {
+      if (!lined()) return;
+      const k = gl.getPixelRatio(), pr = gfxRatio(); from = document.createElement('canvas'); from.width = Math.round(cv.width * pr / k); from.height = Math.round(cv.height * pr / k);
+      const g = from.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, from.width, from.height);
+    });
+    from.toBlob(b => {
       if (!b) return;
       const a = h('a', { href: URL.createObjectURL(b), download: (project.name || 'bench').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '-' + benchName(project.tab).replace(/\s+/g, '-') + '-3d.png' });
       document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -5700,13 +5753,13 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     snap(c, cw, ch, k) {
       if (!R || !active()) return false;
       sync();
-      const { gl, camera } = R, pr = gl.getPixelRatio(), other = k > 0 && Math.abs(k - pr) > 1e-6;
+      const { gl, camera } = R;
       try {
-        if (other) gl.setPixelRatio(k);
-        gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
-        particleSizes(camera); spreadNames(camera); nearPlane(); volPass(true); drawScene();
-        c.drawImage(D.cv, 0, 0, cw, ch);
-      } finally { if (other) gl.setPixelRatio(pr); need(); }
+        drawnFine(k > 0 ? k : gl.getPixelRatio(), () => {
+          gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
+          particleSizes(camera); spreadNames(camera); nearPlane(); noTable(() => volPass(true)); drawScene(true);
+        }, cv => { c.imageSmoothingQuality = 'high'; c.drawImage(cv, 0, 0, cw, ch); });
+      } finally { need(); }
       return true;
     },
     panBy(dx, dy) {
@@ -5888,6 +5941,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       turnCounts(on, look) { turnTest = on; if (on && !look) { gfxPicked = false; gfxDraw('fine'); turnMs = []; } return turnMs.length; },
       turnedAt(ms) { gfxPicked = false; gfxDraw('fine'); turnMs = Array(TURN_N).fill(ms); gfxEase(); return gfx; },
       graphics: k => { if (k) setGfx(k); return { is: gfx, px: R && R.gl.getPixelRatio(), shadow: R && R.sun.shadow.mapSize.x, table: !!(R && R.mRT) }; },
+      // how the view is drawn: '' (realistic) or 'line' (line art), kept as the menu's choice is; and what is in the drawing
+      style: k => { if (k !== undefined) setStyle(k === 'realistic' || !k ? '' : k); return { is: style || 'realistic', ...(R && R.lines ? R.lines.stats() : {}) }; },
       spools: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).length : 0),
       spoolsAt: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).map(o => o.userData.spool) : []),
       netBody(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; const B = netBox(el); return { hx: B.hx, hy: B.hy, h: B.h, ports: B.P.length, top: symbolCanvas(el, B.hx, B.hy, 14).toDataURL() }; },

@@ -66,8 +66,8 @@ import { drivesHeld, drivesPause, drivesPlayAll, drivesPlaying, driveSteps, setV
 import { ELEC, MEAN, scopeBand } from '../engines/elec.js';
 import { LOOK } from '../engines/one-look.js';
 import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons, partHeadline } from './optimise.js';
-import { forgetTabsLeft, panelsAsked, pinBoxes, pins, renderPanel, renderPanelsRound, setPins, syncPanel, togglePin, wireNumbers, viewState, vs, wirePanelSweeps } from './panel.js';
-import { portPower } from './panels.js';
+import { forgetTabsLeft, sideForgotten, panelsAsked, pinBoxes, pins, renderPanel, renderPanelsRound, setPins, syncPanel, togglePin, wireNumbers, viewState, vs, wirePanelSweeps } from './panel.js';
+import { portPower, readTab } from './panels.js';
 import { materialOptions, partAssumptions } from './plots.js';
 import { cavityLater } from './panel-cavity.js';
 import {
@@ -82,6 +82,7 @@ import {
   popGroupCut, popGroups, popKeyOf, popPerFor, popRun, popRunCard, popSliceCache, popSources, popStepCache, segW,
   popState, runSaid
 } from '../engines/beam-tree.js';
+import { cardApart, cardProof, cardRun, cardSays, cardTrust, setCardHurt } from '../engines/field-card.js';
 import { fieldGpuInfo, fieldGpuStart, gpuBegin, gpuDown, gpuEnd, gpuLaunch, setGpuLinePasses } from '../engines/field-gpu.js';
 import { closeupInfoAt, fieldAlongLine, fieldAtPoint, volData, volDisp } from '../engines/volume.js';
 import { HEAVY_MS, clipNote, fieldCost, fieldLast, popNote, popShown } from './heavy.js';
@@ -186,7 +187,7 @@ installHooks({
   requestRender, renderPanel, renderPanelsRound, syncPanel, showActivityNow, cavityLater, toast,
   benchStyleShown: () => requestAnimationFrame(() => benchStyleShown()),
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
-  playing: () => playing.size > 0, byHand: () => midDrag(), sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
+  readTab, playing: () => playing.size > 0, byHand: () => midDrag(), sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
   figWaits, fieldWorker, fwRequest, fwDrop, accuracySet: fwFieldsDrop, fwMismatch, fwGiveUp, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
@@ -457,7 +458,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     shownCavity() { const [k, v] = [...cavSolved.entries()].pop() || []; return v && v.res ? { k, P: v.res.at(v.delta).P, Plock: v.res.Plock, delta: v.delta, dLock: v.res.dLock, others: (v.others || []).length, current: v.trace === lastTrace } : null; },
     // select an element by name, and optionally which tab of a screen's panel to show
     // (nothing named, select(null) or select(): the selection cleared, as Escape clears it)
-    select(name, tab) { if (name === null || name === undefined) { selectOne(null); renderPanel(); requestRender(); return true; } const el = this.byName(name); if (!el) return false; if (tab) vs(el).screenTab = tab; traceScene(); selectOne(el.id); renderPanel(); requestRender(); return true; },
+    select(name, tab) { if (name === null || name === undefined) { selectOne(null); renderPanel(); requestRender(); return true; } const el = this.byName(name); if (!el) return false; if (tab) { vs(el).screenTab = tab; sideForgotten(); } traceScene(); selectOne(el.id); renderPanel(); requestRender(); return true; },
     // vapour cells: a line's transitions, and what a cell does at a frequency (Hz), with pumps { nu, I W/m^2 }
     atomLines: (atom, line) => atomLines(atom, line).map(a => ({ iso: a.iso, Fg: a.Fg, Fe: a.Fe, nu: a.nu, S: a.S, share: a.share, Isat: a.Isat, A: a.A })),
     cellAt(name, nu, pumps, q) { return cellResponse(this.byName(name), nu, pumps || null, q); },
@@ -802,20 +803,33 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       try { clear(); C = await popRunCard(beams, srcs, { draw: true, per }); } finally { setGpuLinePasses(false); }
       clear(); L.field = was;
       const o = { segs: [A.segs.length, C.segs.length], reads: C.card ? C.card.reads : 0, legs: C.segs.filter(sg => sg.leg).length, worst: 0, dark: 0, soft: fieldGpuInfo().soft };
-      for (let i = 0; i < Math.min(A.segs.length, C.segs.length); i++) {
-        const a = A.segs[i].draw, c = C.segs[i].draw;
-        if (!a !== !c || (a && a.lin.length !== c.lin.length)) { o.worst = Infinity; break; }
-        if (!a) continue;
-        if (Math.max(...a.gs) <= 0.0301 && Math.max(...c.gs) <= 0.0301) { o.dark++; continue; }
-        let m = 0, pk = 0;
-        for (let k = 0; k < a.lin.length; k++) { pk = Math.max(pk, Math.abs(a.lin[k])); m = Math.max(m, Math.abs(a.lin[k] - c.lin[k])); }
-        if (pk > 0) o.worst = Math.max(o.worst, m / pk);
-      }
+      Object.assign(o, cardApart(A, C));
       const ids = S => [...S].map(e => (e && e.id) || e).sort().join(',');
       o.notes = ['clipped', 'coarse', 'full', 'steep'].every(k => ids(A.notes[k]) === ids(C.notes[k]));
       o.full = A.notes.full.size; o.steep = A.notes.steep.size;
       o.lin = C.segs.flatMap(sg => sg.draw ? Array.from(sg.draw.lin) : []);
       return o;
+    },
+    /* (tests) a run the card is to do, as a field worker has it (engines/field-card.js), with a card that goes wrong (hurt:
+       'lost' or 'wrong') n times over: for each, whether the card's field was taken, how far it is from the processor's, and what is thought of the card since */
+    async fieldCardTrust(hurt, n = 1) {
+      if (!(await fieldGpuStart())) return { none: true };
+      const L = lightOf(), was = L.field, out = [];
+      L.field = true; traceScene();
+      const beams = lastTrace.beams, srcs = popSources(), opts = { draw: true, per: popPerFor(beams, srcs) }, clear = () => { for (const c of [popStepCache, popSliceCache]) { c.map.clear(); c.bytes = 0; } };
+      try {
+        clear(); const A = popRun(beams, srcs, opts);
+        setCardHurt(hurt);
+        for (let k = 0; k < n; k++) { clear(); const R = await cardRun('card', srcs, false, beams, opts, async card => (card ? popRunCard(beams, srcs, opts) : popRun(beams, srcs, opts))); out.push({ card: !!R.card, worst: cardApart(A, R).worst, ...cardTrust() }); }
+        return { out, says: await cardSays() };
+      } finally { setCardHurt(''); clear(); L.field = was; }
+    },
+    /* (tests) how far the card's field of the bench is from the processor's on the coarse grid a card is checked on */
+    async fieldCardProof() {
+      if (!(await fieldGpuStart())) return null;
+      const L = lightOf(), was = L.field; L.field = true; traceScene();
+      const beams = lastTrace.beams, srcs = popSources();
+      try { return srcs.length ? await cardProof(beams, srcs, { draw: true, per: popPerFor(beams, srcs) }) : null; } finally { L.field = was; }
     },
     /* (tests) a launched beam made on the card from its axes (gpuLaunch) against the processor's, for a plain Gaussian, an
        astigmatic Hermite-Gauss mode and a Laguerre-Gauss sum far from its waist, each with its own polarisation: the

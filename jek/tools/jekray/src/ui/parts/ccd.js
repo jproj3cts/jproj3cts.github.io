@@ -6,7 +6,7 @@ import { ccdGain, ccdNoise } from '../../core/ccd.js';
 import { ccdReadLater, ccdSensorOf } from '../../engines/ccd.js';
 import { ctx, getCss, pathLocal, selInk, sx, sy } from '../render.js';
 import { V } from '../../state/project.js';
-import { bindSync, helpLine, panel, propTable, renderPanel, vs } from '../panel.js';
+import { bindSync, helpLine, panel, propTable, vs } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { drawAxes, plotArea, plotCsv, plotSaveRow } from '../plots.js';
 import { setProp } from '../say.js';
@@ -118,11 +118,7 @@ function ccdFrameSection(el) {
 }
 
 function ccdPanel(el) {
-  const st = vs(el), tabs = h('div', { class: 'rt-tabs' });
-  if (st.screenTab !== 'frame') st.screenTab = 'params';
-  for (const [k, label] of [['params', el.line ? 'Line sensor' : 'Sensor'], ['frame', 'Frame']]) tabs.append(h('button', { class: 'rt-tab' + (st.screenTab === k ? ' on' : ''), type: 'button', onclick: () => { st.screenTab = k; renderPanel(); } }, label));
-  panel.append(tabs);
-  if (st.screenTab === 'frame') { ccdFrameSection(el); return; }
+  if (vs(el).screenTab !== 'params') { ccdFrameSection(el); return; }
   const S = () => ccdSensorOf(el), colour = CCD_BAYER.includes(el.bayer);
   panel.append(h('h3', null, 'Pixels'), propTable(el, [
     { name: 'Pixels across', path: 'nx', opts: { noSweep: true, commit: true } },

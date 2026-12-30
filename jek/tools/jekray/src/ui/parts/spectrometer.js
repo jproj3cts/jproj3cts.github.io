@@ -5,7 +5,7 @@ import { specDispersion, specReading, specTrace } from '../../engines/spectromet
 import { facePending } from '../../engines/fibre-face.js';
 import { ctx, pathLocal, sx, sy } from '../render.js';
 import { V } from '../../state/project.js';
-import { bindSync, helpLine, panel, param, renderPanel, selectField, vs, readRow } from '../panel.js';
+import { bindSync, helpLine, panel, param, selectField, vs, readRow } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { drawAxes, plotArea, plotCsv, plotSaveRow } from '../plots.js';
 
@@ -88,13 +88,7 @@ function specSpectrumSection(el) {
 }
 
 function spectrometerPanel(el) {
-  const st = vs(el);
-  const tabs = h('div', { class: 'rt-tabs' });
-  for (const [k, label] of [['params', 'Spectrometer'], ['spectrum', 'Spectrum']]) {
-    tabs.append(h('button', { class: 'rt-tab' + ((st.specTab || 'spectrum') === k ? ' on' : ''), type: 'button', onclick: () => { st.specTab = k; renderPanel(); } }, label));
-  }
-  panel.append(tabs);
-  if ((st.specTab || 'spectrum') === 'spectrum') { specSpectrumSection(el); return; }
+  if (vs(el).screenTab !== 'params') { specSpectrumSection(el); return; }
   el.preset = specPresetOf(el);
   panel.append(h('div', { class: 'rt-rows' }, selectField('Kind', [...Object.entries(SPEC_PRESETS).map(([k, P]) => [k, P.name]), ['custom', 'Custom']], () => el.preset, v => {
     if (SPEC_PRESETS[v]) { const P = Object.assign({}, SPEC_PRESETS[v]); delete P.name; Object.assign(el, P); }

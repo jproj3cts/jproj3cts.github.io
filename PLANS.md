@@ -19,10 +19,12 @@ How to keep it:
   script, then each by hand by simulated visitors, 20 feature jobs, repeats; faults fixed with a check each, anything that changes how it works
   brought to the owner. Syllabus `jek/tools/jekray/test/usersim/SYLLABUS-OPTICS.md`, findings `OPTIC-BUGS.md` beside it. Restore point `pre-qa-optics`
   (`4ec5558`): never push to it, merge into it or delete it. Part panels and Sweeps are not touched (`claude/intelligent-brahmagupta-h1s4f4`).
-  State: script pass done, visits under way.
+  State: every structure built by script and by hand, features and repeats done; the fixes wait for the owner’s word for main. The decisions for the owner are at the end of `OPTIC-BUGS.md`.
+- **Drawn light, RB-6 and RB-11 of the reel ledger** (owner's QA session, `claude/intelligent-brahmagupta-h1s4f4`): built and waiting for the owner's word for main. Settled (owner, 30 Dec 2026):
+  a laser under threshold is drawn faint, against 1 mW at the least; a particle's scattered light stays visible, its strength following its colour. Once on main, mark both in the ledger.
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
-  then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main. Built and tested on the
-  branch, for the owner's review: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving
+  then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main, and since 30 Dec 2026 (4ec5558c)
+  so is what the QA session made of it: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving
   first visit (`ui/welcome.js`), a set bench size, the Bench settings window taken into the menu, the thin-crystal holder. Timed on the owner's laptop
   (30 Dec 2026, d74d7690): the laser lock opens in 3D in 8.3 to 8.6 s (live 9.2 to 10.5) and turns at 41 to 42 frames a second at Fast straight after (live 42 to 56),
   with one stop of 0.3 to 0.4 s as its light appears. Left: mounts for the radio examples (the stock ones stop short of 100 to 200 mm optics and
@@ -80,6 +82,19 @@ How to keep it:
   and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
 
 ## Decided, not started
+- **Build sheet** (owner, 30 Dec 2026; pinned until the company has more physical products). A bench as what it takes to build it: File › Export ›
+  Build sheet, a PDF of the table plan (lettered and numbered holes, each post, base and the hole its screw goes in) and the shopping list, also as a
+  CSV. Mocked up on the Michelson from what stock holders already keep (`stock.len`, `stock.hold`, `stock.axis`; `BASE_SLOT` in `core/holders.js`): the
+  slot reaches a hole 20 to 41 mm from the post, so there is one for any post, but five of its six bases have to turn 5 to 22° to meet theirs.
+  Proposed, not settled: a button that turns the bases so, part numbers for mounts and posts alone ("such as"), no prices, downloads for Pro.
+- **New parts** (owner, 30 Dec 2026), a part only where the bench cannot already be built from others: a delay stage and a beam expander were turned
+  down for that. First: a balanced photodetector in free space (the fibre one's electronics), a pellicle and beam sampler (the RF film's two faces
+  for a thin plate of glass or nitrocellulose), an avalanche photodiode (gain, excess noise). A waveplate takes a voltage in (a liquid
+  crystal retarder; no part of its own). Then a microlens array and wavefront sensor. Then a deformable mirror, in parts, each to main by itself:
+  (a) a mirror's face with a shape of its own, met by the rays, the beam and the field alike (which gives any mirror a real one's surface errors);
+  (b) actuators that push it, each with an electrical input; (c) the loop, closed on the wavefront sensor. No etalon (owner, 30 Dec 2026).
+- **Noise budget** (owner, 30 Dec 2026; wanted). For a detector or a locked cavity, the shot, electronic, laser and
+  vibration noise against frequency on one plot, and which of them sets the limit. Its plan to be agreed first.
 
 - **What JEKray's third QA campaign, modulation and time, left** (landed 28 Dec 2026; reset point `pre-qa-campaign-3`, main at `c0ddb16b`: never push to it,
   merge into it or delete it). Report and decisions `jek/tools/jekray/test/usersim/REPORT-3.md`, each fault in `TIME-BUGS.md` beside it. The owner said yes
@@ -116,8 +131,7 @@ How to keep it:
   4.2 mW/cm² and fails the check. Beams must share a polarisation axis (parallel linear, or circular along the cell);
   crossed linear needs coherences (the density matrix, later) and keeps today's model, the readout saying so. Cost:
   tables over the beams' intensities, worked out in the worker.
-- **Overhauls 3 to 5** (owner, noted after overhauls 1 and 2):
-  - 3: a screen's readout tabs follow the bench's light model.
+- **Overhauls 4 and 5** (owner, noted after overhauls 1 and 2):
   - 4: a source's kind chosen first (laser beam, ray fan, lamp or LED), its settings following.
   - 5: saving and keeping routes.
   Each needs its own plan agreed with the owner before building.
@@ -157,6 +171,10 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
+- **The 2D field on the graphics card**, on for everyone since 30 Dec 2026, has been tried on a software renderer alone since it was given its checks
+  (`engines/field-card.js`): to be tried on a real card.
+- The browser check 'A polarisation sweep of a Mie particle: two solves…' passes with its group and fails on its own (`kept` 5 of 8 steps): it leans on what the checks
+  before it left worked out (30 Dec 2026).
 - The levitated trap's sweep takes well over a minute to start on a four-core machine (29 Dec 2026): its field's 24 steps are done in 44 s, then its particles' scattering is
   solved a step at a time on one worker (`SCW` in `ui/scatter.js`), which builds a step's answer from the ones before it. More workers would each need a share of steps that lie together.
 - JEKray's browser check 'A field left before it is done is let go…' failed three times on GitHub, three ways (899f24e0: the box “This field will take about…” not up within its fifth look;

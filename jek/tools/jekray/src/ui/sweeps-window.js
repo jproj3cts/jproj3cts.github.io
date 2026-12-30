@@ -22,7 +22,7 @@ import { checkpoint } from './tabs.js';
 import { changed } from './actions.js';
 import { needMark } from '../../../shared/ui/pro.js';
 import { openVideo } from '../io/video.js';
-import { studyJob, sweepPace } from './optimise.js';
+import { mainMeasure, measurable, metricName, studyJob, sweepPace } from './optimise.js';
 import { studiesOf } from '../engines/data-export.js';
 
 /* ---------- The Sweeps dock ----------
@@ -43,6 +43,7 @@ const swNone = path => (/(^|\.)R$/.test(path) ? 'flat' : 'not set');
 export const SW_FILL = {};                 // tab → (keep) => void: fills the tab's lists afresh; its last result kept if keep
 let swStale = new Set();                   // the tabs whose last result is for another list of swept settings
 export const SW_GATE = {};                 // tab → () => bool: may it be shown (a plan's check, which asks)
+export const SW_AIM = {};                  // tab → (id, key) => void: the part measured and its measure, chosen for it
 export const SW_SYNC = {};                 // tab → () => void: what it shows of the bench brought up to date, as the bench changes
 export function sweepsSync() { const d = swDock(), f = d && !d.hidden && SW_SYNC[d.dataset.tab]; if (f && swFilled.has(d.dataset.tab)) f(); }
 let swFilled = new Set();
@@ -167,6 +168,13 @@ export function openSweeps(tab, focus, still) {      // (still: the bench stays 
       const first = row.querySelector('input'); if (first) first.focus({ preventScroll: true });
     }
   }
+}
+/* under the main figures of a part's Readout: Scan opened with this part measured, by the measure its panel leads with */
+export function scanRow(el) {
+  const key = measurable().includes(el) ? mainMeasure(el) : '';
+  if (!key) return null;
+  return h('div', { class: 'rt-actions rt-scanthis' }, h('button', { class: 'rt-btn', type: 'button', title: 'Opens Sweeps \u203a Scan, to plot its ' + metricName(key, el).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()) + ' against a setting',
+    onclick: () => { openSweeps('scan'); SW_AIM.scan(el.id, key); } }, 'Scan this\u2026'));
 }
 /* a setting's ∿ pressed: its row on Play, or, with the dock open on Scan, the setting to scan there */
 export const sweepPressed = key => { const dock = swDock(); openSweeps(!dock.hidden && dock.dataset.tab === 'scan' ? 'scan' : 'play', key); };

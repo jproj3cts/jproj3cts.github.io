@@ -1,4 +1,4 @@
-/* Whether a computer turns the 3D view too slowly for how finely it is drawn (ui/view3d.js, View › 3D graphics): from the
+/* Whether a computer turns the 3D view too slowly for how finely it is drawn (ui/view3d.js, Display › Quality): from the
    times of its last TURN_N frames drawn while the view turned, ms, or of a dozen that took 3 s (a computer at a few frames
    a second would take many turns to draw TURN_N). Its middle time, so a hitch (a shader made, a picture
    loading) does not count, and past 36 ms: about 30 frames a second, but not a screen kept at 30 to save its battery. */

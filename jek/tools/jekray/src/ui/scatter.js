@@ -472,20 +472,26 @@ export const particleMats = cur => {
   return [...(I ? [[cur, cur + ' (' + I.maker + ')']] : []), ...Object.keys(GLASS).filter(g => g !== 'Water').map(g => [g, g]),
     ...Object.entries(METAL_NAMES).map(([k, n]) => [k, n + ' (absorbing)']), ['search', 'Search the glass catalogues\u2026']];
 };
-/* the Scattering tab's own rows for a Particle part (the Trap tab has the sphere's) */
-function particleRows(el) {
-  const rows = h('div', { class: 'rt-rows' });
-  if (el.type === 'particle') {
-    // a Particle part: what it is made of is on its own tab; here the model and where it is (the collection lens is set under the figure)
-    const sph = el.trapShape === 'sphere';
-    rows.append(selectField('Model', [['auto', 'Auto'], ['rayleigh', 'Rayleigh (one dipole)'], ['mie', 'Mie (a sphere, exact)'], ['dda', 'Dipole array']], () => el.scatModel, v => { el.scatModel = v; }));
-    if (el.scatModel === 'dda' || (el.scatModel === 'auto' && !sph)) rows.append(param('Dipoles across (0: automatic)', el, 'scatDip', { noSweep: true }),
-      helpLine('Automatic: at least 10 across its narrowest width, fine enough that the light\u2019s phase changes by under 0.5 rad across one dipole in the material, up to ' + SCAT_NMAX.toLocaleString('en-GB') + ' dipoles. A number sets how many across: fewer is faster and coarser, more is finer and slower (up to ' + SCAT_NHARD.toLocaleString('en-GB') + ').'));
-    rows.append(selectField('Where it is', [['part', 'Where the part is'], ['trap', 'Where the trap holds it']], () => el.scatAt, v => { el.scatAt = v; }, { wide: true }),
-      param('Moved across (µm)', el, 'scatDx'), param('Moved up (µm)', el, 'scatDy'), param('Moved along the beam (µm)', el, 'scatDz'));
-    return rows;
-  }
-  return rows;
+/* how a Particle part's scattering is worked out, and what of it is sent and drawn on the bench: settings, on its Setup (what
+   it is made of is above them; the collection lens is set under the figure, on its Readout) */
+export function particleRows(el) {
+  const rows = h('div', { class: 'rt-rows' }), sph = el.trapShape === 'sphere';
+  rows.append(selectField('Model', [['auto', 'Auto'], ['rayleigh', 'Rayleigh (one dipole)'], ['mie', 'Mie (a sphere, exact)'], ['dda', 'Dipole array']], () => el.scatModel, v => { el.scatModel = v; }));
+  if (el.scatModel === 'dda' || (el.scatModel === 'auto' && !sph)) rows.append(param('Dipoles across (0: automatic)', el, 'scatDip', { noSweep: true }),
+    helpLine('Automatic: at least 10 across its narrowest width, fine enough that the light\u2019s phase changes by under 0.5 rad across one dipole in the material, up to ' + SCAT_NMAX.toLocaleString('en-GB') + ' dipoles. A number sets how many across: fewer is faster and coarser, more is finer and slower (up to ' + SCAT_NHARD.toLocaleString('en-GB') + ').'));
+  rows.append(selectField('Where it is', [['part', 'Where the part is'], ['trap', 'Where the trap holds it']], () => el.scatAt, v => { el.scatAt = v; }, { wide: true }),
+    param('Moved across (µm)', el, 'scatDx'), param('Moved up (µm)', el, 'scatDy'), param('Moved along the beam (µm)', el, 'scatDz'));
+  // on the bench: what is sent to the parts, then how it is drawn (the fan; the field's picture, engines/scatter-field.js,
+  // off unless asked for, on the Scale beside the figure)
+  const check = (key, text, on) => { const c = h('input', { type: 'checkbox' }); c.checked = on(); c.onchange = () => { checkpoint(); el[key] = c.checked; changed(true); }; return h('label', { class: 'rt-check wide' }, c, text); };
+  return [rows, h('h3', null, 'Scattered light on the bench'), h('div', { class: 'rt-rows' },
+      check('scatLight', 'Send its scattered light to the parts', () => el.scatLight !== false),
+      check('scatFan', 'Draw the scattered light in every direction', () => el.scatFan !== false),
+      check('scatField', 'Draw an estimate of its scattered field', () => !!el.scatField),
+      helpLine('The far-field pattern falling off as 1/r², and past the parts the light the cones carry on, drawn as the diffracted field is, in cool colours on the Scale beside its figure.', ['Drawn on the bench and in 3D as the diffracted field is, in a ramp of its own (navy to cyan to white on the dark bench, pale cyan to navy on paper) so it is told from the beam, from the pattern the plots show: the irradiance along each direction is the power scattered into a unit solid angle over the distance squared, as far as the first part that direction meets. Past a part that passes it on (a lens, a window) it is the light the cones\u2019 rays carry, each ray\u2019s power over the tube it and its neighbours bound, joining the 1/r\u00b2 picture where it enters the part. ',
+        'It is the intensity alone, with no fringes against the beam (they are a wavelength apart), the far field alone, which holds from a few micrometres out, and past the parts the rays\u2019 geometry alone, with no diffraction. The scattered light is a millionth of the beam or less, so it has a scale of its own, the Scale above: logarithmic over its dB on the bench (and half of them in 3D, where the light is added along each line of sight and so falls as 1/r, not 1/r\u00b2: the light reaches as far), or linear. A deeper scale draws it further out. It changes nothing of how the beam is drawn. A picture: no reading takes it.'], 'note'),
+      check('scatShape3d', 'Draw its radiation pattern in 3D', () => !!el.scatShape3d),
+      helpLine('A see-through surface about the particle in the 3D view, as far out each way as it scatters that way: linear, whatever the Scale.', ['Its distance from the particle in each direction is the scattered intensity that way against the strongest, so a lobe twice as long scatters twice as much (a small sphere\u2019s doughnut, with its hole along the polarisation). It is always linear, whatever the Scale above, and it turns with the particle. Its largest radius is five times the particle\u2019s sign: about 180 pixels close in, never more than 5 mm on the bench. Nothing is drawn on the 2D bench, and nothing while the scattered light is not sent to the parts. A picture: no reading takes it.'], 'note'))];
 }
 const scatSig = (v, p = 3) => (v === 0 ? '0' : Math.abs(v) >= 1e4 || Math.abs(v) < 1e-3 ? v.toExponential(p - 1).replace('e', ' × 10^').replace('^+', '^') : String(+v.toPrecision(p)));
 const scatArea = m2 => { const a = Math.abs(m2); return a >= 1e-14 ? scatSig(m2 * 1e12, 4) + ' µm²' : a >= 1e-19 ? scatSig(m2 * 1e18, 4) + ' nm²' : scatSig(m2 * 1e18, 3) + ' nm²'; };
@@ -707,7 +713,6 @@ function drawScatMap(cv, el, S) {
 export function scatterSection(el) {
   const isPart = el.type === 'particle';
   panel.append(h('h3', null, 'Scattering'));
-  panel.append(particleRows(el));
   if (!isPart) {
     panel.append(helpLine('Choose a particle to read the light it scatters here.', ['Choose a sphere, a rod or a spheroid to read the light it scatters from the beams through this screen: its cross-sections, where the scattered light goes, and how much a lens of a given numerical aperture would collect. Put the screen at (or near) the focus and untick “Stop the rays it records” on the Screen tab so the light carries on. The same particle is the one the Trap tab reads.'], 'note', 'margin-top:0.5rem'));
     return;
@@ -729,18 +734,9 @@ export function scatterSection(el) {
   if (el.scatDir === 'angle') scale.append(param('Direction (°)', el, 'scatAng'));
   scale.append(helpLine('The Collected figure is for this lens alone: the particle is lit by every beam through it whatever is set here.'));
   if (isPart) {
-    // on the bench: what is sent to the parts, then how it is drawn (the fan; the field's picture, engines/scatter-field.js,
-    // off unless asked for, on the Scale above)
-    const check = (key, text, on) => { const c = h('input', { type: 'checkbox' }); c.checked = on(); c.onchange = () => { checkpoint(); el[key] = c.checked; changed(true); }; return h('label', { class: 'rt-check wide' }, c, text); };
+    // the scale the estimate of its field is drawn on, where that is on
     const sfLine = h('div', { class: 'rt-note', style: 'font-size:0.75rem;color:var(--jek-ink-soft);margin-top:0.15rem' });
-    scale.append(h('h4', { style: 'margin:0.6rem 0 0.1rem;font-size:0.8125rem' }, 'On the bench'),
-      check('scatLight', 'Send its scattered light to the parts', () => el.scatLight !== false),
-      check('scatFan', 'Draw the scattered light in every direction', () => el.scatFan !== false),
-      check('scatField', 'Draw an estimate of its scattered field', () => !!el.scatField), sfLine,
-      helpLine('The far-field pattern falling off as 1/r², and past the parts the light the cones carry on, drawn as the diffracted field is, in cool colours on the Scale above.', ['Drawn on the bench and in 3D as the diffracted field is, in a ramp of its own (navy to cyan to white on the dark bench, pale cyan to navy on paper) so it is told from the beam, from the pattern the plots show: the irradiance along each direction is the power scattered into a unit solid angle over the distance squared, as far as the first part that direction meets. Past a part that passes it on (a lens, a window) it is the light the cones\u2019 rays carry, each ray\u2019s power over the tube it and its neighbours bound, joining the 1/r\u00b2 picture where it enters the part. ',
-        'It is the intensity alone, with no fringes against the beam (they are a wavelength apart), the far field alone, which holds from a few micrometres out, and past the parts the rays\u2019 geometry alone, with no diffraction. The scattered light is a millionth of the beam or less, so it has a scale of its own, the Scale above: logarithmic over its dB on the bench (and half of them in 3D, where the light is added along each line of sight and so falls as 1/r, not 1/r\u00b2: the light reaches as far), or linear. A deeper scale draws it further out. It changes nothing of how the beam is drawn. A picture: no reading takes it.'], 'note'),
-      check('scatShape3d', 'Draw its radiation pattern in 3D', () => !!el.scatShape3d),
-      helpLine('A see-through surface about the particle in the 3D view, as far out each way as it scatters that way: linear, whatever the Scale.', ['Its distance from the particle in each direction is the scattered intensity that way against the strongest, so a lobe twice as long scatters twice as much (a small sphere\u2019s doughnut, with its hole along the polarisation). It is always linear, whatever the Scale above, and it turns with the particle. Its largest radius is five times the particle\u2019s sign: about 180 pixels close in, never more than 5 mm on the bench. Nothing is drawn on the 2D bench, and nothing while the scattered light is not sent to the parts. A picture: no reading takes it.'], 'note'));
+    scale.append(sfLine);
     bindSync(sfLine, () => {
       const G = el.scatField && lastTrace.scat && ((lastTrace.scat.fans || []).find(F => F.part === el.id) || {}).field;
       const db = scatDbOf(el.scatScale), t = G ? 'Its scale: ' + (db ? '' : 'linear, 0 to ') + scatSig(G.top, 3) + ' W/mm² at the top (' + fmtLen(G.rTop) + ' out along the brightest direction)' + (db ? ', to ' + db + ' dB below (' + db / 2 + ' dB along a line of sight in 3D)' : '') + ', out to ' + fmtLen(scatReach(G, db)) + '.' : '';

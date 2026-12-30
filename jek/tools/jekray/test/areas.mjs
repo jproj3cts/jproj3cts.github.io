@@ -30,7 +30,7 @@ export const AREAS = {
   },
   field: {
     what: 'the diffracted field: propagation, the close-up, vector focusing, coherence and the 3D field volume',
-    src: ['src/engines/field.js', 'src/engines/field2d.js', 'src/engines/field-wasm.js', 'src/engines/field-wasm-bin.js', 'src/engines/field-gpu.js', 'src/engines/field-gpu-wgsl.js', 'src/ui/field-card.js', 'wasm.mjs', 'wasm/', 'src/engines/diffraction.js', 'src/engines/closeup.js', 'src/engines/vector-focus.js', 'src/engines/pupil-sum.js', 'src/engines/volume.js', 'src/engines/phase-screen.js',
+    src: ['src/engines/field.js', 'src/engines/field2d.js', 'src/engines/field-wasm.js', 'src/engines/field-wasm-bin.js', 'src/engines/field-gpu.js', 'src/engines/field-card.js', 'src/engines/field-gpu-wgsl.js', 'src/ui/field-card.js', 'wasm.mjs', 'wasm/', 'src/engines/diffraction.js', 'src/engines/closeup.js', 'src/engines/vector-focus.js', 'src/engines/pupil-sum.js', 'src/engines/volume.js', 'src/engines/phase-screen.js',
       'src/core/beams-hom.js', 'src/core/coherence.js', 'src/ui/closeup.js'],
     node: ['volume-cavity.test.mjs', 'field-fibre-loop.test.mjs', 'volume-power.test.mjs', 'demos.test.mjs', 'field-tabs.test.mjs', 'mean-field-sent.test.mjs', 'physics-slits.test.mjs', 'sweep-field.test.mjs', 'field-wasm.test.mjs', 'field-keys.test.mjs', 'frames-budget.test.mjs', 'physics-gain-aperture.test.mjs', 'physics-diffraction.test.mjs', 'physics-even-focus.test.mjs', 'physics-cut-focus.test.mjs', 'physics-edge-on.test.mjs', 'physics-many-faces.test.mjs', 'physics-many-sources.test.mjs', 'physics-cut-carried.test.mjs', 'physics-aberration.test.mjs', 'physics-stops-masks.test.mjs', 'physics-spot.test.mjs', 'physics-launch.test.mjs', 'map-mean.test.mjs', 'trap-small.test.mjs'],
     browser: ['Physical optics propagation', 'Aberrations and the 2D field', 'The 2D field on the graphics card', 'Diffraction and MTF', 'The field on a screen', 'Interference', 'Close-up: standing waves',
@@ -40,7 +40,7 @@ export const AREAS = {
   cavity: {
     what: 'cavities: finding them, their modes, the field they build, lasers that settle',
     src: ['src/engines/cavity.js', 'src/engines/gauss-cavity.js', 'src/engines/pd-cavity.js', 'src/ui/panel-cavity.js', 'src/parts/gain.js', 'src/ui/parts/gain.js'],
-    node: ['cavity-mode-figures.test.mjs', 'physics-cavity-sidebands.test.mjs', 'ghost-cavity.test.mjs', 'demos.test.mjs', 'physics-particle-cavity.test.mjs', 'physics-laser-loop.test.mjs', 'physics-servo.test.mjs', 'physics-loop-steps.test.mjs', 'physics-loop-sensitivity.test.mjs'],
+    node: ['cavity-mode-figures.test.mjs', 'physics-cavity-sidebands.test.mjs', 'ghost-cavity.test.mjs', 'demos.test.mjs', 'physics-particle-cavity.test.mjs', 'physics-laser-loop.test.mjs', 'drawn-strength.test.mjs', 'physics-servo.test.mjs', 'physics-loop-steps.test.mjs', 'physics-loop-sensitivity.test.mjs'],
     browser: ['What is worked out, and what is not', 'Cavities: finding them and their Gaussian mode', 'Cavities: the field they build up', 'Cavities: their own modes (Fox and Li)', 'Lasers that settle', 'Optical path and interference'],
   },
   fibre: {
@@ -61,9 +61,9 @@ export const AREAS = {
   },
   view3d: {
     what: 'the 3D view, STL objects, mates and the field drawn in 3D',
-    src: ['src/ui/view3d.js', 'src/core/looks.js', 'src/core/bench-size.js', 'src/core/mirror-coat.js', 'src/core/net-size.js', 'src/core/cable-route.js', 'src/ui/rf-lens3d.js', 'src/core/stl.js', 'src/core/topview.js', 'src/core/part-solids.js', 'src/core/part-docs.js', 'src/core/holders.js', '../shared/core/step.js', '../shared/io/step-reader.js', 'src/io/step.js', 'src/parts/stl.js', 'src/ui/parts/stl.js', '../../assets/vendor/occt-import-js/',
+    src: ['src/ui/view3d.js', 'src/ui/line-art.js', 'src/core/line-edges.js', 'src/core/looks.js', 'src/core/bench-size.js', 'src/core/mirror-coat.js', 'src/core/net-size.js', 'src/core/cable-route.js', 'src/ui/rf-lens3d.js', 'src/core/stl.js', 'src/core/topview.js', 'src/core/part-solids.js', 'src/core/part-docs.js', 'src/core/holders.js', '../shared/core/step.js', '../shared/io/step-reader.js', 'src/io/step.js', 'src/parts/stl.js', 'src/ui/parts/stl.js', '../../assets/vendor/occt-import-js/',
       'src/core/mates.js', 'src/ui/mate3d.js'],
-    node: ['bench-size.test.mjs', 'volume-focus.test.mjs', 'net-size.test.mjs', 'cable-route.test.mjs', 'compact-instruments.test.mjs', 'instrument-power.test.mjs', 'instrument-front.test.mjs', 'instrument-more.test.mjs', 'physics-mirror-coat.test.mjs', 'physics-film-index.test.mjs', 'physics-looks.test.mjs', 'zoned.test.mjs', 'step-import.test.mjs', 'cloud-files.test.mjs', 'pro-gate.test.mjs', 'keep.test.mjs', 'mates.test.mjs', 'model-convert.test.mjs', 'holder.test.mjs'],
+    node: ['bench-size.test.mjs', 'line-edges.test.mjs', 'volume-focus.test.mjs', 'net-size.test.mjs', 'cable-route.test.mjs', 'compact-instruments.test.mjs', 'instrument-power.test.mjs', 'instrument-front.test.mjs', 'instrument-more.test.mjs', 'physics-mirror-coat.test.mjs', 'physics-film-index.test.mjs', 'physics-looks.test.mjs', 'zoned.test.mjs', 'step-import.test.mjs', 'cloud-files.test.mjs', 'pro-gate.test.mjs', 'keep.test.mjs', 'mates.test.mjs', 'model-convert.test.mjs', 'holder.test.mjs'],
     browser: ['The 3D view', 'STL objects', 'The field in 3D', 'Mates and groups in 3D'],   // The 3D view is two groups of that name
   },
   'lens-design': {

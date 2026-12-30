@@ -84,7 +84,7 @@ through `core/hooks.js`.
   (`draw`, `hit`, `panel`). Registries: `parts/registry.js` (`PARTS`; every palette's rows and groups are its parts' own
   `picker` and `groups`, `PALETTE_PARTS` / `PALETTE_GROUPS`: free space many parts, fibre `fcomp`, circuits `elec`, RF `rf`,
   photonic `pic`), `ui/parts/registry.js` (`PART_UI`).
-- **Physics**: ray/beam tracing `engines/trace.js` (by part type; which surfaces a ray can meet at all `engines/reach.js`, by `surfCircle`: a new kind of surface must lie inside its circle; which light a driven part can change `engines/drive-reach.js`); diffracted field `field.js`, `field2d.js`,
+- **Physics**: ray/beam tracing `engines/trace.js` (by part type; which surfaces a ray can meet at all `engines/reach.js`, by `surfCircle`: a new kind of surface must lie inside its circle; which light a driven part can change `engines/drive-reach.js`); diffracted field `field.js`, `field2d.js`, on the graphics card `field-gpu.js` (used and checked by `field-card.js`),
   `diffraction.js`; cavities `cavity.js`; fibre networks `fibre.js`, `fibre-face.js` (the Bragg grating's coupled-mode model in `core/fbg.js`); electronics `elec.js` (a part on a wire stands where its signal puts it: `applyDrive`, the one law an input, set for the length of a trace by `driveOn`, in the trace's key `driveKey`, rest in the file; a drive quick against the light's time across the bench is written on the light as sidebands, `core/fastdrive.js`, `fastPlan`; drives of 5 Hz or slower move on Play, `ui/drives.js`, on the clock in `state/clock.js`);
   photonic chips `pic.js`; RF `rf-design.js`, `rf-sweep.js`; lens design `lens-*.js`; one particle's scattering `scatter.js`
   (Mie `core/mie.js`, dipole array `core/dda.js`) and, for a Particle part (`parts/particle.js`), its scattered light on the bench
@@ -95,7 +95,7 @@ through `core/hooks.js`.
 - **UI**: bench `ui/render.js`, `pointer.js`, `actions.js` (toast, context menu, save); panel framework `ui/panel.js`
   (`param`, `numInput`, `selectField`), shared sections `ui/panels.js`, readouts `ui/readouts.js`, plots `ui/plots.js`,
   sweeps `ui/sweeps.js` (what a sweep keeps for its steps, traces, field frames, 3D volumes and light, particles' answers, is one
-  store, `engines/sweep-store.js`: one run, a key per step, `stepInvalidate`; `J.sweepAudit()` checks kept against fresh), optimiser `ui/optimise.js`, 3D `ui/view3d.js`, Optical designer `ui/lens-*.js`, RF designer
+  store, `engines/sweep-store.js`: one run, a key per step, `stepInvalidate`; `J.sweepAudit()` checks kept against fresh), optimiser `ui/optimise.js`, 3D `ui/view3d.js` (its Line art style, Display › Style, draws stand-ins of the same meshes in `ui/line-art.js`; edges and inks `core/line-edges.js`), Optical designer `ui/lens-*.js`, RF designer
   `ui/rf-workspace.js`, RF matching-layer workspace `ui/coat-workspace.js` (optical faces go to JEKfilm: `designInFilm` in `io/film-coats.js`), instruments `ui/instruments.js`, tours `ui/tours.js`,
   news/version `ui/news.js` (`APP_VERSION`; the notes themselves in `news.mjs`, see the checklist), experimental flags `ui/experimental.js`.
   Toolbar/menus/dialogs markup: `page.html`; wiring in each module's `wire…()`, called from `ui/boot.js`.
@@ -231,9 +231,15 @@ new sections with `propTable`. When adding to a panel:
 - **A worked-out figure goes among the settings only if it follows from the settings alone** (a focal length from a radius, a
   groove spacing from lines per mm): `readRow({ name, read, unit })` appended with the settings. What depends on the
   light (a wavelength, what arrives) stays in the Readout, and a figure is never shown in both.
-- **Readouts** (`.rt-readout`) are rows of the same look, and come before Colours. **A part's readout tabs** (Rays,
-  Diffraction, Pulse) start with their own view: Name and Position show on the first tab only, and a tab's settings
-  (Plot, Map scale, MTF, Focus model) are table rows.
+- **Readouts** (`.rt-readout`) are rows of the same look, and come before Colours. A part that reads the light has its
+  panel in two (`twoSided` in `ui/panel.js`: every part with a reading but an instrument, `INSTRUMENTS`, whose screen stays beside its knobs): **Setup**
+  (`screenTab` 'params': name, place, settings, colours, holder, the foot, and the main reading in the line under the
+  name) and **Readout** (any other `screenTab`: the main figures, then `readoutTabs`, greyed by `tabWhy` where the light
+  model has nothing for them). Most parts' `panel()` is written whole and split by `splitSides`: readout boxes and plots go to
+  Readout, the rest to Setup, a node or an `h3`'s whole section marked `data-side="read"` or `"setup"` where that is not so; a part whose
+  Readout is in tabs (`ownTabs`) returns each side itself. Nothing that changes the part goes on Readout, and no figure of the light on Setup but
+  that line; how a plot is drawn (Plot, Map scale, MTF, Focus model) stays beside the plot, in table rows. The figures
+  come from the bench's own light model: in the diffracted field, the field's (`fieldSays` in `ui/readouts.js`).
 - **The foot**: the part's actions the same size in one row (`rt-actions-even`): Design… (light fill), Duplicate, Delete.
 - Explanations stay as text between or under the tables; nothing explanatory is squeezed into a row.
 

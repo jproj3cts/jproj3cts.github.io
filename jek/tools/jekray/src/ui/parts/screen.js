@@ -100,7 +100,7 @@ function drawGlow(el, f, surf) {
 }
 
 function screenPanel(el) {
-  if (readoutTabs(el, [['params', 'Screen'], ['rays', 'Rays'], ['aber', 'Aberrations'], ['plots', 'Diffraction'], ['pulse', 'Pulse'], ['trap', 'Trap'], ...(modReadouts('screen').length ? [['mods', 'Modules']] : [])])) return;
+  if (readoutTabs(el, [['figs', 'Figures'], ['plots', 'Diffraction'], ['rays', 'Rays'], ['aber', 'Aberrations'], ['pulse', 'Pulse'], ['trap', 'Trap'], ...(modReadouts('screen').length ? [['mods', 'Modules']] : [])])) return;
   screenParams(el);
 }
 

@@ -509,9 +509,9 @@ export function wireBenchSettings() {
   document.getElementById('btnLightFade').addEventListener('click', () => {
     const L = lightOf(); checkpoint(); L.byPower = L.byPower === false; changed(false); lightMenuShown();
   });
-  document.getElementById('btnSettings').addEventListener('click', lightMenuShown);
+  for (const id of ['btnSettings', 'btnDisplay']) document.getElementById(id).addEventListener('click', lightMenuShown);
 }
-/* View › Display… › How the rays look…: for figures and recordings. Kept with the bench; they change only how the rays are
+/* Display › How the rays look…: for figures and recordings. Kept with the bench; they change only how the rays are
    drawn, in the 2D view (the light is traced and measured the same) */
 export function showRayLook() {
   const dlg = document.getElementById('rayDialog'), L = lightOf();

@@ -12507,7 +12507,7 @@ const TESTS = [
   },
   {
     name: 'View › In 3D › Style draws the 3D view as line art: paper, solid parts outlined in ink by their kind, the light in its own colour, on either theme, and is remembered',
-    why: 'a laser, a mirror, a lens and an imported box, the box in front of the beam. Realistic is ticked as it starts. In line art the corner of the view is the paper, the box is near paper inside and slate at its edges and hides the beam behind it, the light is strongly red, the mirror’s ink is blue; the dark theme gives a dark paper; a part is still picked by a click and shows its handles; the light traced is the same; the choice is kept, and JEKray.view3d.style sets it too; Realistic again is as it was, dot for dot',
+    why: 'a laser, a mirror, a lens and an imported box, the box in front of the beam. Realistic is ticked as it starts. In line art the corner of the view is the paper, the box is near paper inside and slate at its edges and hides the beam behind it, the light is strongly red, the mirror’s ink is blue; the dark theme gives a dark paper; a part is still picked by a click and shows its handles; the light traced is the same; the choice is kept, with a tick to see in the menu, and JEKray.view3d.style sets it too; Realistic again is as it was, dot for dot',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const V = J.view3d, D = rigDoc(), W = D.defaultView, LS = W.localStorage, wait = ms => new Promise(r => setTimeout(r, ms)), was = LS.getItem('jek-3d-style'), theme0 = D.documentElement.dataset.rtTheme || 'light', theme = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click(), got = {};
@@ -12524,6 +12524,9 @@ const TESTS = [
         const real = await frame(), beams = J.traceInfo().rays; pick('line'); await wait(200);
         const F = await frame(), st = V.style(), B = V.screenOf('B'), L = V.screenOf('L');
         got.kept = on() === 'line' && LS.getItem('jek-3d-style') === 'line' && st.is === 'line' && st.solid > 0 && st.clear === 1 && st.edges >= 12 + 24 && J.traceInfo().rays === beams;
+        // (the choice in use has a tick to see, the others none, in all three of the 3D view's menus)
+        const ticks = id => [...D.getElementById(id).children].map(b => { const i = b.querySelector('svg.ic'); return !!i && !!i.querySelector('path').getAttribute('d') && W.getComputedStyle(i).visibility !== 'hidden' && W.getComputedStyle(i).opacity !== '0' && W.getComputedStyle(i).display !== 'none'; });
+        got.ticks = ['style3dMenu', 'back3dMenu', 'gfx3dMenu'].every(id => JSON.stringify(ticks(id)) === JSON.stringify([...D.getElementById(id).children].map(b => b.getAttribute('aria-checked') === 'true')));
         got.inks = ['lens', 'mirror', 'mount', 'source'].every(k => st.inks.includes(k));
         const near = (a, b, t) => a.every((v, i) => Math.abs(v - b[i]) <= t), paper = at(F, 5, F.height - 5);
         got.paper = near(paper, [247, 246, 242], 2); got.solid = Math.min(...at(F, B.x, B.y)) > 215;

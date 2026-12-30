@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    '<b>View › 3D graphics</b> and <b>Background</b> have a tick beside the choice in use.',
     '<b>View › In 3D › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.',
     'A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.',
     'Undo brings an <b>imported part</b> back whole. When it was the only step there was to undo, an STL or STEP part deleted and undone came back without its shape.',

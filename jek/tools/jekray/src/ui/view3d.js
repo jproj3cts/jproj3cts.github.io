@@ -80,6 +80,7 @@ import { benchMenu, changed, fitView, hideCtxMenu, toast, typingIn } from './act
 import { accountGate } from '../../../shared/ui/pro.js';
 import { checkpoint, undo } from './tabs.js';
 import { qrLink } from '../io/share.js';
+import { menuIcons } from '../io/packs.js';
 import { exp, palette } from './experimental.js';
 import { fillRail, setPalette } from './rail.js';
 import { fieldWorker, fwGiveUp, fwProject, fwRequest, fwUnpackRun } from '../page/workers.js';
@@ -170,6 +171,7 @@ export const V3D = (() => {
     const mouseSet = () => { mouse.setAttribute('aria-pressed', String(ctrl === 'trackpad')); mouse.classList.toggle('on', ctrl === 'trackpad'); cv.classList.toggle('turns', ctrl === 'trackpad');
       mouse.title = ctrl === 'trackpad' ? 'Mouse: trackpad (drag turns the view, Shift-drag pans). Click for a mouse' : 'Mouse: default (right-drag turns the view). Click for a trackpad'; };
     mouseSet(); backMenu(); gfxMenu(); styleMenu();
+    for (const id of ['back3dMenu', 'gfx3dMenu', 'style3dMenu']) { const m = document.getElementById(id); if (m) menuIcons(m); }      // (their ticks)
     mouse.addEventListener('click', () => { ctrl = ctrl === 'trackpad' ? 'default' : 'trackpad'; try { localStorage.setItem('jek-3d-mouse', ctrl); } catch (e) { /* kept for this visit */ } mouseSet(); hintText(); });
     nm.addEventListener('click', () => { names = !names; nm.setAttribute('aria-checked', String(names)); if (R) R.key = null; requestRender(); });
     // the diffracted field in the light's own colours, a setting of the bench's (light.field3d), as the Bench panel's Light ticks are

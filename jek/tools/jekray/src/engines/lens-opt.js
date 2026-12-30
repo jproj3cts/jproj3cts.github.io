@@ -298,6 +298,11 @@ function meritOne(c, M, mops, P, detail) {
 export function meritReport(prob) {
   const P = designAt(prob, [], []);
   const broken = [], T = meritTerms(prob, P, broken), tot = T.ss || 1;
+  // (a field of no weight adds nothing to the merit, and its spot is what it is: worked out as if it had one)
+  if (prob.cond.fields.some(f => !f.w)) {
+    const U = meritTerms(Object.assign({}, prob, { cond: Object.assign({}, prob.cond, { fields: prob.cond.fields.map(f => Object.assign({}, f, { w: f.w || 1 })) }) }), P, []);
+    T.fields.forEach((f, i) => { if (!(f.part > 0) && U.fields[i]) f.rms = U.fields[i].rms; });
+  }
   return { merit: T.merit, crit: prob.design.merit.crit, fields: T.fields.map(f => ({ deg: f.deg, rms: f.rms, share: f.part / tot, cfg: f.cfg })),
     ops: T.ops.map(o => ({ op: o.op, value: o.value, target: o.target, weight: o.weight, share: o.part / tot, f: o.f, p: o.p, v: o.v, cfg: o.cfg, j: o.j })), bounds: { share: T.bounds / tot, broken },
     configs: mcOf(prob.design) ? prob.design.mc.configs.map(c => c.name) : null };

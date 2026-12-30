@@ -61,5 +61,20 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   await box.evaluate(e => { e.focus({ preventScroll: true }); e.select(); }); await p.keyboard.type('-1000'); await p.keyboard.press('Enter'); await p.waitForTimeout(600);
   const c = await top(), h1 = await tall(); say('4 the table stays where it is', h1 < h0 - 10 && Math.abs(a - c) <= 2, { before: a, after: c, layout: [h0, h1] });
 }
+{
+  // one entry, one step: a lens after the first, tilted, and Undo pressed once
+  const p = await page(), row = n => p.locator('.rt-ldata table.rt-ltable').first().locator('tbody tr').nth(n), poses = () => p.evaluate(() => JSON.stringify(window.JEKray.serialize().elements.map(e => [e.name, e.x, e.y, e.angle])));
+  await row(2).locator('td').first().click(); await p.getByRole('button', { name: 'Insert an element' }).click(); await p.getByRole('menuitem', { name: 'Singlet', exact: true }).click(); await p.waitForTimeout(400);
+  await p.getByRole('button', { name: 'Tilts and decentres' }).click(); await p.waitForTimeout(300);
+  const out = [];
+  for (const [n, v] of [[0, '4'], [1, '80']]) {
+    const was = await poses(), box = () => p.locator('#lensWs input[aria-label*="Tilt"]').nth(n);
+    await box().click(); await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+    const open = await p.evaluate(() => !document.getElementById('lensWs').hidden), got = open ? await box().inputValue() : 'closed';
+    if (open) { await p.locator('#lensWs button[aria-label="Undo"]').click(); await p.waitForTimeout(300); }
+    out.push([got, await poses() === was]);
+  }
+  say('5 a tilt typed is taken once, and undone at once', out[0][0] === '4' && out[0][1] && out[1][0] === '29.9' && out[1][1], out);
+}
 await b.close(); srv.close();
 process.exit(failed ? 1 : 0);

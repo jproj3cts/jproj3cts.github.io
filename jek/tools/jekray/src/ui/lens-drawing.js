@@ -92,6 +92,13 @@ function arrowLine(g, x0, y0, x1, y1) {
   g.beginPath(); g.moveTo(x0 - 12 * ux, y0 - 12 * uy); g.lineTo(x0, y0); g.moveTo(x1, y1); g.lineTo(x1 + 12 * ux, y1 + 12 * uy); g.stroke();
   head(x0, y0, -ux, -uy); head(x1, y1, ux, uy);
 }
+/* words cut to a width on the sheet, with … where they were cut */
+function fitted(g, t, size, bold, w) {
+  g.font = (bold ? '600 ' : '') + size + 'px Helvetica, Arial, sans-serif';
+  if (g.measureText(t).width <= w) return t;
+  let n = t.length; while (n > 1 && g.measureText(t.slice(0, n) + '…').width > w) n--;
+  return t.slice(0, n).trimEnd() + '…';
+}
 function text(g, t, x, y, o) {
   o = o || {};
   g.font = (o.bold ? '600 ' : '') + (o.size || 8) + 'px ' + (o.mono ? 'Courier, monospace' : 'Helvetica, Arial, sans-serif');
@@ -272,9 +279,9 @@ export function drawSheet(g, D, meta) {
   g.lineWidth = 0.5;
   g.beginPath(); g.moveTo(bx, by + 40); g.lineTo(bx + 330, by + 40); g.moveTo(bx, by + 66); g.lineTo(bx + 330, by + 66);
   g.moveTo(bx + 110, by + 40); g.lineTo(bx + 110, by + 92); g.moveTo(bx + 220, by + 40); g.lineTo(bx + 220, by + 92); g.stroke();
-  text(g, D.name, bx + 8, by + 18, { size: 14, bold: true });
-  text(g, (RF ? 'RF lens' : D.kind === 'window' ? 'Window' : 'Lens') + (meta.assembly ? ' in ' + meta.assembly : ''), bx + 8, by + 32, { size: 8.5, ink: SH_SOFT });
-  const cell = (x, y, label, v) => { text(g, label, x + 6, y + 10, { size: 6.5, ink: SH_SOFT }); text(g, v, x + 6, y + 21, { size: 8.5 }); };
+  text(g, fitted(g, D.name, 14, true, 314), bx + 8, by + 18, { size: 14, bold: true });
+  text(g, (RF ? 'RF lens' : D.kind === 'window' ? 'Window' : 'Lens') + (meta.assembly ? ' in ' + fitted(g, meta.assembly, 8.5, false, 270) : ''), bx + 8, by + 32, { size: 8.5, ink: SH_SOFT });
+  const cell = (x, y, label, v) => { text(g, label, x + 6, y + 10, { size: 6.5, ink: SH_SOFT }); text(g, fitted(g, String(v), 8.5, false, 100), x + 6, y + 21, { size: 8.5 }); };
   cell(bx, by + 40, 'Scale', sa + ':' + sb); cell(bx + 110, by + 40, 'Units', 'mm'); cell(bx + 220, by + 40, 'Sheet', (meta.sheet || 1) + ' of ' + (meta.of || 1));
   cell(bx, by + 66, 'Date', meta.date || new Date().toISOString().slice(0, 10)); cell(bx + 110, by + 66, 'Bench', meta.bench || project.name || '');
   cell(bx + 220, by + 66, 'Drawn with', 'JEKray');

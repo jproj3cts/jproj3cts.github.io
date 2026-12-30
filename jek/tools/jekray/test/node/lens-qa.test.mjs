@@ -283,3 +283,23 @@ test('OD-50: a mirror the design is read from can be tilted: the light still com
     const M = ST.project.elements; assert.equal(M[0].x, 0); close(Math.abs((M[1].angle - 180)), Math.abs(t), 1e-9, 'the part');
   }
 });
+test('OD-52: a field of no weight has its own spot in the merit’s table, and no share of the merit', () => {
+  const c = star(10, [0, 5]), b = load([lensAt('L', 0, 51.5, -51.5)], c, 'L'), rep = w => { b.cond.fields[1].w = w; return O.meritReport(O.optProblem(b, D.designPrescription(b))); };
+  const one = rep(1).fields[1], none = rep(0).fields[1];
+  assert.ok(one.rms > 0.01); close(none.rms, one.rms, 1e-9, 'its spot'); assert.equal(none.share, 0);
+});
+test('OD-53: the lens a design is read from, or its first, keeps the tilt and decentre typed for it, the others keep theirs', () => {
+  const at = s => { const P = D.designPrescription(s), n = P.surfaces.length; return [0, 1, 2, 3, 4].filter(i => i < n && D.editable(P, 'T', i)).map(i => [D.getV(P, { q: 'T', i }), D.getV(P, { q: 'D', i })]); };
+  for (const [ref, stop] of [['A', 0], ['B', 0], ['A', 1], ['B', 1]]) for (const rev of [false, true]) {
+    const lens = (id, x, a, b) => Object.assign(lensAt(id, rev ? -x : x, a, b), rev ? { angle: 180 } : {});
+    const a = load([...(stop ? [stopAt('S', rev ? 5 : -5, 10)] : []), lens('A', 0, 80, -80), lens('B', 40, 120, -60)], star(10), ref), k = stop;
+    const F0 = look(a).F.efl;
+    for (const [i, q, v, want] of [[k, 'T', 4, [[4, 0], [0, 0]]], [k, 'D', 0.5, [[4, 0.5], [0, 0]]], [k + 2, 'T', -3, [[4, 0.5], [-3, 0]]], [k + 2, 'D', -0.2, [[4, 0.5], [-3, -0.2]]], [k, 'T', 0, [[0, 0.5], [-3, -0.2]]]]) {
+      const P = D.designPrescription(a); D.setV(P, { q, i }, v); D.commitDesign(a, P); D.commitDesign(a, D.designPrescription(a));
+      const got = at(a), what = `${ref} ${stop} ${rev} ${q}${i}`;
+      got.forEach((g, j) => g.forEach((x, m) => close(x, want[j][m], 1e-9, what + ' part ' + j)));
+      const Q = D.designPrescription(a); close(Math.abs(Q.dir[1]), 0, 1e-9, what + ' the axis'); close(Q.origin[1], 0, 1e-9, what + ' its place'); close(look(a).F.efl, F0, 1e-9, what + ' the focal length');
+      const [b] = A.normAssemblies([JSON.parse(JSON.stringify(a))], A.asmMembers(a)); assert.deepEqual([b.turn, b.off], [a.turn, a.off]);
+    }
+  }
+});

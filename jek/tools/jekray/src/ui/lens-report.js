@@ -8,7 +8,7 @@ import { anaSystems, fieldCurves, mtfAnalysis, spotDiagram } from '../engines/le
 import { compsFor } from '../engines/lens-tol.js';
 import { VecCtx, pdfDoc } from '../../../shared/io/pdf.js';
 import { downloadFile, safeFileName, toast } from './actions.js';
-import { WAVE_COLOURS } from './lens-analyses.js';
+import { fieldInk, waveInks } from './lens-analyses.js';
 import { drawSheet, lensDrawings } from './lens-drawing.js';
 import { layoutData } from './lens-workspace.js';
 import { compLabel, tolResultsFor } from './lens-tolerance.js';
@@ -26,7 +26,6 @@ export const RP_W = 595, RP_H = 842, RP_M = 48;
 export const RP_INK = '#1b1f24', RP_SOFT = '#5b6570', RP_RULE = '#c8ced4';
 export const rpNum = (v, p) => v === null || v === undefined || !isFinite(v) ? '—' : String(+(+v).toPrecision(p || 6));
 const rf = (v, p) => v === null || v === undefined || !isFinite(v) ? '—' : String(+(+v).toPrecision(p || 6));
-const colourOf = i => WAVE_COLOURS[i % WAVE_COLOURS.length];
 
 export function rpText(g, t, x, y, o) {
   o = o || {};
@@ -110,7 +109,7 @@ function rpLayout(g, asm, P, F, x, y, w, h) {
   const path = pts => { g.beginPath(); pts.forEach(([yy, zz], q) => q ? g.lineTo(X(zz), Y(yy)) : g.moveTo(X(zz), Y(yy))); };
   g.strokeStyle = RP_RULE; g.lineWidth = 0.5; g.setLineDash([4, 3]); path(L.axis); g.stroke(); g.setLineDash([]);
   g.lineWidth = 0.6;
-  for (const r of rays) { g.strokeStyle = colourOf(r.field); path(r.pts); g.stroke(); }
+  for (const r of rays) { g.strokeStyle = fieldInk(r.field); path(r.pts); g.stroke(); }
   for (const pr of L.lenses) { path(pr); g.closePath(); g.fillStyle = 'rgba(120,170,190,0.25)'; g.fill(); g.strokeStyle = RP_INK; g.lineWidth = 0.8; g.stroke(); }
   for (const m of L.mirrors) { path(m.face.concat(m.back.slice().reverse())); g.closePath(); g.fillStyle = 'rgba(90,100,110,0.35)'; g.fill(); path(m.face); g.strokeStyle = RP_INK; g.lineWidth = 1.2; g.stroke(); }
   g.strokeStyle = RP_INK; g.lineWidth = 1.8; for (const s of L.stops) for (const seg of s) { path(seg); g.stroke(); }
@@ -144,7 +143,7 @@ export function reportRecs(asm) {
     [[rf(F.epd, 5) + ' mm, ' + rf(F.epz, 5) + ' mm from surface 1', rf(F.xpz, 5) + ' mm from the last surface', rf(F.track, 6) + ' mm']]);
   rpHead(pg, 'Layout' + (P.folded ? ', folded as on the bench' : '') + (fin && F.object <= 3 * Math.max(F.track, 10) ? ', from the object' : '') + ', in the plane of the fields');
   rpLayout(g, asm, P, F, RP_M, pg.y, RP_W - 2 * RP_M, 230); pg.y += 240;
-  rpKey(g, RP_M, pg.y, c.fields.map((f, i) => [rf(f.deg, 4) + FU, colourOf(i)])); pg.y += 18;
+  rpKey(g, RP_M, pg.y, c.fields.map((f, i) => [rf(f.deg, 4) + FU, fieldInk(i)])); pg.y += 18;
   rpHead(pg, 'Spot sizes, over the wavelengths');
   const spots = c.fields.map(f => spotDiagram(A, f.deg, 15));
   rpTable(pg, [{ label: 'Field', w: 80 }, { label: 'RMS radius (µm)', w: 110, mono: true }, { label: 'Largest radius (µm)', w: 120, mono: true }, { label: 'Airy radius (µm)', w: 110, mono: true }, { label: 'Rays lost', w: 79, mono: true }],
@@ -198,34 +197,35 @@ export function reportRecs(asm) {
   pg = rpPage(meta, 'Analyses');
   const nf = spots.length, per = Math.min(4, nf), sw = (RP_W - 2 * RP_M - (per - 1) * 12) / per;
   rpHead(pg, 'Spot diagrams, about the chief ray');
-  const lim = Math.max(...spots.map(s => s.geo), 1e-6) * 1.1;
+  // (the box about the chief ray, as the rays are drawn: the largest radius is about their middle, which may stand off it)
+  const inks = waveInks(c.waves), lim = Math.max(1e-6, ...spots.flatMap(s => s.waves.flatMap(w => w.pts.map(q => Math.max(Math.abs(q[0]), Math.abs(q[1])))))) * 1.06;
   spots.forEach((s, i) => {
     const col = i % per, row = Math.floor(i / per), x = RP_M + col * (sw + 12), y = pg.y + row * (sw + 30), k2 = sw / (2 * lim), cx = x + sw / 2, cy = y + sw / 2;
     const q = pg.g;
     q.strokeStyle = RP_RULE; q.lineWidth = 0.4; q.strokeRect(x, y, sw, sw);
     q.beginPath(); q.moveTo(x, cy); q.lineTo(x + sw, cy); q.moveTo(cx, y); q.lineTo(cx, y + sw); q.stroke();
-    s.waves.forEach((w, wi) => { pg.g.fillStyle = colourOf(wi); for (const [px, py] of w.pts) pg.g.fillRect(cx + px * k2 - 0.7, cy - py * k2 - 0.7, 1.4, 1.4); });
+    s.waves.forEach((w, wi) => { pg.g.fillStyle = inks[wi]; for (const [px, py] of w.pts) pg.g.fillRect(cx + px * k2 - 0.7, cy - py * k2 - 0.7, 1.4, 1.4); });
     // the Airy disc
     pg.g.strokeStyle = RP_SOFT; pg.g.lineWidth = 0.5; pg.g.beginPath(); pg.g.arc(cx, cy, s.airy * k2, 0, 2 * Math.PI); pg.g.stroke();
     rpText(pg.g, rf(s.deg, 4) + FU + ': RMS ' + rf(1000 * s.rms, 3) + ' µm', x, y + sw + 11, { size: 7.5 });
   });
   pg.y += Math.ceil(nf / per) * (sw + 30) - 8;
   rpText(pg.g, 'Each box ' + rf(2000 * lim, 3) + ' µm across; the circle is the Airy disc at ' + rf(A.nm0, 6) + ' nm.', RP_M, pg.y, { size: 7.5, ink: RP_SOFT }); pg.y += 8;
-  rpKey(pg.g, RP_M + 300, pg.y - 8, c.waves.map((w, i) => [rf(w.nm, 5) + ' nm', colourOf(i)]));
+  rpKey(pg.g, RP_M + 300, pg.y - 8, c.waves.map((w, i) => [rf(w.nm, 5) + ' nm', inks[i]]));
   pg.y += 22;
   const FC = fieldCurves(A, 15), pw = (RP_W - 2 * RP_M - 40) / 2, ph = 150;
-  const curves = []; FC.waves.forEach((w, wi) => { curves.push({ xs: w.tan, ys: FC.degs, colour: colourOf(wi) }, { xs: w.sag, ys: FC.degs, colour: colourOf(wi), dash: true }); });
+  const curves = []; FC.waves.forEach((w, wi) => { curves.push({ xs: w.tan, ys: FC.degs, colour: inks[wi] }, { xs: w.sag, ys: FC.degs, colour: inks[wi], dash: true }); });
   const xr = rpRange(FC.waves.flatMap(w => w.tan.concat(w.sag)).filter(v => v !== null), 0.1);
   rpPlot(pg.g, RP_M + 30, pg.y + 10, pw - 30, ph, { xr, yr: [0, Math.max(FC.degs[FC.degs.length - 1], 1e-3)], series: curves, title: 'Field curvature', xName: 'focus from the image plane (mm)', yName: fin ? 'object height (mm)' : 'field (°)' });
-  rpPlot(pg.g, RP_M + pw + 70, pg.y + 10, pw - 30, ph, { xr: rpRange(FC.dist.filter(v => v !== null).concat([0]), 0.1), yr: [0, Math.max(FC.degs[FC.degs.length - 1], 1e-3)], series: [{ xs: FC.dist, ys: FC.degs, colour: colourOf(0) }], title: 'Distortion', xName: 'distortion (%)', yName: fin ? 'object height (mm)' : 'field (°)' });
+  rpPlot(pg.g, RP_M + pw + 70, pg.y + 10, pw - 30, ph, { xr: rpRange(FC.dist.filter(v => v !== null).concat([0]), 0.1), yr: [0, Math.max(FC.degs[FC.degs.length - 1], 1e-3)], series: [{ xs: FC.dist, ys: FC.degs, colour: fieldInk(0) }], title: 'Distortion', xName: 'distortion (%)', yName: fin ? 'object height (mm)' : 'field (°)' });
   pg.y += ph + 40;
   rpKey(pg.g, RP_M, pg.y, [['tangential', RP_SOFT], ['sagittal', RP_SOFT, true]]); pg.y += 22;
   const M = c.fields.map(f => mtfAnalysis(A, f.deg)), mser = [];
-  M.forEach((m, i) => mser.push({ xs: m.freqs, ys: m.tan, colour: colourOf(i) }, { xs: m.freqs, ys: m.sag, colour: colourOf(i), dash: true }));
+  M.forEach((m, i) => mser.push({ xs: m.freqs, ys: m.tan, colour: fieldInk(i) }, { xs: m.freqs, ys: m.sag, colour: fieldInk(i), dash: true }));
   mser.push({ xs: M[0].freqs, ys: M[0].limT, colour: '#666' });
   rpPlot(pg.g, RP_M + 30, pg.y + 10, RP_W - 2 * RP_M - 30, 170, { xr: [0, M[0].freqs[M[0].freqs.length - 1]], yr: [0, 1], series: mser, title: 'MTF, over the wavelengths', xName: 'spatial frequency (cycles/mm)', yName: 'modulation' });
   pg.y += 210;
-  rpKey(pg.g, RP_M, pg.y, c.fields.map((f, i) => [rf(f.deg, 4) + FU, colourOf(i)]).concat([['diffraction limit', '#666']]));
+  rpKey(pg.g, RP_M, pg.y, c.fields.map((f, i) => [rf(f.deg, 4) + FU, fieldInk(i)]).concat([['diffraction limit', '#666']]));
 
   // ---- 4: tolerances ----
   pg = rpPage(meta, 'Tolerances');

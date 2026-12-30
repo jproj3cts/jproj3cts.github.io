@@ -14765,7 +14765,7 @@ function normAssemblies(list, els) {
     if (!a || typeof a.id !== 'string' || !groups.has(a.id) || seen.has(a.id)) continue;
     seen.add(a.id);
     const ref = els.find(e => e.id === a.ref && e.group === a.id) || els.find(e => e.group === a.id && asmKind(e) === 'lens') || els.find(e => e.group === a.id);
-    out.push({ id: a.id, name: String(a.name || 'Assembly').slice(0, 80), bench: ref.bench, ref: ref.id, rev: a.rev === true, ...(isFinite(a.turn) && a.turn !== null && Math.abs(a.turn) > 1e-9 && Math.abs(a.turn) < 90 ? { turn: +a.turn } : {}), ...(Array.isArray(a.seq) && a.seq.length && a.seq.every(q => typeof q === 'string') ? { seq: a.seq.slice(0, 400) } : {}), ...(normOpticSrc(a.src) ? { src: normOpticSrc(a.src) } : {}), ...(a.lock === true ? { lock: true } : {}), ...(isFinite(a.z) && a.z !== null ? { z: +a.z } : {}), cond: normCond(a.cond), ...(a.design ? { design: normDesign(a.design) } : {}), ...(a.kind === 'rf' ? { kind: 'rf', rf: normRfCond(a.rf), ...(a.rfTol && typeof a.rfTol === 'object' ? { rfTol: JSON.parse(JSON.stringify(a.rfTol)) } : {}), ...(a.rfOpt && typeof a.rfOpt === 'object' ? { rfOpt: JSON.parse(JSON.stringify(a.rfOpt)) } : {}), ...(normRfMc(a.rfMc) ? { rfMc: normRfMc(a.rfMc) } : {}) } : a.kind === 'optical' ? { kind: 'optical' } : {}) });
+    out.push({ id: a.id, name: String(a.name || 'Assembly').slice(0, 80), bench: ref.bench, ref: ref.id, rev: a.rev === true, ...(isFinite(a.turn) && a.turn !== null && Math.abs(a.turn) > 1e-9 && Math.abs(a.turn) < 90 ? { turn: +a.turn } : {}), ...(isFinite(a.off) && typeof a.off === 'number' ? { off: +a.off } : {}), ...(Array.isArray(a.seq) && a.seq.length && a.seq.every(q => typeof q === 'string') ? { seq: a.seq.slice(0, 400) } : {}), ...(normOpticSrc(a.src) ? { src: normOpticSrc(a.src) } : {}), ...(a.lock === true ? { lock: true } : {}), ...(isFinite(a.z) && a.z !== null ? { z: +a.z } : {}), cond: normCond(a.cond), ...(a.design ? { design: normDesign(a.design) } : {}), ...(a.kind === 'rf' ? { kind: 'rf', rf: normRfCond(a.rf), ...(a.rfTol && typeof a.rfTol === 'object' ? { rfTol: JSON.parse(JSON.stringify(a.rfTol)) } : {}), ...(a.rfOpt && typeof a.rfOpt === 'object' ? { rfOpt: JSON.parse(JSON.stringify(a.rfOpt)) } : {}), ...(normRfMc(a.rfMc) ? { rfMc: normRfMc(a.rfMc) } : {}) } : a.kind === 'optical' ? { kind: 'optical' } : {}) });
   }
   return out;
 }
@@ -15024,9 +15024,9 @@ function walkAxis(q, d, pool, sense, passed, turned, want, face) {
 }
 const lensFolds = (e, d) => { const LF = e.type === 'lens' ? lensFoldOf(e, dot2(partAxis(e), d) < 0) : null; return !!(LF && LF.folds); };
 /* which way the light runs through an assembly, as its record has it: the part it is read from and the sense, the order of the parts
-   where their places alone do not say (seq), and how far off that part's own facing the light comes (turn, degrees), where it is a
-   mirror turned from the light */
-const asmWay = a => ({ ref: a.ref, rev: a.rev, seq: a.seq, turn: a.turn });
+   where their places alone do not say (seq), and where that part stands tilted or decentred in the design, how the axis lies to it:
+   turned from its facing (turn, degrees) and past its middle (off, mm, across the axis). Without them the axis is that part's own */
+const asmWay = a => ({ ref: a.ref, rev: a.rev, seq: a.seq, turn: a.turn, off: a.off });
 function asmCheck(els, opts) {
   // the light's order as the design has it, where the parts still stand so: read off their places alone it can be another
   // (a lens the light meets after a mirror stands in front of the mirror, where light on its way there would cross it)
@@ -15094,7 +15094,8 @@ function asmWalkAs(els, opts, seq, other) {
   }
   const ref = opts.ref ? els.find(e => e.id === opts.ref) || refl[0] || lenses[0] : refl[0] || lenses[0];
   // which way the light runs along the reference's axis: away from a source on it, else the way most lenses face
-  const a0 = ref.angle, d0 = asmKind(ref) === 'mirror' ? v2(a0 + 180 + (ref.id === opts.ref && isFinite(opts.turn) ? opts.turn : 0)) : v2(a0);
+  const a0 = ref.angle, own = ref.id === opts.ref, d0 = v2(a0 + (asmKind(ref) === 'mirror' ? 180 : 0) + (own && isFinite(opts.turn) ? opts.turn : 0));
+  const o0 = own && isFinite(opts.off) ? +opts.off : 0, at0 = [ref.x + lperp(d0)[0] * o0, ref.y + lperp(d0)[1] * o0];
   if (rev === undefined) {
     const srcs = (opts.sources || []).filter(s => s.bench === ref.bench && Math.abs(dot2([s.x - ref.x, s.y - ref.y], lperp(d0))) < halfW(ref))
       .sort((p, q) => Math.hypot(p.x - ref.x, p.y - ref.y) - Math.hypot(q.x - ref.x, q.y - ref.y));
@@ -15105,13 +15106,13 @@ function asmWalkAs(els, opts, seq, other) {
   // the chain: back against the light from the reference, then on from it
   const pool = new Set(els.filter(e => e !== ref));
   const passB = [], passF = [], turned = [];
-  const walkB = walkAxis([ref.x, ref.y], [-D[0], -D[1]], pool, -1, passB, turned, seq && seq.slice(0, seq.indexOf(ref)).reverse(), (asmKind(ref) !== 'mirror') !== !!other), back = walkB.slice().reverse().map(c => {
+  const walkB = walkAxis(at0, [-D[0], -D[1]], pool, -1, passB, turned, seq && seq.slice(0, seq.indexOf(ref)).reverse(), (asmKind(ref) !== 'mirror') !== !!other), back = walkB.slice().reverse().map(c => {
     // (walked against the light, a mirror is come to along the way the light leaves it: the light's way in is the other side of the fold)
     const d = asmKind(c.e) === 'mirror' ? refl2(c.d, foldNormal(c.e, c.d)) : c.d; return { e: c.e, d: [-d[0], -d[1]] };
   });
   // on from the reference: a mirror sends the axis off its face
   const refN = asmKind(ref) === 'mirror' ? (ref.offset && ref.R ? mirrorSection(ref, D, 1).n : v2(ref.angle)) : null;
-  const fwd = walkAxis([ref.x, ref.y], refN ? refl2(D, refN) : D, pool, 1, passF, turned, seq && seq.slice(seq.indexOf(ref) + 1));
+  const fwd = walkAxis(at0, refN ? refl2(D, refN) : D, pool, 1, passF, turned, seq && seq.slice(seq.indexOf(ref) + 1));
   // (a mirror passed from behind that the axis never came round to: it faces the wrong way)
   { const lost = [...passB, ...passF].map(q => q.e).find(e => pool.has(e)); if (lost) return no(name(lost) + ' faces away from the light along the axis: it must face the light it reflects.'); }
   // (a lens lying across the axis that no fold brought the axis round to)
@@ -15134,7 +15135,7 @@ function asmWalkAs(els, opts, seq, other) {
   // the parts the light passes on its way to one it meets before them (a telescope's secondary, in the beam on its way to the
   // primary; a lens it comes back to after a mirror): each standing across the run of the axis the light comes to that one by
   const passes = [], runs = [...walkB.map((c, k) => { const b = walkB[k + 1] || walkB.end; return { q: b.q, d: [-b.d[0], -b.d[1]] }; }).reverse(),
-    { q: [ref.x, ref.y], d: D }, ...fwd.map(c => ({ q: c.q, d: c.d }))];
+    { q: at0, d: D }, ...fwd.map(c => ({ q: c.q, d: c.d }))];
   chain.forEach((c, i) => {
     const { q, d } = runs[i], along = e => dot2([e.x - q[0], e.y - q[1]], d), to = along(c.e) - 1e-6, from = i ? along(chain[i - 1].e) + 1e-6 : -Infinity;
     for (const { e } of chain.slice(i + 1)) {
@@ -15155,7 +15156,7 @@ function asmWalkAs(els, opts, seq, other) {
       if (at > 1e-6 && along(e) < to - 1e-6) solid.push({ id: e.id, to: k + 1 < chain.length ? chain[k + 1].e.id : null, at });
     }
   });
-  return { ok: true, ref: ref.id, rev, ...(solid.length ? { solid } : {}), ...(guess ? { guess } : {}), order: chain.map(c => c.e.id), dirs: chain.map(c => c.d), folded, ...(passes.length ? { passes } : {}) };
+  return { ok: true, ref: ref.id, rev, ...(solid.length ? { solid } : {}), ...(guess ? { guess } : {}), order: chain.map(c => c.e.id), dirs: chain.map(c => c.d), at: runs[0].q, folded, ...(passes.length ? { passes } : {}) };
 }
 
 /* ---------- The prescription: the parts as one sequence of surfaces ----------
@@ -15299,7 +15300,9 @@ function asmPrescription(asm, els) {
   const first = order[0];
   let d = firstDir(order, ref, asm, C);
   // the axis: a point on it and its direction, walked part by part; along: the unfolded distance from the start
-  let q = [first.x, first.y], hand = 1, along = 0;
+  // (through the first part's middle; where the design has it, or the part the design is read from, off the axis, where the walk has it)
+  const s0 = C.ok && asm.off !== undefined ? dot2([first.x - C.at[0], first.y - C.at[1]], d) : 0;
+  let q = C.ok && asm.off !== undefined ? [C.at[0] + d[0] * s0, C.at[1] + d[1] * s0] : [first.x, first.y], hand = 1, along = 0;
   const surfaces = [], gaps = [], materials = [], parts = [];
   let lastAx = null;                 // the unfolded distance of the axis point of the last surface so far
   const zA = asmAxisZ(asm, els);
@@ -15477,7 +15480,7 @@ function mirrorSecApply(s) {
 /* the line about which a mirror folds the axis: its own normal; an off-axis section's, at the section's centre */
 const foldNormal = (e, d) => e.offset && e.R ? mirrorSection(e, d, 1).n : v2(e.angle);
 function firstDir(order, ref, asm, C) {
-  if (C && C.ok && asm.turn) return C.dirs[0].slice();        // (read off a mirror turned from the light: as the walk had it)
+  if (C && C.ok && asm.turn) return C.dirs[0].slice();        // (read off a part turned from the axis: as the walk had it)
   // (an off-axis section: light from far away comes in along its parent's axis; an RF feed's, or a near object's, from its focus)
   const near = !!asm.rf || !!(asm.cond && asm.cond.object && asm.cond.object.kind === 'finite');
   const a0 = ref.angle, D0 = asmKind(ref) === 'mirror' ? (near && mirrorFeedDir(ref) || v2(a0 + 180)) : v2(a0);
@@ -15604,13 +15607,23 @@ function asmApply(asm, P, els) {
     }
     k += p.n;
   });
+  // (the axis is read off the reference: one that stands turned from it or off it in the design has how it lies kept; and the first
+  // part's own place off it, which the axis is else taken to go through)
+  if (asm && asm.id) {
+    const r = byId.get(asm.ref), kr = r && !r.offset ? P.surfaces.findIndex(s => s.from && s.from.id === r.id) : -1, far = (e, A) => dot2([A.p[0] - e.x, A.p[1] - e.y], lperp(A.d));
+    delete asm.turn; delete asm.off;
+    if (kr >= 0) {
+      const A = asmAxisAt(P, zs[kr] - 1e-12), turn = angFrom(v2(r.angle + ((asmKind(r) === 'mirror') !== !!asm.rev ? 180 : 0)), A.d), off = far(r, A) * (asm.rev ? -1 : 1);
+      if (Math.abs(turn) < 90) {
+        if (Math.abs(turn) > 1e-9) asm.turn = turn;
+        const f = byId.get(P.parts[0].id);
+        if (Math.abs(off) > 1e-9 || f && asmKind(f) !== 'mirror' && Math.abs(far(f, asmAxisAt(P, 0))) > 1e-9) asm.off = Math.abs(off) > 1e-9 ? off : 0;
+      }
+    }
+  }
   // the light's order as this has it, kept where the parts' places alone would be read another way (or not at all)
   if (asm && asm.id && P.parts.length > 1) {
-    // (the light's way is read off the reference: a mirror turned from the light has the angle between them kept)
-    const r = byId.get(asm.ref), kr = r && asmKind(r) === 'mirror' && !r.offset ? P.surfaces.findIndex(s => s.from && s.from.id === r.id) : -1;
-    delete asm.turn;
-    if (kr >= 0) { const d = asmAxisAt(P, zs[kr] - 1e-12).d, turn = angFrom(v2(r.angle + (asm.rev ? 0 : 180)), d); if (Math.abs(turn) > 1e-9) asm.turn = turn; }
-    const seq = P.parts.map(p => p.id), Q = asmCheck(els, { ref: asm.ref, rev: asm.rev, turn: asm.turn, min: 1 });
+    const seq = P.parts.map(p => p.id), Q = asmCheck(els, Object.assign(asmWay(asm), { seq: undefined, min: 1 }));
     if (Q.ok && !(Q.passes || []).some(q => asmKind(byId.get(q.id)) === 'lens') && Q.order.every((id, q) => id === seq[q])) delete asm.seq; else asm.seq = seq;
   }
 }
@@ -60362,7 +60375,9 @@ function makeAssemblyRow(list) {
    solid and sagittal dashed. Every plot carries a legend and saves its numbers as CSV.
    ========================================================================== */
 const WAVE_COLOURS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
-const waveColour = i => WAVE_COLOURS[i % WAVE_COLOURS.length];
+/* the fields' colours on a plot and on paper: the layout's (FIELD_COLOURS, lens-workspace.js), each its own darker shade, so a field is one colour everywhere */
+const FIELD_INKS = ['#2a78d6', '#1baf7a', '#e34948', '#d39100', '#8a4be0', '#1c9d9d', '#e0609b', '#7d868f'];
+const fieldInk = i => FIELD_INKS[i % FIELD_INKS.length];
 /* the design's wavelengths in the order of their colours, the shortest towards violet and the longest red, whatever order they are listed in */
 const WAVE_INKS = ['#6250d6', '#2a78d6', '#1baf7a', '#eda100', '#eb6834', '#e34948'];
 function waveInks(waves) {
@@ -60412,7 +60427,10 @@ function analysesPanel(asm, P, F, st, redraw) {
   const body = h('div', { class: 'rt-lanabody' });
   card.append(body);
   const view = st.view;
-  if (view === 'spot') spotView(body, A, asm, P, cached(key + '|spot', () => c.fields.map(f => spotDiagram(A, f.deg, 21))));
+  // (one that cannot be drawn is said, and does not take the rest of the page with it)
+  try {
+  if (!isFinite(A.fw) && ['psf', 'mtf', 'tfm', 'imsim'].includes(view)) body.append(h('p', { class: 'rt-lnote' }, 'The light leaves this design parallel, at no focus, so it makes no image to judge: bring it to a focus for this one.'));
+  else if (view === 'spot') spotView(body, A, asm, P, cached(key + '|spot', () => c.fields.map(f => spotDiagram(A, f.deg, 21))));
   else if (view === 'fans') fanView(body, A, cached(key + '|fans|' + deg, () => rayFans(A, deg, 41)), false);
   else if (view === 'opd') fanView(body, A, cached(key + '|opd|' + deg, () => opdFans(A, deg, 41)), true);
   else if (view === 'field') fieldView(body, A, cached(key + '|field', () => fieldCurves(A, 21)));
@@ -60433,6 +60451,10 @@ function analysesPanel(asm, P, F, st, redraw) {
   else if (view === 'mtf') mtfView(body, A, cached(key + '|mtf|' + deg, () => mtfAnalysis(A, deg)));
   else if (view === 'ghost') ghostView(body, A, P, cached(key + '|ghost|' + deg + '|' + coatKey(P), () => ghostAnalysis(A, coatsOf(P), deg, 15)), st, redraw);
   else seidelView(body, asm, P, F);
+  } catch (e) {
+    body.replaceChildren(h('p', { class: 'rt-lnote' }, 'This analysis cannot be worked out for the design as it is.'));
+    setTimeout(() => { throw e; }, 0);
+  }
   return card;
 }
 
@@ -60612,6 +60634,7 @@ function waveView(body, A, M) {
   right.append(h('h3', null, 'Fringe Zernike terms'), tbl);
 }
 function psfView(body, A, F, spot) {
+  if (!F.I.some(v => v > 0)) { body.append(h('p', { class: 'rt-lnote' }, 'No light gets through at ' + anFmt(F.deg, 4) + FU + ', so there is no PSF.')); return; }
   const row = h('div', { class: 'rt-lpair' }), left = h('div'), right = h('div');
   row.append(left, right); body.append(row);
   // the middle of the PSF, about 8 Airy radii across (or the spot, if larger)
@@ -60732,7 +60755,7 @@ function footView(body, A, P, F, st, redraw) {
   });
   tbl.append(tb);
   body.append(h('div', { class: 'rt-ltwrap' }, tbl));
-  const u = L[st.surf], col = fi => WAVE_COLOURS[fi % WAVE_COLOURS.length];
+  const u = L[st.surf], col = fieldInk;
   const cell = h('div', { class: 'rt-lspot rt-lfootcell' }), cv = h('canvas', { role: 'img', 'aria-label': 'The footprint on surface ' + name(st.surf) + ': beam radius ' + anFmt(u.beam, 4) + ' mm' + (fin(u.semi) ? ', clear radius ' + anFmt(u.semi, 4) + ' mm' : '') });
   cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, 'Surface ' + name(st.surf)), fin(u.semi) ? ', its clear radius dashed' : '', '; x across, y up, from its vertex'));
   body.append(h('div', { class: 'rt-lfootwrap' }, cell));
@@ -60771,10 +60794,10 @@ function tfmView(body, A, asm, P, key, st, redraw) {
   const T = anaCache.has(k) ? anaCache.get(k) : imPending(body, k, () => throughFocusPlan(asm, P, st.tfNu, st.tfSpan, 31, 32), redraw, sameWork(A, P) + k.slice(key.length), 'Tracing through focus');
   if (!T) return;
   const xs = T.dz, series = [];
-  T.fields.forEach((f, i) => { series.push({ label: anFmt(f.deg, 4) + FU + ' T', colour: waveColour(i), xs, ys: f.tan }); series.push({ label: anFmt(f.deg, 4) + FU + ' S', colour: waveColour(i), dash: true, xs, ys: f.sag }); });
+  T.fields.forEach((f, i) => { series.push({ label: anFmt(f.deg, 4) + FU + ' T', colour: fieldInk(i), xs, ys: f.tan }); series.push({ label: anFmt(f.deg, 4) + FU + ' S', colour: fieldInk(i), dash: true, xs, ys: f.sag }); });
   linePlot(body, { label: 'Through-focus MTF', x: { kind: 'len', title: 'Image plane moved from where the design has it' }, y: { kind: 'plain', title: 'Modulation at ' + anFmt(T.nu, 4) + ' cycles/mm' }, xr: [-T.span, T.span], yr: [0, 1.02],
     series, xName: 'focus', H: 280, csv: { name: 'through-focus MTF', cols: ['focus shift (mm)'].concat(T.fields.flatMap(f => [f.deg + ' ' + FU_CSV + ' T', f.deg + ' ' + FU_CSV + ' S'])), rows: () => xs.map((d, i) => [d, ...T.fields.flatMap(f => [f.tan[i], f.sag[i]])]) } });
-  body.append(legend(T.fields.map((f, i) => [anFmt(f.deg, 4) + FU, waveColour(i)]).concat([['tangential', greyInk('#555')], ['sagittal', greyInk('#555'), true]])));
+  body.append(legend(T.fields.map((f, i) => [anFmt(f.deg, 4) + FU, fieldInk(i)]).concat([['tangential', greyInk('#555')], ['sagittal', greyInk('#555'), true]])));
   const fb = T.fields.map(f => anFmt(f.deg, 4) + FU + ' ' + ghLen(f.best.at)).join(', ');
   body.append(helpLine('Best focus ' + ghLen(T.best.at) + ' from the design’s image plane.', ['The diffraction MTF at ' + anFmt(T.nu, 4) + ' cycles/mm (cutoff ' + anFmt(T.cutoff, 4) + '), over the wavelengths, weighted, as the image plane is moved along the axis. ' +
     'Best focus, the mean over the fields of tangential and sagittal at its peak (' + anFmt(T.best.v, 3) + '): ' + ghLen(T.best.at) + ' from the design’s image plane' +
@@ -60801,8 +60824,8 @@ function thermView(body, A, asm, P, key, st, redraw) {
     series: [{ label: 'focus', colour: WAVE_COLOURS[0], xs, ys: R.rows.map(r => r.defocus) }], xName: '°C', H: 240,
     csv: { name: 'thermal', cols: ['temperature (C)', 'EFL (mm)', 'focus beyond the detector (mm)'].concat(asm.cond.fields.map(f => 'RMS spot ' + f.deg + ' ' + FU_CSV + ' (mm)')), rows: () => R.rows.map(r => [r.T, r.efl, r.defocus, ...r.rms]) } });
   linePlot(b, { label: 'RMS spot on the detector', x: { kind: 'plain', title: 'Temperature, °C' }, y: { kind: 'len', title: 'RMS spot radius' },
-    series: asm.cond.fields.map((f, i) => ({ label: anFmt(f.deg, 4) + FU, colour: waveColour(i), xs, ys: R.rows.map(r => r.rms[i]) })), xName: '°C', H: 240 });
-  b.append(legend(asm.cond.fields.map((f, i) => [anFmt(f.deg, 4) + FU, waveColour(i)])));
+    series: asm.cond.fields.map((f, i) => ({ label: anFmt(f.deg, 4) + FU, colour: fieldInk(i), xs, ys: R.rows.map(r => r.rms[i]) })), xName: '°C', H: 240 });
+  b.append(legend(asm.cond.fields.map((f, i) => [anFmt(f.deg, 4) + FU, fieldInk(i)])));
   const tbl = h('table', { class: 'rt-ltable rt-lghost rt-ltherm' });
   tbl.append(h('thead', null, h('tr', null, ...['Temperature', 'Focal length', 'Change', 'Focus beyond the detector', ...asm.cond.fields.map(f => 'RMS spot ' + anFmt(f.deg, 4) + FU)].map(t => h('th', { scope: 'col' }, t)))));
   const tb = h('tbody');
@@ -61349,7 +61372,11 @@ const KIND_ROWS = [['rad', 'Radius', 'fringes', 'Each lens surface’s sag at it
 const tolFmt = (v, p) => fmtSig(v, p || 4);
 let TOL = null;
 const lensTolState = () => TOL && { running: TOL.running, mode: TOL.mode, sens: TOL.sens, inv: TOL.inv, mc: TOL.mc && { n: TOL.mc.trials.length, stats: mcStats(TOL.mc.trials.map(t => t.crit)) }, note: TOL.note };
-function tolStop(note) { if (TOL && TOL.running) { TOL.running = false; TOL.note = note || 'Stopped.'; } }
+function tolStop(note) {
+  if (!TOL || !TOL.running) return;
+  const [n, of, what] = TOL.mode === 'mc' ? [TOL.mc.trials.length, TOL.mc.target, 'builds'] : TOL.mode === 'inv' ? [TOL.inv.rows.length, TOL.inv.count, 'tolerances'] : [TOL.sens.rows.length, TOL.sens.count, 'tolerances'];
+  TOL.running = false; TOL.note = (note || 'Stopped.') + ' ' + n + (of ? ' of ' + of : '') + ' ' + what + ' done.';
+}
 // (the yield's specification is left out: it is worked out again from the builds as they are, whatever it says)
 const keyOf = prob => JSON.stringify([prob.P.surfaces.map(s => [s.R, s.k, s.semi]), prob.P.gaps, prob.P.materials, prob.P.image, prob.cond, prob.design.merit, Object.assign({}, prob.design.tol, { yield: null })]);
 
@@ -61390,7 +61417,8 @@ function tolBatch(ctx) {
       if (S.rows.length >= S.count) { O.running = false; O.note = 'Done: ' + S.count + ' tolerances.'; }
     } else {
       M.trials.push(...out.trials);
-      if (M.trials.length >= M.target) { O.running = false; O.note = 'Done: ' + M.trials.length + ' builds.'; }
+      if (M.trials.length >= M.target) { O.running = false; const Yd = yieldOf(M.trials, O.prob.design.tol.yield);
+        O.note = 'Done: ' + M.trials.length + ' builds' + (Yd ? ', ' + tolFmt(100 * Yd.rate, 3) + '% within the specification' : '') + '. The results are below, under Monte Carlo.'; }
     }
     // while it runs, redrawn a few times a second (so its Stop button stays put), and at once when it ends
     if (O.running) (O.live || (O.live = throttle(() => { if (TOL === O) (ctx.live || ctx.redraw)(); }, 200)))(); else ctx.redraw();
@@ -61607,7 +61635,7 @@ function histogram(parent, vals, k, u, nominal, p90) {
     const X = v => l + (v - lo) / span * (r - l);
     g.font = '10px ' + (getComputedStyle(document.body).getPropertyValue('--jek-mono') || 'monospace'); g.fillStyle = greyInk('#555'); g.textAlign = 'left';
     g.fillText(tolFmt(k * lo, 4) + ' ' + u, l, b + 14); g.textAlign = 'right'; g.fillText(tolFmt(k * hi, 4) + ' ' + u, r, b + 14);
-    const mark = (v, label, dash) => { const x = X(v); g.strokeStyle = greyInk('#222'); g.setLineDash(dash ? [4, 3] : []); g.beginPath(); g.moveTo(x + 0.5, t); g.lineTo(x + 0.5, b); g.stroke(); g.setLineDash([]); g.textAlign = x > W / 2 ? 'right' : 'left'; g.fillStyle = '#222'; g.fillText(label, x + (x > W / 2 ? -4 : 4), t + 10); };
+    const mark = (v, label, dash) => { const x = X(v); g.strokeStyle = greyInk('#222'); g.setLineDash(dash ? [4, 3] : []); g.beginPath(); g.moveTo(x + 0.5, t); g.lineTo(x + 0.5, b); g.stroke(); g.setLineDash([]); g.textAlign = x > W / 2 ? 'right' : 'left'; g.fillStyle = greyInk('#222'); g.fillText(label, x + (x > W / 2 ? -4 : 4), t + 10); };
     if (nominal !== null) mark(nominal, 'nominal', false);
     mark(p90, '90%', true);
     g.fillStyle = greyInk('#555'); g.textAlign = 'center'; g.fillText('Criterion over the builds (count of builds in each bin, most ' + top + ')', W / 2, H - 6);
@@ -61690,6 +61718,13 @@ function arrowLine(g, x0, y0, x1, y1) {
   // too short for the heads between: outside, pointing in
   g.beginPath(); g.moveTo(x0 - 12 * ux, y0 - 12 * uy); g.lineTo(x0, y0); g.moveTo(x1, y1); g.lineTo(x1 + 12 * ux, y1 + 12 * uy); g.stroke();
   head(x0, y0, -ux, -uy); head(x1, y1, ux, uy);
+}
+/* words cut to a width on the sheet, with … where they were cut */
+function fitted(g, t, size, bold, w) {
+  g.font = (bold ? '600 ' : '') + size + 'px Helvetica, Arial, sans-serif';
+  if (g.measureText(t).width <= w) return t;
+  let n = t.length; while (n > 1 && g.measureText(t.slice(0, n) + '…').width > w) n--;
+  return t.slice(0, n).trimEnd() + '…';
 }
 function text(g, t, x, y, o) {
   o = o || {};
@@ -61871,9 +61906,9 @@ function drawSheet(g, D, meta) {
   g.lineWidth = 0.5;
   g.beginPath(); g.moveTo(bx, by + 40); g.lineTo(bx + 330, by + 40); g.moveTo(bx, by + 66); g.lineTo(bx + 330, by + 66);
   g.moveTo(bx + 110, by + 40); g.lineTo(bx + 110, by + 92); g.moveTo(bx + 220, by + 40); g.lineTo(bx + 220, by + 92); g.stroke();
-  text(g, D.name, bx + 8, by + 18, { size: 14, bold: true });
-  text(g, (RF ? 'RF lens' : D.kind === 'window' ? 'Window' : 'Lens') + (meta.assembly ? ' in ' + meta.assembly : ''), bx + 8, by + 32, { size: 8.5, ink: SH_SOFT });
-  const cell = (x, y, label, v) => { text(g, label, x + 6, y + 10, { size: 6.5, ink: SH_SOFT }); text(g, v, x + 6, y + 21, { size: 8.5 }); };
+  text(g, fitted(g, D.name, 14, true, 314), bx + 8, by + 18, { size: 14, bold: true });
+  text(g, (RF ? 'RF lens' : D.kind === 'window' ? 'Window' : 'Lens') + (meta.assembly ? ' in ' + fitted(g, meta.assembly, 8.5, false, 270) : ''), bx + 8, by + 32, { size: 8.5, ink: SH_SOFT });
+  const cell = (x, y, label, v) => { text(g, label, x + 6, y + 10, { size: 6.5, ink: SH_SOFT }); text(g, fitted(g, String(v), 8.5, false, 100), x + 6, y + 21, { size: 8.5 }); };
   cell(bx, by + 40, 'Scale', sa + ':' + sb); cell(bx + 110, by + 40, 'Units', 'mm'); cell(bx + 220, by + 40, 'Sheet', (meta.sheet || 1) + ' of ' + (meta.of || 1));
   cell(bx, by + 66, 'Date', meta.date || new Date().toISOString().slice(0, 10)); cell(bx + 110, by + 66, 'Bench', meta.bench || project.name || '');
   cell(bx + 220, by + 66, 'Drawn with', 'JEKray');
@@ -62107,7 +62142,6 @@ const RP_W = 595, RP_H = 842, RP_M = 48;
 const RP_INK = '#1b1f24', RP_SOFT = '#5b6570', RP_RULE = '#c8ced4';
 const rpNum = (v, p) => v === null || v === undefined || !isFinite(v) ? '—' : String(+(+v).toPrecision(p || 6));
 const rf = (v, p) => v === null || v === undefined || !isFinite(v) ? '—' : String(+(+v).toPrecision(p || 6));
-const colourOf = i => WAVE_COLOURS[i % WAVE_COLOURS.length];
 
 function rpText(g, t, x, y, o) {
   o = o || {};
@@ -62191,7 +62225,7 @@ function rpLayout(g, asm, P, F, x, y, w, h) {
   const path = pts => { g.beginPath(); pts.forEach(([yy, zz], q) => q ? g.lineTo(X(zz), Y(yy)) : g.moveTo(X(zz), Y(yy))); };
   g.strokeStyle = RP_RULE; g.lineWidth = 0.5; g.setLineDash([4, 3]); path(L.axis); g.stroke(); g.setLineDash([]);
   g.lineWidth = 0.6;
-  for (const r of rays) { g.strokeStyle = colourOf(r.field); path(r.pts); g.stroke(); }
+  for (const r of rays) { g.strokeStyle = fieldInk(r.field); path(r.pts); g.stroke(); }
   for (const pr of L.lenses) { path(pr); g.closePath(); g.fillStyle = 'rgba(120,170,190,0.25)'; g.fill(); g.strokeStyle = RP_INK; g.lineWidth = 0.8; g.stroke(); }
   for (const m of L.mirrors) { path(m.face.concat(m.back.slice().reverse())); g.closePath(); g.fillStyle = 'rgba(90,100,110,0.35)'; g.fill(); path(m.face); g.strokeStyle = RP_INK; g.lineWidth = 1.2; g.stroke(); }
   g.strokeStyle = RP_INK; g.lineWidth = 1.8; for (const s of L.stops) for (const seg of s) { path(seg); g.stroke(); }
@@ -62225,7 +62259,7 @@ function reportRecs(asm) {
     [[rf(F.epd, 5) + ' mm, ' + rf(F.epz, 5) + ' mm from surface 1', rf(F.xpz, 5) + ' mm from the last surface', rf(F.track, 6) + ' mm']]);
   rpHead(pg, 'Layout' + (P.folded ? ', folded as on the bench' : '') + (fin && F.object <= 3 * Math.max(F.track, 10) ? ', from the object' : '') + ', in the plane of the fields');
   rpLayout(g, asm, P, F, RP_M, pg.y, RP_W - 2 * RP_M, 230); pg.y += 240;
-  rpKey(g, RP_M, pg.y, c.fields.map((f, i) => [rf(f.deg, 4) + FU, colourOf(i)])); pg.y += 18;
+  rpKey(g, RP_M, pg.y, c.fields.map((f, i) => [rf(f.deg, 4) + FU, fieldInk(i)])); pg.y += 18;
   rpHead(pg, 'Spot sizes, over the wavelengths');
   const spots = c.fields.map(f => spotDiagram(A, f.deg, 15));
   rpTable(pg, [{ label: 'Field', w: 80 }, { label: 'RMS radius (µm)', w: 110, mono: true }, { label: 'Largest radius (µm)', w: 120, mono: true }, { label: 'Airy radius (µm)', w: 110, mono: true }, { label: 'Rays lost', w: 79, mono: true }],
@@ -62279,34 +62313,35 @@ function reportRecs(asm) {
   pg = rpPage(meta, 'Analyses');
   const nf = spots.length, per = Math.min(4, nf), sw = (RP_W - 2 * RP_M - (per - 1) * 12) / per;
   rpHead(pg, 'Spot diagrams, about the chief ray');
-  const lim = Math.max(...spots.map(s => s.geo), 1e-6) * 1.1;
+  // (the box about the chief ray, as the rays are drawn: the largest radius is about their middle, which may stand off it)
+  const inks = waveInks(c.waves), lim = Math.max(1e-6, ...spots.flatMap(s => s.waves.flatMap(w => w.pts.map(q => Math.max(Math.abs(q[0]), Math.abs(q[1])))))) * 1.06;
   spots.forEach((s, i) => {
     const col = i % per, row = Math.floor(i / per), x = RP_M + col * (sw + 12), y = pg.y + row * (sw + 30), k2 = sw / (2 * lim), cx = x + sw / 2, cy = y + sw / 2;
     const q = pg.g;
     q.strokeStyle = RP_RULE; q.lineWidth = 0.4; q.strokeRect(x, y, sw, sw);
     q.beginPath(); q.moveTo(x, cy); q.lineTo(x + sw, cy); q.moveTo(cx, y); q.lineTo(cx, y + sw); q.stroke();
-    s.waves.forEach((w, wi) => { pg.g.fillStyle = colourOf(wi); for (const [px, py] of w.pts) pg.g.fillRect(cx + px * k2 - 0.7, cy - py * k2 - 0.7, 1.4, 1.4); });
+    s.waves.forEach((w, wi) => { pg.g.fillStyle = inks[wi]; for (const [px, py] of w.pts) pg.g.fillRect(cx + px * k2 - 0.7, cy - py * k2 - 0.7, 1.4, 1.4); });
     // the Airy disc
     pg.g.strokeStyle = RP_SOFT; pg.g.lineWidth = 0.5; pg.g.beginPath(); pg.g.arc(cx, cy, s.airy * k2, 0, 2 * Math.PI); pg.g.stroke();
     rpText(pg.g, rf(s.deg, 4) + FU + ': RMS ' + rf(1000 * s.rms, 3) + ' µm', x, y + sw + 11, { size: 7.5 });
   });
   pg.y += Math.ceil(nf / per) * (sw + 30) - 8;
   rpText(pg.g, 'Each box ' + rf(2000 * lim, 3) + ' µm across; the circle is the Airy disc at ' + rf(A.nm0, 6) + ' nm.', RP_M, pg.y, { size: 7.5, ink: RP_SOFT }); pg.y += 8;
-  rpKey(pg.g, RP_M + 300, pg.y - 8, c.waves.map((w, i) => [rf(w.nm, 5) + ' nm', colourOf(i)]));
+  rpKey(pg.g, RP_M + 300, pg.y - 8, c.waves.map((w, i) => [rf(w.nm, 5) + ' nm', inks[i]]));
   pg.y += 22;
   const FC = fieldCurves(A, 15), pw = (RP_W - 2 * RP_M - 40) / 2, ph = 150;
-  const curves = []; FC.waves.forEach((w, wi) => { curves.push({ xs: w.tan, ys: FC.degs, colour: colourOf(wi) }, { xs: w.sag, ys: FC.degs, colour: colourOf(wi), dash: true }); });
+  const curves = []; FC.waves.forEach((w, wi) => { curves.push({ xs: w.tan, ys: FC.degs, colour: inks[wi] }, { xs: w.sag, ys: FC.degs, colour: inks[wi], dash: true }); });
   const xr = rpRange(FC.waves.flatMap(w => w.tan.concat(w.sag)).filter(v => v !== null), 0.1);
   rpPlot(pg.g, RP_M + 30, pg.y + 10, pw - 30, ph, { xr, yr: [0, Math.max(FC.degs[FC.degs.length - 1], 1e-3)], series: curves, title: 'Field curvature', xName: 'focus from the image plane (mm)', yName: fin ? 'object height (mm)' : 'field (°)' });
-  rpPlot(pg.g, RP_M + pw + 70, pg.y + 10, pw - 30, ph, { xr: rpRange(FC.dist.filter(v => v !== null).concat([0]), 0.1), yr: [0, Math.max(FC.degs[FC.degs.length - 1], 1e-3)], series: [{ xs: FC.dist, ys: FC.degs, colour: colourOf(0) }], title: 'Distortion', xName: 'distortion (%)', yName: fin ? 'object height (mm)' : 'field (°)' });
+  rpPlot(pg.g, RP_M + pw + 70, pg.y + 10, pw - 30, ph, { xr: rpRange(FC.dist.filter(v => v !== null).concat([0]), 0.1), yr: [0, Math.max(FC.degs[FC.degs.length - 1], 1e-3)], series: [{ xs: FC.dist, ys: FC.degs, colour: fieldInk(0) }], title: 'Distortion', xName: 'distortion (%)', yName: fin ? 'object height (mm)' : 'field (°)' });
   pg.y += ph + 40;
   rpKey(pg.g, RP_M, pg.y, [['tangential', RP_SOFT], ['sagittal', RP_SOFT, true]]); pg.y += 22;
   const M = c.fields.map(f => mtfAnalysis(A, f.deg)), mser = [];
-  M.forEach((m, i) => mser.push({ xs: m.freqs, ys: m.tan, colour: colourOf(i) }, { xs: m.freqs, ys: m.sag, colour: colourOf(i), dash: true }));
+  M.forEach((m, i) => mser.push({ xs: m.freqs, ys: m.tan, colour: fieldInk(i) }, { xs: m.freqs, ys: m.sag, colour: fieldInk(i), dash: true }));
   mser.push({ xs: M[0].freqs, ys: M[0].limT, colour: '#666' });
   rpPlot(pg.g, RP_M + 30, pg.y + 10, RP_W - 2 * RP_M - 30, 170, { xr: [0, M[0].freqs[M[0].freqs.length - 1]], yr: [0, 1], series: mser, title: 'MTF, over the wavelengths', xName: 'spatial frequency (cycles/mm)', yName: 'modulation' });
   pg.y += 210;
-  rpKey(pg.g, RP_M, pg.y, c.fields.map((f, i) => [rf(f.deg, 4) + FU, colourOf(i)]).concat([['diffraction limit', '#666']]));
+  rpKey(pg.g, RP_M, pg.y, c.fields.map((f, i) => [rf(f.deg, 4) + FU, fieldInk(i)]).concat([['diffraction limit', '#666']]));
 
   // ---- 4: tolerances ----
   pg = rpPage(meta, 'Tolerances');
@@ -64097,6 +64132,8 @@ function shell() {
   let sec = document.getElementById('lensWs');
   if (sec) return sec;
   sec = h('section', { class: 'rt-lens', id: 'lensWs', hidden: '', tabindex: '-1', 'aria-label': 'Optics designer' });
+  // (an entry is taken once: its own box begins the Undo step that would otherwise take it again from inside, a relative one twice over)
+  sec.addEventListener('change', e => typedDone(e.target), true);
   // the bench's own keys stay on the bench: here Esc goes back, and undo and redo act on the design
   sec.addEventListener('keydown', e => {
     const k = String(e.key || '').toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !(e.target.tagName === 'INPUT' && e.target.value === e.target.defaultValue);      // (a box come to and not typed in: Undo is the design's)
@@ -64152,7 +64189,14 @@ function renderWs() {
   try { drawWs(); } finally { rendering = false; }
 }
 /* the tab chosen, as a card */
-const tabCard = (asm, P, F) => WS.tab === 'data' ? dataCard(asm, P) : WS.tab === 'cfg' ? configsCard(asm, P) : WS.tab === 'merit' ? meritCard(asm, P) : WS.tab === 'opt' ? optCard(asm, P) : WS.tab === 'tol' ? tolCard({ asm, P, redraw: renderWs, live: liveRender, state: WS.tolState || (WS.tolState = {}), edit: tolEdit }) : WS.tab === 'draw' ? drawTab(asm) : WS.tab === 'stock' ? stockCard({ asm, P, redraw: renderWs, edit, toast }) : analysesPanel(asm, P, F, WS.ana || (WS.ana = {}), lateRedraw);
+function tabCard(asm, P, F) {
+  // (a tab that cannot be drawn is said, and leaves the others, the table and Undo where they are)
+  try { return tabCardOf(asm, P, F); } catch (e) {
+    setTimeout(() => { throw e; }, 0);
+    return h('div', { class: 'rt-lcard', role: 'tabpanel' }, h('p', { class: 'rt-lnote' }, 'This cannot be shown for the design as it is. Undo takes back the last change.'));
+  }
+}
+const tabCardOf = (asm, P, F) => WS.tab === 'data' ? dataCard(asm, P) : WS.tab === 'cfg' ? configsCard(asm, P) : WS.tab === 'merit' ? meritCard(asm, P) : WS.tab === 'opt' ? optCard(asm, P) : WS.tab === 'tol' ? tolCard({ asm, P, redraw: renderWs, live: liveRender, state: WS.tolState || (WS.tolState = {}), edit: tolEdit }) : WS.tab === 'draw' ? drawTab(asm) : WS.tab === 'stock' ? stockCard({ asm, P, redraw: renderWs, edit, toast }) : analysesPanel(asm, P, F, WS.ana || (WS.ana = {}), lateRedraw);
 /* Drawn again while an optimiser or a tolerance run works the design (a few times a second): the layout, the figures and
    the tab's own card alone, put in place of what was there, so the page stays scrolled where it is (a wheel's scroll goes
    on through it), and never between a press and its release, nor under a box being typed in: a click is never lost. */
@@ -64924,7 +64968,7 @@ function valueCell(P, D, q, i) {
     const t = inp.value.trim().toLowerCase();
     let val = q === 'R' && FLAT_SAID.test(t) ? null : parseNum(t);
     if (val === null && !(q === 'R' && FLAT_SAID.test(t))) { notNumber(inp.value); inp.value = q === 'R' ? fmtR(v) : asp ? expo(v) : wsFmt(v, 7); return; }
-    edit((PP, A) => { const a = posOf(PP, key); if (q === 'R') PP.surfaces[a.i].R = val === 0 ? null : val; else if (q === 'k') PP.surfaces[a.i].k = val; else if (q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n' || q === 'T' || q === 'D' || q === 'U' || q === 'X') setV(PP, a, val); else if (a.image) { const dd = designOf(A), hs = dd.solves[key]; if (typable && hs && hs.kind === 'hold') { hs.v = val - imageHeld(PP, 0); } else if (typable) delete dd.solves[key]; PP.image = val; } else { if (val < 0 && !gapMayBeNegative(PP, a.i)) return negGapWhy(PP, a.i); PP.gaps[a.i] = val; } });
+    edit((PP, A) => { const a = posOf(PP, key); if (q === 'R') PP.surfaces[a.i].R = val === 0 ? null : val; else if (q === 'k') PP.surfaces[a.i].k = val; else if (q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n' || q === 'T' || q === 'D' || q === 'U' || q === 'X') setV(PP, a, val); else if (a.image) { const dd = designOf(A), hs = dd.solves[key]; if (typable && hs && hs.kind === 'hold') { hs.v = val - imageHeld(PP, 0); } else if (typable) delete dd.solves[key]; PP.image = val; } else { if (val < 0 && !gapMayBeNegative(PP, a.i)) return negGapWhy(PP, a.i); if (val === 0 && surfaceParts(PP)[a.i].kind === 'lens' && !gapMayBeNegative(PP, a.i)) return 'A lens has some thickness: more than 0. To put two faces on one, press Stack a surface.'; PP.gaps[a.i] = val; } });
   }));
   const isVar = D.vars.includes(key);
   const vb = h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(isVar), 'aria-label': (isVar ? 'Fix ' : 'Vary ') + label.toLowerCase(), title: isVar ? 'A variable: the optimiser may change it. Click to fix it.' : 'Click to let the optimiser change it', disabled: fixed ? '' : null,
@@ -83464,6 +83508,11 @@ function meritOne(c, M, mops, P, detail) {
 function meritReport(prob) {
   const P = designAt(prob, [], []);
   const broken = [], T = meritTerms(prob, P, broken), tot = T.ss || 1;
+  // (a field of no weight adds nothing to the merit, and its spot is what it is: worked out as if it had one)
+  if (prob.cond.fields.some(f => !f.w)) {
+    const U = meritTerms(Object.assign({}, prob, { cond: Object.assign({}, prob.cond, { fields: prob.cond.fields.map(f => Object.assign({}, f, { w: f.w || 1 })) }) }), P, []);
+    T.fields.forEach((f, i) => { if (!(f.part > 0) && U.fields[i]) f.rms = U.fields[i].rms; });
+  }
   return { merit: T.merit, crit: prob.design.merit.crit, fields: T.fields.map(f => ({ deg: f.deg, rms: f.rms, share: f.part / tot, cfg: f.cfg })),
     ops: T.ops.map(o => ({ op: o.op, value: o.value, target: o.target, weight: o.weight, share: o.part / tot, f: o.f, p: o.p, v: o.v, cfg: o.cfg, j: o.j })), bounds: { share: T.bounds / tot, broken },
     configs: mcOf(prob.design) ? prob.design.mc.configs.map(c => c.name) : null };
@@ -86449,7 +86498,12 @@ function drawingData(P, pi, opts) {
     notes.push('The glass between surfaces ' + (k0 + j + 1) + ' and ' + (k0 + j + 2) + ' is graded: n(r) = n + ' + terms + ' (r in mm from the axis, n its index on the axis).');
   });
   surfaces.forEach(s => { if (!isFinite(s.sagRim)) notes.push('Surface ' + s.n + ' does not reach the lens’s full diameter: its sphere is smaller.'); });
-  elements.forEach(e => { if (!e.air && !e.stack && isFinite(e.et) && e.et < 0.5) notes.push('The glass after surface ' + surfaces[e.from].n + ' is ' + (e.et <= 0 ? 'nothing' : 'only ' + (+e.et.toFixed(3)) + ' mm') + ' thick at its edge.'); });
+  elements.forEach(e => {
+    if (e.air || e.stack || !isFinite(e.et) || e.et >= 0.5) return;
+    const a = surfaces[e.from].n;
+    if (e.et <= 0) notes.unshift('CANNOT BE MADE AS DRAWN: surfaces ' + a + ' and ' + (a + 1) + ' cross inside the ' + (+dia.toFixed(3)) + ' mm diameter: the lens would be ' + (+e.et.toFixed(3)) + ' mm thick at its edge. Make the lens thicker, or its diameter smaller (in its panel on the bench).');
+    else notes.push('The glass after surface ' + a + ' is only ' + (+e.et.toFixed(3)) + ' mm thick at its edge.');
+  });
   // the chamfers against the part: each, 45° and this wide, takes as much off the face's radius and off the glass's
   // edge; one reaching the clear aperture, or two leaving next to no edge between them, is said (Make the part's card)
   const chamferWarnings = [];

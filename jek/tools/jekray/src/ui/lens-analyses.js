@@ -47,7 +47,9 @@ function cached(key, fn) {
   if (anaCache.size > 40) anaCache.delete(anaCache.keys().next().value);
   return v;
 }
-const designKey = (asm, P) => JSON.stringify([P.surfaces.map(s => [s.R, s.k, s.a2, s.A, s.odd, s.semi]), P.gaps, P.materials, P.image, asm.cond]);
+// (all of the prescription, not a list of what counts: a term left off such a list is an analysis that stays as it was
+// when that term is changed, as the freeform terms, the holes and the tilts once were)
+export const designKey = (asm, P) => JSON.stringify([P, asm.cond]);
 
 /* st: the view's state ({ view, field, wave }), kept by the workspace; redraw: draws the workspace again */
 /* a field's unit: degrees from infinity, millimetres of object height from a finite object */

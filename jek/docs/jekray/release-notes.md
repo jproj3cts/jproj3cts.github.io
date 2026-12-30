@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>672 changes</small></summary>
+<summary>3D benches, STL models and data export <small>674 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>In the Optics designer an <b>analysis already open follows every change</b>. After a freeform term or a tilt alone was changed, the spot diagram, the MTF and the others went on showing the design as it was before.</li>
+<li>The Optics designer can be worked <b>from the keyboard</b>: Return, Undo, the V buttons and a solve’s panel keep your place, Escape gives an entry up, and the arrows go along the tabs.</li>
 <li>In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.</li>
 <li>The Optics designer says under its figures <b>when light is lost and why</b>: an edge that cuts it, a mirror in the way, a mirror that needs a hole, or a glass used outside the wavelengths it was measured at.</li>
 <li>The Optics designer’s <b>image height</b> is read at the image plane, wherever that is put; it was always the height at the focus.</li>
@@ -49,12 +51,12 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.</li>
 <li>A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.</li>
 <li>Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.</li>
-<li>A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.</li>
-<li>A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>652</small></summary>
+<summary>Earlier changes <small>654</small></summary>
 <ul>
+<li>A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.</li>
+<li>A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.</li>
 <li>The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….</li>
 <li>A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.</li>
 <li><b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again.</li>

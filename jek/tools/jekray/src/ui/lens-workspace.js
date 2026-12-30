@@ -149,6 +149,8 @@ function shell() {
 }
 const nameFile = name => { if (project.name === name) return; project.name = name; const n = document.getElementById('projName'); if (n) n.value = name; savedShown(); };
 function afterUndo() {
+  // (what the last message said was done is undone)
+  const said = document.getElementById('lensToast'); if (said) said.classList.remove('show', 'act');
   if (!WS) return;
   optStop('Stopped: undone.');
   tolStop('Stopped: undone.');
@@ -173,7 +175,8 @@ let rendering = false, deferRender = false, renderTimer = 0;
 export function wsRetheme() { if (WS) renderWs(); }
 /* what is in focus, by its name and which of that name it is: found again in the page drawn anew, so Return, Undo or a tab
    chosen leaves the keyboard where it was */
-const focusName = e => e.tagName + '|' + (e.getAttribute('aria-label') || e.textContent);
+// (a V is Vary, pressed, and Fix after: the same button)
+const focusName = e => e.tagName + '|' + (e.getAttribute('aria-label') || e.textContent).replace(/^(Vary|Fix) /, 'V ');
 const focusLike = e => [...document.querySelectorAll('#lensWs ' + e.tagName.toLowerCase())].filter(x => focusName(x) === focusName(e));
 function focusKept() {
   const a = document.activeElement; if (!a || !a.closest || !a.closest('#lensWs') || a.id === 'lensWs' || WS.tabTo) return () => {};
@@ -363,7 +366,7 @@ function faceBack(step, faces) {
 const parseNum = v => typedNumber(v), notNumber = t => toast('\u2018' + String(t).slice(0, 30) + '\u2019 is not a number. It is as it was.', true);
 function wsNumInput(value, set, opts) {
   const i = h('input', { type: 'text', inputmode: 'decimal', value: wsFmt(value), class: 'rt-lnum', 'aria-label': opts.label, spellcheck: 'false' });
-  i.addEventListener('change', fromField(i, () => { const v = parseNum(i.value); if (v === null) { notNumber(i.value); i.value = wsFmt(value); return; } set(v); }));
+  i.addEventListener('change', fromField(i, () => { const v = parseNum(i.value); if (v === null) { notNumber(i.value); i.value = wsFmt(value); if (document.activeElement === i) i.select(); return; } set(v); }));
   return i;
 }
 function condEdit(fn) {
@@ -620,8 +623,9 @@ function drawLayout(cv, asm, P, F) {
 function lightNotes(asm, P) {
   const out = [], c = asm.cond;
   let A; try { A = anaSystems(asm, P); } catch (e) { return out; }
-  const worst = c.fields.map(f => spotDiagram(A, f.deg, 21)).filter(s => s.blocked >= 0.01 && s.blockedAt >= 0).sort((a, b) => (a.blockedHow === 'shade') - (b.blockedHow === 'shade') || b.blocked - a.blocked)[0];
-  if (worst) out.push([worst.blockedHow !== 'shade', 'At ' + wsFmt(worst.deg, 4) + (A.finite ? ' mm' : '°') + ', ' + blockedSays(worst, P) + (worst.blockedHow === 'clip' ? '. The figures are for the light that gets through; a wider clear radius there lets the rest in.' : '.')]);
+  const cut = c.fields.map(f => spotDiagram(A, f.deg, 21)).filter(s => s.blocked >= 0.01 && s.blockedAt >= 0).sort((a, b) => (a.blockedHow === 'shade') - (b.blockedHow === 'shade') || b.blocked - a.blocked), worst = cut[0];
+  const unit = A.finite ? ' mm' : '°', others = cut.slice(1).map(s => Math.max(1, Math.round(100 * s.blocked)) + '% at ' + wsFmt(s.deg, 4) + unit).join(', ');
+  if (worst) out.push([worst.blockedHow !== 'shade', 'At ' + wsFmt(worst.deg, 4) + unit + ', ' + blockedSays(worst, P) + (others ? ' (and ' + others + ')' : '') + (worst.blockedHow === 'clip' ? '. The figures are for the light that gets through; a wider clear radius there lets the rest in.' : '.')]);
   for (const q of P.solid || []) if (q.to || q.at < P.image) { const m = getEl(q.id); if (m) out.push([true, 'The light goes back through ' + m.name + ', which has no hole: on the bench it stops there. Give it a hole in the element data.']); }
   const said = new Set();
   P.materials.forEach(m => c.waves.forEach(w => { const r = outOfRange(m, w.nm), k = matLabel(m); if (r && !said.has(k)) { said.add(k); out.push([true, k + ' is not measured at ' + wsFmt(w.nm, 5) + ' nm (its catalogue gives ' + wsFmt(r[0], 4) + ' to ' + wsFmt(r[1], 4) + ' nm): its index there is a guess, and it may not let the light through.']); } }));
@@ -999,7 +1003,7 @@ function valueCell(P, D, q, i) {
   inp.addEventListener('change', fromField(inp, () => {
     const t = inp.value.trim().toLowerCase();
     let val = q === 'R' && FLAT_SAID.test(t) ? null : parseNum(t);
-    if (val === null && !(q === 'R' && FLAT_SAID.test(t))) { notNumber(inp.value); inp.value = q === 'R' ? fmtR(v) : asp ? expo(v) : wsFmt(v, 7); return; }
+    if (val === null && !(q === 'R' && FLAT_SAID.test(t))) { notNumber(inp.value); inp.value = q === 'R' ? fmtR(v) : asp ? expo(v) : wsFmt(v, 7); if (document.activeElement === inp) inp.select(); return; }
     edit((PP, A) => { const a = posOf(PP, key); if (q === 'R') PP.surfaces[a.i].R = val === 0 ? null : val; else if (q === 'k') PP.surfaces[a.i].k = val; else if (q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n' || q === 'T' || q === 'D' || q === 'U' || q === 'X') setV(PP, a, val); else if (a.image) { const dd = designOf(A), hs = dd.solves[key]; if (typable && hs && hs.kind === 'hold') { hs.v = val - imageHeld(PP, 0); } else if (typable) delete dd.solves[key]; PP.image = val; } else { if (val < 0 && !gapMayBeNegative(PP, a.i)) return negGapWhy(PP, a.i); if (val === 0 && surfaceParts(PP)[a.i].kind === 'lens' && !gapMayBeNegative(PP, a.i)) return 'A lens has some thickness: more than 0. To put two faces on one, press Stack a surface.'; PP.gaps[a.i] = val; } });
   }));
   const isVar = D.vars.includes(key);
@@ -1482,7 +1486,16 @@ function optCard(asm, P) {
 
 /* the solve and pickup chooser, beside a value */
 let pop = null;
-function closePop() { if (!pop) return false; pop.remove(); pop = null; return true; }
+let popFrom = null;
+function closePop() {
+  if (!pop) return false;
+  const had = pop.contains(document.activeElement);
+  pop.remove(); pop = null;
+  // (the keyboard goes back to the button it was opened from, not to the top of the page)
+  if (had && popFrom && popFrom.isConnected) popFrom.focus({ preventScroll: true });
+  popFrom = null;
+  return true;
+}
 function openPop(btn, P, D, key, q, i) {
   closePop();
   const kinds = Object.entries(SOLVE_KINDS).filter(([, K]) => K.on(key));
@@ -1535,6 +1548,8 @@ function openPop(btn, P, D, key, q, i) {
   sel.addEventListener('change', () => { fill(); place(); });
   fill();
   pop = h('div', { class: 'rt-lpop', role: 'dialog', 'aria-label': 'Solve or pickup' }, sel, body, h('div', { class: 'rt-lrow' }, ok, h('button', { class: 'rt-btn', type: 'button', onclick: closePop }, 'Cancel')));
+  pop.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && ok.onclick) { e.preventDefault(); e.stopPropagation(); ok.click(); } });
+  popFrom = btn;
   document.getElementById('lensWs').append(pop);
   place();
   sel.focus();

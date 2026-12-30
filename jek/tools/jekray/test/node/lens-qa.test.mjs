@@ -323,3 +323,15 @@ test('OD-62: a mirror coating on the lens a design is read from turns the light 
   const yes = back(-20), C = A.asmCheck(A.asmMembers(yes), A.asmWay(yes)); assert.deepEqual([C.ok, C.order], [true, ['A', 'B']]);
   const P = D.designPrescription(yes); assert.ok(P.gaps.every(g => g > 0), P.gaps.join()); close(P.gaps[2], 17, 1e-9, 'the way back to it');
 });
+test('OD-67: the share of the light blocked is read by area, not from the spot’s few hundred rays', () => {
+  for (const r of [12.9, 20, 32]) {
+    const a = load([stopAt('S', 0, 150), { id: 'P', name: 'P', type: 'mirror', x: 0, y: 0, angle: 180, length: 156, R: 2400, k: -1, hole: 20 }, { id: 'Q', name: 'Q', type: 'mirror', x: -1100, y: 0, angle: 0, length: 2 * r, R: -200 }], star(150), 'P');
+    close(LA.spotDiagram(LA.anaSystems(a, D.designPrescription(a)), 0, 21).blocked, (r / 75) ** 2, 0.003, r + ' mm of 75');
+  }
+});
+test('OD-68: a second singlet beside one called Singlet is Singlet 2', () => {
+  const a = load([stopAt('S', 0, 10), { ...lensAt('L', 5, 50, -50), name: 'Singlet' }], star(10));
+  const names = () => ST.project.elements.filter(e => e.type === 'lens').map(e => e.name);
+  D.insertSinglet(a, D.designPrescription(a), 2, 'singlet'); D.insertSinglet(a, D.designPrescription(a), 2, 'singlet');
+  assert.deepEqual(names().sort(), ['Singlet', 'Singlet 2', 'Singlet 3']);
+});

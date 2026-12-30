@@ -42,6 +42,15 @@ export const paraxHeight = (S, deg) => S.obj ? deg * (S.par.yChiefF + (S.imageZ 
   : Math.tan(deg * D2R) * (S.par.yChief + (S.imageZ - S.z[S.N - 1]) * S.par.uChief);
 
 /* ---------- Spot diagram ---------- */
+/* the share of the pupil's area whose rays are lost, counted finely enough to be read to a per cent (the spot's own few
+   hundred rays put a 4.6% shadow at 6%); coarse: the spot's own count, kept where nothing at the primary wavelength is lost */
+function blockedShare(A, deg, coarse) {
+  if (!(coarse > 0)) return 0;
+  const pts = pupilGrid(81), R = new Float64Array(8);
+  let lost = 0;
+  for (const [px, py] of pts) { const r = rayAt(A.Sp, deg * D2R, px, py, R); if (!r || r[7] !== 0) lost++; }
+  return lost ? lost / pts.length : coarse;
+}
 export function spotDiagram(A, deg, n) {
   const pts = pupilGrid(n || 21), ref = chiefAt(A.Sp, deg) || [0, 0], R = new Float64Array(8);
   let sx = 0, sy = 0, sw = 0;
@@ -65,7 +74,7 @@ export function spotDiagram(A, deg, n) {
   return { deg, waves, centroid: [cx, cy], rms: sw ? Math.sqrt(s2 / sw) : NaN, geo, airy: 1.22 * A.nm0 * 1e-6 * A.fw, chief: ref, rays: pts.length,
     // the share of the rays that never reach the image, and what stops most of them: a surface's edge or hole ('clip'), a part
     // standing in the way to it ('shade', shadeId), or its shape ('miss': the ray misses it or is totally reflected)
-    blocked: waves.reduce((a, w) => a + w.lost, 0) / (pts.length * waves.length), ...(() => { const [k] = [...at].reduce((b, q) => (q[1] > b[1] ? q : b), ['', 0]), [how, i, id] = k.split(' '); return { blockedAt: k ? +i : -1, blockedHow: how, ...(id ? { shadeId: id } : {}) }; })() };
+    blocked: blockedShare(A, deg, waves.reduce((a, w) => a + w.lost, 0) / (pts.length * waves.length)), ...(() => { const [k] = [...at].reduce((b, q) => (q[1] > b[1] ? q : b), ['', 0]), [how, i, id] = k.split(' '); return { blockedAt: k ? +i : -1, blockedHow: how, ...(id ? { shadeId: id } : {}) }; })() };
 }
 
 /* ---------- Ray fans and OPD fans ---------- */

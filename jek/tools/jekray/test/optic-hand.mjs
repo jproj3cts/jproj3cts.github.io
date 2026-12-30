@@ -97,7 +97,40 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   await key('Control+z'); out.push(await val('Radius') === was); await key('Control+y'); out.push(await val('Radius') === '70'); await key('Control+z'); out.push(await val('Radius') === was);
   await box('Radius').focus(); await type('99'); await key('Escape', 'Tab'); out.push(await val('Radius') === was);
   const tab = p.getByRole('tab', { name: 'Merit', exact: true }); await tab.focus(); await key('Enter'); out.push(await at() === 'Merit'); await key('ArrowRight'); out.push(await at() === 'Optimise the design' && await p.getByRole('tab', { name: 'Optimise the design' }).getAttribute('aria-selected') === 'true');
+  // a V pressed keeps its place; a solve's panel gives the place back, and Return in it applies it; a refused entry is ready to be typed over
+  await p.getByRole('tab', { name: 'Element data' }).click(); await p.waitForTimeout(300);
+  const v = p.locator('#lensWs button[aria-label^="Vary"]').first(), rest = (await v.getAttribute('aria-label')).slice(5); await v.focus(); await key('Space'); out.push(await at() === 'Fix ' + rest); await key('Space'); out.push(await at() === 'Vary ' + rest);
+  const dots = p.locator('#lensWs button[aria-label^="Solve or pickup"]').first(), dl = await dots.getAttribute('aria-label'); await dots.focus(); await key('Enter', 'Escape'); out.push(await at() === dl);
+  const back = p.locator('#lensWs button[aria-label^="Solve or pickup for radius"]').nth(1); await back.focus(); const bl = await at(); await key('Enter'); await p.locator('.rt-lpop select').selectOption('fno'); await p.locator('.rt-lpop input').focus(); await type('8'); await key('Enter');
+  out.push(await p.locator('.rt-lpop').count() === 0 && await at() === bl && /f\/8/.test(await p.evaluate(() => document.activeElement.textContent)));
+  await box('Radius').focus(); const old = await val('Radius'); await type('abc'); await key('Enter'); out.push(await val('Radius') === old); await p.keyboard.type('61'); await key('Enter'); out.push(await val('Radius') === '61');
+  // Undo takes the word about what it undid away with it
+  await p.locator('.rt-ldata table.rt-ltable tbody tr').nth(2).locator('td').first().click(); await p.getByRole('button', { name: 'Insert a surface' }).click(); await p.waitForTimeout(300); const shown = () => p.evaluate(() => document.getElementById('lensToast').classList.contains('show'));
+  if (await p.getByRole('menuitem').count()) { await p.getByRole('menuitem').first().click(); await p.waitForTimeout(300); }
+  const did = await shown(); await p.locator('#lensWs button[aria-label="Undo"]').click(); await p.waitForTimeout(300); out.push(did && !await shown());
   say('8 the keyboard alone', out.every(Boolean), out);
+}
+{
+  // an analysis already seen follows every change: a freeform term, a diffractive face's phase, a tilt
+  const out = {}, table = p => p.locator('.rt-ldata table.rt-ltable').first();
+  const insert = async (p, what) => { await table(p).locator('tbody tr').nth(2).locator('td').first().click(); await p.getByRole('button', { name: 'Insert an element' }).click(); await p.getByRole('menuitem', { name: what, exact: true }).click(); await p.waitForTimeout(500); };
+  const spots = async p => { await p.getByRole('tab', { name: 'Analyses' }).click(); await p.waitForTimeout(500); const t = await p.evaluate(() => document.querySelector('.rt-lanabody').textContent); await p.getByRole('tab', { name: 'Element data' }).click(); await p.waitForTimeout(300); return t; };
+  const put = async (p, box, v) => { await box.click(); await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.keyboard.press('Enter'); await p.waitForTimeout(500); };
+  {
+    const p = await page(); await insert(p, 'Asphere'); const was = await spots(p);
+    await p.locator('.rt-ldata button', { hasText: '+ XY' }).first().click(); await p.waitForTimeout(300);
+    await p.locator('select[aria-label*="Freeform"]').first().selectOption('04'); await p.getByRole('button', { name: /Add the term/ }).first().click(); await p.waitForTimeout(300);
+    await put(p, p.locator('.rt-ldata input[aria-label*="Freeform"]').nth(1), '-4.77e-6'); out.freeform = /RMS/.test(was) && await spots(p) !== was;
+  }
+  {
+    const p = await page(); await insert(p, 'Diffractive lens'); await p.locator('.rt-ldata button[aria-label*="hase"]').first().click(); await p.waitForTimeout(300); const was = await spots(p);
+    await put(p, p.locator('.rt-ldata input[aria-label*="hase"]').nth(1), '1e-3'); out.phase = /RMS/.test(was) && await spots(p) !== was;
+  }
+  {
+    const p = await page(); await p.getByRole('button', { name: 'Tilts and decentres' }).click(); await p.waitForTimeout(300); const was = await spots(p);
+    await put(p, p.locator('.rt-ldata input[aria-label*="ilt"]').first(), '6'); out.tilt = /RMS/.test(was) && await spots(p) !== was;
+  }
+  say('9 an analysis already seen follows every change', Object.values(out).every(Boolean), out);
 }
 await b.close(); srv.close();
 process.exit(failed ? 1 : 0);

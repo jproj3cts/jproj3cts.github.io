@@ -445,12 +445,19 @@ export function startAs(asm, kind) {
 const LINKED_MSG = 'That row is the light meeting a face again: the face is edited at its first row.';
 /* a lens still called what it was made as (Singlet, a number after it or not) called by the glasses in it now: a surface put
    inside a singlet makes a cemented doublet of it, and taken out again a singlet. A name given by hand is left alone */
+// (beside one called Singlet, with no number, the next is Singlet 2)
+function countedName(name) {
+  const m = /^(.+) 1$/.exec(name), has = n => project.elements.some(e => e.name === n);
+  if (!m || !has(m[1])) return name;
+  let i = 2; while (has(m[1] + ' ' + i)) i++;
+  return m[1] + ' ' + i;
+}
 const MAKEUP = ['', 'Singlet', 'Cemented doublet', 'Cemented triplet'];
 function nameByMakeup(id) {
   const el = project.elements.find(e => e.id === id), m = el && el.type === 'lens' && /^(Singlet|Cemented doublet|Cemented triplet|Cemented lens)( \d+)?$/.exec(el.name);
   if (!m || el.materials.some(q => q.glass === 'AIR')) return;
   const is = MAKEUP[el.materials.length] || 'Cemented lens';
-  if (is !== m[1]) el.name = project.elements.some(e => e.name === is) ? nextName(is) : is;
+  if (is !== m[1]) el.name = project.elements.some(e => e.name === is) ? countedName(nextName(is)) : is;
 }
 export function insertSurface(asm, P, i, kind = 'flat') {
   if (P.surfaces[i] && P.surfaces[i].link) return LINKED_MSG;
@@ -676,6 +683,7 @@ function newPart(asm, P, semi, kind) {
     : LENS.make(ref.x, ref.y, kind);
   const el = normElement(Object.assign(base, { id: uid(), x: ref.x, y: ref.y, z: ref.z, angle: ang, group: asm.id, bench: asm.bench }));
   if (ref.z === undefined) delete el.z;
+  el.name = countedName(el.name);
   project.elements.push(el);
   return el;
 }

@@ -34,11 +34,11 @@ if (existsSync(join(out, 'about.json'))) { console.log('there is a visit in ' + 
 mkdirSync(join(out, 'sealed'), { recursive: true });
 const whole = T ? T.task + '\n\n## Judge\n\n' + T.judge : readFileSync(join(HERE, 'briefs', brief + '.md'), 'utf8'), task = whole.split(/^## Judge/m)[0].trim(), [W, H] = size.split('x');
 let commit = ''; try { commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim(); } catch { /* not a checkout */ }
-writeFileSync(join(out, 'about.json'), JSON.stringify({ brief, persona, size, page: PAGE, commit, slow: +process.env.USERSIM_SLOW || 1, window: !!process.env.USERSIM_WINDOW, account: T ? T.account || 'none' : 'none', started: new Date().toISOString() }, null, 1));
+writeFileSync(join(out, 'about.json'), JSON.stringify({ brief, persona, size, page: (T && T.path) || PAGE, commit, slow: +process.env.USERSIM_SLOW || 1, window: !!process.env.USERSIM_WINDOW, account: T ? T.account || 'none' : 'none', started: new Date().toISOString() }, null, 1));
 
 const system = `${PERSONAS[persona]}
 
-You are at a computer. Its screen is ${W} by ${H} pixels, measured from the top left corner. A browser is open at JEKray, an optics simulator. You see the screen only as pictures, and you act only with the mouse and the keyboard. Every action gives you the screen as it is afterwards.
+You are at a computer. Its screen is ${W} by ${H} pixels, measured from the top left corner. A browser is open at ${T && T.path && /optic/.test(T.path) ? 'the Optics designer of JEKray, an optics simulator' : 'JEKray, an optics simulator'}. You see the screen only as pictures, and you act only with the mouse and the keyboard. Every action gives you the screen as it is afterwards.
 
 This visit is also a test of the program, so honesty matters more than success:
 - Work as the person above would.${T ? ' Where the task says to start from an empty bench, clear what is there and place every part yourself; do not open an example instead.' : ' Start from an empty bench and place every part yourself: do not open an example, a tour or a ready-made bench, and do not write a script.'}
@@ -53,7 +53,7 @@ ${T && T.keys ? '' : '- You work with the mouse, as most people do. Find things 
 - You have about ${T && T.actions || 150} actions. Stop when the task is done, or when you are truly stuck, and call finish either way.`;
 let token = '';
 if (T && T.account) { const ppl = JSON.parse(readFileSync(join(val('--api'), 'people.json'), 'utf8')).filter(p => p.plan === T.account); token = ppl[+val('--person', 0) % ppl.length].token; }
-const conf = JSON.stringify({ mcpServers: { screen: { command: process.execPath, args: [join(HERE, 'mcp.mjs')], env: { OUT: out, SIZE: size, PAGE_PATH: PAGE, TOKEN: token, KEYS: T && T.keys ? '1' : '', FILES: (T && T.files || []).join('\n'), USERSIM_SITE: process.env.USERSIM_SITE || '', ...Object.fromEntries(['USERSIM_WINDOW', 'USERSIM_SLOW', 'DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR'].filter(k => process.env[k]).map(k => [k, process.env[k]])) } } } });
+const conf = JSON.stringify({ mcpServers: { screen: { command: process.execPath, args: [join(HERE, 'mcp.mjs')], env: { OUT: out, SIZE: size, PAGE_PATH: (T && T.path) || PAGE, TOKEN: token, KEYS: T && T.keys ? '1' : '', FILES: (T && T.files || []).join('\n'), USERSIM_SITE: process.env.USERSIM_SITE || '', ...Object.fromEntries(['USERSIM_WINDOW', 'USERSIM_SLOW', 'DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR'].filter(k => process.env[k]).map(k => [k, process.env[k]])) } } } });
 const cl = ['-p', task, '--system-prompt', system, '--tools', '', '--strict-mcp-config', '--mcp-config', conf, '--allowedTools', 'mcp__screen', '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', '--output-format', 'stream-json', '--verbose', '--max-turns', String(2 * (T && T.actions || 150))];
 if (val('--model')) cl.push('--model', val('--model'));
 console.log(`${brief}, ${persona}, ${size}: ${out}`);

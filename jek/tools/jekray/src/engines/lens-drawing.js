@@ -105,7 +105,12 @@ export function drawingData(P, pi, opts) {
     notes.push('The glass between surfaces ' + (k0 + j + 1) + ' and ' + (k0 + j + 2) + ' is graded: n(r) = n + ' + terms + ' (r in mm from the axis, n its index on the axis).');
   });
   surfaces.forEach(s => { if (!isFinite(s.sagRim)) notes.push('Surface ' + s.n + ' does not reach the lens’s full diameter: its sphere is smaller.'); });
-  elements.forEach(e => { if (!e.air && !e.stack && isFinite(e.et) && e.et < 0.5) notes.push('The glass after surface ' + surfaces[e.from].n + ' is ' + (e.et <= 0 ? 'nothing' : 'only ' + (+e.et.toFixed(3)) + ' mm') + ' thick at its edge.'); });
+  elements.forEach(e => {
+    if (e.air || e.stack || !isFinite(e.et) || e.et >= 0.5) return;
+    const a = surfaces[e.from].n;
+    if (e.et <= 0) notes.unshift('CANNOT BE MADE AS DRAWN: surfaces ' + a + ' and ' + (a + 1) + ' cross inside the ' + (+dia.toFixed(3)) + ' mm diameter: the lens would be ' + (+e.et.toFixed(3)) + ' mm thick at its edge. Make the lens thicker, or its diameter smaller (in its panel on the bench).');
+    else notes.push('The glass after surface ' + a + ' is only ' + (+e.et.toFixed(3)) + ' mm thick at its edge.');
+  });
   // the chamfers against the part: each, 45° and this wide, takes as much off the face's radius and off the glass's
   // edge; one reaching the clear aperture, or two leaving next to no edge between them, is said (Make the part's card)
   const chamferWarnings = [];
@@ -119,6 +124,7 @@ export function drawingData(P, pi, opts) {
     });
     elements.forEach(e => {
       if (e.air || e.stack || !isFinite(e.et)) return;
+      if (e.et <= 0) { chamferWarnings.unshift('This lens cannot be made: S' + surfaces[e.from].n + ' and S' + surfaces[e.from + 1].n + ' cross inside its ' + (+dia.toFixed(3)) + ' mm diameter (' + (+e.et.toFixed(3)) + ' mm at the edge). Make it thicker, or its diameter smaller, in its panel on the bench.'); return; }
       const a = outer(e.from) && surfaces[e.from].chamfer || 0, b = outer(e.from + 1) && surfaces[e.from + 1].chamfer || 0, left = e.et - a - b;
       if (a + b > 0 && left < 0.1) chamferWarnings.push('The chamfers on S' + surfaces[e.from].n + ' and S' + surfaces[e.from + 1].n + ' (' + (+(a + b).toFixed(3)) + ' mm together) ' + (left <= 0 ? 'meet across' : 'leave only ' + (+left.toFixed(3)) + ' mm of') + ' its ' + (+e.et.toFixed(3)) + ' mm edge: make them narrower.');
     });

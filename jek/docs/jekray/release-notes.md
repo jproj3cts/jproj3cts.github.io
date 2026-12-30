@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>692 changes</small></summary>
+<summary>3D benches, STL models and data export <small>707 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -37,6 +37,25 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.</li>
 <li>A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.</li>
 <li>A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.</li>
+<li>In the Optics designer an <b>analysis already open follows every change</b>. After a freeform term or a tilt alone was changed, the spot diagram, the MTF and the others went on showing the design as it was before.</li>
+<li>The Optics designer can be worked <b>from the keyboard</b>: Return, Undo, the V buttons and a solve’s panel keep your place, Escape gives an entry up, and the arrows go along the tabs.</li>
+<li>In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.</li>
+<li>The Optics designer says under its figures <b>when light is lost and why</b>: an edge that cuts it, a mirror in the way, a mirror that needs a hole, or a glass used outside the wavelengths it was measured at.</li>
+<li>The Optics designer’s <b>image height</b> is read at the image plane, wherever that is put; it was always the height at the focus.</li>
+<li>In the Optics designer the <b>first lens can be tilted and decentred</b>, a field has one colour on every plot and in the report, and a lens too wide for its faces is said wherever it is drawn.</li>
+<li>In the Optics designer a <b>mirror can have a hole</b>, typed in its row, and the mirror a design starts from can be tilted.</li>
+<li>A <b>silvered lens</b> (a Mangin mirror) in a design with a stop in front of it had the wrong focal length: its way back out was not by its own front face. It can be taken out again too.</li>
+<li>A <b>GRIN rod</b> put into a design keeps its index and its gradient, and a glass can be given as an index alone (1.608).</li>
+<li>The <b>Optics designer reads telescopes from .zmx files</b>: mirrors, folds, tilted and decentred parts come in as they stand in the file. A Cassegrain used to come in as its primary alone.</li>
+<li>In the Optics designer, <b>off-axis mirrors, mirrors with holes and fisheye lenses</b> trace as they should: an off-axis paraboloid focuses to a point, light passes a hole from behind, and rays are found out to 85°.</li>
+<li>In the Optics designer, <b>Undo brings back a design</b> cleared by File › New design, each entry is one step, and the table keeps its place as you type. A telescope can be made of mirrors alone.</li>
+<li>The Optics designer’s <b>spot diagram says when lenses block the beam</b>, how much and where; its largest radius takes in the edge of the pupil, and wavelengths are coloured in their own order.</li>
+<li>Numbers pasted into the Optics designer with a <b>typeset minus or thousands commas</b> are read as they stand. A radius of −51.5 could come in as Flat.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>687</small></summary>
+<ul>
+<li>A <b>design kept</b> by the Optics designer’s global search keeps its glasses with its radii, and Use puts both back.</li>
 <li>Two <b>mirrors edge to edge</b> in one plane each reflect their own share of a beam. Light that went past one was not looked for on the other.</li>
 <li>In the <b>diffracted field</b>, a tilted mirror’s rim cuts the ellipse it is seen as (it cut a circle), and a beam centred on a rim is divided in two (the half that misses was lost).</li>
 <li>A <b>beam that is not round</b>, after a cylindrical lens or a slanted face, is cut at a stop or a mirror’s edge by both its widths. A 1 mm mirror 70 mm behind a cylindrical lens now takes the right share; it was judged by the beam’s width across the bench alone.</li>
@@ -51,10 +70,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A coating from the Coating designer goes back to <b>the face it was opened for</b>, even if the lens has been flipped or the bench closed since. After a flip it replaced the other face’s coating. If an Undo takes it off the face, the designer says so.</li>
 <li><b>Design a coating…</b> starts from the right place: a cemented face between its two glasses, a mirror as a high reflector at the angle its light meets it, and a face already coated with the target, band and limits it was designed to. The bench does not change until the coating comes back.</li>
 <li>A coating <b>designed for light leaving glass</b> is put on a face the right way round. A 31% reflector came out at 4%. One already on a bench stays as it is until you put it on again.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>672</small></summary>
-<ul>
 <li>A mirror with a <b>thin metal film</b>, 45 nm of gold for example, passes and reflects what its layers give, from both sides. It passed nothing, and stopped all the light from behind.</li>
 <li>A face shows a <b>designed coating’s name</b>, and offers a newer version when the bench is not in the cloud too.</li>
 <li><b>Flip</b> keeps a lens face’s hole and its Fresnel rings. It dropped them.</li>

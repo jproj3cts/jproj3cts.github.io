@@ -106,7 +106,7 @@ export function normAssemblies(list, els) {
     if (!a || typeof a.id !== 'string' || !groups.has(a.id) || seen.has(a.id)) continue;
     seen.add(a.id);
     const ref = els.find(e => e.id === a.ref && e.group === a.id) || els.find(e => e.group === a.id && asmKind(e) === 'lens') || els.find(e => e.group === a.id);
-    out.push({ id: a.id, name: String(a.name || 'Assembly').slice(0, 80), bench: ref.bench, ref: ref.id, rev: a.rev === true, ...(normOpticSrc(a.src) ? { src: normOpticSrc(a.src) } : {}), ...(a.lock === true ? { lock: true } : {}), ...(isFinite(a.z) && a.z !== null ? { z: +a.z } : {}), cond: normCond(a.cond), ...(a.design ? { design: normDesign(a.design) } : {}), ...(a.kind === 'rf' ? { kind: 'rf', rf: normRfCond(a.rf), ...(a.rfTol && typeof a.rfTol === 'object' ? { rfTol: JSON.parse(JSON.stringify(a.rfTol)) } : {}), ...(a.rfOpt && typeof a.rfOpt === 'object' ? { rfOpt: JSON.parse(JSON.stringify(a.rfOpt)) } : {}), ...(normRfMc(a.rfMc) ? { rfMc: normRfMc(a.rfMc) } : {}) } : a.kind === 'optical' ? { kind: 'optical' } : {}) });
+    out.push({ id: a.id, name: String(a.name || 'Assembly').slice(0, 80), bench: ref.bench, ref: ref.id, rev: a.rev === true, ...(isFinite(a.turn) && a.turn !== null && Math.abs(a.turn) > 1e-9 && Math.abs(a.turn) < 90 ? { turn: +a.turn } : {}), ...(isFinite(a.off) && typeof a.off === 'number' ? { off: +a.off } : {}), ...(Array.isArray(a.seq) && a.seq.length && a.seq.every(q => typeof q === 'string') ? { seq: a.seq.slice(0, 400) } : {}), ...(normOpticSrc(a.src) ? { src: normOpticSrc(a.src) } : {}), ...(a.lock === true ? { lock: true } : {}), ...(isFinite(a.z) && a.z !== null ? { z: +a.z } : {}), cond: normCond(a.cond), ...(a.design ? { design: normDesign(a.design) } : {}), ...(a.kind === 'rf' ? { kind: 'rf', rf: normRfCond(a.rf), ...(a.rfTol && typeof a.rfTol === 'object' ? { rfTol: JSON.parse(JSON.stringify(a.rfTol)) } : {}), ...(a.rfOpt && typeof a.rfOpt === 'object' ? { rfOpt: JSON.parse(JSON.stringify(a.rfOpt)) } : {}), ...(normRfMc(a.rfMc) ? { rfMc: normRfMc(a.rfMc) } : {}) } : a.kind === 'optical' ? { kind: 'optical' } : {}) });
   }
   return out;
 }
@@ -178,7 +178,9 @@ export function normFound(L) {
     if (!f || typeof f !== 'object' || !Array.isArray(f.vars) || !Array.isArray(f.x) || f.vars.length !== f.x.length || f.x.length > 500) continue;
     const vars = f.vars.map(v => v && okKey(v.k) ? { k: v.k, part: v.part === 'nd' || v.part === 'vd' ? v.part : null, cfg: Number.isInteger(v.cfg) && v.cfg >= 0 && v.cfg < 16 ? v.cfg : null } : null);
     if (vars.some(v => !v) || !f.x.every(v => isFinite(+v) && v !== null)) continue;
-    out.push({ vars, x: f.x.map(v => clamp(+v, -1e9, 1e9)), merit: Math.max(0, num(f.merit, 0)), t: Math.max(0, Math.round(num(f.t, 0))), ...(f.by === 'hand' ? { by: 'hand' } : {}) });
+    // (the glasses it had that were not variables themselves: its values are only good with them)
+    const glasses = (Array.isArray(f.glasses) ? f.glasses : []).slice(0, 200).filter(g => g && okKey(g.k) && g.k[0] === 'g' && g.m && typeof g.m === 'object' && typeof g.m.glass === 'string').map(g => ({ k: g.k, m: g.m }));
+    out.push({ vars, x: f.x.map(v => clamp(+v, -1e9, 1e9)), merit: Math.max(0, num(f.merit, 0)), t: Math.max(0, Math.round(num(f.t, 0))), ...(f.by === 'hand' ? { by: 'hand' } : {}), ...(glasses.length ? { glasses } : {}) });
   }
   return out.sort((a, b) => a.merit - b.merit);
 }
@@ -271,6 +273,8 @@ export function remapDesign(d, map) {
   o.vars = (d.vars || []).map(k2);
   o.solves = Object.fromEntries(Object.entries(d.solves || {}).map(([k, v]) => [k2(k), v]));
   o.pickups = Object.fromEntries(Object.entries(d.pickups || {}).map(([k, v]) => [k2(k), Object.assign({}, v, { from: k2(v.from) })]));
+  if (d.lims) o.lims = Object.fromEntries(Object.entries(d.lims).map(([k, v]) => { const [a, b] = k.split('/'); return [k2(a) + (b ? '/' + b : ''), v]; }));
+  if (Array.isArray(d.found)) o.found = d.found.map(f => Object.assign({}, f, { vars: (f.vars || []).map(v => Object.assign({}, v, { k: k2(v.k) })), ...(f.glasses ? { glasses: f.glasses.map(g => Object.assign({}, g, { k: k2(g.k) })) } : {}) }));
   if (d.merit) o.merit = d.merit;
   if (d.tol) o.tol = d.tol;
   if (d.mc && Array.isArray(d.mc.configs)) o.mc = { keys: (d.mc.keys || []).map(k2), active: d.mc.active,
@@ -313,33 +317,42 @@ const angFrom = (d, a) => Math.atan2(d[0] * a[1] - d[1] * a[0], dot2(d, a)) / de
 /* the part's axis as the light meets it: a lens either way round, a mirror's surface normal through it */
 const partAxis = e => v2(e.angle);
 /* walk from point q along d through the parts not yet used: each the nearest ahead within its half-width of the line */
-/* (sense: +1 walking with the light, -1 against it. A mirror the light meets from behind there is not on the light's
+/* (sense: +1 walking with the light, -1 against it: against it, a mirror met on its face may be one the light came off
+   (face: from a lens, which light comes to last), or a secondary the light passes on its way in (from a primary). A mirror the light meets from behind there is not on the light's
    path at that place: it is passed, and noted (passed: { e, n: how many parts this walk had met before it }), and stays
    in the pool for where the folded axis comes round to its face: a telescope's secondary, in the beam on its way to
    the primary.) */
-function walkAxis(q, d, pool, sense, passed, turned) {
+/* (want: the parts in the order the design has the light meet them, where it is known (its seq): each is walked to in turn) */
+function walkAxis(q, d, pool, sense, passed, turned, want, face) {
   const out = [], gone = new Set();
   for (let guard = 0; guard < 400 && pool.size; guard++) {
     let best = null, bt = Infinity;
+    if (want) {                       // (what else stands in the light on the way is found once the order is: asmWalkAs's passes)
+      best = want[out.length];
+      if (!best) break;
+      const on = e => { const r = [e.x - q[0], e.y - q[1]], t = dot2(r, d); return t > -1e-6 && Math.abs(dot2(r, lperp(d))) <= Math.max(1e-3, halfW(e)) + 1e-9 ? t : Infinity; };
+      bt = on(best);
+      if (!isFinite(bt)) break;
+    } else
     for (const e of pool) {
       if (gone.has(e)) continue;
       const r = [e.x - q[0], e.y - q[1]], t = dot2(r, d), off = Math.abs(dot2(r, lperp(d)));
       if (t > -1e-6 && off <= Math.max(1e-3, halfW(e)) + 1e-9 && t < bt) { bt = t; best = e; }
     }
     if (!best) break;
-    if (sense && asmKind(best) === 'mirror' && !(best.offset && best.R) && dot2(v2(best.angle), [sense * d[0], sense * d[1]]) > 1e-9) {
+    if (!want && sense && asmKind(best) === 'mirror' && !(best.offset && best.R) && dot2(v2(best.angle), sense < 0 && !face ? [-d[0], -d[1]] : d) > 1e-9) {
       gone.add(best); if (passed) passed.push({ e: best, n: out.length }); continue;
     }
     // a lens, window or stop lying across this run of the axis (turned from it by more than a part of the design may be):
     // it belongs to another run, after a fold (an eyepiece close beside a Newtonian's diagonal, within the incoming beam's
     // width of the tube's axis), and is left for the walk to come round to
-    if (sense && asmKind(best) !== 'mirror') { const t = Math.abs(angFrom(d, partAxis(best))), tl = Math.min(t, 180 - t); if (tl > TILT_MAX + 1e-9) { gone.add(best); if (turned) turned.push({ e: best, tilt: tl }); continue; } }
+    if (!want && sense && asmKind(best) !== 'mirror') { const t = Math.abs(angFrom(d, partAxis(best))), tl = Math.min(t, 180 - t); if (tl > TILT_MAX + 1e-9) { gone.add(best); if (turned) turned.push({ e: best, tilt: tl }); continue; } }
     gone.clear();
     pool.delete(best);
     out.push({ e: best, q, d });
     if (asmKind(best) === 'mirror') {
       // the axis turns where it meets the mirror's plane
-      const n = v2(best.angle), den = dot2(d, n), t = Math.abs(den) > 1e-12 ? dot2([best.x - q[0], best.y - q[1]], n) / den : bt;
+      const n = foldNormal(best, d), den = dot2(d, n), t = Math.abs(den) > 1e-12 ? dot2([best.x - q[0], best.y - q[1]], n) / den : bt;
       q = [q[0] + d[0] * t, q[1] + d[1] * t]; d = refl2(d, n);
     } else {
       // a lens whose mirrored faces send the light back: the axis turns at the face it leaves by
@@ -347,11 +360,48 @@ function walkAxis(q, d, pool, sense, passed, turned) {
       if (LF && LF.folds) { const t = bt - LF.T / 2 + LF.exitAlong; q = [q[0] + d[0] * t, q[1] + d[1] * t]; d = [-d[0], -d[1]]; }
     }
   }
+  out.end = { q, d };                 // (the run it was left on)
   return out;
 }
 const lensFolds = (e, d) => { const LF = e.type === 'lens' ? lensFoldOf(e, dot2(partAxis(e), d) < 0) : null; return !!(LF && LF.folds); };
+/* which way the light runs through an assembly, as its record has it: the part it is read from and the sense, the order of the parts
+   where their places alone do not say (seq), and where that part stands tilted or decentred in the design, how the axis lies to it:
+   turned from its facing (turn, degrees) and past its middle (off, mm, across the axis). Without them the axis is that part's own */
+export const asmWay = a => ({ ref: a.ref, rev: a.rev, seq: a.seq, turn: a.turn, off: a.off });
 export function asmCheck(els, opts) {
-  opts = opts || {};
+  // the light's order as the design has it, where the parts still stand so: read off their places alone it can be another
+  // (a lens the light meets after a mirror stands in front of the mirror, where light on its way there would cross it)
+  const seq = opts && opts.seq;
+  if (seq && seq.length === els.length && els.every(e => seq.includes(e.id))) { const Q = asmWalk(els, opts, seq.map(id => els.find(e => e.id === id))); if (Q.ok) return Q; }
+  const C = asmWalk(els, opts || {});
+  if (!C.guess) return C;
+  const { guess, ...G } = C;
+  // which way the light runs was only a guess, from the way most of the lenses face. With a curved mirror among the parts
+  // that says little (a Newtonian's corrector may stand either way round), so the light meeting each curved mirror square on
+  // is tried too, and of the ways that work the one that comes in by the widest end, as a telescope gathers it, is taken
+  const curved = els.filter(e => asmKind(e) === 'mirror' && e.R && e.id !== C.ref);
+  if (!curved.length) return G;
+  const end = Q => {
+    const e = els.find(x => x.id === Q.order[0]), d = Q.dirs[0];
+    // (a lens standing in the light on its way to the first part: light would cross it before, so that way is not the parts')
+    const across = els.some(x => x !== e && asmKind(x) !== 'mirror' && asmKind(x) !== 'stop' && dot2([x.x - e.x, x.y - e.y], d) < -1e-6 && Math.abs(dot2([x.x - e.x, x.y - e.y], lperp(d))) < halfW(x));
+    return across ? 0 : halfW(e);
+  };
+  let best = G, w = G.ok ? 1.2 * end(G) : -1;
+  for (const m of curved) { const { guess: g, ...Q } = asmWalk(els, { ...opts, ref: m.id, rev: false }); if (Q.ok && end(Q) > w) { best = Q; w = end(Q); } }
+  return best;
+}
+/* the parts walked, a mirror met against the light read the one way, then the other if that does not hold (walkAxis's face) */
+function asmWalk(els, opts, seq) {
+  const C = asmWalkAs(els, opts, seq, false);
+  if (C.ok || seq || !els.some(e => asmKind(e) === 'mirror')) return C;
+  const Q = asmWalkAs(els, opts, seq, true);
+  return Q.ok ? Q : C;
+}
+function asmWalkAs(els, opts, seq, other) {
+  let guess = false;
+  const no = why => ({ ok: false, why, ...(guess ? { guess, rev } : {}) });
+  let rev = opts.rev;
   const name = e => e.name || e.type;
   if (els.length < (opts.min || 1)) return { ok: false, why: 'Select a part to design: a lens, a mirror or a window, with any others on its axis.' };
   const bad = els.find(e => !asmKind(e));
@@ -385,47 +435,72 @@ export function asmCheck(els, opts) {
   }
   const ref = opts.ref ? els.find(e => e.id === opts.ref) || refl[0] || lenses[0] : refl[0] || lenses[0];
   // which way the light runs along the reference's axis: away from a source on it, else the way most lenses face
-  const a0 = ref.angle, d0 = asmKind(ref) === 'mirror' ? v2(a0 + 180) : v2(a0);
-  let rev = opts.rev;
+  const a0 = ref.angle, own = ref.id === opts.ref, d0 = v2(a0 + (asmKind(ref) === 'mirror' ? 180 : 0) + (own && isFinite(opts.turn) ? opts.turn : 0));
+  const o0 = own && isFinite(opts.off) ? +opts.off : 0, at0 = [ref.x + lperp(d0)[0] * o0, ref.y + lperp(d0)[1] * o0];
   if (rev === undefined) {
     const srcs = (opts.sources || []).filter(s => s.bench === ref.bench && Math.abs(dot2([s.x - ref.x, s.y - ref.y], lperp(d0))) < halfW(ref))
       .sort((p, q) => Math.hypot(p.x - ref.x, p.y - ref.y) - Math.hypot(q.x - ref.x, q.y - ref.y));
     if (srcs.length) rev = dot2([srcs[0].x - ref.x, srcs[0].y - ref.y], d0) > 0;
-    else { const turned = refl.filter(e => !sameAng(e.angle, a0, 1e-6)).length; rev = 2 * turned > refl.length; }
+    else { guess = asmKind(ref) !== 'mirror' && !opts.ref; const turned = refl.filter(e => !sameAng(e.angle, a0, 1e-6)).length; rev = 2 * turned > refl.length; }
   }
   const D = rev ? [-d0[0], -d0[1]] : d0;
   // the chain: back against the light from the reference, then on from it
   const pool = new Set(els.filter(e => e !== ref));
   const passB = [], passF = [], turned = [];
-  const back = walkAxis([ref.x, ref.y], [-D[0], -D[1]], pool, -1, passB, turned).reverse().map(c => ({ e: c.e, d: [-c.d[0], -c.d[1]] }));
+  const walkB = walkAxis(at0, [-D[0], -D[1]], pool, -1, passB, turned, seq && seq.slice(0, seq.indexOf(ref)).reverse(), (asmKind(ref) !== 'mirror') !== !!other), back = walkB.slice().reverse().map(c => {
+    // (walked against the light, a mirror is come to along the way the light leaves it: the light's way in is the other side of the fold)
+    const d = asmKind(c.e) === 'mirror' ? refl2(c.d, foldNormal(c.e, c.d)) : c.d; return { e: c.e, d: [-d[0], -d[1]] };
+  });
   // on from the reference: a mirror sends the axis off its face
   const refN = asmKind(ref) === 'mirror' ? (ref.offset && ref.R ? mirrorSection(ref, D, 1).n : v2(ref.angle)) : null;
-  const fwd = walkAxis([ref.x, ref.y], refN ? refl2(D, refN) : D, pool, 1, passF, turned);
+  // (and a lens whose mirrored faces send the light back, off the face it leaves by)
+  const rf = ref.type === 'lens' ? lensFoldOf(ref, dot2(partAxis(ref), D) < 0) : null, rt = rf && rf.folds ? dot2([ref.x - at0[0], ref.y - at0[1]], D) - rf.T / 2 + rf.exitAlong : null;
+  const fwd = walkAxis(rt === null ? at0 : [at0[0] + D[0] * rt, at0[1] + D[1] * rt], refN ? refl2(D, refN) : rt === null ? D : [-D[0], -D[1]], pool, 1, passF, turned, seq && seq.slice(seq.indexOf(ref) + 1));
   // (a mirror passed from behind that the axis never came round to: it faces the wrong way)
-  { const lost = [...passB, ...passF].map(q => q.e).find(e => pool.has(e)); if (lost) return { ok: false, why: name(lost) + ' faces away from the light along the axis: it must face the light it reflects.' }; }
+  { const lost = [...passB, ...passF].map(q => q.e).find(e => pool.has(e)); if (lost) return no(name(lost) + ' faces away from the light along the axis: it must face the light it reflects.'); }
   // (a lens lying across the axis that no fold brought the axis round to)
-  { const t = turned.find(q => pool.has(q.e)); if (t) return { ok: false, why: name(t.e) + ' faces another way from the axis (by ' + (+t.tilt.toPrecision(3)) + '°): an assembly’s parts face along its axis, within ' + TILT_MAX + '°.' }; }
-  if (pool.size) { const e = [...pool][0]; return { ok: false, why: name(e) + ' is off the axis of the assembly (more than its half-width from it, or behind a mirror the light leaves). Line it up first.' }; }
+  { const t = turned.find(q => pool.has(q.e)); if (t) return no(name(t.e) + ' faces another way from the axis (by ' + (+t.tilt.toPrecision(3)) + '°): an assembly’s parts face along its axis, within ' + TILT_MAX + '°.'); }
+  if (pool.size) { const e = [...pool][0]; const turn = [ref, ...els].find(q => !pool.has(q) && lensFolds(q, D)); if (turn) return no(name(e) + ' is off the axis once the mirror coating on ' + name(turn) + ' sends the light back.');
+    return no(name(e) + ' is off the axis of the assembly (more than its half-width from it, or behind a mirror the light leaves). Line it up first.'); }
   // the light's direction at each part: for those met going back, the direction the light runs there
   const chain = [...back.map(c => ({ e: c.e, d: c.d })), { e: ref, d: D }, ...fwd.map(c => ({ e: c.e, d: c.d }))];
   for (let i = 0; i < chain.length; i++) {
     const { e } = chain[i], d = chain[i].d, k = asmKind(e);
     if (k === 'mirror') {
       // the light must meet its reflecting face
-      if (dot2(v2(e.angle), d) >= -1e-9) return { ok: false, why: name(e) + ' faces away from the light along the axis: it must face the light it reflects.' };
+      if (dot2(v2(e.angle), d) >= -1e-9) return no(name(e) + ' faces away from the light along the axis: it must face the light it reflects.');
       continue;
     }
     const a = partAxis(e), t = Math.abs(angFrom(d, a)), tilt = Math.min(t, 180 - t);
-    if (tilt > TILT_MAX + 1e-9) return { ok: false, why: name(e) + ' faces another way from the axis (by ' + (+tilt.toPrecision(3)) + '°): an assembly’s parts face along its axis, within ' + TILT_MAX + '°.' };
+    if (tilt > TILT_MAX + 1e-9) return no(name(e) + ' faces another way from the axis (by ' + (+tilt.toPrecision(3)) + '°): an assembly’s parts face along its axis, within ' + TILT_MAX + '°.');
   }
   // (parts may overlap along the axis: a negative gap in the design puts one behind the one before)
   const folded = chain.some(c => asmKind(c.e) === 'mirror' || lensFolds(c.e, c.d));
-  // the parts passed from behind, each with the part the light meets next after passing it (before: its id). Walking
-  // against the light, that is the one met just before in the walk (the reference, if none); with it, the one met next
-  const passes = [];
-  for (const q of passB) passes.push({ id: q.e.id, before: (q.n ? back[back.length - q.n] : { e: ref }).e.id });
-  for (const q of passF) if (fwd[q.n]) passes.push({ id: q.e.id, before: fwd[q.n].e.id });
-  return { ok: true, ref: ref.id, rev, order: chain.map(c => c.e.id), dirs: chain.map(c => c.d), folded, ...(passes.length ? { passes } : {}) };
+  // the parts the light passes on its way to one it meets before them (a telescope's secondary, in the beam on its way to the
+  // primary; a lens it comes back to after a mirror): each standing across the run of the axis the light comes to that one by
+  const passes = [], runs = [...walkB.map((c, k) => { const b = walkB[k + 1] || walkB.end; return { q: b.q, d: [-b.d[0], -b.d[1]] }; }).reverse(),
+    { q: at0, d: D }, ...fwd.map(c => ({ q: c.q, d: c.d }))];
+  chain.forEach((c, i) => {
+    const { q, d } = runs[i], along = e => dot2([e.x - q[0], e.y - q[1]], d), to = along(c.e) - 1e-6, from = i ? along(chain[i - 1].e) + 1e-6 : -Infinity;
+    for (const { e } of chain.slice(i + 1)) {
+      if (asmKind(e) !== 'mirror' && asmKind(e) !== 'lens' || Math.abs(dot2([e.x - q[0], e.y - q[1]], lperp(d))) > halfW(e) || !(along(e) < to && along(e) > from)) continue;
+      if (asmKind(e) === 'lens') { const t = Math.abs(angFrom(d, partAxis(e))); if (Math.min(t, 180 - t) > TILT_MAX) continue; }
+      else if (Math.abs(dot2(v2(e.angle), d)) < 1e-9) continue;
+      passes.push({ id: e.id, before: c.e.id });
+    }
+  });
+  // a mirror without a hole that the light, having left it, would have to go back through: on its way to a part, or (to: null) to
+  // the image, `at` mm on from the last part (a Cassegrain's primary)
+  const solid = [];
+  [...runs.slice(1), fwd.end].forEach(({ q, d }, k) => {
+    const along = e => dot2([e.x - q[0], e.y - q[1]], d), from = along(chain[k].e), to = k + 1 < chain.length ? along(chain[k + 1].e) : Infinity;
+    for (const { e } of chain.slice(0, k)) {
+      if (asmKind(e) !== 'mirror' || e.hole > 0 || Math.abs(dot2(v2(e.angle), d)) < 1e-9 || Math.abs(dot2([e.x - q[0], e.y - q[1]], lperp(d))) > halfW(e)) continue;
+      const at = along(e) - from;
+      if (at > 1e-6 && along(e) < to - 1e-6) solid.push({ id: e.id, to: k + 1 < chain.length ? chain[k + 1].e.id : null, at });
+    }
+  });
+  return { ok: true, ref: ref.id, rev, ...(solid.length ? { solid } : {}), ...(guess ? { guess } : {}), order: chain.map(c => c.e.id), dirs: chain.map(c => c.d), at: runs[0].q, folded, ...(passes.length ? { passes } : {}) };
 }
 
 /* ---------- The prescription: the parts as one sequence of surfaces ----------
@@ -561,15 +636,17 @@ export function lensFoldOf(e, flip) {
 const flipSurf = s => ({ R: s.R === null ? null : -s.R, k: s.k, a2: -s.a2, A: s.A.map(v => -v), odd: s.odd ? s.odd.map(v => -v) : null, F: ffTurn(s.F, -1, -1), ...(s.cyl ? { cyl: s.cyl } : {}), ...(s.ph ? { ph: s.ph.slice(), dm: s.dm } : {}) });
 export function asmPrescription(asm, els) {
   els = els || asmMembers(asm);
-  const C = asmCheck(els, { ref: asm.ref, rev: asm.rev, min: 1 });
+  const C = asmCheck(els, { ...asmWay(asm), min: 1 });
   const byId = new Map(els.map(e => [e.id, e]));
   const order = C.ok ? C.order.map(id => byId.get(id)) : els;
   const ref = els.find(e => e.id === asm.ref) || els[0];
   // the first straight run's axis: through the first part, the light's way there
   const first = order[0];
-  let d = firstDir(order, ref, asm);
+  let d = firstDir(order, ref, asm, C);
   // the axis: a point on it and its direction, walked part by part; along: the unfolded distance from the start
-  let q = [first.x, first.y], hand = 1, along = 0;
+  // (through the first part's middle; where the design has it, or the part the design is read from, off the axis, where the walk has it)
+  const s0 = C.ok && asm.off !== undefined ? dot2([first.x - C.at[0], first.y - C.at[1]], d) : 0;
+  let q = C.ok && asm.off !== undefined ? [C.at[0] + d[0] * s0, C.at[1] + d[1] * s0] : [first.x, first.y], hand = 1, along = 0;
   const surfaces = [], gaps = [], materials = [], parts = [];
   let lastAx = null;                 // the unfolded distance of the axis point of the last surface so far
   const zA = asmAxisZ(asm, els);
@@ -657,16 +734,18 @@ export function asmPrescription(asm, els) {
     // its own axis in the engine's frame, and its first vertex: the centre less half its thickness along it
     const g = [sb, st * cb, ct * cb];
     const tv = t - (T / 2) * g[2], ov = off - (T / 2) * g[1], ox = xc - (T / 2) * g[0];
-    if (idx) { gaps.push(along + tv - lastAx); materials.push({ glass: 'AIR' }); }     // negative where a part sits behind the one before
+    if (idx) { const g = along + tv - lastAx; gaps.push(Math.abs(g) < 1e-10 ? 0 : g); materials.push({ glass: 'AIR' }); }     // negative where a part sits behind the one before
     // a mirror the light passes from behind on its way to this part (asmCheck's passes): it stands in the light as the
     // opaque disc it is, so far before this part's first surface and turned so from square to the axis
     for (const ps of C.passes || []) if (ps.before === e.id) {
       const m = byId.get(ps.id); if (!m) continue;
       const tm = dot2([m.x - q[0], m.y - q[1]], d);
-      (S2[0].shade || (S2[0].shade = [])).push({ id: m.id, back: tv - tm, phi: hand * angFrom(d, v2(m.angle)) * deg, r: m.length / 2 });
+      (S2[0].shade || (S2[0].shade = [])).push({ id: m.id, back: tv - tm, phi: hand * angFrom(d, v2(m.angle)) * deg, r: halfW(m) });
     }
     let cum = 0;
     const faceZ = [0]; if (pathed) for (const g of (flip ? e.gaps.slice().reverse() : e.gaps)) faceZ.push(faceZ[faceZ.length - 1] + g);
+    // (a face or a gap met again points to its first meeting by its place in the whole design, not in the lens)
+    if (pathed && surfaces.length) for (const s of S2) { if (s.link) s.link = Object.assign({}, s.link, { i: s.link.i + surfaces.length }); if (s.glink !== undefined) s.glink += surfaces.length; }
     S2.forEach((s, k) => {
       if (s.cum !== undefined) { cum = faceZ[s.cum]; delete s.cum; }
       else if (k) cum += G2[k - 1];
@@ -696,11 +775,11 @@ export function asmPrescription(asm, els) {
   });
   const stopIndex = surfaces.findIndex(s => s.stop);
   // the first vertex, in the world, and the first run's axis: where the prescription sits on the bench
-  const D1 = firstDir(order, ref, asm), firstT = G0sum(order[0]);
+  const D1 = firstDir(order, ref, asm, C), firstT = G0sum(order[0]);
   const tl = surfaces[0].tilt ? surfaces[0].tilt[0] : 0, tb0 = surfaces[0].tilt ? surfaces[0].tilt[1] : 0, ax0 = rot2(D1, tl / deg), off0 = surfaces[0].sec ? surfaces[0].sec.c[1] : surfaces[0].dec ? surfaces[0].dec[1] : 0;
   // the axis point at the first vertex: the first part's centre, back half its thickness along its own axis (as it shows on the bench), less its decentre
   const h0 = firstT / 2 * Math.cos(tb0), fv = [first.x - ax0[0] * h0, first.y - ax0[1] * h0], origin = [fv[0] - lperp(D1)[0] * off0, fv[1] - lperp(D1)[1] * off0];
-  return { surfaces, gaps, materials, stopIndex, origin, dir: D1, parts, folded: parts.some(p => p.kind === 'mirror') || surfaces.some(s => s.mirror), axisZ: zA };
+  return { surfaces, gaps, materials, stopIndex, origin, dir: D1, ...(C.solid ? { solid: C.solid } : {}), parts, folded: parts.some(p => p.kind === 'mirror') || surfaces.some(s => s.mirror), axisZ: zA };
 }
 const G0sum = e => asmKind(e) === 'lens' ? e.gaps.reduce((u, v) => u + v, 0) : asmKind(e) === 'window' ? e.thickness : asmKind(e) === 'grin' ? grinT(e) : 0;
 /* a graded-index RF disc's whole thickness (1 mm where it cannot be made, so it still has a place) */
@@ -742,10 +821,15 @@ export function mirrorSecApply(s) {
   s.pc = Rb && isFinite(L) && L > 0 ? -Math.sign(Rb) / (2 * L) : 0;
   return s;
 }
-function firstDir(order, ref, asm) {
-  const a0 = ref.angle, D0 = asmKind(ref) === 'mirror' ? (mirrorFeedDir(ref) || v2(a0 + 180)) : v2(a0);
+/* the line about which a mirror folds the axis: its own normal; an off-axis section's, at the section's centre */
+const foldNormal = (e, d) => e.offset && e.R ? mirrorSection(e, d, 1).n : v2(e.angle);
+function firstDir(order, ref, asm, C) {
+  if (C && C.ok && asm.turn) return C.dirs[0].slice();        // (read off a part turned from the axis: as the walk had it)
+  // (an off-axis section: light from far away comes in along its parent's axis; an RF feed's, or a near object's, from its focus)
+  const near = !!asm.rf || !!(asm.cond && asm.cond.object && asm.cond.object.kind === 'finite');
+  const a0 = ref.angle, D0 = asmKind(ref) === 'mirror' ? (near && mirrorFeedDir(ref) || v2(a0 + 180)) : v2(a0);
   let dd = asm.rev ? [-D0[0], -D0[1]] : D0;
-  for (let i = order.indexOf(ref) - 1; i >= 0; i--) if (asmKind(order[i]) === 'mirror') dd = refl2(dd, v2(order[i].angle));
+  for (let i = order.indexOf(ref) - 1; i >= 0; i--) if (asmKind(order[i]) === 'mirror') dd = refl2(dd, foldNormal(order[i], dd));
   return dd;
 }
 
@@ -867,6 +951,25 @@ export function asmApply(asm, P, els) {
     }
     k += p.n;
   });
+  // (the axis is read off the reference: one that stands turned from it or off it in the design has how it lies kept; and the first
+  // part's own place off it, which the axis is else taken to go through)
+  if (asm && asm.id) {
+    const r = byId.get(asm.ref), kr = r && !r.offset ? P.surfaces.findIndex(s => s.from && s.from.id === r.id) : -1, far = (e, A) => dot2([A.p[0] - e.x, A.p[1] - e.y], lperp(A.d));
+    delete asm.turn; delete asm.off;
+    if (kr >= 0) {
+      const A = asmAxisAt(P, zs[kr] - 1e-12), turn = angFrom(v2(r.angle + ((asmKind(r) === 'mirror') !== !!asm.rev ? 180 : 0)), A.d), off = far(r, A) * (asm.rev ? -1 : 1);
+      if (Math.abs(turn) < 90) {
+        if (Math.abs(turn) > 1e-9) asm.turn = turn;
+        const f = byId.get(P.parts[0].id);
+        if (Math.abs(off) > 1e-9 || f && asmKind(f) !== 'mirror' && Math.abs(far(f, asmAxisAt(P, 0))) > 1e-9) asm.off = Math.abs(off) > 1e-9 ? off : 0;
+      }
+    }
+  }
+  // the light's order as this has it, kept where the parts' places alone would be read another way (or not at all)
+  if (asm && asm.id && P.parts.length > 1) {
+    const seq = P.parts.map(p => p.id), Q = asmCheck(els, Object.assign(asmWay(asm), { seq: undefined, min: 1 }));
+    if (Q.ok && !(Q.passes || []).some(q => asmKind(byId.get(q.id)) === 'lens') && Q.order.every((id, q) => id === seq[q])) delete asm.seq; else asm.seq = seq;
+  }
 }
 
 /* first-order figures of the prescription at one wavelength: its focal length and back focal distance */

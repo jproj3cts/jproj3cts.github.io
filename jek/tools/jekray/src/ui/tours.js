@@ -392,7 +392,7 @@ function fillMetrics(targetSel, metricSel, famSel) {
 }
 
 /* a new bench, from JEKsuite's New (#new): what was on the bench kept in Earlier versions, unlinked from the cloud */
-export function startNewBench() { if (project.elements.length) keepSnapshot('Before New'); newProject(); if (DESIGNER) opticShow(); }
+export function startNewBench() { if (project.elements.length) keepSnapshot('Before New'); newProject(); if (DESIGNER) { opticShow(); toast('A new design, started from the ready-made one: type your own values over it.'); } }
 /* which light a study's figures were read from, said after them (metricRead, kept with the study) */
 const readSaid = S => S.read ? ' R' + S.read.slice(1) : '';
 export function newProject() {

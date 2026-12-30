@@ -1,0 +1,143 @@
+/* The Optics designer under a real mouse and keyboard: what a script's own focus() and click() cannot show. Run with
+   node test/optic-hand.mjs (--root=<dir> for another copy of the site): the built page in Playwright.
+     1  Tab from an entry goes on to the next box, Shift+Tab to the one before, though the table is drawn again (it went to the top
+        of the page: OD-33)
+     2  a solve taken off by Apply, then a click in the thickness: nothing is put into the design (the Insert menu came up under the
+        pointer as the box closed, and the click chose a GRIN rod from it: OD-42)
+     3  the solve box stays on its side of the row when another kind is chosen
+     4  the table stays where it is as a value typed makes the layout above it shorter, the page scrolled to its end */
+import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
+const AT = process.argv.find(a => a.startsWith('--root='));
+const ROOT = AT ? AT.slice(7) : fileURLToPath(new URL('../../../../', import.meta.url));
+const pw = await import('playwright').catch(async () => (await import('node:module')).createRequire('/opt/node22/lib/node_modules/')('playwright'));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.wasm': 'application/wasm' };
+const srv = createServer((q, r) => { const f = join(ROOT, decodeURIComponent(q.url.split('?')[0])); readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream' }); r.end(d); } }); });
+await new Promise(r => srv.listen(0, r));
+const b = await pw.chromium.launch(); let failed = 0;
+const say = (name, ok, more) => { if (!ok) failed++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + name + (ok ? '' : ': ' + JSON.stringify(more))); };
+const page = async () => {
+  const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+  await p.goto(`http://localhost:${srv.address().port}/jek/tools/jekray.html?optic`);
+  await p.locator('.rt-ldata input[aria-label*="adius"]').first().waitFor(); await p.waitForTimeout(800);
+  return p;
+};
+const on = p => p.evaluate(() => document.activeElement.getAttribute('aria-label')), centre = async l => { const r = await l.boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 6 }); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(400); };
+{
+  const p = await page(), order = await p.$$eval('.rt-ldata input, .rt-ldata button', l => l.map(e => e.getAttribute('aria-label')));
+  const box = p.locator('.rt-ldata input[aria-label*="adius"]').first(), k = order.indexOf(await box.getAttribute('aria-label'));
+  await box.click(); await p.keyboard.press('Control+A'); await p.keyboard.type('70'); await p.keyboard.press('Tab'); await p.waitForTimeout(300);
+  const next = await on(p); say('1 Tab goes on to the next box', next === order[k + 1], [next, order[k + 1]]);
+  const t = p.locator('.rt-ldata input[aria-label*="hickness"]').nth(1), j = order.indexOf(await t.getAttribute('aria-label'));
+  await t.click(); await p.keyboard.press('Control+A'); await p.keyboard.type('4'); await p.keyboard.press('Shift+Tab'); await p.waitForTimeout(300);
+  const back = await on(p); say('1 Shift+Tab goes to the one before', back === order[j - 1], [back, order[j - 1]]);
+}
+{
+  const p = await page(), parts = () => p.locator('.rt-ldata table.rt-ltable').first().locator('tbody tr').count(), n = await parts();
+  await click(p, p.getByText('S focus', { exact: true }).first());
+  const pop = p.locator('.rt-lpop');
+  await p.locator('.rt-lpop select').selectOption('none');
+  await click(p, pop.getByRole('button', { name: 'Apply' }));
+  await click(p, p.locator('.rt-ldata input[aria-label*="hickness"]').last());
+  say('2 a click in the thickness puts nothing in', (await parts()) === n, [n, await parts()]);
+}
+{
+  // a window with room under the row for the box of 'typed in' and not for the taller one it opens as
+  const p = await page(), solve = p.getByText('S focus', { exact: true }).first(), pop = p.locator('.rt-lpop'), high = async () => (await pop.boundingBox()).height;
+  await click(p, solve); const tall = await high(); await p.locator('.rt-lpop select').selectOption('none'); const low = await high();
+  await pop.getByRole('button', { name: 'Cancel' }).click(); await p.mouse.move(5, 500, { steps: 3 }); await p.waitForTimeout(400);
+  const r = await solve.boundingBox(); await p.setViewportSize({ width: 1920, height: Math.round(r.y + r.height + 14 + (tall + low) / 2) }); await p.waitForTimeout(400);
+  await click(p, solve); const row = (await solve.boundingBox()).y, a = (await pop.boundingBox()).y < row;
+  await p.locator('.rt-lpop select').selectOption('none'); await p.waitForTimeout(100); const c = (await pop.boundingBox()).y < row;
+  say('3 the solve box stays on its side of the row', tall > low + 10 && a && c, { tall, low, opened: a ? 'above' : 'below', then: c ? 'above' : 'below' });
+}
+{
+  const p = await page(); await p.setViewportSize({ width: 1384, height: 780 }); await p.waitForTimeout(400);
+  const row = n => p.locator('.rt-ldata table.rt-ltable').first().locator('tbody tr').nth(n), top = () => p.evaluate(() => Math.round(document.querySelector('.rt-ldata .rt-ltwrap').getBoundingClientRect().top));
+  await row(3).locator('td').first().click(); await p.getByRole('button', { name: 'Insert a mirror' }).click(); await p.getByRole('menuitem', { name: 'Mirror, facing the light', exact: true }).click(); await p.waitForTimeout(400);
+  await row(2).locator('td').first().click(); await p.waitForTimeout(200); await p.getByRole('button', { name: 'Remove', exact: true }).click(); await p.waitForTimeout(400);
+  await p.mouse.move(800, 500); await p.mouse.wheel(0, 2000); await p.waitForTimeout(500);
+  const tall = () => p.evaluate(() => document.querySelector('.rt-lmain').firstChild.offsetHeight), h0 = await tall(), a = await top(), box = row(2).locator('input').first();
+  await box.evaluate(e => { e.focus({ preventScroll: true }); e.select(); }); await p.keyboard.type('-1000'); await p.keyboard.press('Enter'); await p.waitForTimeout(600);
+  const c = await top(), h1 = await tall(); say('4 the table stays where it is', h1 < h0 - 10 && Math.abs(a - c) <= 2, { before: a, after: c, layout: [h0, h1] });
+}
+{
+  // one entry, one step: a lens after the first, tilted, and Undo pressed once
+  const p = await page(), row = n => p.locator('.rt-ldata table.rt-ltable').first().locator('tbody tr').nth(n), poses = () => p.evaluate(() => JSON.stringify(window.JEKray.serialize().elements.map(e => [e.name, e.x, e.y, e.angle])));
+  await row(2).locator('td').first().click(); await p.getByRole('button', { name: 'Insert an element' }).click(); await p.getByRole('menuitem', { name: 'Singlet', exact: true }).click(); await p.waitForTimeout(400);
+  await p.getByRole('button', { name: 'Tilts and decentres' }).click(); await p.waitForTimeout(300);
+  const out = [];
+  for (const [n, v] of [[0, '4'], [1, '80']]) {
+    const was = await poses(), box = () => p.locator('#lensWs input[aria-label*="Tilt"]').nth(n);
+    await box().click(); await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+    const open = await p.evaluate(() => !document.getElementById('lensWs').hidden), got = open ? await box().inputValue() : 'closed';
+    if (open) { await p.locator('#lensWs button[aria-label="Undo"]').click(); await p.waitForTimeout(300); }
+    out.push([got, await poses() === was]);
+  }
+  say('5 a tilt typed is taken once, and undone at once', out[0][0] === '4' && out[0][1] && out[1][0] === '29.9' && out[1][1], out);
+}
+{
+  // a rename undone is undone in the tab and the file's name too, and Undo is grey once there is nothing to undo
+  const p = await page(), name = p.locator('.rt-lname'), undo = p.locator('#lensWs button[aria-label="Undo"]'), was = await p.title(), idle = await undo.isDisabled();
+  await name.click(); await p.keyboard.press('Control+A'); await p.keyboard.type('Two lens test'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  const named = await p.title(), live = await undo.isEnabled(); await undo.click(); await p.waitForTimeout(400);
+  say('6 a rename undone, and Undo grey at the start', idle && live && /Two lens/.test(named) && await p.title() === was && await undo.isDisabled(), [idle, live, was, named, await p.title()]);
+}
+{
+  // clear radii made smaller leave the glass as wide as it was: still said to cross at its rim
+  const p = await page(), put = async (l, n, v) => { const i = p.locator(`#lensWs input[aria-label*="${l}"]`).nth(n); await i.click(); await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.keyboard.press('Enter'); await p.waitForTimeout(400); }, bad = () => p.locator('#lensWs .rt-lnote.bad').allTextContents();
+  await put('Radius', 0, '20'); const a = await bad(); await put('Clear radius', 0, '6'); await put('Clear radius', 1, '6'); const c = await bad();
+  say('7 a lens too wide for its faces is said, whatever its clear radii', a.some(t => /cross before its rim/.test(t)) && c.some(t => /diameter is 25.4 mm, wider/.test(t)), [a, c]);
+}
+{
+  // the keyboard alone: Return keeps the box, the shortcuts work after one another, Escape gives an entry up, the arrows go along the tabs
+  const p = await page(), at = () => p.evaluate(() => { const a = document.activeElement; return a.getAttribute('aria-label') || a.textContent.slice(0, 30); }), box = l => p.locator(`#lensWs input[aria-label*="${l}"]`).first(), val = l => box(l).inputValue(), out = [];
+  await box('Radius').focus(); const label = await at(), was = await val('Radius'), key = async (...ks) => { for (const k of ks) { await p.keyboard.press(k); await p.waitForTimeout(350); } }, type = async v => { await p.keyboard.press('Control+A'); await p.keyboard.type(v); };
+  await type('70'); await key('Enter'); out.push(await at() === label && await val('Radius') === '70');
+  await key('Control+z'); out.push(await val('Radius') === was); await key('Control+y'); out.push(await val('Radius') === '70'); await key('Control+z'); out.push(await val('Radius') === was);
+  await box('Radius').focus(); await type('99'); await key('Escape', 'Tab'); out.push(await val('Radius') === was);
+  const tab = p.getByRole('tab', { name: 'Merit', exact: true }); await tab.focus(); await key('Enter'); out.push(await at() === 'Merit'); await key('ArrowRight'); out.push(await at() === 'Optimise the design' && await p.getByRole('tab', { name: 'Optimise the design' }).getAttribute('aria-selected') === 'true');
+  // the row of tabs is one stop of Tab, Home and End its ends
+  await tab.focus(); await key('End'); out.push(await at() === 'Drawings'); await key('Home'); out.push(await at() === 'Element data' && await p.locator('.rt-ltabs [tabindex="0"]').count() === 1);
+  // a V pressed keeps its place; a solve's panel gives the place back, and Return in it applies it; a refused entry is ready to be typed over
+  await p.getByRole('tab', { name: 'Element data' }).click(); await p.waitForTimeout(300);
+  const v = p.locator('#lensWs button[aria-label^="Vary"]').first(), rest = (await v.getAttribute('aria-label')).slice(5); await v.focus(); await key('Space'); out.push(await at() === 'Fix ' + rest); await key('Space'); out.push(await at() === 'Vary ' + rest);
+  const dots = p.locator('#lensWs button[aria-label^="Solve or pickup"]').first(), dl = await dots.getAttribute('aria-label'); await dots.focus(); await key('Enter', 'Escape'); out.push(await at() === dl);
+  const back = p.locator('#lensWs button[aria-label^="Solve or pickup for radius"]').nth(1); await back.focus(); const bl = await at(); await key('Enter'); await p.locator('.rt-lpop select').selectOption('fno'); await p.locator('.rt-lpop input').focus(); await type('8'); await key('Enter');
+  out.push(await p.locator('.rt-lpop').count() === 0 && await at() === bl && /f\/8/.test(await p.evaluate(() => document.activeElement.textContent)));
+  await box('Radius').focus(); const old = await val('Radius'); await type('abc'); await key('Enter'); out.push(await val('Radius') === old); await p.keyboard.type('61'); await key('Enter'); out.push(await val('Radius') === '61');
+  // Undo takes the word about what it undid away with it
+  await p.locator('.rt-ldata table.rt-ltable tbody tr').nth(2).locator('td').first().click(); await p.getByRole('button', { name: 'Insert a surface' }).click(); await p.waitForTimeout(300); const shown = () => p.evaluate(() => document.getElementById('lensToast').classList.contains('show'));
+  if (await p.getByRole('menuitem').count()) { await p.getByRole('menuitem').first().click(); await p.waitForTimeout(300); }
+  const did = await shown(); await p.locator('#lensWs button[aria-label="Undo"]').click(); await p.waitForTimeout(300); out.push(did && !await shown());
+  say('8 the keyboard alone', out.every(Boolean), out);
+}
+{
+  // an analysis already seen follows every change: a freeform term, a diffractive face's phase, a tilt
+  const out = {}, table = p => p.locator('.rt-ldata table.rt-ltable').first();
+  const insert = async (p, what) => { await table(p).locator('tbody tr').nth(2).locator('td').first().click(); await p.getByRole('button', { name: 'Insert an element' }).click(); await p.getByRole('menuitem', { name: what, exact: true }).click(); await p.waitForTimeout(500); };
+  const spots = async p => { await p.getByRole('tab', { name: 'Analyses' }).click(); await p.waitForTimeout(500); const t = await p.evaluate(() => document.querySelector('.rt-lanabody').textContent); await p.getByRole('tab', { name: 'Element data' }).click(); await p.waitForTimeout(300); return t; };
+  const put = async (p, box, v) => { await box.click(); await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.keyboard.press('Enter'); await p.waitForTimeout(500); };
+  {
+    const p = await page(); await insert(p, 'Asphere'); const was = await spots(p);
+    await p.locator('.rt-ldata button', { hasText: '+ XY' }).first().click(); await p.waitForTimeout(300);
+    await p.locator('select[aria-label*="Freeform"]').first().selectOption('04'); await p.getByRole('button', { name: /Add the term/ }).first().click(); await p.waitForTimeout(300);
+    await put(p, p.locator('.rt-ldata input[aria-label*="Freeform"]').nth(1), '-4.77e-6'); out.freeform = /RMS/.test(was) && await spots(p) !== was;
+  }
+  {
+    const p = await page(); await insert(p, 'Diffractive lens'); await p.locator('.rt-ldata button[aria-label*="hase"]').first().click(); await p.waitForTimeout(300); const was = await spots(p);
+    await put(p, p.locator('.rt-ldata input[aria-label*="hase"]').nth(1), '1e-3'); out.phase = /RMS/.test(was) && await spots(p) !== was;
+  }
+  {
+    const p = await page(); await p.getByRole('button', { name: 'Tilts and decentres' }).click(); await p.waitForTimeout(300); const was = await spots(p);
+    await put(p, p.locator('.rt-ldata input[aria-label*="ilt"]').first(), '6'); out.tilt = /RMS/.test(was) && await spots(p) !== was;
+  }
+  {
+    // the figures above the table are paraxial: said, once a lens is tilted
+    const p = await page(), said = () => p.evaluate(() => /tilted or decentred\. The figures above/.test(document.querySelector('.rt-lfigs').textContent)), before = await said();
+    await p.getByRole('button', { name: 'Tilts and decentres' }).click(); await p.waitForTimeout(300); await put(p, p.locator('.rt-ldata input[aria-label*="ilt"]').first(), '6'); out.said = !before && await said();
+  }
+  say('9 an analysis already seen follows every change', Object.values(out).every(Boolean), out);
+}
+await b.close(); srv.close();
+process.exit(failed ? 1 : 0);

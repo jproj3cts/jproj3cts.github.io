@@ -42,15 +42,27 @@ export const paraxHeight = (S, deg) => S.obj ? deg * (S.par.yChiefF + (S.imageZ 
   : Math.tan(deg * D2R) * (S.par.yChief + (S.imageZ - S.z[S.N - 1]) * S.par.uChief);
 
 /* ---------- Spot diagram ---------- */
+/* the share of the pupil's area whose rays are lost, counted finely enough to be read to a per cent (the spot's own few
+   hundred rays put a 4.6% shadow at 6%); coarse: the spot's own count, kept where nothing at the primary wavelength is lost */
+function blockedShare(A, deg, coarse) {
+  if (!(coarse > 0)) return 0;
+  const pts = pupilGrid(81), R = new Float64Array(8);
+  let lost = 0;
+  for (const [px, py] of pts) { const r = rayAt(A.Sp, deg * D2R, px, py, R); if (!r || r[7] !== 0) lost++; }
+  return lost ? lost / pts.length : coarse;
+}
 export function spotDiagram(A, deg, n) {
   const pts = pupilGrid(n || 21), ref = chiefAt(A.Sp, deg) || [0, 0], R = new Float64Array(8);
   let sx = 0, sy = 0, sw = 0;
+  const at = new Map(), part = (S, i, px, py) => { if (!(S.shade && S.shade[i])) return ''; const r = rayAt(Object.assign({}, S, { shade: S.shade.map((q, k) => (k === i ? null : q)) }), deg * D2R, px, py, new Float64Array(8)); return r && r[7] === 1 + i ? '' : S.shade[i][0].id; };
+  // (lost to a surface's hole: with the hole filled the ray goes on)
+  const inHole = (S, i, px, py) => { if (!(S.obs && S.obs[i])) return false; const obs = S.obs.slice(); obs[i] = 0; const r = rayAt(Object.assign({}, S, { obs }), deg * D2R, px, py, new Float64Array(8)); return !!r && r[7] !== 1 + i; };
   const waves = A.S.map((S, wi) => {
     const out = [];
     let lost = 0;
     for (const [px, py] of pts) {
       const r = rayAt(S, deg * D2R, px, py, R);
-      if (!r || r[7] !== 0) { lost++; continue; }
+      if (!r || r[7] !== 0) { lost++; if (r) { const i = Math.abs(r[7]) - 1, q = r[7] < 0 ? 'miss ' + i : part(S, i, px, py) ? 'shade ' + i + ' ' + part(S, i, px, py) : inHole(S, i, px, py) ? 'hole ' + i : 'clip ' + i; at.set(q, (at.get(q) || 0) + 1); } continue; }
       out.push([r[0] - ref[0], r[1] - ref[1]]);
       const w = A.c.waves[wi].w; sx += w * (r[0] - ref[0]); sy += w * (r[1] - ref[1]); sw += w;
     }
@@ -59,13 +71,31 @@ export function spotDiagram(A, deg, n) {
   const cx = sw ? sx / sw : 0, cy = sw ? sy / sw : 0;
   let s2 = 0, geo = 0;
   waves.forEach((w, wi) => { for (const [x, y] of w.pts) { const d2 = (x - cx) ** 2 + (y - cy) ** 2; s2 += A.c.waves[wi].w * d2; geo = Math.max(geo, Math.sqrt(d2)); } });
-  return { deg, waves, centroid: [cx, cy], rms: sw ? Math.sqrt(s2 / sw) : NaN, geo, airy: 1.22 * A.nm0 * 1e-6 * A.fw, chief: ref, rays: pts.length };
+  // the largest radius takes the pupil's very edge too, where the grid (its points each the middle of a cell) stops short of it
+  A.S.forEach(S => { for (let q = 0; q < 32; q++) { const t = 2 * Math.PI * q / 32, r = rayAt(S, deg * D2R, Math.cos(t), Math.sin(t), R); if (r && r[7] === 0) geo = Math.max(geo, Math.hypot(r[0] - ref[0] - cx, r[1] - ref[1] - cy)); } });
+  return { deg, waves, centroid: [cx, cy], rms: sw ? Math.sqrt(s2 / sw) : NaN, geo, airy: 1.22 * A.nm0 * 1e-6 * A.fw, chief: ref, rays: pts.length,
+    // the share of the rays that never reach the image, and what stops most of them: a surface's edge ('clip') or hole ('hole'), a part
+    // standing in the way to it ('shade', shadeId), or its shape ('miss': the ray misses it or is totally reflected)
+    blocked: blockedShare(A, deg, waves.reduce((a, w) => a + w.lost, 0) / (pts.length * waves.length)), ...(() => { const [k] = [...at].reduce((b, q) => (q[1] > b[1] ? q : b), ['', 0]), [how, i, id] = k.split(' '); return { blockedAt: k ? +i : -1, blockedHow: how, ...(id ? { shadeId: id } : {}) }; })() };
 }
 
 /* ---------- Ray fans and OPD fans ---------- */
+/* a fan's heights across the pupil: n evenly from edge to edge, and, where a rim cuts a curve off between two of them, the last
+   height that gets through (halved to a ten-thousandth of the pupil), so each curve runs to where its rays do */
+function fanHeights(A, deg, n) {
+  const p = Array.from({ length: n }, (_, i) => -1 + 2 * i / (n - 1)), more = new Set(), R = new Float64Array(8);
+  for (const S of A.S) for (const ax of [0, 1]) {
+    const ok = v => { const r = rayAt(S, deg * D2R, ax ? 0 : v, ax ? v : 0, R); return !!r && r[7] === 0; }, at = p.map(ok);
+    for (let i = 0; i + 1 < n; i++) if (at[i] !== at[i + 1]) {
+      let a = at[i] ? p[i] : p[i + 1], b = at[i] ? p[i + 1] : p[i];
+      while (Math.abs(a - b) > 1e-4) { const m = (a + b) / 2; if (ok(m)) a = m; else b = m; }
+      if (!p.includes(a)) more.add(a);
+    }
+  }
+  return p.concat([...more]).sort((a, b) => a - b);
+}
 export function rayFans(A, deg, n) {
-  n = n || 41;
-  const ref = chiefAt(A.Sp, deg) || [0, 0], R = new Float64Array(8), p = Array.from({ length: n }, (_, i) => -1 + 2 * i / (n - 1));
+  const ref = chiefAt(A.Sp, deg) || [0, 0], R = new Float64Array(8), p = fanHeights(A, deg, n || 41);
   return { deg, p, waves: A.S.map(S => ({
     nm: S.nm,
     tan: p.map(v => { const r = rayAt(S, deg * D2R, 0, v, R); return r && r[7] === 0 ? r[1] - ref[1] : null; }),
@@ -73,8 +103,7 @@ export function rayFans(A, deg, n) {
   })) };
 }
 export function opdFans(A, deg, n) {
-  n = n || 41;
-  const p = Array.from({ length: n }, (_, i) => -1 + 2 * i / (n - 1));
+  const p = fanHeights(A, deg, n || 41);
   return { deg, p, waves: A.S.map(S => {
     const T = traceField(S, deg, p.map(v => [0, v])), Sg = traceField(S, deg, p.map(v => [v, 0]));
     const val = F => F ? F.rays.map(r => r.lost || !isFinite(r.opd) ? null : r.opd) : p.map(() => null);
@@ -172,19 +201,21 @@ export function footprints(A, n, ring) {
   const S0 = A.Sp, N = S0.N, pts = pupilGrid(n || 15).map(p => [p[0], p[1]]);
   ring = ring || 48;
   for (let k = 0; k < ring; k++) { const a = 2 * Math.PI * k / ring; pts.push([Math.cos(a), Math.sin(a)]); }
-  const surf = Array.from({ length: N }, (_, i) => ({ i, semi: S0.semi[i], beam: 0, stopped: 0, reach: 0, fields: A.c.fields.map(f => ({ deg: f.deg, pts: [], cut: [] })) }));
+  const surf = Array.from({ length: N }, (_, i) => ({ i, semi: S0.semi[i], beam: 0, stopped: 0, cutGrid: 0, onGrid: 0, reach: 0, fields: A.c.fields.map(f => ({ deg: f.deg, pts: [], cut: [] })) }));
   const R = new Float64Array(8);
   const at = (S, i) => {
     const F = S.fr ? S.fr[i] : null;
     if (!F) return [R[0], R[1]];
     const Q = F.R, dx = R[0] - F.o[0], dy = R[1] - F.o[1], dz = R[2] - F.o[2];
-    return [Q[0] * dx + Q[3] * dy + Q[6] * dz, Q[1] * dx + Q[4] * dy + Q[7] * dz];
+    const m = S.mid && S.mid[i] || [0, 0];               // (an off-axis section: about its own middle)
+    return [Q[0] * dx + Q[3] * dy + Q[6] * dz - m[0], Q[1] * dx + Q[4] * dy + Q[7] * dz - m[1]];
   };
   A.S.forEach((S, wi) => {
     const prim = wi === A.c.primary;
     A.c.fields.forEach((f, fi) => {
       const th = f.deg * D2R;
-      for (const [px, py] of pts) {
+      for (let q = 0; q < pts.length; q++) {
+        const [px, py] = pts[q], grid = q < pts.length - ring;    // (the ring shows where the edge falls; the share stopped is of the grid, each ray an equal piece of the pupil)
         const ab = aimRay(S, th, px, py);
         if (!ab) continue;
         lensLaunch(S, th, ab[0], ab[1], R);
@@ -193,14 +224,16 @@ export function footprints(A, n, ring) {
           const lost = R[7] !== 0;
           if (lost && R[7] !== 1 + i) break;           // it could not meet or refract at this surface: nothing to show
           const p = at(S, i), r = Math.hypot(p[0], p[1]), u = surf[i];
-          u.reach++; u.beam = Math.max(u.beam, r);
-          if (lost) u.stopped++;
+          u.reach++; if (grid) u.onGrid++; u.beam = Math.max(u.beam, r);
+          if (lost) u.stopped++; if (lost && grid) u.cutGrid++;
           if (prim) (lost ? u.fields[fi].cut : u.fields[fi].pts).push(p);
           if (lost) break;
         }
       }
     });
   });
+  // stopped: every ray stopped there; share: the part of the pupil's area that is, 0 where only its edge is touched
+  for (const u of surf) u.share = u.onGrid ? u.cutGrid / u.onGrid : 0;
   return { surfaces: surf, rays: pts.length, nm: S0.nm };
 }
 
@@ -437,7 +470,7 @@ export function huygensPlan(A, deg, wi, o) {
   const ref = (per.find(q => q.S === A.Sp) || per[0]).H;
   const centre = [ref.centre[0] + (isFinite(sp.centroid[0]) ? sp.centroid[0] : 0), ref.centre[1] + (isFinite(sp.centroid[1]) ? sp.centroid[1] : 0), ref.centre[2]];
   return { deg, wi: all ? -1 : wi, nm: all ? null : per[0].S.nm, M, dx, N, per, centre, window, alias: N * lamMin, lamF, geo: isFinite(sp.geo) ? sp.geo : 0, rms,
-    clipped: want > window * 1.001, I: new Float64Array(M * M), F: per.map(() => ({ re: new Float64Array(M * M), im: new Float64Array(M * M) })), next: 0, rows: M * per.length };
+    clipped: want > window * 1.001 && 2 * (isFinite(sp.geo) ? sp.geo : 0) > window, I: new Float64Array(M * M), F: per.map(() => ({ re: new Float64Array(M * M), im: new Float64Array(M * M) })), next: 0, rows: M * per.length };
 }
 /* sum the plan's next rows (count of them, over all its wavelengths in turn); true once every row is done */
 export function huygensRows(plan, count) {

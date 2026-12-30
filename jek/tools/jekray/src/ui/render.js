@@ -21,7 +21,7 @@ import { crystalGeom, elementSurfaces, meshAcross, meshHull, meshRay } from '../
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { arrDepth } from '../parts/ccd.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
-import { asmCheck, asmMembers, assemblies } from '../core/assembly.js';
+import { asmCheck, asmWay, asmMembers, assemblies } from '../core/assembly.js';
 import { exporting, lastTrace, traceOther, zOf } from '../engines/trace.js';
 import { netOnShow, shownLight } from '../engines/steady.js';
 import { cycleLight } from '../engines/cycle-light.js';
@@ -1635,7 +1635,7 @@ function drawAssemblies() {
   for (const a of assemblies()) {
     const M = asmMembers(a).filter(onTab);
     if (!M.length) continue;
-    const chk = asmCheck(M, { ref: a.ref, rev: a.rev }), ok = chk.ok, ink = ok ? '#f07a35' : '#e5484d';
+    const chk = asmCheck(M, asmWay(a)), ok = chk.ok, ink = ok ? '#f07a35' : '#e5484d';
     const ref = M.find(e => e.id === a.ref) || M[0], ang = (ref.angle + (a.rev ? 180 : 0)) * deg;
     // the runs: the parts between mirrors, each along the light's way through it (the mirror ends one and starts the next)
     let runs = [{ els: M, ang }];

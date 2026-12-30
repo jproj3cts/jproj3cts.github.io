@@ -1,5 +1,5 @@
 import { DESIGNER, PAGE_MODE, cloud, cloudOpening, appStoreKey, setCloud, setCloudOpening } from '../core/constants.js';
-import { modePage } from './designs.js';
+import { designNamed, modePage } from './designs.js';
 import { hooks } from '../core/hooks.js';
 import { V, extraSel, project, setFuture, setHistory } from '../state/project.js';
 import { getEl } from '../state/elements.js';
@@ -53,7 +53,7 @@ function cloudKeep() {
   if (!benchIsOpening()) autosaveNow();
   try { if (cloud) localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud)); else localStorage.removeItem(CLOUD_KEY); } catch (err) { /* not kept: fine */ }
 }
-function setBenchName(name) { project.name = name; document.getElementById('projName').value = name; }
+function setBenchName(name) { project.name = name; document.getElementById('projName').value = name; designNamed(name); }
 export const saver = cloudSaver({
   keptIn: 'File \u203a Versions kept in this browser', historyIn: 'File \u203a Cloud history',
   openMine: (text, name) => openProjectData(JSON.parse(text), '\u201c' + name + '\u201d as it was here'),

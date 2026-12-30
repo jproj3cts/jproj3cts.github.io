@@ -15,6 +15,12 @@ How to keep it:
 
 ## In progress
 
+- **The Optics designer after its QA campaign** (owner's session, branch `claude/cool-faraday-2ux2r8`; restore point `pre-qa-optics`, `4ec5558`: never push to it, merge into it or
+  delete it). The campaign's fixes land first; findings and the smaller questions are in `jek/tools/jekray/test/usersim/OPTIC-BUGS.md`. Then these ten, agreed by the owner on 30 Dec 2026, none built yet:
+  the F-number, Airy radius and FFT PSF from the real edge ray, as other programs have them (up to 23% out at f/1); an empty table and a mirror to start from; .zmx import and export and the layout's export in the
+  designer's File menu; "smallest spot" beside "paraxial focus"; clear radii that follow the beam until set by hand; the table's names kept in view and a right-click menu on its rows;
+  angular magnification and exit pupil where light leaves parallel; Use on a bench on an empty bench, and its image screen moved with the design; the optimiser ending by itself when it has all but
+  stopped, and its need of Pro said before the setting up; Ctrl+O the app's own Open (the browser's replaces the page). Part panels and Sweeps are not touched.
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
   then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main, and since 30 Dec 2026 (4ec5558c)
   so is what the QA session made of it: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving
@@ -186,7 +192,7 @@ would open a new tab beside the bench they are meant for.
 - JEKray's browser check 'A sweep that cannot be played at its Hz says the rate it manages…' failed once on a merge of the third QA campaign (28 Dec 2026, run
   52203651033) and passed on the re-run and eight times alone. Again at 5c423fbe and 9150b2b9 the same day, in two of seven runs, never on another machine; the runner's log now
   keeps what a failed check says of itself, so the next failure gives its reason (`sweep pace`). It waits 6 s for words that need 1.5 s of made-up frames, which a very busy machine may not draw.
-- JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved. Again on `claude/qa-jeksuite` at 59ec5285 (27 Dec 2026), where main's own run of the same commit passed.
+- JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved. Again on `claude/qa-jeksuite` at 59ec5285 (27 Dec 2026), where main's own run of the same commit passed. And on `claude/cool-faraday-2ux2r8` at b7461e07 (30 Dec 2026), locally: 3 of 8 steps shown in the 6 s it allows; CI and three runs alone passed.
 - JEKray's own merge dialog (`io/cloud.js`) still counts by `m.taken`, and says Fork; JEKsuite counts what it lists (`mergeCount`) and says Make a copy.
 - JEKsuite's Upload (`ui/home.js`) makes its file input held by nothing, as JEKcad's was (CB-246): now and then its window may not open.
 - A script that puts another bench in place of the one on the page leaves the old bench's name in the box at the top (`adoptBench`, `ui/tabs.js`), until an Undo and Redo.
@@ -236,6 +242,8 @@ would open a new tab beside the bench they are meant for.
     CI's software-drawn orbit still had tasks of 211 to 225 ms.)
   - "Dragging a part, typing a value and playing a sweep keep the page free" (Smoothness): a drag's press did not land
     (`moved: false`), seen on `claude/accuracy` and `claude/servo-loop`, and on `qa-campaign` (run 51348986081; passed here, its longest task 53 ms).
+    And a second way: Michelson's sweep held the page for 220 ms against its 200 (30 Dec 2026, run 52807691259, first try; the re-run passed). Timed six times each on one
+    machine, the longest task was up to 195 ms on that build, 190 on main (37c0a6fb) and 180 on the branch before the merge: the first moment of play is always near the limit.
   - "3D turned on as the field arrives keeps the workers; a screen's face pattern…" (Sweep store) failed once on CI (branch run
     51678351941, 24 Dec 2026: `built:2`, 7 scene updates in 49 frames); the same commit passed on main's run. Likely, not proved: a
     slow runner has not drawn every step's light when the count starts, as `quiet()` waits for traces to stop, not for the light.

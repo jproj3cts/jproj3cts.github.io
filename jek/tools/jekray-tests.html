@@ -13362,7 +13362,7 @@ const TESTS = [
       const show = async B => { J.load(B); J.select(null); J.trace(); await tick(); return fl(); };
       if (!wasOpen) tab.click();
       const good = await show(at(0)), lost = await show(at(25));
-      await show(at(0, { gauss: true, w0: 5 }, LM.gauss)); J.select('Sc'); await tick();
+      await show(at(0, { gauss: true, w0: 5 }, LM.gauss)); J.select('Sc', 'figs'); await tick();
       const dop = (D.getElementById('panel').textContent.match(/Degree of polarisation\s*([^%]*%)/) || [])[1];
       const item = D.querySelector('#viewMenu #btnShowPanel'), state = () => item.getAttribute('aria-checked'); J.select(null); const s0 = state(); tab.click(); const s1 = state(); if (wasOpen) tab.click();
       const ok = /^\s*-?[\d.]+\s*mm/.test(good) && /none: L stops the light/.test(lost) && dop === '0%' && s0 === 'true' && s1 === 'false';
@@ -21957,7 +21957,7 @@ const TESTS = [
       try {
         P.fillText = function (t, x, y) { seen.push([String(t), y]); return was.apply(this, arguments); };
         J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: true }, elements: [{ type: 'source', name: 'S', x: -60, y: 0, gauss: true, w0: 0.5 }, { type: 'screen', name: 'C', x: 60, y: 0, angle: 180, length: 10 }] });
-        J.select('C'); await wait(100);
+        J.select('C', 'figs'); await wait(100);
         const t = [...D.querySelectorAll('.rt-panel:not(.rt-benchbox) button')].find(b => b.textContent === 'Diffraction'); if (t) t.click(); await wait(600);
         const prof = await press('Profiles'), en = await press('Enclosed energy'), map = await press('Irradiance');
         const zero = a => a.some(v => /^0(\.0+)?$/.test(v)), ok = zero(prof) && zero(en) && zero(map);
@@ -21973,7 +21973,7 @@ const TESTS = [
     run: async J => {
       const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), key = () => { const k = D.querySelector('.rt-panel:not(.rt-benchbox) .rt-diffkey'); return k && k.style.display !== 'none' ? k.textContent : ''; };
       J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: true }, elements: [{ type: 'source', name: 'S', x: -60, y: 0, gauss: true, w0: 0.5 }, { type: 'screen', name: 'C', x: 60, y: 0, angle: 180, length: 10 }] });
-      J.select('C'); await wait(100);
+      J.select('C', 'figs'); await wait(100);
       const t = [...D.querySelectorAll('.rt-panel:not(.rt-benchbox) button')].find(b => b.textContent === 'Diffraction'); if (t) t.click(); await wait(600);
       const set = async v => { const s = [...D.querySelectorAll('.rt-panel:not(.rt-benchbox) select')].find(q => [...q.options].some(o => /30 dB/.test(o.textContent))); s.value = v; s.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); await wait(200); return key(); };
       const lin = key(), l30 = await set('log'), l60 = await set('log60'), F = J.serialize(), kept = (F.elements.find(e => e.name === 'C') || {}).mapScale;
@@ -22551,7 +22551,7 @@ const TESTS = [
       const D = rigDoc(), W = rigWin(), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
       const load = (light, blocked) => J.load({ format: 'jekray', version: 1, light: { rays: light === 'rays', envelope: light === 'gauss', field: light === 'field' }, elements: [
         { type: 'source', id: 'S', name: 'Laser', x: -40, y: blocked ? 60 : 0, angle: 0, wavelength: 633, width: 2, divergence: 0, gauss: true, w0: 1 }, { type: 'screen', id: 'C', name: 'Screen', x: 40, y: 0, angle: 180, length: 25 }] });
-      const show = async () => { J.select('Screen'); await frames(); const b = [...D.querySelectorAll('#panel button')].find(q => q.textContent === 'Diffraction'); if (b) b.click(); await frames(); };
+      const show = async () => { J.select('Screen', 'figs'); await frames(); const b = [...D.querySelectorAll('#panel button')].find(q => q.textContent === 'Diffraction'); if (b) b.click(); await frames(); };
       const cv = () => D.querySelector('#panel .rt-diffcv'), seen = e => !!e && e.getClientRects().length > 0, why = () => [...D.querySelectorAll('#panel .rt-plotnone')].find(seen);
       const wheel = () => { const e = new W.WheelEvent('wheel', { deltaY: -400, ctrlKey: true, bubbles: true, cancelable: true, clientX: 5, clientY: 5 }); cv().dispatchEvent(e); return e.defaultPrevented; };
       const out = [];
@@ -23876,7 +23876,7 @@ const TESTS = [
       const p = await (await fetch('jekray/test/usersim/files/modulated-beam.jekray')).json();
       p.elements.push({ id: 'N', type: 'lens', name: 'Lens', x: 40, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 60 }, { R: -60 }], gaps: [4], materials: [{ glass: 'N-BK7' }] }, { id: 'S', type: 'screen', name: 'Screen', x: 80, y: 0, angle: 180, length: 25, absorb: false });
       p.light = { rays: false, envelope: false, field: true };
-      J.load(p); await J.settled(40000); J.select('Screen'); await J.settled(40000);
+      J.load(p); await J.settled(40000); J.select('Screen', 'figs'); await J.settled(40000);
       const tab = [...D.querySelectorAll('#panel button')].find(b => b.textContent === 'Diffraction'); if (tab) tab.click();
       await J.settled(40000);
       // (as it is seen: the map's own opacity, picture by picture)
@@ -23900,7 +23900,7 @@ const TESTS = [
       const p = await (await fetch('jekray/test/usersim/files/modulated-beam.jekray')).json();
       p.elements.push({ id: 'N', type: 'lens', name: 'Lens', x: 40, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 60 }, { R: -60 }], gaps: [4], materials: [{ glass: 'N-BK7' }] }, { id: 'S', type: 'screen', name: 'Screen', x: 80, y: 0, angle: 180, length: 25, absorb: false });
       p.light = { rays: false, envelope: false, field: true };
-      J.load(p); await J.settled(40000); J.select('Screen'); await J.settled(40000);
+      J.load(p); await J.settled(40000); J.select('Screen', 'figs'); await J.settled(40000);
       const tab = [...D.querySelectorAll('#panel button')].find(b => b.textContent === 'Diffraction'); if (tab) tab.click();
       await J.settled(40000);
       // (the map's middle, where the spot is, by its brightest pixel)
@@ -24048,7 +24048,7 @@ const TESTS = [
       const d = await (await fetch('/jek/tools/demos/michelson.jekray')).json();
       d.light = { rays: true, envelope: false, field: true, scale: 'lin', byPower: true };
       d.elements.push({ type: 'mirror', name: 'Off', x: 90, y: 90, angle: 0, length: 5 });
-      J.load(d); await J.settled(60000); J.select('Output port'); await wait(300);
+      J.load(d); await J.settled(60000); J.select('Output port', 'figs'); await wait(300);
       const t = [...D.querySelectorAll('.rt-panel:not(.rt-benchbox) button')].find(b => b.textContent === 'Diffraction'); t.click(); await J.settled(60000); await wait(500);
       const cv = () => [...D.querySelectorAll('.rt-panel canvas')].find(c => c._csv && c._full && c.offsetParent), pix = () => cv().toDataURL();
       const P = W.CanvasRenderingContext2D.prototype, put = P.putImageData, size = P.clearRect; let maps = 0, drawn = 0;
@@ -25176,7 +25176,7 @@ const TESTS = [
     run: async J => {
       const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [], panel = () => D.getElementById('panel');
       const row = t => { const d = [...panel().querySelectorAll('dt')].find(q => q.textContent === t); return d ? d.nextElementSibling.textContent : null; };
-      const seen = async n => { J.select(n); await wait(80); return panel().textContent; };
+      const seen = async n => { J.select(n, 'figs'); await wait(80); return panel().textContent; };
       const load = light => J.load({ format: 'jekray', version: 1, light: { rays: light === 'rays', envelope: light === 'gauss', field: false }, elements: [
         { type: 'source', id: 's', name: 'S', x: -40, y: 0, angle: 0, wavelength: 633, width: 4, divergence: 0, rays: 3, pattern: 'hex', gauss: true, w0: 1 },
         { type: 'source', id: 's2', name: 'S2', x: -40, y: 80, angle: 0, wavelength: 633, width: 4, divergence: 0, rays: 1, gauss: true, w0: 1 },

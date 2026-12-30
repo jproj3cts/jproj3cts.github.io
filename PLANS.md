@@ -15,13 +15,12 @@ How to keep it:
 
 ## In progress
 
-- **The Optics designer's QA campaign** (owner, 30 Dec 2026; branch `claude/cool-faraday-2ux2r8`, the owner's session). Agreed: 60 structures by
-  script, then each by hand by simulated visitors, 20 feature jobs, repeats; faults fixed with a check each, anything that changes how it works
-  brought to the owner. Syllabus `jek/tools/jekray/test/usersim/SYLLABUS-OPTICS.md`, findings `OPTIC-BUGS.md` beside it. Restore point `pre-qa-optics`
-  (`4ec5558`): never push to it, merge into it or delete it. Part panels and Sweeps are not touched (`claude/intelligent-brahmagupta-h1s4f4`).
-  State: every structure built by script and by hand, features and repeats done; the fixes wait for the owner’s word for main. The decisions for the owner are at the end of `OPTIC-BUGS.md`.
-- **JEKray's side of the coating faults, FJ-1 to 18** (owner's QA session, `claude/intelligent-brahmagupta-h1s4f4`, 30 Dec 2026): built, being tested; what is left of them is at the top of
-  `jek/tools/jekfilm/test/usersim/FOR-JEKRAY-QA.md`. A face sent to the Coating designer carries a token in the bench's file (`forCoat`), which is how it is found again.
+- **The Optics designer after its QA campaign** (owner's session, branch `claude/cool-faraday-2ux2r8`; restore point `pre-qa-optics`, `4ec5558`: never push to it, merge into it or
+  delete it). The campaign's fixes land first; findings and the smaller questions are in `jek/tools/jekray/test/usersim/OPTIC-BUGS.md`. Then these ten, agreed by the owner on 30 Dec 2026, none built yet:
+  the F-number, Airy radius and FFT PSF from the real edge ray, as other programs have them (up to 23% out at f/1); an empty table and a mirror to start from; .zmx import and export and the layout's export in the
+  designer's File menu; "smallest spot" beside "paraxial focus"; clear radii that follow the beam until set by hand; the table's names kept in view and a right-click menu on its rows;
+  angular magnification and exit pupil where light leaves parallel; Use on a bench on an empty bench, and its image screen moved with the design; the optimiser ending by itself when it has all but
+  stopped, and its need of Pro said before the setting up; Ctrl+O the app's own Open (the browser's replaces the page). Part panels and Sweeps are not touched.
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
   then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main, and since 30 Dec 2026 (4ec5558c)
   so is what the QA session made of it: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving
@@ -191,31 +190,21 @@ would open a new tab beside the bench they are meant for.
 - JEKray's browser check 'A sweep that cannot be played at its Hz says the rate it manages…' failed once on a merge of the third QA campaign (28 Dec 2026, run
   52203651033) and passed on the re-run and eight times alone. Again at 5c423fbe and 9150b2b9 the same day, in two of seven runs, never on another machine; the runner's log now
   keeps what a failed check says of itself, so the next failure gives its reason (`sweep pace`). It waits 6 s for words that need 1.5 s of made-up frames, which a very busy machine may not draw.
-- JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved. Again on `claude/qa-jeksuite` at 59ec5285 (27 Dec 2026), where main's own run of the same commit passed.
+- JEKray's browser check 'A photodiode’s Roll view while a sweep plays…' failed once on main (25 Dec 2026, run 51820420615, first try) and passed on the re-run. It may read the plot after only four of the sweep's eight steps on a slow machine: not proved. Again on `claude/qa-jeksuite` at 59ec5285 (27 Dec 2026), where main's own run of the same commit passed. And on `claude/cool-faraday-2ux2r8` at b7461e07 (30 Dec 2026), locally: 3 of 8 steps shown in the 6 s it allows; CI and three runs alone passed.
 - JEKray's own merge dialog (`io/cloud.js`) still counts by `m.taken`, and says Fork; JEKsuite counts what it lists (`mergeCount`) and says Make a copy.
 - JEKsuite's Upload (`ui/home.js`) makes its file input held by nothing, as JEKcad's was (CB-246): now and then its window may not open.
 - A script that puts another bench in place of the one on the page leaves the old bench's name in the box at the top (`adoptBench`, `ui/tabs.js`), until an Undo and Redo.
 - A bench with cubes traces more slowly in Gaussian beams since the light is shared between faces (US-305): split-laser about 14 to 46 ms a trace, whole-experiment 14 to 56 ms. A mask behind another cut takes 25 to 40 ms (`litShare`'s lattice, `engines/beam-cut.js`).
-- An unpolarised pulse's s and p halves are added as fields (`engines/pulse.js`, from reading, not tested): a crystal and then a polariser may show interference that is not there.
 - Hikari J-LASF09's published table has 0.43 and 0.39 in 10 mm at 900 and 1000 nm between neighbours of 0.983 and 0.996, probably a misprint; kept as published.
-- N-SF11's extrapolated index at 100 nm is not a number.
-- Rays that leave a lens whose faces cross still count as in its glass, and so absorb along the air.
-- Where a Gaussian beam crosses a part's edge it is judged round, by its width across it in the bench plane, though past a slanted face its width up it is another.
 - The browser check “What a sweep keeps for its steps…” failed twice on GitHub (run 51302212392, and at fc13a9d3) and passed when run again. The second time its log showed no kept step wrong, only not every step kept yet; it now waits for them. If it fails again a step is never kept.
-- The diffracted field is wrong for a beam sent in off a curved cavity's axis (0.807 in one case where the exact answer, and Gaussian beams, give 0.386).
-- Gaussian beams that interfere after different curved optics, with no cavity, lack the Gouy phase between them.
 - A mirror's own light inside a lasing cavity takes about 13 s a reading: each of some 700 passes is evaluated at every point of the face.
 - “Fringe visibility” and “Interference vs incoherent” inside a cavity are not checked since its passes are weighted (US-251).
+- A cylindrical lens whose faces cross before its rim still counts light past the crossing as in its glass (a round one ends there since 30 Dec 2026).
+- In the diffracted field a cylindrical lens rolled by 10 to 45° loses up to 0.4% of the light, up to 2% of a higher-order mode: its steep phase read between samples.
+- A beam sent into a curved cavity off its axis takes about 12 s to read in the diffracted field (headless).
 - **The gallery check cannot fail in the suites' own runs**: "The examples gallery lists every example file" reads the
   demos folder's listing, which `test/run.mjs`'s server does not give. Served by one that does, it names
   `whole-experiment`, which has no card in the gallery (nor a picture). Either give it a card or say in the check why not.
-- **Gaussian mode's fibre coupling efficiency behind an aperture**: the light "arriving" is counted before the cut, so
-  a fibre behind an iris reads, for example, 54% where the diffracted field reads 75% of what actually arrives. The
-  power into the fibre agrees; only the percentage is off.
-- **The diffracted field against the Gaussian beams on two benches**: on the gain-sheet and solid-shadow benches a
-  detector read from the field is about 1% off the Gaussian figure (before the single light model too; those tests
-  run with Gaussian beams). A steering-mirror drive bench reads 1.7% below the ray trace in the field. Both look like
-  the field engine's own accuracy; not looked into further.
 - **JEKray's reel bug ledger** is `REEL-BUGS.md` on the branch `claude/reel-bug-ledger`: left alone until the owner
   says to work on it (CLAUDE.md).
 - **API tests over their 5 s on a slow CI machine** (28 Dec 2026): `links.test.js` twice, `isolation.test.js` once (main, 9150b2b9), each under 1 s as a rule; they pass
@@ -224,6 +213,8 @@ would open a new tab beside the bench they are meant for.
   between the two until the trace's own limit (26,000 stretches of beam): 19 s with a cube and a plate, over a minute with two cubes, most of it in `hardShare` and `regionAt` (`engines/beam-cut.js`).
   Laid out as a bench is, neither takes a tenth of a second. Not looked into: keeping a cut beam's shares as an uncut one's are (`regionShares`), or tracing in the page's worker when an added part makes it long.
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
+  - "A sweep's row says the rate its field plays at when each step holds the clock…" and "On a short bench the scattering's bar stands clear of the low-resolution preview's box" (GitHub, 30 Dec 2026, in one run):
+    the second's page drew no frame in 2 s, so most likely a starved machine; not proved.
   - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026): it looks at work while it goes on, and a quick machine may be done too
     soon. Not proved: it now logs what it saw. ("The bench’s bar counts a heavy field’s beam segments…" was that, proved by its log on 29 Dec 2026 and mended; again the same evening, as its second try had a finer grid, which a sweep's 128-point preview does not feel: it adds lenses now.)
   - "Going to 3D and back while a sweep’s field renders keeps the steps finished for each view" (Sweep store): once in a full

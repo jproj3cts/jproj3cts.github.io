@@ -122,14 +122,15 @@ function pulseReportRaw(el, hits) {
     let i = 1; while (p[i].d < d) i++;
     const u = (d - p[i - 1].d) / (p[i].d - p[i - 1].d); return p[i - 1][key][comp] * (1 - u) + p[i][key][comp] * u;
   };
-  // fields in time, per launch and polarisation (s, p), each [re, im] per time step
+  // fields in time, per launch and polarisation (s, p), each [re, im] per time step; an unpolarised pulse's s and p halves
+  // have no lasting phase between them, so past what sends both one way (a crystal, then a polariser) they add as powers
   const fields = new Map();
-  const spec = new Map();                        // the spectrum arriving, per launch: |sum of fields|^2
+  const spec = new Map();                        // the spectrum arriving, per launch (and half): |sum of fields|^2
   for (const b of near) {
-    const key = b.launch;
+    const key = b.launch + (halved(b) ? '|q' + halfOf(b) : '');
     // the power the rays' amplitudes are against: the laser's own (a fibre tip's amplitudes
     // already carry the share of it that reached the tip, of the line it came on)
-    if (!fields.has(key)) fields.set(key, { s: [new Float64Array(NT), new Float64Array(NT)], p: [new Float64Array(NT), new Float64Array(NT)], P: b.P, share: 0,
+    if (!fields.has(key)) fields.set(key, { s: [new Float64Array(NT), new Float64Array(NT)], p: [new Float64Array(NT), new Float64Array(NT)], P: b.P, launch: b.launch, share: 0,
       Pw: b.src.virtual && b.src.vRoot ? lineMw(b.src) : b.P.power });
     if (!spec.has(key)) spec.set(key, { s: [new Float64Array(NF), new Float64Array(NF)], p: [new Float64Array(NF), new Float64Array(NF)] });
     const F = fields.get(key), SP = spec.get(key);
@@ -157,16 +158,19 @@ function pulseReportRaw(el, hits) {
   }
   // intensity in time, each launch scaled to its peak power: its pulse energy at this face
   // (average power over the repetition rate) spread over the pulse as it arrives
-  const I = new Float64Array(NT), parts = [];
-  for (const [key, F] of fields) {
+  const I = new Float64Array(NT), at = new Map();
+  for (const F of fields.values()) {
     const Ii = new Float64Array(NT);
     for (let i = 0; i < NT; i++) Ii[i] = F.s[0][i] ** 2 + F.s[1][i] ** 2 + F.p[0][i] ** 2 + F.p[1][i] ** 2;
     const area = Ii.reduce((a, v) => a + v, 0) * (t1 - t0) / (NT - 1);
     const energy = (F.Pw || 0) * 1e-3 * F.share / (F.P.rep * 1e6);             // J at this face
     const scale = area > 0 ? energy / (area * 1e-15) : 0;                       // W
     for (let i = 0; i < NT; i++) { Ii[i] *= scale; I[i] += Ii[i]; }
-    parts.push({ launch: key, name: F.P.name, energy, peak: Math.max(...Ii) });
+    const L = at.get(F.launch);
+    if (!L) at.set(F.launch, { name: F.P.name, energy, I: Ii });
+    else { L.energy += energy; for (let i = 0; i < NT; i++) L.I[i] += Ii[i]; }
   }
+  const parts = [...at].map(([launch, L]) => ({ launch, name: L.name, energy: L.energy, peak: Math.max(...L.I) }));
   const S = new Float64Array(NF);
   for (const SP of spec.values()) for (let q = 0; q < NF; q++) S[q] += SP.s[0][q] ** 2 + SP.s[1][q] ** 2 + SP.p[0][q] ** 2 + SP.p[1][q] ** 2;
   // the transform limit of the strongest branch's spectrum as it arrives

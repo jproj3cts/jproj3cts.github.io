@@ -24,19 +24,20 @@ test('a Fresnel lens: rings of the pitch, each the face’s slope brought back t
   assert.deepEqual(Z.steps, [4, 8, 12, 16, 20, 24, 28, 32]);
   near(Z.off(2), 0, 1e-12, 'the middle ring is the face itself');
   near(Z.off(9), -(-40 + Math.sqrt(1600 - 64)) * -1 * -1, 1e-9, 'the third ring brought back by the sag at 8 mm');
-  // (a clear glass of N-BK7's index: this is where the rays go, and a solid lens 8 mm thick is too thin for its faces at the rim)
+  // (a clear glass of N-BK7's index: this is where the rays go, and a lens ends where its faces cross, 30 mm out for the solid one, 14 mm thick;
+  // the Fresnel one needs 4 mm for its ring from 24 mm, 3.4 mm deep. The lamp's light reaches 28 mm)
   // a point lamp, the flat face towards it; one screen near and one far, in turn: a collimated beam is as wide at both
   const bench = (fres, T, xs, sx) => run([{ type: 'source', id: 'S', name: 'Lamp', x: xs, y: 0, angle: 0, wavelength: 587.6, width: 0, divergence: 36, rays: 61 },
     { type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, diameter: 70, surfaces: [{ R: null }, { R: -40, ...(fres ? { fresnel: fres } : {}) }], gaps: [T], materials: [{ glass: 'custom', n: refIndex({ glass: 'N-BK7' }, 587.6) }] },
     { type: 'screen', id: 'A', name: 'Scr', x: sx, y: 0, angle: 180, length: 800 }]);
   const spread = (fres, T, xs) => { bench(fres, T, xs, 60); const a = metricRaw(byName('Scr'), 'rms'); bench(fres, T, xs, 400); return metricRaw(byName('Scr'), 'rms') - a; };
-  const solid = spread(0, 8, -82.5), fresnel = spread(4, 3, -87);
+  const solid = spread(0, 14, -89.4), fresnel = spread(4, 4, -86.21);
   assert.ok(Math.abs(solid) < 0.05 && Math.abs(fresnel) < 0.05, 'both collimate: ' + solid + ', ' + fresnel);
   // and a Fresnel face loses a little at its risers, as a real one does
-  bench(4, 3, -87, 60); const pF = metricRaw(byName('Scr'), 'power'); bench(0, 8, -82.5, 60); const pS = metricRaw(byName('Scr'), 'power');
+  bench(4, 4, -86.21, 60); const pF = metricRaw(byName('Scr'), 'power'); bench(0, 14, -89.4, 60); const pS = metricRaw(byName('Scr'), 'power');
   assert.ok(pF <= pS + 0.5 && pF > pS - 5, 'riser loss small: ' + pF + ' vs ' + pS);
   // kept in a file
-  bench(4, 3, -87, 60);
+  bench(4, 4, -86.21, 60);
   assert.equal(serialize().elements.find(e => e.name === 'Lens').surfaces[1].fresnel, 4);
 });
 

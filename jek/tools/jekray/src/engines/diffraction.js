@@ -1097,7 +1097,14 @@ export function popDiffraction(el, R, opts) {
   for (let i = 0; i < MN * MN; i++) if (inc[i] >= 0.05 * iMax) vMax = Math.max(vMax, Math.min(1, 2 * cross[i] / inc[i]));
   const dark = coherent && cancels(sC, sI);              // (beams that cancel all over it: no light, not the rounding of their sum)
   if (dark) { map.fill(0); if (bands) for (const b of bands.values()) b.fill(0); stokes.fill(0); sC = 0; }
-  const interference = coherent && sI > 0 ? sC / sI : null;
+  // (the parts of one beam, met on the same samples, from those: finer than the map's pixels, pairOnFace)
+  let made = coherent && ![...vLaunches.values()].some(L2 => L2.cs) ? 0 : null;
+  if (made !== null) for (const L2 of launches.values()) for (let i = 1; i < L2.length && made !== null; i++) for (let j = 0; j < i && made !== null; j++) {
+    const q = pairOnFace(L2[i], L2[j], sYx * L2[i].sg.b.dx + sYy * L2[i].sg.b.dy);
+    made = q === null ? null : made + 2 * q * L2[i].lw * L2[j].lw;
+  }
+  const allIn = made !== null ? hits.reduce((s, h2) => s + h2.st.power * segW(h2.sg) * h2.lw * h2.lw / h2.sg.repr, 0) : 0;
+  const interference = coherent && sI > 0 ? (dark ? 0 : allIn > 0 ? Math.max(0, 1 + made / allIn) : sC / sI) : null;
   const visibility = coherent && iMax > 0 ? vMax : null;
 
   const tilt = Math.acos(Math.min(1, Math.abs(dom.p))) / deg;
@@ -1310,6 +1317,26 @@ function pieceNear(h2, near) {
   const key = [xc, yc, hx, hy].join();
   if (!K || K.key !== key) pieces.set(G, K = { key, xc, yc, hx, hy, P: field2Piece(G, xc, yc, 4 * Math.ceil(m) + 12) });
   return K;
+}
+/* What two arrivals of one launch make with each other over a face, the real part of the sum of conj(E1) . E2, from the
+   fields' own samples where the two are on the same ones: the parts of a beam a rim or an edge has divided, gone the same
+   way, which come to the face together. Their edges are as fine as the samples, and a grid that reads the fields between them
+   finds light where the two cancel. weigh(u, v, half a cell across, half a cell up): how much of a cell counts (none given: all
+   of it). Null where they are not on the same samples */
+export function pairOnFace(h1, h2, cz, weigh) {
+  const A = h1.G, B = h2.G, like = (a, b) => Math.abs((a || 0) - (b || 0)) <= 1e-9 * (Math.abs(a || 0) + Math.abs(b || 0)) + 1e-12;
+  if (h1.sg.eng !== '2d' || h2.sg.eng !== '2d' || !A.re2 || !B.re2 || A.N !== B.N || !like(A.ax.d, B.ax.d) || !like(A.ay.d, B.ay.d) || A.ax.sub || A.ay.sub || B.ax.sub || B.ay.sub) return null;
+  if (!['ly', 'lz', 'p', 'vs', 'ldy3'].every(k => like(h1[k], h2[k])) || !['dx', 'dy', 'par'].every(k => like(h1.sg.b[k], h2.sg.b[k]))) return null;
+  const N = A.N, dx = A.ax.d, dy = A.ay.d, k = 2 * Math.PI * A.n / A.lam0, ref = st => popInside(st.z, st.zR) ? 0 : -k / (2 * st.z);
+  const bx = ref(B.ax) - ref(A.ax), by = ref(B.ay) - ref(A.ay), vs = h1.vs || 0, hx = 1 / Math.sqrt(1 + vs * vs), ez = vs * hx, p = h1.p || 1, L = h1.ldy3 || cz, hu = Math.abs(dx / p) / 2, hv = dy / hx / 2;
+  let S = 0;
+  for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o++) {
+    const re = A.re[o] * B.re[o] + A.im[o] * B.im[o] + A.re2[o] * B.re2[o] + A.im2[o] * B.im2[o], im = A.re[o] * B.im[o] - A.im[o] * B.re[o] + A.re2[o] * B.im2[o] - A.im2[o] * B.re2[o];
+    if (!re && !im) continue;
+    const x = (i - N / 2) * dx, y = (j - N / 2) * dy, ph = bx * x * x + by * y * y, w = weigh ? weigh(h1.ly + x / p, (h1.lz || 0) + (y + ez * L * x / p) / hx, hu, hv) : 1;
+    if (w) S += w * (ph ? re * Math.cos(ph) - im * Math.sin(ph) : re);
+  }
+  return S * dx * dy / Math.sqrt(h1.sg.repr * h2.sg.repr);
 }
 /* One arrival's complex field at a point on a screen or diode (u along it, v out of the
    plane), as [s re, s im, p re, p im], p with its parity sign: from the field's own

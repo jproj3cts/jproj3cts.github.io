@@ -483,6 +483,18 @@ export function maskOpenings(fn, u0, v0, du, dv, lam) {
   }
   return ext > 0 ? [feat * 2 * L / n, ext * L / n] : null;
 }
+/* The width of the one dark bar a mask has across the same line, a wire's or a hair's, with light at both its ends; null where
+   it has none, or more than one */
+export function maskBar(fn, u0, v0, du, dv, lam) {
+  const L = Math.hypot(du, dv), n = 4096, A = i => { const f = i / n * 2 - 1; return Math.abs(fn.amp ? fn.amp(u0 + f * du, v0 + f * dv, lam) : fn(u0 + f * du, v0 + f * dv, lam)[0]); };
+  if (fn.constA != null || !(A(0) > 0) || !(A(n) > 0)) return null;
+  let from = -1, bar = null;
+  for (let i = 1; i <= n; i++) {
+    const on = A(i) > 0;
+    if (!on && from < 0) { if (bar !== null) return null; from = i; } else if (on && from >= 0) { bar = (i - from) * 2 * L / n; from = -1; }
+  }
+  return bar;
+}
 export const MASK_PRESETS = [
   ['clear', 'Clear', '1', '0'],
   ['gauss', 'Gaussian apodiser', 'exp(-(r/2)^2)', '0'],
@@ -585,6 +597,26 @@ export function facesCross(el, surfs) {
     if (e < -1e-9 && isFinite(e)) return [i, e];
   }
   return null;
+}
+/* A lens's faces as the light meets them: two that cross before the rim bound no glass past where they meet, so each ends
+   there, at a sharp edge, and light further out goes by (semi brought in to it; sharp where no other glass of the lens
+   reaches further). Not a cylinder's, which cross along a line. surfs, its surfaces as elementSurfaces gives them, are changed and given back. */
+export function endAtCrossing(el, surfs) {
+  if (el.type !== 'lens' || el.cyl || !facesCross(el, surfs)) return surfs;
+  for (let i = 0; i + 1 < surfs.length; i++) {
+    const a = surfs[i], b = surfs[i + 1], m = el.materials[Math.min(i, el.materials.length - 1)];
+    if (!m || m.glass === 'AIR' || !(el.gaps[i] > 0) || el.gaps[i - 1] === 0 || el.gaps[i + 1] === 0) continue;
+    const hi = Math.min(a.semi, b.semi), thick = y => Math.min(...[y, -y].map(v => b.z + sagFn(b, v) - a.z - sagFn(a, v)).filter(isFinite)), N = 256;
+    for (let k = 1; k <= N; k++) if (thick(hi * k / N) < -1e-9) {
+      let lo = hi * (k - 1) / N, up = hi * k / N;
+      for (let q = 0; q < 50; q++) { const v = 0.5 * (lo + up); if (thick(v) < 0) up = v; else lo = v; }
+      if (lo > 0) { a.semi = Math.min(a.semi, lo); b.semi = Math.min(b.semi, lo); a.ends = b.ends = lo; }
+      break;
+    }
+  }
+  const most = Math.max(...surfs.map(s => s.semi));
+  for (const s of surfs) if (s.ends === most) s.sharp = true;
+  return surfs;
 }
 export function frame(el) {
   const a = el.angle * deg;

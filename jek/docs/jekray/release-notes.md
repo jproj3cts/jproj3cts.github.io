@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>682 changes</small></summary>
+<summary>3D benches, STL models and data export <small>692 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -37,10 +37,24 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.</li>
 <li>A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.</li>
 <li>A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.</li>
+<li>Two <b>mirrors edge to edge</b> in one plane each reflect their own share of a beam. Light that went past one was not looked for on the other.</li>
+<li>In the <b>diffracted field</b>, a tilted mirror’s rim cuts the ellipse it is seen as (it cut a circle), and a beam centred on a rim is divided in two (the half that misses was lost).</li>
+<li>A <b>beam that is not round</b>, after a cylindrical lens or a slanted face, is cut at a stop or a mirror’s edge by both its widths. A 1 mm mirror 70 mm behind a cylindrical lens now takes the right share; it was judged by the beam’s width across the bench alone.</li>
+<li>An <b>interferometer with different optics in its two arms</b> reads the right fringe in Gaussian beams. The Gouy phase between the arms was left out. So was that between the parts of a horn’s beam behind a lens: two horns through two lenses couple as the diffracted field has it.</li>
+<li>A beam sent into a <b>curved cavity off its axis</b> gives the right transmission in the diffracted field. In one case it read twice what it should.</li>
+<li>A <b>hair or a wire</b> made with a mask shows its dark gaps in the diffracted field whatever the width of the laser beam. With a wide beam the calculation stopped before the first gap.</li>
+<li>A <b>fibre behind an iris</b> gives its coupling as a share of the light that reaches it, in Gaussian beams too. It counted the light the iris had stopped.</li>
+<li>A <b>lens so thin that its faces cross</b> before its rim is traced as the smaller lens it is. Light outside it goes past, and is not absorbed as if in glass.</li>
+<li>A <b>detector behind a gain sheet’s edge</b> reads the light that arrives, in the diffracted field. It read up to 1.2% too much.</li>
+<li>An <b>unpolarised pulse</b> no longer interferes with itself after a crystal and a polariser.</li>
 <li>Two new parts: a <b>Window</b>, a flat plate of glass with a coating on each face, and a <b>Plate beam splitter</b>, which stands at 45° and splits light 50:50 at your laser’s wavelength.</li>
 <li>A coating from the Coating designer goes back to <b>the face it was opened for</b>, even if the lens has been flipped or the bench closed since. After a flip it replaced the other face’s coating. If an Undo takes it off the face, the designer says so.</li>
 <li><b>Design a coating…</b> starts from the right place: a cemented face between its two glasses, a mirror as a high reflector at the angle its light meets it, and a face already coated with the target, band and limits it was designed to. The bench does not change until the coating comes back.</li>
 <li>A coating <b>designed for light leaving glass</b> is put on a face the right way round. A 31% reflector came out at 4%. One already on a bench stays as it is until you put it on again.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>672</small></summary>
+<ul>
 <li>A mirror with a <b>thin metal film</b>, 45 nm of gold for example, passes and reflects what its layers give, from both sides. It passed nothing, and stopped all the light from behind.</li>
 <li>A face shows a <b>designed coating’s name</b>, and offers a newer version when the bench is not in the cloud too.</li>
 <li><b>Flip</b> keeps a lens face’s hole and its Fresnel rings. It dropped them.</li>
@@ -51,10 +65,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>particle’s scattered light</b> is drawn fainter in the colours it scatters less of. Red and blue were equally bright, though a small sphere scatters ten times as much at 400 nm as at 700 nm.</li>
 <li><b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.</li>
 <li>In the <b>diffracted field</b>, Scan, Optimise and Tolerance open on the field’s own measures, so they agree with the part’s panel. They opened on the Gaussian beams’, which are still there and say so.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>662</small></summary>
-<ul>
 <li>The panel of <b>every part that reads something</b> is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part. A scope, an analyser, a lock-in and a servo keep their screen beside their knobs.</li>
 <li>A <b>mesh filter’s</b> readout gives its frequency in GHz. At 150 GHz it said 1999 THz.</li>
 <li>In the <b>diffracted field</b> a screen’s and a mirror’s main figures are now the field’s own. They were the Gaussian beams’: behind a double slit the panel gave a spot of 252 µm where the field is 4 mm across.</li>

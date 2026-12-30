@@ -15,7 +15,7 @@ import { popStats, qdht } from './field.js';
 import { cavLoops, cavSolved, findCavities } from './cavity.js';
 import { field2Between, field2I, popStats2 } from './field2d.js';
 import { runLeftOut, popRun, popRunGen, segW } from './beam-tree.js';
-import { diffFns, popDiffraction, popScreenPrep, popStrehlFill, popStrehlIdeal, popStrehlSet, popTrapOf, popTrapSet, segFieldAt } from './diffraction.js';
+import { diffFns, popDiffraction, popScreenPrep, popStrehlFill, popStrehlIdeal, popStrehlSet, popTrapOf, popTrapSet, pairOnFace, segFieldAt } from './diffraction.js';
 import { cavLoadKey } from './scatter-cavity.js';
 import { stepStore } from './sweep-store.js';
 
@@ -169,6 +169,14 @@ export function detectorField(el, R) {
     const w = Math.sqrt(Math.abs(hits[i].p * hits[j].p) * hxOf(hits[i]) * hxOf(hits[j])) / Math.sqrt(hits[i].sg.repr * hits[j].sg.repr) * own[i] * own[j];
     return [re * w, im * w];
   };
+  // (two parts of one beam that come to it on the same samples: from those. A cell its rim or a quarter's edge crosses by its share)
+  const onDisc = rect ? (u, v) => Math.abs(u) <= a && Math.abs(v) <= hb : (u, v) => u * u + v * v <= a * a, q1 = [0, 0, 0, 0];
+  const together = (i, j, wt) => pairOnFace(hits[i], hits[j], sYx * hits[i].sg.b.dx + sYy * hits[i].sg.b.dy, (u, v, hu, hv) => {
+    const rim = Math.hypot(hu, hv), r = rect ? Math.max(Math.abs(u) - a, Math.abs(v) - hb) + a : Math.hypot(u, v), c = r >= a + rim ? 0 : r < a - rim ? 1 : cellShare(onDisc, u, v, hu, hv);
+    if (!c || !wt) return c;
+    q1.fill(0); qpdAdd(q1, u, v, 1, el.gap, 2 * hu, 2 * hv);
+    return c * wt(q1);
+  });
   hits.forEach((h2, i) => {
     const g = ov(i, i)[0], P = g > 0 ? fieldOnDisc(h2, AR, sYx * h2.sg.b.dx + sYy * h2.sg.b.dy) * segW(h2.sg) / h2.sg.repr : 0;
     if (P > 0) own[i] = Math.sqrt(P / g);
@@ -180,7 +188,7 @@ export function detectorField(el, R) {
     for (let i = 0; i < hits.length; i++) for (let j = i; j < hits.length; j++) {
       const A = hits[i], B = hits[j], rA = root(A), rB = root(B);
       if (A.sg.coh === B.sg.coh) {                      // one launch at one frequency: its DC
-        const c = ov(i, j, wt), g = cohGamma(rA), gam = i === j || !g ? 1 : g(L(A) - L(B));
+        const same = i === j ? null : together(i, j, wt), c = same === null ? ov(i, j, wt) : [same, 0], g = cohGamma(rA), gam = i === j || !g ? 1 : g(L(A) - L(B));
         const p = (i === j ? 1 : 2) * gam * c[0] * (A.sg.b.lmw || 0);
         mw += p; by.set(A.sg.b.nm, (by.get(A.sg.b.nm) || 0) + p);
       } else if (base(A) === base(B) && fo(A) !== fo(B)) {

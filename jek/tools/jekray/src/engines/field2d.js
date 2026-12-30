@@ -1,12 +1,12 @@
 import { JONES_TYPES, linesPerMm } from '../core/modulators.js';
 import { hermite } from '../core/pulses.js';
 import { sinCosTo } from '../core/special.js';
-import { MASK_EDGE_SHARE, maskFootprint, maskFootprintRow, maskJumps, maskOpenings, maskResets, maskRows, stopBlades } from '../core/mask.js';
+import { MASK_EDGE_SHARE, maskFootprint, maskFootprintRow, maskJumps, maskBar, maskOpenings, maskResets, maskRows, stopBlades } from '../core/mask.js';
 import { SPREAD_M2, popInside, popInvR, popPhiExact, popPhiPar, popW } from './field.js';
 import { jonesOf, polCoeff, polMatrixTo, polUnitTo } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
 import { zOf } from './trace.js';
-import { popClear } from './beam-tree.js';
+import { popClear, popRimOff } from './beam-tree.js';
 import { fieldWasm } from './field-wasm.js';
 import { fieldGpu, gpuAt, gpuCutsAsk, gpuDown, gpuPropagate, gpuScale, gpuSlopes, gpuStats, gpuSums, gpuSurface, gpuUp } from './field-gpu.js';
 
@@ -992,6 +992,13 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     - popPhiExact(k2, iRxo, iRyo, r[1], r[2]) + popPhiPar(k2, iRxo, iRyo, Ax * x, Ay * y);
   // A grid fine enough for the aberration's steepest slope g needs L < N pi / 2g; the
   // same limit makes the far-field grid wide enough for the blur it causes
+  // (a face with a power of its own at an angle to the grid, a rolled cylinder's, bends the light by x y too, whose slope is
+  // nothing along either axis and grows off it)
+  let bxy = 0;
+  if (tr && traced && !maskFn) {
+    const c = [[hh, hh], [-hh, -hh], [hh, -hh], [-hh, hh]].map(([x, y]) => { const q = tr(x, y); return q[4] ? abAt(x, y, q) : NaN; }), m = Math.abs(c[0] + c[1] - c[2] - c[3]) / (4 * hh * hh);
+    if (m * wix * wiy > 0.1) bxy = m;
+  }
   const slope = (w, alongX) => {
     if (!traced) return 0;
     let g = 0, prev = null;
@@ -1004,7 +1011,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       if (prev !== null) g = Math.max(g, Math.abs(v - prev[1]) / Math.abs(u - prev[0]));
       prev = [u, v, r[6], r[7]];
     }
-    return g;
+    return g + bxy * 2.5 * (alongX ? wiy : wix);
   };
   // what the surface adds, and what the light already carries (a field leaving an aberrating
   // lens arrives at the next surface with its phase already steep, whatever that surface adds)
@@ -1068,7 +1075,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     else if (maskFn) {
       ex = maskJumps(maskFn, ev.ly, 0, 3 * wix / ev.cth, 0, lam0);
       ey = maskJumps(maskFn, ev.ly, 0, 0, 3 * wiy, lam0);
-    } else if (ev.surf && ev.surf.onFace ? Math.abs(ev.surf.maskMargin(ev.ly, ev.hz !== undefined ? ev.hz - zOf(ev.surf.el) : 0)) * ev.cth < 2.5 * Math.min(wix, wiy) : isFinite(a) && a < 2.5 * Math.min(wix, wiy)) ex = ey = true;     // a rim that clips
+    } else if (ev.surf && ev.surf.onFace ? Math.abs(ev.surf.maskMargin(ev.ly, ev.hz !== undefined ? ev.hz - zOf(ev.surf.el) : 0)) * ev.cth < 2.5 * Math.min(wix, wiy) : popRimOff(ev) < 2.5 * Math.min(wix, wiy)) ex = ey = true;     // a rim that clips
     const fine = (st, w, c, has) => {
       if (!has) return;
       const C = Math.abs(c) + 3.5 * w;
@@ -1130,7 +1137,15 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     const Sin = statsIn();
     for (const [st, w, c, du, dv, k] of [[ax, Sin.wx, Sin.cx, 1, 0, ev.cth * aAx], [ay, Sin.wy, Sin.cy, 0, 1, aAy]]) {
       const reach = (3 * w + Math.abs(c)) / (du ? ev.cth : 1), o = maskOpenings(maskFn, ev.ly, 0, du * reach, dv * reach, lam0);
-      if (!o) continue;
+      if (!o) {
+        // (a wire or a hair, the beam going by on both sides: its own light is a slit's of its width, out to far beyond the
+        // beam's, and is carried as a slit's is, on a grid no wider than the beam needs and read between its samples)
+        const f = maskBar(maskFn, ev.ly, 0, du * reach, dv * reach, lam0) * k, s = (6 * w + 2 * Math.abs(c)) * k / (du ? ev.cth : 1) / N;
+        const d = f > 0 ? Math.max(f / 32, Math.min(1.5 * s, Math.max(f / 8, 1.25 * s))) : Infinity;
+        if (d < st.d) { st.d = d; st.sub = SLIT_SUB; }
+        if (f > 0 && f < 3 * st.d) coarse = 1;
+        continue;
+      }
       st.d = Math.min(st.d, Math.max(o[0] * k / 64, 6 * o[1] * k / N));
       if (o[0] * k < 3 * st.d) coarse = 1;
     }

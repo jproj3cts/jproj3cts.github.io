@@ -61,12 +61,17 @@ export function shadeOn(sh, way, par) {
 }
 /* a leg of the way, its beam parameter's real part from q0 to q1 (mm, over qi): what a cut left dark is turned over, left for
    right and top for bottom, once the beam's Gouy phase since the cut (g) is past a quarter turn, as light brought to a focus
-   is behind it (light that keeps its width through a waist is not) */
-export function shadeLeg(sh, q0, q1, qi) {
-  const dg = Math.atan(q1 / qi) - Math.atan(q0 / qi);
-  if (!sh.cuts.length || !dg) return sh;
+   is behind it (light that keeps its width through a waist is not). up: the same for the beam's height, [from, to, qi], where
+   it is not its width's: a cylinder's focus turns a shadow over one way only */
+export function shadeLeg(sh, q0, q1, qi, up) {
+  const dg = Math.atan(q1 / qi) - Math.atan(q0 / qi), du = up ? Math.atan(up[1] / up[2]) - Math.atan(up[0] / up[2]) : dg;
+  if (!sh.cuts.length || !dg && !du) return sh;
   let n = 0;
-  const cuts = sh.cuts.map(c => { const g = (c.g || 0) + dg, over = Math.cos(g) * Math.cos(c.g || 0) < 0; if (over) n++; return { ...c, g, T: over ? c.T.map(v => -v) : c.T }; });
+  const cuts = sh.cuts.map(c => {
+    const g = (c.g || 0) + dg, h = (c.h || 0) + du, x = Math.cos(g) * Math.cos(c.g || 0) < 0 ? -1 : 1, y = Math.cos(h) * Math.cos(c.h || 0) < 0 ? -1 : 1;
+    if (x < 0 || y < 0) n++;
+    return { ...c, g, h, T: x < 0 || y < 0 ? [c.T[0] * x, c.T[1] * y, c.T[2] * x, c.T[3] * y] : c.T };
+  });
   return { ...sh, cuts, S: n && n < cuts.length ? null : sh.S };
 }
 export const shadeS = sh => (!sh ? 1 : sh.S ?? (sh.S = litShare(sh)));
@@ -237,22 +242,22 @@ export function facetsLean(B, P, X, w) {
   for (const f of B.faces) for (const p of f.P) { const s = (p[0] - P[0]) * X.d[0] + (p[1] - P[1]) * X.d[1] + (p[2] - P[2]) * X.d[2]; if (s < a) a = s; if (s > b) b = s; }
   return [a, b];
 }
-/* Where a beam of radius w that sets out from P on its way (axes X) lands on a body: from, the face plane it sets out from
+/* Where a beam of radius w (up times that up it, the points of its cross-section told in its radii each way) that sets out from P on its way (axes X) lands on a body: from, the face plane it sets out from
    (null: across the beam at P), shade, its cuts. Null where all of it goes by; { whole: true, t } where it is all on the
    face its own axis meets (or next to all: less than a branch is followed for goes elsewhere); else { faces: [{ f, share, R, t }],
    past, pastR, t }, each face's share of the light, its region (in radii) and how far on along the axis its plane is, t the nearest
    lit face's middle */
-export function facetsMet(B, P, X, w, from, shade) {
+export function facetsMet(B, P, X, w, from, shade, up = 1) {
   const rel = [B.C[0] - P[0], B.C[1] - P[1], B.C[2] - P[2]], s0 = dot3(rel, X.d);
   // (light inside it, or just off it: its axis may be anywhere. It may have met something else in there last)
   const own = from ? from.s.el === B.el : B.convex && B.faces.every(f => !f.outer || dot3([P[0] - f.O[0], P[1] - f.O[1], P[2] - f.O[2]], f.n) < -1e-6);
-  if ((!own && (s0 < -B.r || Math.hypot(dot3(rel, X.L), dot3(rel, X.U)) > B.r + REACH * w)) || (own && from && B.convex && from.outer && dot3(X.d, from.n) > 0)) return null;
+  if ((!own && (s0 < -B.r || Math.hypot(dot3(rel, X.L), dot3(rel, X.U)) > B.r + REACH * w * Math.max(1, up))) || (own && from && B.convex && from.outer && dot3(X.d, from.n) > 0)) return null;
   // how far on a face's plane is from (x, y) of the cross-section, linear in both, all in radii
-  const plane = f => { const c = dot3(f.n, X.d); return Math.abs(c) < 1e-9 ? null : [-dot3(f.n, X.L) / c, -dot3(f.n, X.U) / c, dot3([f.O[0] - P[0], f.O[1] - P[1], f.O[2] - P[2]], f.n) / c / w]; };
+  const plane = f => { const c = dot3(f.n, X.d); return Math.abs(c) < 1e-9 ? null : [-dot3(f.n, X.L) / c, -dot3(f.n, X.U) / c * up, dot3([f.O[0] - P[0], f.O[1] - P[1], f.O[2] - P[2]], f.n) / c / w]; };
   const t0 = (from && plane(from)) || [0, 0, -1e-6 / w], met = [];
   for (const f of B.faces) {
     if (f === from) continue;
-    const t = plane(f), Q = t && f.P.map(p => { const q = [p[0] - P[0], p[1] - P[1], p[2] - P[2]]; return [dot3(q, X.L) / w, dot3(q, X.U) / w]; }), H = Q && sidesOf(Q);
+    const t = plane(f), Q = t && f.P.map(p => { const q = [p[0] - P[0], p[1] - P[1], p[2] - P[2]]; return [dot3(q, X.L) / w, dot3(q, X.U) / w / up]; }), H = Q && sidesOf(Q);
     if (!H) continue;                                                    // (edge-on: it takes nothing)
     const on = q => (t[0] - t0[0]) * q[0] + (t[1] - t0[1]) * q[1] + t[2] - t0[2];
     if (!Q.some(q => on(q) > 1e-9)) continue;                            // behind where the light sets out
@@ -283,16 +288,16 @@ export function facetsMet(B, P, X, w, from, shade) {
   const sum = own && B.convex && all < 0.995 * S0 ? S0 : all;
   if (!(sum > 0) || !(S0 > 0) || !faces.length) return null;
   for (const a of faces) a.share = a.S / sum;
-  return { faces, shade, past: Sp / sum, lost: 1 - all / sum, pastR, t: Math.max(0, Math.min(...faces.map(a => a.at))) };
+  return { faces, up, shade, past: Sp / sum, lost: 1 - all / sum, pastR, t: Math.max(0, Math.min(...faces.map(a => a.at))) };
 }
 // a region of the cross-section (in radii) told on a facet's own face, across and up it in mm
-export function regionOnFace(R, f, P, X, w) {
-  const q = [f.O[0] - P[0], f.O[1] - P[1], f.O[2] - P[2]], x0 = dot3(q, X.L) / w, y0 = dot3(q, X.U) / w, xu = dot3(f.eu, X.L) / w, xv = dot3(f.ev, X.L) / w, yu = dot3(f.eu, X.U) / w, yv = dot3(f.ev, X.U) / w;
+export function regionOnFace(R, f, P, X, w, up = 1) {
+  const q = [f.O[0] - P[0], f.O[1] - P[1], f.O[2] - P[2]], x0 = dot3(q, X.L) / w, y0 = dot3(q, X.U) / w / up, xu = dot3(f.eu, X.L) / w, xv = dot3(f.ev, X.L) / w, yu = dot3(f.eu, X.U) / w / up, yv = dot3(f.ev, X.U) / w / up;
   const on = H => H.map(([a, b, c]) => above(a * xu + b * yu, a * xv + b * yv, a * x0 + b * y0 + c));
   return { in: on(R.in), out: R.out.map(on) };
 }
 // and on the upright plane across the beam at P, across and up it in mm
-export function regionUpright(R, X, w) {
-  const on = H => H.map(([a, b, c]) => above(a, b * X.h, c * w));
+export function regionUpright(R, X, w, up = 1) {
+  const on = H => H.map(([a, b, c]) => above(a, b * X.h / up, c * w));
   return { in: on(R.in), out: R.out.map(on) };
 }

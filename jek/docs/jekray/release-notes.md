@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>672 changes</small></summary>
+<summary>3D benches, STL models and data export <small>673 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>Two new parts: a <b>Window</b>, a flat plate of glass with a coating on each face, and a <b>Plate beam splitter</b>, which stands at 45° and splits light 50:50 at your laser’s wavelength.</li>
 <li>A coating from the Coating designer goes back to <b>the face it was opened for</b>, even if the lens has been flipped or the bench closed since. After a flip it replaced the other face’s coating. If an Undo takes it off the face, the designer says so.</li>
 <li><b>Design a coating…</b> starts from the right place: a cemented face between its two glasses, a mirror as a high reflector at the angle its light meets it, and a face already coated with the target, band and limits it was designed to. The bench does not change until the coating comes back.</li>
 <li>A coating <b>designed for light leaving glass</b> is put on a face the right way round. A 31% reflector came out at 4%. One already on a bench stays as it is until you put it on again.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.</li>
 <li>Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.</li>
 <li>A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.</li>
-<li>A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>652</small></summary>
+<summary>Earlier changes <small>653</small></summary>
 <ul>
+<li>A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.</li>
 <li>The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….</li>
 <li>A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.</li>
 <li><b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again.</li>

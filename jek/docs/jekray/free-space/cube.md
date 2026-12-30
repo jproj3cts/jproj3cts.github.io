@@ -49,7 +49,7 @@ Each part becomes a branch of its own, so both outputs carry on, and branches of
 - The glass absorbs by its maker's transmission table over the light's path in it, and is taken as clear where that table holds nothing, which the readout says (see [Lens](/jek/docs/jekray/free-space/lens/)).
 - The diagonal's reflectances do not depend on wavelength or angle.
 - The coating has no thickness and no absorption.
-- The cube is square: a plate beam splitter is a partly reflecting [mirror](/jek/docs/jekray/free-space/mirror/), or a window with a coating.
+- The cube is square: a [plate beam splitter](/jek/docs/jekray/free-space/lens/#windows-and-plate-beam-splitters) is a part of its own.
 </div>
 
 ## Related

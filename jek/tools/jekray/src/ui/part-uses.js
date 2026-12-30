@@ -25,6 +25,8 @@ export const PART_USES = {
   grinrod: 'focus collimate gradient index graded grin lens fibre coupling',
   cylinder: 'focus line one axis astigmatic anamorphic correct elliptical beam',
   axicon: 'bessel beam ring cone line focus long focus',
+  window: 'window flat glass plate slide optical flat protect vacuum port sampler pick off displace shift',
+  platesplit: USE_SPLIT + ' plate dichroic partial reflector 45 degrees 50:50 half mirror sampler',
   cube: USE_SPLIT + ' cube plate pbs polarising',
   prism: 'window flat glass plate disperse refract bend deviate spectrum rainbow wavelength separate',
   halfwave: 'rotate polarisation retarder half wave hwp lambda/2 power control',

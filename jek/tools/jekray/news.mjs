@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'Two new parts: a <b>Window</b>, a flat plate of glass with a coating on each face, and a <b>Plate beam splitter</b>, which stands at 45° and splits light 50:50 at your laser’s wavelength.',
     'A coating from the Coating designer goes back to <b>the face it was opened for</b>, even if the lens has been flipped or the bench closed since. After a flip it replaced the other face’s coating. If an Undo takes it off the face, the designer says so.',
     '<b>Design a coating…</b> starts from the right place: a cemented face between its two glasses, a mirror as a high reflector at the angle its light meets it, and a face already coated with the target, band and limits it was designed to. The bench does not change until the coating comes back.',
     'A coating <b>designed for light leaving glass</b> is put on a face the right way round. A 31% reflector came out at 4%. One already on a bench stays as it is until you put it on again.',

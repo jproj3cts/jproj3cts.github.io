@@ -20,7 +20,7 @@ import { toWorld, frame, toLocalDir } from '../core/mask.js';
 import { mirrorFocus } from '../core/assembly.js';
 import { grinDesign, normGrin } from '../core/grin.js';
 import { deg } from '../core/maths.js';
-import { project } from '../state/project.js';
+import { flatPlate, project } from '../state/project.js';
 import { benchNms, getEl, lightMode, selected } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { meshSize } from '../core/stl.js';
@@ -559,7 +559,9 @@ function fillReadout(box, el) {
   } else if (el.type === 'lens') {
     const { wls, lit } = partNms(el), hit = lit ? wls : [];
     const rows = [];
-    for (const nm of wls.slice(0, 4)) {
+    // (a flat plate has no focal length to give at each colour)
+    if (flatPlate(el)) rows.push(['Focal length', 'none: its faces are flat']);
+    else for (const nm of wls.slice(0, 4)) {
       const p = paraxial(el, nm);
       rows.push(['EFL at ' + fmtWl(nm), fmtLen(p.efl)], ['BFL', fmtLen(p.bfl)]);
     }
@@ -568,7 +570,7 @@ function fillReadout(box, el) {
     const n0 = el.materials.filter(m => m.glass !== 'AIR').map(m => (m.glass === 'custom' ? 'A glass of' : matLabel(m)) + ' n = ' + refIndex(m, wls[0]).toFixed(4)).join('; ');
     const approx = el.materials.some(m => !glassKey(m.glass) && !m.table && m.glass !== 'custom' && m.glass !== 'AIR');
     if (el.mmw) parts = rfLensReadout(el, wls, rows);                       // an RF lens: its loss, its beam, its print
-    if (!parts) parts = [rows, 'Paraxial values' + (el.cyl === 'out' ? ' in the bench plane, where this cylinder has no power' : el.cyl === 'plane' ? ', in the bench plane; out of it this cylinder has none' : '') + '. ' + n0 + ' at ' + fmtWl(wls[0]) + '.' + (approx ? ' Index approximated from the file\u2019s nd and Vd.' : '') +
+    if (!parts) parts = [rows, (flatPlate(el) ? 'Its glass' : 'Paraxial values') + (el.cyl === 'out' ? ' in the bench plane, where this cylinder has no power' : el.cyl === 'plane' ? ', in the bench plane; out of it this cylinder has none' : '') + '. ' + n0 + ' at ' + fmtWl(wls[0]) + '.' + (approx ? ' Index approximated from the file\u2019s nd and Vd.' : '') +
       (el.source ? ' Imported from ' + el.source + '.' : '') + unlit];
   } else if (el.type === 'mask' && el.grin) {
     parts = grinReadout(el);

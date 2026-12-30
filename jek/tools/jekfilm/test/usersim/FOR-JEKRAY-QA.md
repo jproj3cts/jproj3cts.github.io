@@ -5,7 +5,7 @@ shows, how to make it happen, and what is right. "Reproduced" means someone who 
 
 **Gone through by JEKray's QA on 30 Dec 2026** (tests in `jekray/test/node/coat-faces.test.mjs`): all fixed, but
 - FJ-13, which could not be made to happen: flat faces read ∞, and there is no focal length row;
-- FJ-14, in part: the parts search now finds "power meter" and "window". Whether there should be a Window and a Plate beam splitter part of their own, and a "same as face 1", is the owner's to say;
+- FJ-14, in part: the parts search now finds "power meter", and there are Window and Plate beam splitter parts (the owner, 30 Dec 2026). There is still no "same as face 1";
 - FJ-12's back face stays as it is modelled (anti-reflection coated); the panel now says so, and names the wavelength;
 - FJ-17's 18.4% should read 7.9%, by a transfer matrix worked out apart from ours. The fault was real.
 

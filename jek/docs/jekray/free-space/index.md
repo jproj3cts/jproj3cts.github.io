@@ -430,6 +430,7 @@ with $$\theta_\parallel$$ the beam's angle to the face's normal across and $$\th
 
 <ul class="dx-cards">
   <li><a class="free" href="/jek/docs/jekray/free-space/cube/"><b>Beam splitter</b><small>Non-polarising or polarising, with a coated diagonal.</small></a></li>
+  <li><a class="free" href="/jek/docs/jekray/free-space/lens/#windows-and-plate-beam-splitters"><b>Plate beam splitter and window</b><small>A flat plate of glass with a coating on each face.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/waveplate/"><b>Waveplate</b><small>A retarder of any retardance and fast axis.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/polariser/"><b>Polariser</b><small>An ideal linear polariser.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/crystal/"><b>Crystal</b><small>Beam displacer, Wollaston prism or Glan–Taylor polariser.</small></a></li>

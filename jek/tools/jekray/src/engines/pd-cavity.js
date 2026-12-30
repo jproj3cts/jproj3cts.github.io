@@ -407,7 +407,9 @@ function strehlAhead(el, key) {
 /* The same for the panels, computed a slice at a time; the last answer stands meanwhile.
    Each open screen has its own job, taken in turn, so pinned screens do not starve each other. */
 export const popScreenState = { jobs: new Map(), timer: null };
-export function diffractionLater(el) {
+/* (figs: the main figures alone are read (a panel's line, its Readout's first rows): no Strehl ratio or trap is asked for,
+   and nothing new while the bench is moved by hand or a sweep plays without this part's steps rendered: held) */
+export function diffractionLater(el, figs) {
   const job = popScreenPrep(el);
   if (!job) return { D: null, busy: false };
   // (a sweep plays while its field still renders: no screen shows any of it until every step's is there)
@@ -415,10 +417,11 @@ export function diffractionLater(el) {
   const c = popScreenCache.get(el.id);
   const F = hooks.frames(), fr = F && F.screens.get(job.key);
   // (figures kept without their trap give way to the same step's rendered since with it)
-  if (c && c.key === job.key && !(c.D && c.D.trapLeft && fr && !fr.trapLeft)) { strehlLater(el, job.key, c.D); screenTrapLater(el, job.key, c.D); return { D: c.D, busy: false }; }
-  if (fr) { popScreenCache.set(el.id, { key: job.key, D: fr }); strehlLater(el, job.key, fr); screenTrapLater(el, job.key, fr); return { D: fr, busy: false }; }
+  if (c && c.key === job.key && !(c.D && c.D.trapLeft && fr && !fr.trapLeft)) { if (figs) return { D: c.D, busy: false }; strehlLater(el, job.key, c.D); screenTrapLater(el, job.key, c.D); return { D: c.D, busy: false }; }
+  if (fr) { popScreenCache.set(el.id, { key: job.key, D: fr }); if (figs) return { D: fr, busy: false }; strehlLater(el, job.key, fr); screenTrapLater(el, job.key, fr); return { D: fr, busy: false }; }
   if (TEST_MODE) return { D: diffraction(el), busy: false };
   if (hooks.sweepJob()) return { D: c ? c.D : null, busy: true };     // the sweep's renderer is on it
+  if (figs && (hooks.playing() || hooks.byHand())) return { D: null, busy: true, held: true };
   const S = popScreenState, J0 = S.jobs.get(el.id);
   if (hooks.fieldWorker()) {
     // One field at a time per screen: while the bench keeps changing (a sweep playing, a
@@ -427,7 +430,7 @@ export function diffractionLater(el) {
     if (!J0) {
       const J = { key: job.key, el, worker: true, face0: faceAsked() ? -1 : faceFieldGen };
       S.jobs.set(el.id, J);
-      strehlAhead(el, job.key);
+      if (!figs) strehlAhead(el, job.key);
       hooks.fwRequest('screen', 'screen:' + el.id, { id: el.id, noStrehl: true }).then(o => {
         if (S.jobs.get(el.id) !== J) return;
         S.jobs.delete(el.id);

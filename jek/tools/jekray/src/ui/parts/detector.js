@@ -30,16 +30,21 @@ function drawDetector(el, sel) {
 
 const howRead = () => h('p', { style: 'margin-top:0.6rem' }, 'Integrates the light over the active area: Gaussian beams as fields, so beams of one launch interfere on it and a beam larger than the diode is clipped; ray fans ray by ray. Set each source’s power in its own panel. Noise is shot noise on the photocurrent and dark current, the gain resistor’s Johnson noise and the amplifier’s input current noise, over the noise bandwidth: the bandwidth is a single pole, so white noise counts over π/2 times it.');
 
+/* its Readout, in tabs: its figures; what its signal does (demodulation, a spectrum and a scope); and a pulse, when one reaches
+   the bench. (A QPD's outputs are read on the instruments they are wired to: it has no Signal tab of its own) */
+function detectorReads(el) {
+  const V = vs(el), tabs = [['figs', 'Figures'], ...(el.qpd ? [] : [['signal', 'Signal']]), ...(anyPulse() ? [['pulse', 'Pulse']] : [])];
+  if (!tabs.some(([k]) => k === V.screenTab)) V.screenTab = 'figs';
+  if (tabs.length > 1) panel.append(h('div', { class: 'rt-tabs' }, ...tabs.map(([k, l]) => h('button', { class: 'rt-tab' + (V.screenTab === k ? ' on' : ''), type: 'button', 'data-keep': '', onclick: () => { V.screenTab = k; renderPanel(); } }, l))));
+  if (V.screenTab === 'signal') { signalSection(el); return; }
+  if (V.screenTab === 'pulse') { pulseSection(el); return; }
+  panel.append(readoutBox('detector'));
+  if (modReadouts('detector').length) modReadoutSection(el);                     // the mods' readouts
+}
+
 function detectorPanel(el) {
-  // in tabs, as a mirror's or a screen's: the detector and its amplifier; what its signal does (demodulation, a spectrum
-  // and a scope); and a pulse, when one reaches the bench
   const what = el.qpd ? 'QPD' : el.diode ? 'Photodiode' : 'Photodetector';
-  // (a QPD's outputs are read on the instruments they are wired to: it has no Signal tab of its own)
-  const tabsOf = [['det', what], ...(el.qpd ? [] : [['signal', 'Signal']]), ...(anyPulse() ? [['pulse', 'Pulse']] : [])];
-  if (!tabsOf.some(([k]) => k === vs(el).detTab)) vs(el).detTab = 'det';
-  panel.append(h('div', { class: 'rt-tabs' }, ...tabsOf.map(([k, l]) => h('button', { class: 'rt-tab' + (vs(el).detTab === k ? ' on' : ''), type: 'button', onclick: () => { vs(el).detTab = k; renderPanel(); } }, l))));
-  if (vs(el).detTab === 'signal') { signalSection(el); return; }
-  if (vs(el).detTab === 'pulse') { pulseSection(el); return; }
+  if (vs(el).screenTab !== 'params') { detectorReads(el); return; }
   panel.append(h('h3', null, el.qpd ? 'Quadrant photodiode' : what));
   const pdva = isPdva(el), sig = v => String(+v.toPrecision(3));
   if (pdva || !el.qpd && !el.diode) panel.append(h('div', { class: 'rt-rows' }, selectField('Model', [['pdva-si', 'PDVA-Si'], ['', 'General']], () => el.model || '', v => {
@@ -59,8 +64,6 @@ function detectorPanel(el) {
         readRow({ name: 'Output limit', read: () => el.load ? '1.65' : '3.3', unit: 'V', title: 'Into 50 Ω the output, and its limit, are half' }),
         ...[param('Bandwidth (Hz)', el, 'bandwidth'), param('Dark (nA)', el, 'dark'), param('Noise (pA/√Hz)', el, 'ampNoise')].map(f => { f.title = 'Yours to set: not a figure of the PDVA-Si’s'; return f; })),
       h('p', { style: 'margin-top:0.6rem' }, 'A JEK Systems PDVA-Si: its chip, gains, output limit and housing are its own. Bandwidth, dark current and noise are yours to set, not its figures.'));
-    panel.append(readoutBox('detector'));
-    if (modReadouts('detector').length) modReadoutSection(el);
     panel.append(howRead());
     return;
   }
@@ -79,8 +82,6 @@ function detectorPanel(el) {
       param('Dark (nA)', el, 'dark'), param('Noise (pA/√Hz)', el, 'ampNoise'),
       param('Output limit (V)', el, 'vmax', { wide: true })));
   }
-  panel.append(readoutBox('detector'));
-  if (modReadouts('detector').length) modReadoutSection(el);                     // the mods' readouts
   if (el.qpd) panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Four photodiodes, the quarters of the disc, the gap between them insensitive. Each quarter has its own amplifier; their outputs are added and taken from each other into its three outputs: X, the right half less the left (as you look at its face from the light), Y, the top less the bottom, and the sum. A cell of a beam’s field across the gap counts for each side by how much of it lies there. Each output’s noise is all four quarters’.'));
   panel.append(howRead());
 }

@@ -193,6 +193,16 @@ test('a part no light reaches says where the light ends', () => {
 });
 
 // US-92: a quarter of the power was drawn 0.72 as strong as the whole of it, in a band already faint
+test('while a new diffracted field is worked out a screen\u2019s line says its figures are the last one\u2019s, and names what now stops its light at once', async () => {
+  const D = { type: 'screen', id: 'Dq', name: 'D', x: 80, y: 0, angle: 180, length: 20 }, says = () => partHeadline(byId('Dq'));
+  const done = async () => { for (let i = 0; i < 400 && /worked out/.test(says()); i++) await new Promise(r => setTimeout(r, 25)); return says(); };
+  load([SRC, D], 'field'); assert.equal(says(), 'The field here is being worked out\u2026');
+  const was = await done(); assert.match(was, /^Beam radius w [^,]+ arriving$/);
+  load([{ ...SRC, w0: 0.5 }, D], 'field'); assert.equal(says(), was + ', as last worked out');
+  const now = await done(); assert.match(now, /^Beam radius w [^,]+ arriving$/); assert.notEqual(now, was);
+  load([SRC, { type: 'polariser', id: 'W', name: 'Analyser', axis: 90, length: 25, x: 20, y: 0, angle: 0 }, D], 'field'); assert.equal(says(), 'The light ends at Analyser');
+});
+
 test('a beam is drawn by its power: a quarter plainly fainter than the whole, a thousandth still there, a ten-thousandth gone', async () => {
   const { beamEdge, beamFill, beamSkin, powerFade } = await import('../../src/ui/render.js');
   for (const f of [beamFill, beamEdge, beamSkin]) {

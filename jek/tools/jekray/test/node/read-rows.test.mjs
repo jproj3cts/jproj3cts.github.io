@@ -35,9 +35,14 @@ test('the f/number of a lamp that spreads is that of its own cone where it comes
 
 /* a part's Readout as its panel has it: [rows, the words under them] */
 function readout(id) {
-  const box = { childNodes: [], style: {}, replaceChildren() {} };
-  try { RO.updateReadoutsIn({ querySelector: () => box }, by(id)); } catch (err) { if (!box._sig) throw err; }
-  const [rows, note] = JSON.parse(box._sig);
+  // (a screen's and a mirror's are in two: the main figures above the Readout's tabs, the rest on the tab Figures)
+  const el = by(id), kinds = !el ? ['bench'] : el.type === 'screen' || el.type === 'mirror' && !el.mmw ? ['main', 'screen'] : [el.type], rows = [], notes = [];
+  for (const kind of kinds) {
+    const box = { childNodes: [], style: {}, dataset: { readout: kind }, replaceChildren() {} };
+    try { RO.updateReadoutsIn({ querySelectorAll: () => [box] }, el); } catch (err) { if (!box._sig) throw err; }
+    const [r, n] = JSON.parse(box._sig); rows.push(...r); if (n) notes.push(n);
+  }
+  const note = notes.join(' ');
   return { rows, note, get: n => (rows.find(r => r[0] === n) || [])[1] };
 }
 const LENS = { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: null }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] };
@@ -91,7 +96,7 @@ test('a screen near a focus says the spot with the lens’s aberration in, and w
 test('a trace of another light model is not read as of this one (SP-305, SP-281)', async () => {
   const { partHeadline } = await import('../../src/ui/optimise.js');
   await open({ elements: [{ ...SRC, gauss: true, w0: 1 }, LENS, SCREEN] }, 'field');
-  assert.match(partHeadline(by('D')), /spot/);
+  assert.match(partHeadline(by('D')), /^(The field here is being worked out|Beam radius w)/);      // (the field's own figures, a worker's to work out)
   E.EL.setLightMode('rays');                    // (its trace not in yet)
   assert.equal(partHeadline(by('D')), 'Its light is being traced\u2026');
   for (const id of ['D', null]) { const R = readout(id); assert.deepEqual(R.rows, [['Light', 'being traced\u2026']]); }

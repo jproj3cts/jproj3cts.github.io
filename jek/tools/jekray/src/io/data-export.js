@@ -3,7 +3,7 @@ import { curBench } from '../state/tabs.js';
 import { LIGHT_NAMES, getEl, lightMode, selected } from '../state/elements.js';
 import { DATA_FORMATS, dfWrite } from '../../../shared/core/datafiles.js';
 import { DATA_KINDS, STUDIES, dataCounts, gatherData, partsMeta, screensWhy, sweepsHeld } from '../engines/data-export.js';
-import { mainPanel, panelInto, pinBoxes, viewState, vs } from '../ui/panel.js';
+import { mainPanel, panelInto, pinBoxes, twoSided, viewState, vs } from '../ui/panel.js';
 import { diffraction } from '../engines/pd-cavity.js';
 import { downloadFile, safeFileName, toast } from '../ui/actions.js';
 import { designPro, designWhy, needMark } from '../../../shared/ui/pro.js';
@@ -31,7 +31,9 @@ export function dataMeta(extra) {
 /* ---- the plots: the curves each part's panel draws, read from the panels (those open, and each other part's made
    out of sight for a moment: its plots draw as its panel would, then it goes) ---- */
 const PLOTS = { key: '', out: null, busy: null };
-const PLOT_TABS = ['params', 'plots', 'rays', 'pulse'];          // a screen's tabs with plots (Aberrations, worked out across the field, left to its panel)
+// the sides and tabs of a part's panel with plots, for those whose Readout is in tabs (a screen's Aberrations, worked out across the
+// field, left to its panel); any other part's Readout is one
+const PLOT_TABS = { screen: ['params', 'plots', 'rays', 'pulse'], mirror: ['params', 'plots', 'rays', 'pulse'], particle: ['scatter'], ccd: ['frame'], spectrometer: ['spectrum'], detector: ['signal', 'pulse'] };
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 const plotRows = D => (typeof D.rows === 'function' ? D.rows() : D.rows) || [];
 function plotItem(D, el) {
@@ -67,8 +69,7 @@ export async function plotsData() {
     try {
       for (const el of project.elements) {
         if (el.type === 'draw') continue;
-        const tabbed = el.type === 'screen' || el.type === 'mirror';
-        for (const tab of tabbed ? PLOT_TABS : [null]) {
+        for (const tab of PLOT_TABS[el.type] || (twoSided(el) ? ['figs'] : [null])) {
           if (tab) { if (!tabsWas.has(el.id)) tabsWas.set(el.id, vs(el).screenTab); vs(el).screenTab = tab; if (tab === 'plots') { try { diffraction(el); } catch (err) { /* its plots show what they can */ } } }
           const box = document.createElement('div');
           probe.append(box);

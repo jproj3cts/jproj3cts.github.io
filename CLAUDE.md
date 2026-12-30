@@ -231,9 +231,15 @@ new sections with `propTable`. When adding to a panel:
 - **A worked-out figure goes among the settings only if it follows from the settings alone** (a focal length from a radius, a
   groove spacing from lines per mm): `readRow({ name, read, unit })` appended with the settings. What depends on the
   light (a wavelength, what arrives) stays in the Readout, and a figure is never shown in both.
-- **Readouts** (`.rt-readout`) are rows of the same look, and come before Colours. **A part's readout tabs** (Rays,
-  Diffraction, Pulse) start with their own view: Name and Position show on the first tab only, and a tab's settings
-  (Plot, Map scale, MTF, Focus model) are table rows.
+- **Readouts** (`.rt-readout`) are rows of the same look, and come before Colours. A part that reads the light has its
+  panel in two (`twoSided` in `ui/panel.js`: every part with a reading but an instrument, `INSTRUMENTS`, whose screen stays beside its knobs): **Setup**
+  (`screenTab` 'params': name, place, settings, colours, holder, the foot, and the main reading in the line under the
+  name) and **Readout** (any other `screenTab`: the main figures, then `readoutTabs`, greyed by `tabWhy` where the light
+  model has nothing for them). Most parts' `panel()` is written whole and split by `splitSides`: readout boxes and plots go to
+  Readout, the rest to Setup, a node or an `h3`'s whole section marked `data-side="read"` or `"setup"` where that is not so; a part whose
+  Readout is in tabs (`ownTabs`) returns each side itself. Nothing that changes the part goes on Readout, and no figure of the light on Setup but
+  that line; how a plot is drawn (Plot, Map scale, MTF, Focus model) stays beside the plot, in table rows. The figures
+  come from the bench's own light model: in the diffracted field, the field's (`fieldSays` in `ui/readouts.js`).
 - **The foot**: the part's actions the same size in one row (`rt-actions-even`): Design… (light fill), Duplicate, Delete.
 - Explanations stay as text between or under the tables; nothing explanatory is squeezed into a row.
 

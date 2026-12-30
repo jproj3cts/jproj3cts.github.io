@@ -1,5 +1,5 @@
 import { faceMadeTight, tightestRadius } from '../core/geometry.js';
-import { DESIGN_KEY, MC_MAX, asmApply, asmMembers, asmPrescription, normCond, normDesign, stackRings } from '../core/assembly.js';
+import { DESIGN_KEY, MC_MAX, asmApply, asmAxisAt, asmMembers, asmPrescription, normCond, normDesign, stackRings } from '../core/assembly.js';
 import { deg } from '../core/maths.js';
 import { nextName, project, uid } from '../state/project.js';
 import { normElement } from '../state/elements.js';
@@ -693,8 +693,18 @@ export function removeSurface(asm, P, i) {
   }
   if (sp.kind === 'window' || sp.n <= 2) {
     const lenses = P.parts.filter(p => p.kind === 'lens' || p.kind === 'window').length;
-    if (lenses < 2) return 'An assembly keeps at least one lens.';
+    if (lenses < 2 && !P.parts.some(p => p.kind === 'mirror')) return 'A design keeps at least one lens or mirror: insert the one you want first, then take this out.';
     const a = i - sp.j, b = a + sp.n - 1, id = sp.id;
+    // the part the light's way is read from, when that is the one going: another lens, or a mirror the light meets square on
+    let ref = null;
+    if (asm.ref === id) {
+      const at = new Map(); P.surfaces.forEach((s, k) => { if (s.from && !at.has(s.from.id)) at.set(s.from.id, k); });
+      const left = P.parts.filter(p => p.id !== id), el = p => project.elements.find(e => e.id === p.id), z0 = zsOf(P);
+      const p = left.find(p => p.kind === 'lens' || p.kind === 'window') || left.find(p => p.kind === 'mirror' && Math.abs((P.surfaces[at.get(p.id)].tilt || [0])[0]) < 1e-9);
+      if (!p) return 'The mirrors left all stand at an angle to the light, so nothing would say which way it comes: keep a lens, or insert a mirror facing the light first.';
+      const d = asmAxisAt(P, z0[at.get(p.id)] - 1e-12).d, g = el(p).angle * Math.PI / 180;
+      ref = { id: p.id, rev: p.kind !== 'mirror' && Math.cos(g) * d[0] + Math.sin(g) * d[1] < 0 };
+    }
     const ok = reKey(asm, P, () => {
       const z = zsOf(P);
       z.splice(a, b - a + 1);
@@ -706,6 +716,7 @@ export function removeSurface(asm, P, i) {
       gapsFrom(P, z.map(v => v - z0));
       P.parts.splice(sp.pi, 1);
       project.elements = project.elements.filter(e => e.id !== id);
+      if (ref) { asm.ref = ref.id; asm.rev = ref.rev; }
       return j => j < a ? j : j > b ? j - (b - a + 1) : -1;
     });
     return ok || 'Nothing was taken out.';

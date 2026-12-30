@@ -339,7 +339,7 @@ function walkAxis(q, d, pool, sense, passed, turned) {
     out.push({ e: best, q, d });
     if (asmKind(best) === 'mirror') {
       // the axis turns where it meets the mirror's plane
-      const n = v2(best.angle), den = dot2(d, n), t = Math.abs(den) > 1e-12 ? dot2([best.x - q[0], best.y - q[1]], n) / den : bt;
+      const n = foldNormal(best, d), den = dot2(d, n), t = Math.abs(den) > 1e-12 ? dot2([best.x - q[0], best.y - q[1]], n) / den : bt;
       q = [q[0] + d[0] * t, q[1] + d[1] * t]; d = refl2(d, n);
     } else {
       // a lens whose mirrored faces send the light back: the axis turns at the face it leaves by
@@ -742,10 +742,14 @@ export function mirrorSecApply(s) {
   s.pc = Rb && isFinite(L) && L > 0 ? -Math.sign(Rb) / (2 * L) : 0;
   return s;
 }
+/* the line about which a mirror folds the axis: its own normal; an off-axis section's, at the section's centre */
+const foldNormal = (e, d) => e.offset && e.R ? mirrorSection(e, d, 1).n : v2(e.angle);
 function firstDir(order, ref, asm) {
-  const a0 = ref.angle, D0 = asmKind(ref) === 'mirror' ? (mirrorFeedDir(ref) || v2(a0 + 180)) : v2(a0);
+  // (an off-axis section: light from far away comes in along its parent's axis; an RF feed's, or a near object's, from its focus)
+  const near = !!asm.rf || !!(asm.cond && asm.cond.object && asm.cond.object.kind === 'finite');
+  const a0 = ref.angle, D0 = asmKind(ref) === 'mirror' ? (near && mirrorFeedDir(ref) || v2(a0 + 180)) : v2(a0);
   let dd = asm.rev ? [-D0[0], -D0[1]] : D0;
-  for (let i = order.indexOf(ref) - 1; i >= 0; i--) if (asmKind(order[i]) === 'mirror') dd = refl2(dd, v2(order[i].angle));
+  for (let i = order.indexOf(ref) - 1; i >= 0; i--) if (asmKind(order[i]) === 'mirror') dd = refl2(dd, foldNormal(order[i], dd));
   return dd;
 }
 

@@ -1,5 +1,5 @@
 import { RFD } from '../core/constants.js';
-import { asmAxisAt, asmCheck, asmMembers, mirrorSecApply, normCond, normRfCond } from '../core/assembly.js';
+import { assemblies, asmAxisAt, asmCheck, asmMembers, mirrorSecApply, normCond, normRfCond } from '../core/assembly.js';
 import { C_NM_GHZ, PRINTER, RF_HORNS, RF_MAT, applyRf, hornGeom, lensZones, mountVolume, mountedDia, normMount, normZoned, printedMatch, rfBeam } from '../core/rf.js';
 import { lensThickness, lensVolume } from './readouts.js';
 import { orderRow } from '../io/order.js';
@@ -158,7 +158,7 @@ function rwShell() {
 function rwAfterUndo() {
   if (!RW) return;
   const a = (project.assemblies || []).find(x => x.id === RW.asm.id);
-  if (!a || !asmMembers(a).length) { RW = null; document.getElementById('rfWs').hidden = true; document.body.classList.remove('rt-lens-open'); toast('The design was undone'); if (RFD) opticShow(); return; }
+  if (!a || !asmMembers(a).length) { RW = null; document.getElementById('rfWs').hidden = true; document.body.classList.remove('rt-lens-open'); if (!(RFD && assemblies().length)) toast('The design was undone'); if (RFD) opticShow(); return; }
   RW.asm = a; designOf(a);
   rwRender();
 }

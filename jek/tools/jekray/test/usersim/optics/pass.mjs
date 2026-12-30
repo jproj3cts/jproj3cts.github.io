@@ -48,7 +48,7 @@ function build(s) {
     }
     const tt = p.t.reduce((a, b) => a + b, 0), mats = p.g.map(g => typeof g === 'string' ? { glass: g } : g), n0 = m => G.refIndex(m, s.waves[0]);
     els.push({ ...base, type: 'lens', x: x + c * tt / 2, y: y + sn * tt / 2, angle: h, diameter: D0[i], gaps: p.t, materials: mats,
-      surfaces: p.R.map((R, j) => ({ R: s.id === 'R9' && j ? -20 * (n0(mats[0]) - 1) : R, k: p.k ? (p.k[j] === 'hyper' ? -(n0(mats[0]) ** 2) : p.k[j]) : 0, ...(p.A ? { A: p.A[j] } : {}), ...(p.F ? { F: p.F[j] } : {}), ...(p.ph ? { ph: p.ph[j] } : {}), ...(p.mangin && j ? { coat: { mode: 'mirror', metal: 'Al' } } : {}) })),
+      surfaces: p.R.map((R, j) => ({ R: s.id === 'R9' && j ? -20 * (n0(mats[0]) - 1) : R, k: p.k ? (p.k[j] === 'hyper' ? -(n0(mats[0]) ** 2) : p.k[j]) : 0, ...(p.A ? { A: p.A[j] } : {}), ...(p.F ? { F: p.F[j] } : {}), ...(p.semi ? { semi: p.semi[j] } : {}), ...(p.ph ? { ph: p.ph[j] } : {}), ...(p.mangin && j ? { coat: { mode: 'mirror', metal: 'Al' } } : {}) })),
       ...(p.A || p.F || p.k ? { asphere: true } : {}), ...(p.cyl ? { cyl: p.cyl } : {}), ...(p.ph ? { diffractive: true, diffOrder: 1 } : {}), ...(p.graded ? { graded: true } : {}) });
     if (p.mangin) h += 180; else { x += c * tt; y += sn * tt; }
   });

@@ -178,7 +178,8 @@ export function footprints(A, n, ring) {
     const F = S.fr ? S.fr[i] : null;
     if (!F) return [R[0], R[1]];
     const Q = F.R, dx = R[0] - F.o[0], dy = R[1] - F.o[1], dz = R[2] - F.o[2];
-    return [Q[0] * dx + Q[3] * dy + Q[6] * dz, Q[1] * dx + Q[4] * dy + Q[7] * dz];
+    const m = S.mid && S.mid[i] || [0, 0];               // (an off-axis section: about its own middle)
+    return [Q[0] * dx + Q[3] * dy + Q[6] * dz - m[0], Q[1] * dx + Q[4] * dy + Q[7] * dz - m[1]];
   };
   A.S.forEach((S, wi) => {
     const prim = wi === A.c.primary;

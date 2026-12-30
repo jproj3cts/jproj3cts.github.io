@@ -1,13 +1,13 @@
 import {
   ASM_FIELDS_MAX, ASM_WAVES_MAX, ASPH_ORDERS, MERIT_AT_FIELD, MERIT_AT_FREQ, MERIT_AT_PUPIL, MERIT_OPS, SOLVE_KINDS,
-  asmAxisAt, asmCheck, asmKind, asmMembers, normCond, normLims, normMerit, lensPathed
+  assemblies, asmAxisAt, asmCheck, asmKind, asmMembers, normCond, normLims, normMerit, lensPathed
 } from '../core/assembly.js';
 import { OPTIC } from '../core/constants.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
 import { glassKey, glassSearch, matLabel } from '../core/glass.js';
 import { drawLaid, glassFacts, whenLaid } from './plots.js';
-import { project, history } from '../state/project.js';
+import { future, history, project } from '../state/project.js';
 import { getEl, normElement } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
 import { lastTrace, sourceLines, traceScene } from '../engines/trace.js';
@@ -41,7 +41,7 @@ import { setSelection } from './render.js';
 import { changed, toast } from './actions.js';
 import { saveBench } from '../io/cloud.js';
 import { handedLight, opticShow, useOnBench } from '../io/designs.js';
-import { checkpoint, dropStep, redo, undo } from './tabs.js';
+import { checkpoint, dropStep, redo, snapshot, undo } from './tabs.js';
 import { isRfAsm, openRfDesign } from './rf-workspace.js';
 import { fmtWs } from '../core/format.js';
 import { designPro, keepSign, proMark } from '../../../shared/ui/pro.js';
@@ -140,7 +140,7 @@ function afterUndo() {
   tolStop('Stopped: undone.');
   // the record is replaced by an undo: find it again by its id
   const a = (project.assemblies || []).find(x => x.id === WS.asm.id);
-  if (!a || !asmMembers(a).length) { WS = null; document.getElementById('lensWs').hidden = true; document.body.classList.remove('rt-lens-open'); toast('The design was undone'); if (OPTIC) opticShow(); return; }
+  if (!a || !asmMembers(a).length) { WS = null; document.getElementById('lensWs').hidden = true; document.body.classList.remove('rt-lens-open'); if (!(OPTIC && assemblies().length)) toast('The design was undone'); if (OPTIC) opticShow(); return; }
   WS.asm = a; designOf(a);
   renderWs();
 }
@@ -210,6 +210,10 @@ function drawWs() {
   const said = document.getElementById('lensToast');        // (what it last said stays up as the design is drawn again)
   const P = designPrescription(asm), F = designFigures(asm, P);
   const scroll = sec.querySelector('.rt-lbody') ? sec.querySelector('.rt-lbody').scrollTop : 0;
+  // (the tables of the tab shown: each stays where it was on the screen, along and down, whatever grows or goes above it)
+  const tables = () => [...sec.querySelectorAll('.rt-lmain > :last-child .rt-ltwrap')], topOf = () => { const b = sec.querySelector('.rt-lbody'), w = tables()[0]; return b && w ? w.getBoundingClientRect().top - b.getBoundingClientRect().top : null; };
+  const was = WS.shownTab === WS.tab && WS.shownAsm === asm.id ? { top: topOf(), left: tables().map(w => w.scrollLeft) } : null;
+  WS.shownTab = WS.tab; WS.shownAsm = asm.id;
   sec.replaceChildren();
   const name = h('input', { class: 'rt-lname', type: 'text', value: asm.name, size: String(Math.max(6, Math.min(40, asm.name.length + 1))), 'aria-label': 'Design name', spellcheck: 'false' });
   name.addEventListener('change', fromField(name, () => { checkpoint(); asm.name = String(name.value || 'Assembly').slice(0, 80); changed(false); }));
@@ -240,6 +244,11 @@ function drawWs() {
   sec.append(body, said || h('div', { class: 'rt-toast', id: 'lensToast', role: 'status', 'aria-live': 'polite' }));
   drawLaid();                              // (its charts at their own heights before the scroll is put back)
   body.scrollTop = scroll;
+  if (was) {
+    const top = topOf(), H = body.clientHeight;
+    if (was.top !== null && top !== null && was.top < H && Math.abs(top - was.top) > 0.5) body.scrollTop = scroll + top - was.top;
+    tables().forEach((w, i) => { if (was.left[i]) w.scrollLeft = was.left[i]; });
+  }
 }
 
 /* a change: undoable, solved, written to the parts, shown */
@@ -258,17 +267,24 @@ function drawTab(asm) {
 function edit(fn) {
   optStop('Stopped: the design was changed by hand.');
   tolStop('Stopped: the design was changed.');
-  checkpoint();
+  const ahead = future.slice(); checkpoint();
   const asm = WS.asm, step = history[history.length - 1], faces = designFaces(asm), P = designPrescription(asm);
   const r = fn(P, asm);
-  if (typeof r === 'string') { toast(r, true); return; }
+  if (typeof r === 'string') { dropStep(step, ahead); afterUndo(); toast(r, true); return; }
   if (r !== false) {
     const notes = commitDesign(asm, P);
     if (faceBack(step, faces)) return;
     if (notes.length) toast(notes.join(' '), true);
   }
+  if (noStep(step, ahead)) { renderWs(); return; }
   changed(false);
   renderWs();
+}
+/* an entry that was refused, or that left everything as it was (a box's own value entered again): no step for Undo, and what could be redone still can be */
+function noStep(step, ahead) {
+  if (snapshot() !== step) return false;
+  dropStep(step, ahead);
+  return true;
 }
 
 /* a change that leaves a face too tight to reach its edge is not kept: the design as it was before its step, and why (true) */
@@ -288,11 +304,12 @@ function wsNumInput(value, set, opts) {
   return i;
 }
 function condEdit(fn) {
-  checkpoint();
+  const ahead = future.slice(); checkpoint(); const step = history[history.length - 1];
   const c = JSON.parse(JSON.stringify(WS.asm.cond));
   fn(c);
   WS.asm.cond = normCond(c);
   const notes = commitDesign(WS.asm, designPrescription(WS.asm));
+  if (noStep(step, ahead)) { renderWs(); return; }
   if (notes.length) toast(notes.join(' '), true);
   changed(false);
   renderWs();
@@ -599,6 +616,9 @@ function dataCard(asm, P) {
   const card = h('div', { class: 'rt-lcard rt-ldata', role: 'tabpanel' });
   // a new design, nothing in it changed yet: what it starts from
   const start = isRfAsm(asm) ? null : startOf(asm);
+  // (once it has been changed the row stays, saying what it was, so that the table under it does not jump up as the first value goes in)
+  if (start) WS.began = LENS_STARTS[start].label;
+  else if (WS.began && !isRfAsm(asm)) card.append(h('div', { class: 'rt-lstart was' }, h('span', null, 'Started from: ' + WS.began.toLowerCase())));
   if (start) card.append(h('div', { class: 'rt-lstart', role: 'group', 'aria-label': 'Start from' }, h('span', null, 'Start from'),
     ...Object.entries(LENS_STARTS).map(([kind, q]) => h('button', { class: 'rt-btn', type: 'button', 'data-start': kind, 'aria-pressed': String(kind === start), title: q.what,
       onclick: () => { if (kind === start) return; checkpoint(); startAs(asm, kind); commitDesign(asm, designPrescription(asm)); changed(true); renderWs(); } }, q.label))));
@@ -681,7 +701,7 @@ function dataCard(asm, P) {
     const gtd = h('td');
     if (gi >= 0 && editable(P, 'g', gi)) {
       const gk = keyAt(P, 'g', gi), gv = D.vars.includes(gk), lab = 'glass after surface ' + (i + 1);
-      gtd.append(h('div', { class: 'rt-lcell' }, glassInput(P.materials[gi], 'Glass after surface ' + (i + 1), name => edit(PP => { const m = parseGlass(name); if (!m) return 'No glass called ' + name + '. Type a catalogue name, or a model glass as nd/Vd (1.62/60), or AIR.'; PP.materials[gi] = m; })),
+      gtd.append(h('div', { class: 'rt-lcell' }, glassInput(P.materials[gi], 'Glass after surface ' + (i + 1), name => edit(PP => { const m = parseGlass(name); if (!m) return 'No glass called ' + name + '. Type a catalogue name, or a model glass as nd/Vd (1.62/60). To take the glass out, select its row and press Remove.'; PP.materials[gi] = m; })),
         h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(gv), 'aria-label': (gv ? 'Fix ' : 'Vary ') + lab, title: gv ? 'A variable: the optimiser may change this model glass’s nd and Vd. Click to fix it.' : 'Click to let the optimiser change it: it becomes a model glass (its nd and Vd), to be replaced by the nearest real glass afterwards',
           onclick: () => edit((PP, a) => { const dd = designOf(a); if (gv) dd.vars = dd.vars.filter(k => k !== gk); else { PP.materials[gi] = modelOf(PP.materials[gi]); dd.vars = dd.vars.concat([gk]); } }) }, 'V')));
     }

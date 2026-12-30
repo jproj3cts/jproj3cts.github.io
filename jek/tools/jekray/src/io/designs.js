@@ -1,12 +1,12 @@
 import { DESIGNER, OPTIC, OPTIC_FORMAT, PAGE_MODE, RFAPP, RFD, RFD_FORMAT, VERSION, cloud } from '../core/constants.js';
 import { asmCheck, asmKind, asmMembers, asmOfSelection, assemblies, normAssemblies, remapDesign } from '../core/assembly.js';
 import { closeRfDesign, isRfAsm, newRfDesign, openRfDesign, rfDesignAsm, rfDesignOpen, rfFollowHorns, rfPlaceOnBench } from '../ui/rf-workspace.js';
-import { V, nextName, project, uid } from '../state/project.js';
+import { V, history, nextName, project, setHistory, uid } from '../state/project.js';
 import { isOpticUid, normElement, opticUid } from '../state/elements.js';
 import { benchToSave } from '../ui/sweeps.js';
 import { setSelection } from '../ui/render.js';
 import { traceScene } from '../engines/trace.js';
-import { changed, designStandsClear, showAll, toast } from '../ui/actions.js';
+import { changed, designStandsClear, showAll, toast, updateUndoButtons } from '../ui/actions.js';
 import { checkpoint } from '../ui/tabs.js';
 import { asmMoveTo, asmPlace, draftAssembly, makeAssembly, newLensDesign } from '../ui/assembly.js';
 import { asmBenchLight, closeLensDesign, lensDesignAsm, lensDesignOpen, openLensDesign, placeOnBench } from '../ui/lens-workspace.js';
@@ -316,7 +316,10 @@ export function opticShow() {
   if (!asm) {
     const nm = project.name && !/^(Untitled bench|New design|New RF design)$/.test(project.name) ? project.name : K.key === 'rfd' ? 'New RF design' : 'New design';
     if (K.isOpen()) K.close();
-    K.make(); asm = assemblies().find(K.is); if (asm) project.name = asm.name = nm;
+    // (the page's own doing: no step of its own, or an Undo of New would stop at the emptied page and be filled again, for ever)
+    const steps = history.slice(); K.make(); setHistory(steps); updateUndoButtons();
+    asm = assemblies().find(K.is); if (asm) project.name = asm.name = nm;
+    const n = document.getElementById('projName'); if (n) n.value = project.name;
   }
   // the design's name is the file's
   else if (project.name && asm.name !== project.name) asm.name = String(project.name).slice(0, 80);

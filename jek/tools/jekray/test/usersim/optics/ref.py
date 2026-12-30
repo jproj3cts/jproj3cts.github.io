@@ -29,6 +29,7 @@ def build(d, w):
     o.wavelengths.add(value=w['nm'] / 1000, is_primary=True)
     return o
 for d in D:
+    BIG = 1.6 if max(d['fields']) < 40 else 30   # (a fisheye's pupil moves many times its own width)
     S = d['surfaces']
     if any(s['ph'] and any(s['ph']) for s in S) or any(g and any(g) for g in d['grad']) or any(s['dec'] for s in S): print('–', d['id'], d['name'], '(not in Optiland as built: checked by closed form)'); continue
     # a flat fold unfolded: the light carries on
@@ -46,11 +47,26 @@ for d in D:
         fm = max(abs(f) for f in d['fields']) or 1
         o.ray_tracer.set_aiming('iterative', max_iter=60, tol=1e-11) if hasattr(o.ray_tracer, 'set_aiming') else None
         st = o.surfaces.surfaces[d['stop'] + 1]
+        # a wide field's pupil has moved: its rays are walked out to from the axis
+        near = {}
+        for px, py in d['pts']:
+            for f in d['fields']:
+                if d['object'] or abs(f) < 30: continue
+                P = np.array([px, py], float) / BIG; want = np.array([px, py]) * w['stopR']
+                def reach(P, g):
+                    try: o.trace_generic(0.0, g / fm, float(P[0]), float(P[1]), w['nm'] / 1000); return np.array([np.ravel(st.x)[-1], np.ravel(st.y)[-1]])
+                    except Exception: return np.array([np.nan, np.nan])
+                for g in np.linspace(0, f, 35):
+                    for _ in range(12):
+                        a = reach(P, g); e = a - want
+                        if not np.all(np.isfinite(e)) or np.hypot(*e) < 1e-6: break
+                        h = 1e-5; P = P - np.linalg.solve(np.column_stack([(reach(P + v, g) - a) / h for v in (np.array([h, 0]), np.array([0, h]))]), e)
+                near[(f, px, py)] = P
         for f in d['fields']:
             for px, py in d['pts']:
                 r = d['rays'][q]; q += 1
                 # the ray through the same stop point: Newton on the pupil coordinates given to Optiland
-                P = np.array([px, py], float) / BIG; X = None
+                P = near.get((f, px, py), np.array([px, py], float) / BIG); X = None
                 def hit(P):
                     R = o.trace_generic(0.0, f / fm, float(P[0]), float(P[1]), w['nm'] / 1000)
                     return np.array([np.ravel(st.x)[-1], np.ravel(st.y)[-1]]), (float(np.ravel(R.x)[-1]), float(np.ravel(R.y)[-1]))

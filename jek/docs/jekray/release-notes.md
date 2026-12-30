@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>707 changes</small></summary>
+<summary>3D benches, STL models and data export <small>708 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -33,6 +33,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <ul>
 <li>A <b>Wavefront sensor</b>, in the Detectors group: a plate of microlenses over a camera’s pixels. Its panel shows the wavefront its spots say, with its tilt, radius, RMS and Zernike terms, and it can be a measure for the optimiser. A <b>Microlens array</b> on its own is in the Shaping and filtering group.</li>
 <li>Fixed: a <b>freeform face’s own terms</b> were left out of the diffracted field, which saw the face without them. They are now in it, as they were for rays.</li>
+<li>Fixed: a screen’s <b>Strehl ratio</b> could be worked out from the wrong beams, or its figures not come at all, if the bench changed while they were being worked out on a browser without background workers.</li>
 <li><b>New icons for every part</b> in Add and the parts bar’s lists: a line drawing of what each does to the light, in the bar’s own style, in place of a small picture of it on the bench.</li>
 <li>A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.</li>
 <li>A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>In the Optics designer, <b>off-axis mirrors, mirrors with holes and fisheye lenses</b> trace as they should: an off-axis paraboloid focuses to a point, light passes a hole from behind, and rays are found out to 85°.</li>
 <li>In the Optics designer, <b>Undo brings back a design</b> cleared by File › New design, each entry is one step, and the table keeps its place as you type. A telescope can be made of mirrors alone.</li>
 <li>The Optics designer’s <b>spot diagram says when lenses block the beam</b>, how much and where; its largest radius takes in the edge of the pupil, and wavelengths are coloured in their own order.</li>
-<li>Numbers pasted into the Optics designer with a <b>typeset minus or thousands commas</b> are read as they stand. A radius of −51.5 could come in as Flat.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>687</small></summary>
+<summary>Earlier changes <small>688</small></summary>
 <ul>
+<li>Numbers pasted into the Optics designer with a <b>typeset minus or thousands commas</b> are read as they stand. A radius of −51.5 could come in as Flat.</li>
 <li>A <b>design kept</b> by the Optics designer’s global search keeps its glasses with its radii, and Use puts both back.</li>
 <li>Two <b>mirrors edge to edge</b> in one plane each reflect their own share of a beam. Light that went past one was not looked for on the other.</li>
 <li>In the <b>diffracted field</b>, a tilted mirror’s rim cuts the ellipse it is seen as (it cut a circle), and a beam centred on a rim is divided in two (the half that misses was lost).</li>

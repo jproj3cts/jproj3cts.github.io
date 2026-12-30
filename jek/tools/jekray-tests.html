@@ -5805,6 +5805,7 @@ const TESTS = [
         await pick('Lens'); if (side() !== 'Readout' || name() || !/EFL/.test(P.textContent) || !has('.rt-scanthis button') || heads().includes('Colours')) bad.push('the lens’s Readout: ' + side() + ' ' + heads());
         await pick('Pol'); if (has('.rt-side') || !name() || !heads().includes('Colours')) bad.push('a polariser has sides');
         await pick('Sc'); read('Sc after the polariser');
+        if ([...P.querySelectorAll('.rt-secbody')].some(b => !b.textContent.trim() && !b.querySelector('input, select, button, canvas, svg'))) bad.push('a heading over nothing');
         await press('Setup'); setup('Sc again'); await pick('M'); setup('M again');
         // a script's own choice of tab wins, and is not carried to the next part
         await press('Readout'); J.select('Sc', 'params'); await wait(150); setup('Sc asked for');

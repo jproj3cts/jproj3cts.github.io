@@ -1050,6 +1050,7 @@ function sectionise(box, kind, reading) {
     // a part's tabs stand between sections, not in one
     if (k.classList.contains('rt-tabs')) { cur = null; order.push(k); continue; }
     if (longText(k, live)) { about.push([cur && cur.h3.textContent.trim(), k]); continue; }
+    if (k.className === 'rt-rows' && !k.childNodes.length && !live.has(k)) continue;      // (no settings: no heading over nothing)
     if (!cur) { order.push(k); continue; }
     if (k.classList.contains('rt-readout') && !reading) reads.push([cur, k]);      // (on its Readout they stay with the plots they go with)
     else cur.body.append(k);

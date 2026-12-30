@@ -116,7 +116,7 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
     // one page working through some groups (null: all of them), in a context of its own
     const runPage = async (groups, br = b) => {
       const ctx = await br.newContext({ viewport: { width: 1400, height: 900 } }), p = await ctx.newPage();
-      p.on('pageerror', e => errs.push(e.message));
+      p.on('pageerror', e => errs.push(e.message.slice(0, 200) + String(e.stack || '').split('\n').filter(l => /^\s+at /.test(l)).slice(0, 8).map(l => '\n      ' + l.trim().replace(/https?:\/\/[^/]+/, '').slice(0, 160)).join('')));
       // what the tests log, to see why one failed: all of it with --console, else the last lines of a page whose checks failed
       const said = [], warned = [];     // (warned: what a check says of its own failure, kept however long ago it was)
       p.on('console', m => { const t = '  console: ' + m.text().slice(0, 1500); if (flag('--console')) console.log(t); else { if (said.includes(t)) said.splice(said.indexOf(t), 1); said.push(t); if (said.length > 40) said.shift(); if (m.type() === 'warning' && !/GPU|GL Driver|swiftshader/i.test(t)) warned.push(t); } });
@@ -156,7 +156,7 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
     console.log('browser: ' + (fail ? `${fail} of ${pass + fail} checks failed` : `all ${pass} checks passed`));
     if (fail || !pass || errs.length) failed = true;                    // (an error on the page is a fault though no check met it)
     bad.slice(0, 30).forEach(x => console.log('  FAIL ' + x));
-    errs.slice(0, 10).forEach(e => console.log('  page error: ' + e.slice(0, 200)));
+    errs.slice(0, 10).forEach(e => console.log('  page error: ' + e));
     // the groups' times, for keeping the areas honest
     if (Object.keys(times).length) console.log('  slowest groups: ' + Object.entries(times).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([g, ms]) => `${g} ${(ms / 1000).toFixed(1)}s`).join(' · '));
     await b.close(); server.close();

@@ -279,7 +279,7 @@ export function trapBeams(el, R, dom, len, pup) {
   }
   const inSet = new Set(near.map(sg => sg.i));
   const beams = near.filter(sg => {
-    const par = (R.beams || lastTrace.beams)[sg.b.parent];
+    const par = R.beams[sg.b.parent];
     const thru = par && inSet.has(sg.b.parent) && par.endEl && (() => { const e = getEl(par.endEl); return e && e.type === 'screen' && !e.absorb; })();
     if (thru) passed.add(sg.b.parent);
     return !thru;
@@ -498,7 +498,7 @@ function bestCurve(lines, u, b0) {
   for (let d = h / 2; d > h * 1e-4; d /= 2) for (const c of [b - d, b + d]) { const v = at(c); if (v > S) { S = v; b = c; break; } }
   return [b, S];
 }
-function strehlIdeal(sg, len, B = lastTrace.beams) {
+function strehlIdeal(sg, len, B) {
   // the same path with every surface's aberration taken out, leaving the last surface and brought to its best
   // focus on the screen, so no lens of any power would make the light brighter there. Its on-axis sum is coherent, so the ripples of a band-limited edge cancel as they should
   // rather than adding up.
@@ -1202,7 +1202,7 @@ export function popStrehlIdeal(el, R) { const S = screenDom(el, R); return S ? s
    the twin's run does not hold the beam: then popStrehlIdeal, after a run. J: popScreenPrep's. */
 export function popStrehlLone(el, J) {
   if (J.beams && J.beams.mean) return null;      // (light seen at its mean: a beam for every moment)
-  const B = lastTrace.beams || [], a = el.angle * deg, nX = Math.cos(a), nY = Math.sin(a);
+  const B = J.beams, a = el.angle * deg, nX = Math.cos(a), nY = Math.sin(a);
   let lone = -1, n = 0;
   B.forEach((b, i) => { if (b.endEl === el.id && b.dx * nX + b.dy * nY < 0 && J.keep.has(i)) { lone = i; n++; } });
   if (n !== 1) return null;
@@ -1212,7 +1212,7 @@ export function popStrehlLone(el, J) {
   for (let i = lone; i >= 0; i = B[i].parent) chain.add(i);
   // (the twin must be in its own run, as strehlIdeal would find it there: that run is kept, so asking costs it once)
   if (!popRun(B, [src], { keep: chain, paraxial: true }).segs.some(s2 => s2.i === lone)) return null;
-  return strehlIdeal({ i: lone, src }, b.len3 || b.len);
+  return strehlIdeal({ i: lone, src }, b.len3 || b.len, B);
 }
 /* The ratio itself: at most 1 by what it means. The light's peak and the ideal are two sums over the grid, which agree
    to a part in a thousand or so where the light is as good as perfect: that much over is 1; more would be a fault, and

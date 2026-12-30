@@ -393,10 +393,11 @@ export const runSaid = R => { const n = new Map(); for (const sg of R.segs) if (
    which goes with the reading; for the bench's, the light followed no further from where it was left */
 export const runLeftOut = R => (R.notes.cut && R.notes.cut.size ? [...R.notes.cut].map(([id, v]) => [id, Math.min(1, v)]) : null);
 /* A run of the field: of the light as it is, or, where a drive is seen at its mean, of every moment's light, a run each and
-   their segments together (beams: what their places are among). keep.of: the part the beams kept are on their way to */
+   their segments together. beams: what its segments' places are among. keep.of: the part the beams kept are on their way to */
 export function* popRunGen(beams, srcs, opts = {}) {
   const L = wholeBeams(beams);
-  if (!L.parts) return yield* popRunOne(beams, srcs, opts);
+  // (the beams stay with the run, out of sight of what copies it: its figures are worked out later, when the bench may have been traced again)
+  if (!L.parts) return Object.defineProperty(yield* popRunOne(beams, srcs, opts), 'beams', { value: beams, enumerable: false, writable: true, configurable: true });
   const keep = opts.keep && opts.keep.of ? keptTo(getEl(opts.keep.of), L) : opts.keep;
   let R = null;
   for (const part of L.parts) {

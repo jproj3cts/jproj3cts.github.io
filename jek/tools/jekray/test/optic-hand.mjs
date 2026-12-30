@@ -98,6 +98,14 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   say('12 clear radii follow the beam until typed, and again when asked', a[0] < 7 && b1[0] > 10 && b1[0] < 12 && c[0] === 14 && c[1] === a[1] && d[0] === a[0], [a, b1, c, d]);
 }
 {
+  // the table scrolled sideways keeps its names in view and over the rest, and a row's right-click menu is on top and works
+  const p = await page(); await p.setViewportSize({ width: 900, height: 900 }); await p.getByRole('button', { name: 'Tilts and decentres' }).click(); await p.waitForTimeout(300);
+  const seen = await p.locator('.rt-ltwrap').first().evaluate(w => { w.scrollIntoView({ block: 'center' }); w.scrollLeft = 400; return w.scrollLeft > 200 && [...w.querySelectorAll('tbody tr')].every(r => { const a = r.children[1].getBoundingClientRect(), b = w.getBoundingClientRect(); return a.left - b.left < 60 && document.elementFromPoint(a.left + 10, a.top + 8).closest('td') === r.children[1]; }); });
+  const rows = () => p.locator('.rt-ltable.stick tbody tr').count(), menu = async (n, item) => { await p.locator('.rt-ltable.stick tbody tr').nth(n).locator('td.nm').click({ button: 'right' }); await p.waitForTimeout(200); await p.getByRole('menuitem', { name: item }).click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(500); };
+  await menu(2, 'Vary its radius'); const v = await p.locator('button[aria-label="Fix radius of surface 2"]').count(), n0 = await rows(); await menu(3, 'Insert a singlet after'); const n1 = await rows(); await menu(5, 'Remove'); const n2 = await rows();
+  say('13 the names stay as the table is scrolled, and a row has a right-click menu', seen && v === 1 && n1 === n0 + 2 && n2 === n0, [seen, v, n0, n1, n2]);
+}
+{
   // the keyboard alone: Return keeps the box, the shortcuts work after one another, Escape gives an entry up, the arrows go along the tabs
   const p = await page(), at = () => p.evaluate(() => { const a = document.activeElement; return a.getAttribute('aria-label') || a.textContent.slice(0, 30); }), box = l => p.locator(`#lensWs input[aria-label*="${l}"]`).first(), val = l => box(l).inputValue(), out = [];
   await box('Radius').focus(); const label = await at(), was = await val('Radius'), key = async (...ks) => { for (const k of ks) { await p.keyboard.press(k); await p.waitForTimeout(350); } }, type = async v => { await p.keyboard.press('Control+A'); await p.keyboard.type(v); };

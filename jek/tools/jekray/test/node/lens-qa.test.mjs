@@ -417,3 +417,18 @@ test('decision 5: a clear radius that follows the beam, in a lens and in a mirro
   // a surface put in before it, and it is still that face that follows
   const b = ST.project.assemblies[0]; D.insertSinglet(b, D.designPrescription(b), 'front', 'singlet'); assert.deepEqual(D.designOf(b).follow, ['c:L.1']);
 });
+test('decision 7: a telescope says its angular magnification and exit pupil, as its real rays have them; a lens that focuses says neither', () => {
+  // Kepler: f 100 and f 25, thin enough, the light left parallel by setting the space between from the first's own focus
+  const a = load([stopAt('S', -5, 20, 30), lensAt('A', 0, 100, -100, 2, 30), lensAt('B', 125, 25, -25, 2, 30)], star(20, [0, 0.5]));
+  const spaced = () => { let P = D.designPrescription(a), lo = 60, hi = 200; for (let k = 0; k < 80; k++) { const g = (lo + hi) / 2; P.gaps[2] = g; if (E.lensSystem(P, 550, { epd: 20 }).par.uEp < 0) lo = g; else hi = g; } P = D.designPrescription(a); P.gaps[2] = lo; D.commitDesign(a, P); };
+  D.designOf(a).solves = {}; spaced();
+  const { P, F } = look(a), T = F.scope; assert.ok(T, 'known for a telescope');
+  const n = F.S.n[2], f = R => 1 / ((n - 1) * (2 / R - (n - 1) * 2 / (n * R * R)));
+  close(T.mag, -f(100) / f(25), 1e-6, 'the two focal lengths over one another'); close(T.xpd, 20 / Math.abs(T.mag), 1e-9, 'the beam squeezed by as much');
+  // its real rays: the chief ray of a small field leaves at that many times the angle, and crosses the axis at the exit pupil
+  const R = E.chiefRay(F.S, 1e-4), i = F.S.N - 1; close(R[4] / R[5] / Math.tan(1e-4), T.mag, 1e-4, 'a real chief ray');
+  close(R[2] - R[1] * R[5] / R[4] - F.S.z[i], T.xpz, 1e-3, 'and where it crosses the axis');
+  // set by hand to a tenth of a millimetre it still is one; a single lens, long or short, is not
+  const P2 = D.designPrescription(a); P2.gaps[2] += 0.05; D.commitDesign(a, P2); assert.ok(look(a).F.scope);
+  for (const r of [50, 1000]) assert.equal(look(load([stopAt('S', -5, 5), lensAt('L', 0, r, -r)], star(5, [0, 1]))).F.scope, null);
+});

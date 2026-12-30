@@ -141,6 +141,8 @@ export function reportRecs(asm) {
   rpHead(pg, 'First order, at ' + rf(primaryNm(c), 6) + ' nm');
   rpTable(pg, [{ label: 'Effective focal length', w: 125 }, { label: 'Back focal length', w: 105 }, { label: 'Working F-number', w: 100 }, { label: 'Image-space NA', w: 85 }, { label: 'Image height', w: 84 }],
     [[rf(F.efl) + ' mm', rf(F.bfl) + ' mm', isFinite(F.wfno) ? 'f/' + rf(F.wfno, 4) : '—', rf(A.na, 4), rf(Math.abs(F.imgH), 5) + ' mm']]);
+  if (F.scope) rpTable(pg, [{ label: 'Angular magnification', w: 125 }, { label: 'Exit pupil', w: 125 }, { label: 'Exit pupil after the last surface', w: 249 }],
+    [[rf(F.scope.mag, 4) + '×', rf(F.scope.xpd, 4) + ' mm', isFinite(F.scope.xpz) ? rf(F.scope.xpz, 5) + ' mm' : 'at infinity']]);
   if (fin) rpTable(pg, [{ label: 'Object distance', w: 125 }, { label: 'Image distance', w: 125 }, { label: 'Magnification', w: 100 }, { label: 'NA at the object', w: 149 }],
     [[rf(F.object) + ' mm', rf(F.imgDist) + ' mm from the last surface', rf(F.mag, 5), rf(F.na, 4)]]);
   rpTable(pg, [{ label: 'Entrance pupil', w: 230 }, { label: 'Exit pupil', w: 185 }, { label: 'Total track', w: 84 }],

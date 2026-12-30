@@ -872,6 +872,17 @@ function imageHeight(S, fmax, d, image) {
 
 /* ---------- What the design gives ----------
    First order at the primary wavelength and the Seidel sums over the largest field */
+/* light that leaves parallel, as a telescope's does (none, from an object at infinity, comes to a focus): its angular
+   magnification, the angle a field leaves at over the angle it came in at (paraxial; negative upside down, its size alone
+   where mirrors turn the light), and the exit pupil, where the eye goes: its width and its distance after the last surface.
+   Eyepieces are set by hand, so light within f/100 of parallel counts, unless its field leaves as it came (a weak lens).
+   Null for everything else, and for an object close by, whose light has no one angle */
+export function telescopeOf(S, P) {
+  if (S.obj) return null;
+  const u = Math.abs(S.par.uEp) * S.epr, m = P.surfaces.some(s => s.mirror) ? Math.abs(S.par.uChief) : S.par.uChief;
+  if (!(u < 1e-9 || (u < 0.005 && Math.abs(Math.abs(m) - 1) > 0.05)) || !P.surfaces.some(s => s.R)) return null;
+  return { mag: m, xpd: 2 * S.epr * S.par.xpr, xpz: S.par.xpz - S.z[S.N - 1] };
+}
 export function designFigures(asm, P) {
   const c = asm.cond, nms = c.waves.map(w => w.nm), S = designSystem(asm, P);
   const lo = Math.min(...nms), hi = Math.max(...nms), o = objOpts(c, { epd: 2 * S.epr, image: P.image });
@@ -880,7 +891,7 @@ export function designFigures(asm, P) {
   const efl = S.par.efl, d = objectOf(c);
   // the F-number, paraxial, from the marginal ray's last angle (from infinity, the focal length over the pupil); the working one, wfno, from the real edge rays'
   const fno = Math.abs(S.par.uEp) > 0 ? 1 / (2 * S.epr * Math.abs(S.par.uEp)) : Infinity;
-  return { S, epd: 2 * S.epr, efl, bfl: S.par.bfl, fno, wfno: workingCone(S).fw, track: P.gaps.reduce((a, b) => a + b, 0) + P.image,
+  return { S, scope: telescopeOf(S, P), epd: 2 * S.epr, efl, bfl: S.par.bfl, fno, wfno: workingCone(S).fw, track: P.gaps.reduce((a, b) => a + b, 0) + P.image,
     epz: S.par.epz, xpz: S.par.xpz - S.z[S.N - 1], imgH: imageHeight(S, fmax, d, P.image), fmax, seidel: seidel(S, fmax, Ss, Sl), lo, hi,
     object: d, mag: d ? S.par.mag : 0, imgDist: S.par.back, na: d ? Math.sin(Math.atan(S.epr / (d + S.par.epz))) : 0 };
 }

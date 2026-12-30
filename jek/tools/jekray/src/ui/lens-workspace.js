@@ -39,7 +39,7 @@ import { makeCard } from './lens-make.js';
 import { stockCard } from './lens-stock.js';
 import { saveReport } from './lens-report.js';
 import { setSelection } from './render.js';
-import { changed, toast } from './actions.js';
+import { changed, showCtxMenu, toast } from './actions.js';
 import { saveBench } from '../io/cloud.js';
 import { handedLight, opticShow, useOnBench } from '../io/designs.js';
 import { checkpoint, dropStep, redo, snapshot, undo } from './tabs.js';
@@ -647,6 +647,8 @@ function figuresStrip(F, P) {
       row('Magnification', wsFmt(F.mag, 5), 'Paraxial: the image\u2019s height over the object\u2019s')] : []),
     row('F-number', isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—', F.object ? 'Paraxial, at the image' : 'Paraxial: the focal length over the entrance pupil'),
     row('Working F-number', isFinite(F.wfno) ? 'f/' + wsFmt(F.wfno, 4) : '—', 'From the angle the real edge rays come in at: it sets the Airy disc, the PSF and the MTF'),
+    ...(F.scope ? [row('Angular magnification', wsFmt(F.scope.mag, 4) + '×', 'The light leaves parallel, or nearly: the angle a field leaves at over the angle it came in at, paraxial' + (F.scope.mag < 0 ? '. Negative: the view is upside down' : '')),
+      row('Exit pupil', isFinite(F.scope.xpz) ? wsFmt(F.scope.xpd, 4) + ' mm, ' + wsFmt(Math.abs(F.scope.xpz), 4) + ' mm ' + (F.scope.xpz < 0 ? 'inside the last surface' : 'after the last surface') : 'at infinity', 'Where the fields cross again after the last surface, the place for the eye: its width, and how far on it is')] : []),
     row('Entrance pupil', wsFmt(F.epd, 5) + ' mm, ' + (Math.abs(F.epz) < 5e-7 ? 'at the first surface' : wsFmt(Math.abs(F.epz), 5) + ' mm ' + (F.epz < 0 ? 'before' : 'after') + ' the first surface') + (P.surfaces[0].stop ? ', the stop' : '')),
     row('Image height', wsFmt(F.imgH, 5) + ' mm', 'Where the paraxial chief ray of the largest field meets the image plane'),
     row('Total track', wsFmt(F.track, 6) + ' mm', 'First surface to the image')),
@@ -757,7 +759,7 @@ function dataCard(asm, P) {
   if (start) card.append(h('div', { class: 'rt-lstart', role: 'group', 'aria-label': 'Start from' }, h('span', null, 'Start from'),
     ...Object.entries(LENS_STARTS).map(([kind, q]) => h('button', { class: 'rt-btn', type: 'button', 'data-start': kind, 'aria-pressed': String(kind === start), title: q.what,
       onclick: () => { if (kind === start) return; checkpoint(); startAs(asm, kind); commitDesign(asm, designPrescription(asm)); changed(true); renderWs(); } }, q.label))));
-  const tbl = h('table', { class: 'rt-ltable' });
+  const tbl = h('table', { class: 'rt-ltable stick' });
   // tilts and decentres, where a part has them (a fold mirror always)
   const moved = P.surfaces.some(s => s.mirror || s.tilt || s.dec) || !!WS.poseOn;
   // the columns some part here can take (a mirror alone: its tilt)
@@ -810,6 +812,8 @@ function dataCard(asm, P) {
     const sp = sps[i], s = P.surfaces[i], gi = gapRow(i);
     const tr = h('tr', { class: i === WS.sel ? 'sel' : '', 'aria-selected': String(i === WS.sel) });
     tr.addEventListener('click', e => { if (e.target.closest('input,button,select')) return; WS.sel = WS.sel === i ? -1 : i; renderWs(); });
+    // (a box keeps the browser's own menu, for its text)
+    tr.addEventListener('contextmenu', e => { if (e.target.closest('input,select')) return; e.preventDefault(); const at = [e.clientX, e.clientY]; if (WS.sel !== i) { WS.sel = i; renderWs(); } rowMenu(at[0], at[1], i); });
     // a lens surface's aspheric terms: shown under it once it has any, or once asked for
     const sid = s.from ? s.from.id + '.' + s.from.i : '', asph = sp.kind === 'mirror' || sp.kind === 'lens' && !!P.parts[sp.pi].asph, nA = asph ? Math.max((s.A || []).length, (WS.asp && WS.asp[sid]) || 0) : 0;
     const nmTd = h('td', { class: 'nm' }, surfaceName(P, sps, i));
@@ -944,37 +948,57 @@ function dataCard(asm, P) {
     // a surface of a chosen kind after the one selected (inside a lens it splits the glass, as a cemented doublet;
     // after its back it adds glass behind), the same kind as the one selected, or a whole element of a chosen kind
     dropUp('Insert a surface', 'A surface of the kind chosen, after the one selected: inside a lens it splits the glass (a cemented doublet); after its back, it adds glass behind',
-      SURFACE_KINDS.filter(k => k[0] !== 'same'), kind => {
-        if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
-        checkpoint(); const n0 = designPrescription(asm), last = sel >= 0 && (sp => sp && sp.kind === 'lens' && sp.j === sp.n - 1)(surfaceParts(n0)[sel]), r = insertSurface(asm, n0, sel, kind); if (r !== true) { toast(r, true); return; } newFollows(asm, sel); WS.sel = sel + 1; changed(true); renderWs();
-        const P1 = designPrescription(asm), g = P1.materials[sel], t1 = P1.gaps[sel];
-        if (g) toast(last ? 'The new surface is a further face of the lens: ' + wsFmt(t1, 4) + ' mm of ' + (g.glass || 'glass') + ' added behind it.' : 'The new surface splits the glass, ' + wsFmt(t1, 4) + ' mm in.');
-      }),
-    h('button', { class: 'rt-btn', type: 'button', title: SURFACE_KINDS.find(k => k[0] === 'same')[2] + ', after it', onclick: () => {
-      if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
-      checkpoint(); const r = insertSurface(asm, designPrescription(asm), sel, 'same'); if (r !== true) { toast(r, true); return; } newFollows(asm, sel); WS.sel = sel + 1; changed(true); renderWs();
-    } }, 'Duplicate surface type'),
-    h('button', { class: 'rt-btn', type: 'button', title: 'A flat, bare surface stacked on the one selected, at the same vertex: it takes the centre of the face, the one selected holed to where it reaches. Each applies between its hole and its clear radius', onclick: () => {
-      if (sel < 0) { toast('Select a surface of a lens first: the new one shares its vertex.', true); return; }
-      checkpoint(); const r = stackSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
-      toast('A flat surface now stands in the middle of the face selected, which is holed to where it reaches.');
-    } }, 'Stack a surface'),
+      SURFACE_KINDS.filter(k => k[0] !== 'same'), kind => putSurface(asm, sel, kind)),
+    h('button', { class: 'rt-btn', type: 'button', title: SURFACE_KINDS.find(k => k[0] === 'same')[2] + ', after it', onclick: () => putSurface(asm, sel, 'same') }, 'Duplicate surface type'),
+    h('button', { class: 'rt-btn', type: 'button', title: 'A flat, bare surface stacked on the one selected, at the same vertex: it takes the centre of the face, the one selected holed to where it reaches. Each applies between its hole and its clear radius', onclick: () => putStacked(asm, sel) }, 'Stack a surface'),
     dropUp('Insert an element', 'An element of the kind chosen, after the part selected (in front of the first surface with the object selected; at the end with nothing selected)',
-      ELEMENT_KINDS, kind => {
-        checkpoint(); const r = insertSinglet(asm, designPrescription(asm), WS.sel === -2 ? 'front' : sel, kind); if (typeof r === 'string') { toast(r, true); return; } followNew(asm, r.id); WS.sel = -1; changed(true); renderWs(); saidPut(r);
-      }),
+      ELEMENT_KINDS, kind => putElement(asm, WS.sel === -2 ? 'front' : sel, kind)),
     dropUp('Insert a mirror', 'A mirror after the part selected (at the end with nothing selected): the axis folds at it',
-      MIRROR_KINDS_NEW, kind => {
-        checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } followNew(asm, r.id); WS.sel = -1; changed(true); renderWs(); saidPut(r);
-      }),
-    h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => {
-      checkpoint(); const was = placesOf(designPrescription(asm)), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel, was);
-    } }, 'Remove'),
+      MIRROR_KINDS_NEW, kind => putMirror(asm, sel, kind)),
+    h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => takeOut(asm, sel) }, 'Remove'),
     h('button', { class: 'rt-btn', type: 'button', 'aria-pressed': String(moved), disabled: P.surfaces.some(x => x.mirror || x.tilt || x.dec) ? '' : null,
       title: P.surfaces.some(x => x.mirror) ? 'A design with a mirror shows each part’s tilt already. A mirror is turned, not decentred: the axis is taken through its middle' : 'Each part’s tilt (degrees) and decentre (mm) about its first vertex: in the plane of the fields (across the bench) and out of it (up and down): to type, or to vary', onclick: () => { WS.poseOn = !WS.poseOn; renderWs(); } }, 'Tilts and decentres'),
     h('span', { class: 'rt-lkey' }, h('b', null, 'V'), ' a variable for the optimiser (' + D.vars.length + ' now) · ', h('b', null, 'S'), ' a solve · ', h('b', null, 'P'), ' a pickup · ', h('b', null, 'A'), ' a clear radius that follows the beam'));
   card.append(bar);
   return card;
+}
+/* what the buttons under the table, and a row's right-click menu, do to the row given (sel, or -1 for none) */
+function putSurface(asm, sel, kind) {
+  if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
+  checkpoint(); const n0 = designPrescription(asm), last = (sp => sp && sp.kind === 'lens' && sp.j === sp.n - 1)(surfaceParts(n0)[sel]), r = insertSurface(asm, n0, sel, kind); if (r !== true) { toast(r, true); return; }
+  newFollows(asm, sel); WS.sel = sel + 1; changed(true); renderWs();
+  if (kind === 'same') return;
+  const P1 = designPrescription(asm), g = P1.materials[sel], t1 = P1.gaps[sel];
+  if (g) toast(last ? 'The new surface is a further face of the lens: ' + wsFmt(t1, 4) + ' mm of ' + (g.glass || 'glass') + ' added behind it.' : 'The new surface splits the glass, ' + wsFmt(t1, 4) + ' mm in.');
+}
+function putStacked(asm, sel) {
+  if (sel < 0) { toast('Select a surface of a lens first: the new one shares its vertex.', true); return; }
+  checkpoint(); const r = stackSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
+  toast('A flat surface now stands in the middle of the face selected, which is holed to where it reaches.');
+}
+function putElement(asm, at, kind) {
+  checkpoint(); const r = insertSinglet(asm, designPrescription(asm), at, kind); if (typeof r === 'string') { toast(r, true); return; } followNew(asm, r.id); WS.sel = -1; changed(true); renderWs(); saidPut(r);
+}
+function putMirror(asm, at, kind) {
+  checkpoint(); const r = insertMirror(asm, designPrescription(asm), at, kind); if (typeof r === 'string') { toast(r, true); return; } followNew(asm, r.id); WS.sel = -1; changed(true); renderWs(); saidPut(r);
+}
+function takeOut(asm, sel) {
+  checkpoint(); const was = placesOf(designPrescription(asm)), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel, was);
+}
+/* a row's right-click menu: only what that row can take */
+function rowMenu(x, y, i) {
+  const asm = WS.asm, P = designPrescription(asm), D = designOf(asm), sp = surfaceParts(P)[i], lens = sp.kind === 'lens', name = surfaceName(P, surfaceParts(P), i);
+  const vary = (q, k, what) => { if (k < 0 || !editable(P, q, k)) return []; const key = keyAt(P, q, k); if (D.solves[key] || D.pickups[key]) return []; const on = D.vars.includes(key);
+    return [{ label: (on ? 'Fix its ' : 'Vary its ') + what, fn: () => { checkpoint(); D.vars = on ? D.vars.filter(v => v !== key) : D.vars.concat([key]); changed(false); renderWs(); } }]; };
+  const plain = !P.surfaces[i].faceOwn, vs = [...vary('R', i, 'radius'), ...(plain ? vary('t', i, 'thickness') : [])];
+  const fol = mayFollow(P, i) ? [{ label: followsBeam(D, P, i) ? 'Hold its clear radius' : 'Clear radius follows the beam', fn: () => edit((PP, A) => { setFollow(designOf(A), [keyAt(PP, 'c', i)], !followsBeam(designOf(A), PP, i)); }) }] : [];
+  showCtxMenu(x, y, [
+    ...(lens ? [{ label: 'Insert a flat surface after it', fn: () => putSurface(asm, i, 'flat') }, { label: 'Duplicate surface type', fn: () => putSurface(asm, i, 'same') }] : []),
+    { label: 'Insert a singlet after ' + (getEl(sp.id) || { name: 'it' }).name, fn: () => putElement(asm, i, 'singlet') },
+    { label: 'Insert a fold mirror after it', fn: () => putMirror(asm, i, 'fold') },
+    ...(vs.length || fol.length ? ['-', ...vs, ...fol] : []),
+    ...(lens || sp.kind === 'window' ? ['-', { label: 'Remove ' + name, fn: () => takeOut(asm, i) }] : []),
+  ]);
 }
 const POSE_QS = ['T', 'D', 'U', 'X'];
 const COL_TIPS = {

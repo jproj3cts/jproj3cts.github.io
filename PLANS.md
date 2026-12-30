@@ -15,6 +15,11 @@ How to keep it:
 
 ## In progress
 
+- **The Optics designer's QA campaign** (owner, 30 Dec 2026; branch `claude/cool-faraday-2ux2r8`, the owner's session). Agreed: 60 structures by
+  script, then each by hand by simulated visitors, 20 feature jobs, repeats; faults fixed with a check each, anything that changes how it works
+  brought to the owner. Syllabus `jek/tools/jekray/test/usersim/SYLLABUS-OPTICS.md`, findings `OPTIC-BUGS.md` beside it. Restore point `pre-qa-optics`
+  (`4ec5558`): never push to it, merge into it or delete it. Part panels and Sweeps are not touched (`claude/intelligent-brahmagupta-h1s4f4`).
+  State: script pass done, visits under way.
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
   then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main. Built and tested on the
   branch, for the owner's review: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving

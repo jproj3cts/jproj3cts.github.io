@@ -387,6 +387,11 @@ test('rotated Michelson: 1 mW unpolarised gives the sum of two 0.5 mW orthogonal
       const shares = VOL.volShare(R.segs, tab, 3, null);
       const pieces = shares.reverse().flatMap(only => VOL.volData(R.segs, tab, null, only).segs);
       assert.ok(isDeepStrictEqual(VOL.volMerge(VOL.volStitch(pieces)), V), 'worker completion order must not change the result');
+      // the same shared out by a worker and sent (volPlan): each share from the segments it says it needs, and no more
+      const plan = structuredClone(VOL.volPlan(R.segs, tab, 3, null));
+      assert.ok(isDeepStrictEqual(plan.map(p => new Map(p.only)), VOL.volShare(R.segs, tab, 3, null)));
+      const sent = plan.flatMap(p => VOL.volData(R.segs.filter(sg => p.need.includes(sg.i)), tab, null, new Map(p.only)).segs);
+      assert.ok(isDeepStrictEqual(VOL.volMerge(VOL.volStitch(sent)), V), 'each share needs only the segments it names');
     }
     // The two-launch trace has different beam indices. Pair by position, direction and sampling grid.
     const grids = new Map(V.segs.map(v => [JSON.stringify([v.o, v.e, v.M, v.two, ...v.ts, ...v.rmax]), v]));

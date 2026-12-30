@@ -23615,21 +23615,23 @@ const TESTS = [
     }),
   },
   {
-    name: 'In 3D the light is shared between two workers while a servo’s loop is being worked out, and among all of them after',
-    why: 'the laser lock example opened in 3D before its lock was found, on a computer of 8 threads: all six workers beside the loop left the page nothing on a laptop, 3D took 15 s to open against 10.5 and turned at half the pace, and their light was worked out again once the loop was found. The modulated beam, which has no servo, takes all six',
+    name: 'In 3D the light is shared between two workers while a servo’s loop is being worked out, and among all of them after; no shader is made as it appears',
+    why: 'the laser lock example opened in 3D before its lock was found, on a computer of 8 threads: all six workers beside the loop left the page nothing on a laptop, 3D took 15 s to open against 10.5 and turned at half the pace, and their light was worked out again once the loop was found. The modulated beam, which has no servo, takes all six. The light’s shaders were made in the picture it first appeared in, part of a stop of 0.6 s in the middle of a turn: they are made as 3D opens',
     want: 1, tol: 0, unit: '',
-    run: () => asReader(async ({ J, W, until }) => {
+    run: () => asReader(async ({ J, W, until, wait }) => {
       Object.defineProperty(W.navigator, 'hardwareConcurrency', { get: () => 8, configurable: true });
       const F = () => J.view3d.field(), took = async was => { await until(() => { const f = F(); return f && f.took && f.took !== was; }, 1200); return (F() || {}).took; };
       J.load(await (await fetch('demos/pdh-lock.jekray')).json()); await J.view3d.set(true);
       try {
-        const a = await took(null);
+        const a = await took(null), was = F(), n0 = was.shaders;
+        await until(() => F().meshes > 0, 2400); await wait(300);
+        const late = was.meshes || !F().meshes ? 0 : F().shaders - n0;
         const q = await (await fetch('jekray/test/usersim/files/modulated-beam.jekray')).json();
         for (const e of q.elements) if (e.type === 'source') e.popModel = '2d';
         q.light = { rays: false, envelope: false, field: true };
         J.load(q); await J.view3d.set(true);      // (another bench opens in 2D)
-        const b = await took(a), ok = !!a && a.loop && a.workers === 2 && !!b && !b.loop && b.workers === 6;
-        if (!ok) console.log('light beside a loop ' + JSON.stringify({ a, b }));
+        const b = await took(a), ok = !!a && a.loop && a.workers === 2 && !!b && !b.loop && b.workers === 6 && late === 0;
+        if (!ok) console.log('light beside a loop ' + JSON.stringify({ a, b, late, n0 }));
         return ok ? 1 : 0;
       } finally { await J.view3d.set(false); }
     }),

@@ -76,7 +76,7 @@ import { magma, magmaPaper, scatRamp } from './plots.js';
 import { QFree, beamQ, cavEventABCD, ccInv, mfree, qThrough } from '../engines/cavity.js';
 import { runLeftOut, runSaid, popKeyOf, popRun, popSources, popState } from '../engines/beam-tree.js';
 import { fieldCutShown } from './heavy.js';
-import { volData, volDisp, volDispLine, volLightBox, volMerge, volPartners, volRay, volShare, volStitch } from '../engines/volume.js';
+import { volData, volDisp, volDispLine, volLightBox, volMerge, volRay, volStitch } from '../engines/volume.js';
 import { diffractionLater, popScreenCache } from '../engines/pd-cavity.js';
 import { phosphorCanvas, phosphorForget, phosphorRoll, phosphorTexture } from './phosphor.js';
 import { benchMenu, changed, fitView, hideCtxMenu, toast, typingIn } from './actions.js';
@@ -413,6 +413,21 @@ export const V3D = (() => {
     const to = new T.WebGLRenderTarget(4, 4);
     gl.setRenderTarget(to);
     try { for (const side of [T.BackSide, T.DoubleSide]) gl.compile(new T.Mesh(new T.BufferGeometry(), new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side })), camera, scene); } finally { gl.setRenderTarget(null); to.dispose(); }
+    if (lightOf().field) { await driverDone(going); if (going()) fieldShadersAsked(); }
+  }
+  /* and those of the diffracted field, which is worked out while 3D is already on show: waited for in the picture it first
+     appears in, they held the page half a second on a laptop, in the middle of a turn. The volumes from outside and from
+     within, the solid parts' depth before them, both into the volumes' own buffer, and the buffer coloured over the picture */
+  function fieldShadersAsked() {
+    const { gl, scene, camera } = R, to = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }), geo = new T.BoxGeometry(1, 1, 1), G = new T.Group(), Q = new T.Group();
+    for (const side of [T.FrontSide, T.BackSide]) G.add(new T.Mesh(geo, new T.ShaderMaterial(Object.assign({ side }, VOL_LOOK()))));
+    R.depthOnly = R.depthOnly || new T.MeshBasicMaterial({ colorWrite: false });
+    const solid = new T.Group().add(new T.Mesh(geo, R.depthOnly), new T.InstancedMesh(geo, R.depthOnly, 1));
+    volQuad(Q); for (const q of Q.children) q.material.toneMapped = false;
+    gl.setRenderTarget(to);
+    // (the volumes on the camera's layer 1, as volPass draws them: no lamp is on it, which is part of what the shader is)
+    try { gl.compile(solid, camera, scene); camera.layers.set(1); gl.compile(G, camera, scene); } finally { camera.layers.set(0); gl.setRenderTarget(null); to.dispose(); }
+    gl.compile(Q, camera, scene);
   }
   /* until the graphics driver has done what it has been given so far, without holding the page (asking a shader anything
      sooner does): each shader said to be ready, where the driver can say so; else checked by the driver itself, which
@@ -4100,6 +4115,8 @@ export const V3D = (() => {
   }
   // the field in the light's own colours (View › In 3D › True colour field in 3D; kept with the bench as light.field3d)
   const trueCol = () => lightOf().field3d === 'colour';
+  const VOL_LOOK = () => ({ vertexShader: VOL_VS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
+    blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor });
   function volMeshes(G) {
     const V = R.vol, magmaTex = magmaMap();
     for (const s of V.segs) {
@@ -4116,8 +4133,7 @@ export const V3D = (() => {
       // (a beam ends on the face of the part it meets, so its box's end lies in that face: seen from the other side of
       // the part the two were at one depth, and the light behind the face showed through it in patches. The box's
       // faces are set a hair further off, so the part's face is the nearer.)
-      const m3 = new T.ShaderMaterial({ vertexShader: VOL_VS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, side: T.BackSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
-        blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor,
+      const m3 = new T.ShaderMaterial({ ...VOL_LOOK(), side: T.BackSide,
         uniforms: { uTex: { value: tex }, uMap: { value: magmaTex }, uCut: { value: cut }, uNc: { value: nc }, uM: { value: M }, uTwo: { value: s.two ? 1 : 0 },
           uCol: { value: trueCol() ? new T.Vector3(...(s.rgb || [1, 1, 1])) : new T.Vector3(1, 0, 0) }, uK: { value: K }, uTa: { value: s.ta }, uTb: { value: s.tb }, uZa: { value: za }, uZb: { value: zb }, uP0: { value: pl[0] }, uP1: { value: pl[1] }, uR: { value: Rm }, uCam: { value: new T.Vector3() }, uPx: { value: new T.Vector3() } } });
       const o = new T.Mesh(geo, m3);
@@ -5746,7 +5762,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       cubeRect: () => R ? cubeRect() : null,
       pointOnScreen(p) { if (!R) return null; sync(); const v = new T.Vector3(...p).project(R.camera); return { x: (v.x + 1) / 2 * R.w, y: (1 - v.y) / 2 * R.h }; },
       // the field as a volume: its segments and brightest irradiance (W/cm²), the key, and what a canvas point reads
-      field() { if (!R || !active()) return null; sync(); return { busy: !!R.volBusy, segs: R.vol ? R.vol.segs.length : 0, meshes: (R.volMeshes || []).length, peak: R.vol ? R.vol.peak * 100 : null, top: R.vol ? ((volShared() || {}).top || volDisp(R.vol)) * 100 : null, shared: !!volShared(), traced: VOL.traced, took: VOL.took, key: D.vkey.hidden ? null : D.vkey.textContent }; },
+      field() { if (!R || !active()) return null; sync(); return { busy: !!R.volBusy, segs: R.vol ? R.vol.segs.length : 0, meshes: (R.volMeshes || []).length, peak: R.vol ? R.vol.peak * 100 : null, top: R.vol ? ((volShared() || {}).top || volDisp(R.vol)) * 100 : null, shared: !!volShared(), traced: VOL.traced, took: VOL.took, shaders: R.gl.info.programs.length, key: D.vkey.hidden ? null : D.vkey.textContent }; },
       // each piece of the field volume: where it starts, its direction, and its extent along it
       fieldSegs() { if (!R || !R.vol) return null; return R.vol.segs.map(s => { const P = volPlanes(s); return { two: s.two, coh: s.coh, o: s.o, e: s.e, n0: s.n, ta: s.ta, tb: s.tb, ts: [...s.ts], rmax: [...s.rmax], pack: [...(s.pack || [])], peak: s.peak, pl: P.pl.map(v => v.toArray()), ext: P.ext }; }); },
       // how many times the view has been drawn, and the tubes the cables and fibres are drawn with (kept while their route is)
@@ -5936,14 +5952,10 @@ function volLater(bb) {
         // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
         // and the volume is asked for again from where the bench is now)
         if (!segs || shownBeams() !== beams || segs.some(sg => !sg.src)) return [null];
-        const shares = volShare(segs, tab, n, bb), mates = volPartners(segs, tab);
         const pack = sg => ({ i: sg.i, eng: sg.eng, F0: sg.F0, src: sg.src.id, root: sg.root, boost: sg.boost, coh: sg.coh, b: plainBeam(sg.b) });
-        return Promise.all(shares.map((share, part) => {
-          if (!share.size) return { segs: [] };
-          const need = new Set(share.keys());
-          for (const sg of segs) if (share.has(sg.i)) for (const m of mates.get(sg) || []) need.add(m.i);
-          return swAsk(pool[part], proj, { key: pk, tab, bb, only: [...share.entries()], segs: segs.filter(sg => need.has(sg.i)).map(pack) }, 'volpart');
-        }));
+        // (the first of them says how it is shared out, volPlan: the page is left free)
+        return swAsk(pool[0], proj, { tab, bb, n, segs: segs.map(pack) }, 'volplan').then(plan => shownBeams() !== beams ? [null] : Promise.all(plan.map(({ only, need }, part) =>
+          (only.length ? swAsk(pool[part], proj, { key: pk, tab, bb, only, segs: segs.filter(sg => need.includes(sg.i)).map(pack) }, 'volpart') : { segs: [] }))));
       }).then(outs => {
         if (VOL.job === key) VOL.job = null;
         swRelease();

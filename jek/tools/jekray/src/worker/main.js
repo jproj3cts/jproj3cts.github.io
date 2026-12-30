@@ -16,7 +16,7 @@ import { popLeg2 } from '../engines/field2d.js';
 import { runLeftOut, runSaid, fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popRunStop, popSources, popSourcesJoined, runShare, runTold, setPopCoarse } from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
 import { closeupImage } from '../engines/closeup.js';
-import { volData, volLightBox } from '../engines/volume.js';
+import { volData, volLightBox, volPlan } from '../engines/volume.js';
 import { litFaces, popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
 import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep, trapKeep, trapKept, trapKeyOf } from '../engines/scatter.js';
 import { detFieldKey, detectorField, faceFieldJob } from '../engines/pd-cavity.js';
@@ -99,6 +99,7 @@ export function workerMain() {
     hooks.jobSaid = at => { const t = performance.now(), now = [at.part, at.round, at.again].join(); if (t - toldAt < 200 && now === stage) return; toldAt = t; stage = now; self.postMessage({ id, prog: { job: at } }); };
     // (a trace for a page whose particles' scattered light is held: held here too; kind 'steptrace' holds its own)
     const heldWas = hooks.scatHeld;
+    const volKind = kind === 'volpart' || kind === 'volplan';
     if (args && 'cavx' in args) setCavExperimental(args.cavx);
     if (kind === 'trace' && args && args.held) hooks.scatHeld = () => true;
     try {
@@ -110,9 +111,9 @@ export function workerMain() {
       // (a sweep's step to be traced alone: traced once, at the step, not here first as the bench was sent)
       // (nor for a share of the 3D field, whose beams come with it: on a bench slow to trace, six workers tracing it again each
       // took far longer than their shares; traced when a job that needs it comes)
-      if (proj) { loadBench(proj); keepScat(); untraced = kind === 'volpart'; if (kind !== 'steptrace' && kind !== 'stepref' && !untraced) traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
+      if (proj) { loadBench(proj); keepScat(); untraced = volKind; if (kind !== 'steptrace' && kind !== 'stepref' && !untraced) traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
       else if (e.data.mods && !untraced) { traceScene(); bench = { key: null, R: null }; }   // traced again with them
-      if (untraced && kind !== 'volpart') { if (kind === 'steptrace' || kind === 'stepref') untraced = false; else traceNow(); }
+      if (untraced && !volKind) { if (kind === 'steptrace' || kind === 'stepref') untraced = false; else traceNow(); }
       if ((proj || e.data.mods) && wLoad && !untraced && kind !== 'steptrace' && kind !== 'stepref') lastTrace.cavLoad = wLoad;
       const before = kind === 'cavity' ? null : new Map(cavSolved);
       const transfer = [];
@@ -272,15 +273,18 @@ export function workerMain() {
         // (never its drawing: a run kept from a 'bench' job has handed its drawn slices to the page already, and sending
         // them again failed the worker, DataCloneError, after which the page did every field itself)
         out = { key, R: fwPackRun(bench.R, transfer, true) };
-      } else if (kind === 'volpart') {
+      } else if (volKind) {
         // a render worker's share of the 3D field: the segments' starting fields as the field worker
         // worked them out, carried on from there, here
         // (each with its beam as the page has it, every moment's where a quick drive is seen at its mean; a source that only the
         // trace makes, light out of a fibre, is not known without it)
         const traced = untraced && args.segs.some(q => !project.elements.some(e => e.id === q.src)); if (traced) traceNow();
         const segs = args.segs.map(q => Object.assign({}, q, { src: getEl(q.src), leg: legAlong(q.eng === '2d' ? popLeg2(q.F0) : popLeg(q.F0), q.b) }));
-        out = Object.assign(volData(segs, args.tab, args.bb, new Map(args.only)), { traced: traced || !untraced });      // (traced: said for the tests)
-        for (const v of out.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer, v.pack.buffer);
+        if (kind === 'volplan') out = volPlan(segs, args.tab, args.n, args.bb);
+        else {
+          out = Object.assign(volData(segs, args.tab, args.bb, new Map(args.only)), { traced: traced || !untraced });      // (traced: said for the tests)
+          for (const v of out.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer, v.pack.buffer);
+        }
       } else if (kind === 'vol3d') {
         const srcs = popSources(), key = popKeyOf(shownBeams(), srcs);
         if (bench.key !== key) bench = { key, R: popRun(shownBeams(), srcs, {}) };

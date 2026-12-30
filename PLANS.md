@@ -170,6 +170,9 @@ would open a new tab beside the bench they are meant for.
 
 - **"A part dragged while sweeps play on a bench slow to trace"** (Smoothness) failed once in a full run (30 Dec 2026, `new-parts`): the readings after the drag were not a full trace's. Alone it passed 12 of 12 there and
   12 of 12 on main. The check now logs the first reading that differs.
+  Run on its own with a second copy beside it (30 Dec 2026): main at `ddf12e9` failed 6 of 24, the Optics designer's branch 0 of 24 (and 1 of 6 run singly; once on GitHub). Two ways: the
+  worker makes fewer than the 3 traces the check asks for in the 2.5 s of the drag (0.5 to 2.5), the readings right; or the readings after differ in the last figure (0.21939624851740155 for
+  0.2193962485174016), so what is kept from the drag is not the very same trace. Not looked into: Sweeps are the other branch's.
 - **The 2D field on the graphics card**, on for everyone since 30 Dec 2026, has been tried on a software renderer alone since it was given its checks
   (`engines/field-card.js`): to be tried on a real card.
 - The browser check 'A polarisation sweep of a Mie particle: two solves…' passes with its group and fails on its own (`kept` 5 of 8 steps): it leans on what the checks

@@ -3,7 +3,7 @@ import { fillFlat, loopsOf } from '../core/flat.js';
 import { WELD, arcSweep, carryPt, distToEnt, entCross, regionAt, regionsOf, silhouetteOf, weldEnts } from '../core/sketch-tools.js';
 import { curveIsClosed, curvePts, entKeys, hpt, inside, solveSketch } from '../core/sketch.js';
 import { stepNamed } from '../core/stepnames.js';
-import { extMinor, threadLabel, threadOf } from '../core/threads.js';
+import { CAGE_SIZES, OPTIC_SIZES, extMinor, threadLabel, threadOf } from '../core/threads.js';
 
 /* ==========================================================================
    The kernel: the feature list regenerated with OpenCascade (the vendored replicad-opencascadejs build), in the
@@ -843,20 +843,26 @@ export function makeKernel(oc) {
       return {};
     },
     hole(S, f, V) {
-      const sk = sketchOf(S, f.sketch), pts = sk.ents.filter(e => e.t === 'point' && !e.k);
+      const sk = sketchOf(S, f.sketch), at = holeLayout(f, V), pts = sk.ents.filter(e => e.t === 'point' && !e.k).flatMap(pe => at.map(o => ({ c: [pe.c[0] + o[0], pe.c[1] + o[1]] })));
       if (!pts.length) throw new Error('the sketch has no points: put a point where each hole goes');
       // a tapped hole is drilled at its size's tap drill and its wall carries the thread; a clearance hole is the
       // size its screw passes through (close or normal fit)
       const thr = f.kind === 'tapped' || f.kind === 'clear' ? threadOf(f.size) : null;
       if ((f.kind === 'tapped' || f.kind === 'clear') && !thr) throw new Error('choose a thread size');
-      const d = f.kind === 'tapped' ? thr.tap : f.kind === 'clear' ? (f.fit === 'close' ? thr.close : thr.normal) : fieldValue(f, 'dia', V, 'len'), r = d / 2;
+      if (f.kind === 'clear' && !thr.normal) throw new Error(thr.size + ' is a thread for optics, not for a screw: choose a screw size');
+      // an optic bore: the optic's seat down to a lip, the clear aperture past it (opticBore gives the profile)
+      const ob = f.kind === 'optic' ? opticBore(f, V) : null;
+      const d = ob ? ob.aperture * 2 : f.kind === 'tapped' ? thr.tap : f.kind === 'clear' ? (f.fit === 'close' ? thr.close : thr.normal) : fieldValue(f, 'dia', V, 'len'), r = d / 2;
       if (!(r > 1e-9)) throw new Error('the diameter must be more than 0');
       const w = v3.mul(sk.frame.n, f.flip ? 1 : -1), u = sk.frame.x, L = bigLength(S, sk.frame);      // (down from the sketch's plane, or up)
       const D = f.end === 'through' ? L : fieldValue(f, 'depth', V, 'len'), z0 = -Math.max(0.5, d * 0.2);
       if (!(D > 1e-9)) throw new Error('the depth must be more than 0');
       // the profile, (radius, depth into the material), from the axis round
       let prof = [[0, z0]];
-      if (f.kind === 'cbore') {
+      if (ob) {
+        if (!(D > ob.depth + 1e-6)) throw new Error('the hole stops before the lip: make it deeper than the bore (' + +ob.depth.toFixed(3) + ' mm), or Through all');
+        prof.push([ob.bore, z0], [ob.bore, ob.depth], [r, ob.depth]);
+      } else if (f.kind === 'cbore') {
         const R = fieldValue(f, 'cbDia', V, 'len') / 2, cd = fieldValue(f, 'cbDepth', V, 'len');
         if (!(R > r) || !(cd > 0) || cd >= D) throw new Error('the counterbore must be wider than the hole and shallower than it');
         prof.push([R, z0], [R, cd], [r, cd]);
@@ -883,6 +889,18 @@ export function makeKernel(oc) {
         segs.forEach((e, si) => { try { for (const g of listOf(mk.Generated(e))) names.set(hash(g), [g, f.id + '.h' + k + '.' + si]); } catch (err) { /* on the axis */ } });
         return fresh(f.id, mk.Shape(), fc => { const s = names.get(hash(fc)); return s && s[0].IsSame(fc) ? s[1] : null; });
       });
+      // an optic bore's set screws: tapped holes out through the wall, at the middle of the optic's edge
+      if (ob && ob.screws) {
+        const sc = ob.screws, zs = ob.depth - ob.thick / 2;
+        pts.forEach((pe, k) => {
+          const c = toWorld(sk.frame, pe.c), v2 = v3.cross(w, u);
+          for (let j = 0; j < sc.n; j++) {
+            const a = (sc.angle + 360 * j / sc.n) * DEGR, dir = v3.add(v3.mul(u, Math.cos(a)), v3.mul(v2, Math.sin(a))), o = v3.add(v3.add(c, v3.mul(w, zs)), v3.mul(dir, ob.bore * 0.5));
+            const cyl = T(new oc.BRepPrimAPI_MakeCylinder(T(new oc.gp_Ax2(pnt(o), gdir(dir))), sc.thread.tap / 2, L)).Shape();
+            tools.push(fresh(f.id, cyl, () => f.id + '.s' + k + '.' + j));
+          }
+        });
+      }
       const tool = fuseAll(tools, f.id, f.id);
       S.tools[f.id] = { tool, op: 'remove', targets: f.targets };
       const S0 = S.parts, r2 = applyTool(S, f.id, tool, 'remove', f.targets);
@@ -894,6 +912,16 @@ export function makeKernel(oc) {
         // (the walls are known by the hole's name and their radius: so a pattern's or a mirror's copies are threaded too)
         S.threads[f.id] = { size: f.size, internal: true, prefix: f.id + '.', r, length: td };
       }
+      // a retaining ring's thread modelled (for a 3D print): its groove cut in the bore's wall over the ring's room
+      if (ob && ob.ring && f.modelThread) {
+        const cutters = pts.map((pe, k) => threadCutter(toWorld(sk.frame, pe.c), u, w, ob.ring, ob.bore, fieldValue(f, 'ringSpace', V, 'len'), f.id + '.t' + k));
+        const r3 = applyTool(S, f.id + '.t', fuseAll(cutters, f.id + '.t', f.id + '.t'), 'remove', f.targets);
+        S.parts = r3.parts;
+      }
+      // (the retaining ring's thread on the bore's wall, each set screw's on its own: by the hole's name and radius,
+      // as a tapped hole's, since joining the tools renames their faces)
+      if (ob && ob.ring) S.threads[f.id + '.ring'] = { size: ob.ring.size, internal: true, prefix: f.id + '.', r: ob.bore, length: null };
+      if (ob && ob.screws) S.threads[f.id + '.set'] = { size: ob.screws.thread.size, internal: true, prefix: f.id + '.', r: ob.screws.thread.tap / 2, length: null };
       const warn = r2.lost.length ? null : holesWarn(S, f, pts.map(pe => toWorld(sk.frame, pe.c)), w, prof, z0, k => S0.every(p => Math.abs(volOf(cutBody(p, tools[k], f.id, 'common'))) < 1e-6 * Math.abs(volOf(tools[k]))));
       return Object.assign({ holes: pts.length }, warn ? { warn: warn.words } : {}, warn && warn.away ? { away: true } : {}, leftNone(S0, S.parts, r2.lost));
     },
@@ -1043,6 +1071,78 @@ export function makeKernel(oc) {
      part, there is material over the hole; and where all that is left of the wall is that little, or nothing, the hole
      goes away from the part or beside it, or an earlier Hole has drilled there. Points in one spot are one hole, and said
      to be. { words, away: is no part there for any of them }, or null. all: the points' places; w: the way they go; bare(k): does the hole of point k take nothing away */
+  /* an internal thread's groove as a solid to cut: its 60° profile, from just inside the bore's wall out to the
+     thread's major diameter, lofted through 72 places a turn round the helix (a loft rather than a sweep: OpenCascade
+     joins it to the part, and 72 a turn keeps the depth within a few per cent), from a pitch above the face down to
+     depth. c: the hole's centre on the face; u across; w into the material. */
+  function threadCutter(c, u, w, t, bore, depth, name) {
+    const P = t.pitch, rIn = bore - Math.min(0.05, P * 0.1), rOut = t.major / 2, per = 72, v = v3.cross(w, u);
+    const turns = Math.ceil((depth + P) / P), N = turns * per;
+    if (N > 72 * 60) throw new Error('the thread is too long to model (' + turns + ' turns): make the room for the ring smaller');
+    const ts = T(new oc.BRepOffsetAPI_ThruSections(true, false, 1e-6));
+    for (let i = 0; i <= N; i++) {
+      const a = 2 * Math.PI * i / per, z = -P + P * i / per, rad = v3.add(v3.mul(u, Math.cos(a)), v3.mul(v, Math.sin(a)));
+      const at = (r, dz) => pnt(v3.add(c, v3.add(v3.mul(rad, r), v3.mul(w, z + dz))));
+      const q = [at(rIn, -P * 0.45), at(rOut, 0), at(rIn, P * 0.45)], wire = T(new oc.BRepBuilderAPI_MakeWire());
+      for (let j = 0; j < 3; j++) wire.Add(T(new oc.BRepBuilderAPI_MakeEdge(q[j], q[(j + 1) % 3])).Edge());
+      ts.AddWire(wire.Wire());
+    }
+    ts.CheckCompatibility(false);
+    ts.Build(prog());
+    if (!ts.IsDone()) throw new Error('the thread could not be modelled');
+    return fresh(name, ts.Shape(), () => name);
+  }
+  /* where a Hole's holes go round each point of its sketch, in the sketch's own coordinates: the point itself; the
+     four corners of a cage's square (16, 30 or 60 mm, or another size: the rods of a cage system); holes equally round
+     a circle; or a grid from the point (a breadboard's 25 mm or 1 inch) */
+  function holeLayout(f, V) {
+    const n = k => fieldValue(f, k, V, 'num'), len = k => fieldValue(f, k, V, 'len');
+    if (f.layout === 'cage') { const a = (CAGE_SIZES[f.cage] || len('cageSize')) / 2; if (!(a > 0)) throw new Error('the cage’s size must be more than 0'); return [[-a, -a], [a, -a], [a, a], [-a, a]]; }
+    if (f.layout === 'circle') {
+      const c = Math.round(n('boltCount')), R = len('boltDia') / 2, a0 = fieldValue(f, 'boltAngle', V, 'ang');
+      if (!(c >= 1 && c <= 64)) throw new Error('between 1 and 64 holes round the circle');
+      if (!(R > 0)) throw new Error('the circle’s diameter must be more than 0');
+      return Array.from({ length: c }, (_, i) => { const a = (a0 + 360 * i / c) * DEGR; return [R * Math.cos(a), R * Math.sin(a)]; });
+    }
+    if (f.layout === 'grid') {
+      const nx = Math.round(n('gridX')), ny = Math.round(n('gridY')), sp = len('gridSpacing');
+      if (!(nx >= 1 && ny >= 1 && nx * ny <= 400)) throw new Error('a grid of 1 to 400 holes');
+      if (!(sp > 0)) throw new Error('the grid’s spacing must be more than 0');
+      const out = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) out.push([i * sp, j * sp]);
+      return out;
+    }
+    return [[0, 0]];
+  }
+  /* an optic bore's sizes: the bore the optic sits in (a retaining ring's thread's minor diameter, else the optic
+     with its clearance), down to the lip it sits on, the lip leaving the clear aperture; the bore's depth (the optic,
+     and above it the ring's room); the ring's thread or the set screws */
+  function opticBore(f, V) {
+    const dia = OPTIC_SIZES[f.optic] || fieldValue(f, 'opticDia', V, 'len'), thick = fieldValue(f, 'opticThick', V, 'len'), lip = fieldValue(f, 'lip', V, 'len');
+    if (!(dia > 0)) throw new Error('the optic’s diameter must be more than 0');
+    if (!(thick > 0)) throw new Error('the optic’s thickness must be more than 0');
+    if (!(lip > 0) || lip >= dia / 2) throw new Error('the lip must be more than 0 and less than the optic’s radius');
+    const out = { thick, aperture: dia / 2 - lip };
+    if (f.retain === 'ring') {
+      const t = threadOf(f.ring);
+      if (!t) throw new Error('choose the retaining ring’s thread');
+      if (t.tap < dia - 1e-6) throw new Error('a ' + dia.toFixed(2) + ' mm optic does not pass through ' + t.size + ' (its bore is ' + t.tap.toFixed(2) + ' mm): choose a bigger thread');
+      const room = fieldValue(f, 'ringSpace', V, 'len');
+      if (!(room > 0)) throw new Error('the room above the optic for the ring must be more than 0');
+      return Object.assign(out, { bore: t.tap / 2, depth: thick + room, ring: t });
+    }
+    const clear = fieldValue(f, 'clearance', V, 'len');
+    if (!(clear >= 0)) throw new Error('the clearance cannot be below 0');
+    Object.assign(out, { bore: dia / 2 + clear / 2, depth: thick + fieldValue(f, 'recess', V, 'len') });
+    if (!(out.depth >= thick)) throw new Error('the recess above the optic cannot be below 0');
+    if (f.retain === 'screws') {
+      const t = threadOf(f.setSize), n = Math.round(fieldValue(f, 'setCount', V, 'num'));
+      if (!t || !t.normal) throw new Error('choose the set screws’ size');
+      if (!(n >= 1 && n <= 12)) throw new Error('between 1 and 12 set screws');
+      if (t.tap > thick + 1e-6) throw new Error('a ' + t.size + ' set screw is wider than the optic’s edge is thick: choose a smaller one');
+      out.screws = { thread: t, n, angle: fieldValue(f, 'setAngle', V, 'ang') };
+    }
+    return out;
+  }
   function holesWarn(S, f, all, w, prof, z0, bare) {
     const parts = S.parts, at = all.filter((c, i) => !all.slice(0, i).some(q => near(q, c) < 1e-3)), twins = all.length - at.length;
     const n = at.length, cap = new Float64Array(n), wall = new Float64Array(n), seen = new Uint8Array(n), reach = Math.max(...prof.map(q => q[0])) + 1e-6;

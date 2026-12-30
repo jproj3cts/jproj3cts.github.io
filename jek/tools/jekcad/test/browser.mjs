@@ -5,6 +5,7 @@ import { checkFields } from './browser-fields.mjs';
 import { checkLayout } from './browser-layout.mjs';
 import { checkModel } from './browser-model.mjs';
 import { checkHoles } from './browser-holes.mjs';
+import { checkOptics } from './browser-optics.mjs';
 import { checkPanels } from './browser-panels.mjs';
 import { checkPicks } from './browser-picks.mjs';
 import { checkAsmRows, checkStudio } from './browser-studio.mjs';
@@ -1180,6 +1181,7 @@ export async function check(pw, base, shots) {
     // the bars, the panels, the hint line, what is marked signed out, the document's name, the view after Finish
     await checkLayout(b, base, ok, shot);
     await checkHoles(b, base, ok, shot);
+    await checkOptics(b, base, ok, shot);
     await checkAsmRows(b, base, ok, shot);
     await checkDrawing(b, base, ok, shot);
     await checkTidy(b, base, ok, shot);

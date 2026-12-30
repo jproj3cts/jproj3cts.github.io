@@ -1939,15 +1939,39 @@ const exprIsFormula = v => typeof v === 'string' && /[#()*/^+]|[a-z]{2,}\(/.test
    the hole is drilled at the tap size and the thread is noted on its wall, shown on drawings and in the measure
    readout, and not modelled as a helix.
    ========================================================================== */
-const THREADS = [
+const METRIC = [
   ['M1.6', 1.6, 0.35, 1.25, 1.7, 1.8], ['M2', 2, 0.4, 1.6, 2.2, 2.4], ['M2.5', 2.5, 0.45, 2.05, 2.7, 2.9], ['M3', 3, 0.5, 2.5, 3.2, 3.4],
   ['M4', 4, 0.7, 3.3, 4.3, 4.5], ['M5', 5, 0.8, 4.2, 5.3, 5.5], ['M6', 6, 1, 5, 6.4, 6.6], ['M8', 8, 1.25, 6.8, 8.4, 9],
   ['M8x1', 8, 1, 7, 8.4, 9], ['M10', 10, 1.5, 8.5, 10.5, 11], ['M10x1.25', 10, 1.25, 8.75, 10.5, 11], ['M12', 12, 1.75, 10.2, 13, 13.5],
   ['M12x1.5', 12, 1.5, 10.5, 13, 13.5], ['M14', 14, 2, 12, 15, 15.5], ['M16', 16, 2, 14, 17, 17.5], ['M20', 20, 2.5, 17.5, 21, 22], ['M24', 24, 3, 21, 25, 26],
-].map(([size, major, pitch, tap, close, normal]) => ({ size, major, pitch, tap, close, normal }));
+].map(([size, major, pitch, tap, close, normal]) => ({ size, major, pitch, tap, close, normal, family: 'metric' }));
+/* inch screws (ASME B1.1): the sizes optics use, 4-40 and 8-32 most (8-32 is the post and table thread in inch
+   labs, ¼-20 the breadboard's, ¼-80 the fine adjuster's). The tap drill is the number or letter drill for 75 %
+   thread; close and normal are ASME B18.2.8's close and free fits. All in millimetres. */
+const IN = 25.4;
+const UN = [
+  ['2-56', 'UNC', 0.086, 56, 1.778, 2.261, 2.578], ['4-40', 'UNC', 0.112, 40, 2.261, 2.946, 3.264], ['6-32', 'UNC', 0.138, 32, 2.705, 3.658, 4.305],
+  ['8-32', 'UNC', 0.164, 32, 3.454, 4.305, 4.978], ['10-32', 'UNF', 0.19, 32, 4.039, 4.978, 5.613], ['1/4-20', 'UNC', 0.25, 20, 5.105, 6.528, 6.756],
+  ['1/4-80', 'UNS', 0.25, 80, 5.9, 6.528, 6.756],
+].map(([size, series, majorIn, tpi, tap, close, normal]) => ({ size, label: size.replace('1/4', '¼') + ' ' + series, major: +(majorIn * IN).toFixed(4), pitch: +(IN / tpi).toFixed(4), tap, close, normal, family: 'inch' }));
+/* the threads optics is held by: the SM series (Thorlabs' lens tubes and retaining rings, 40 threads an inch), SM30
+   (M30.5 × 0.5), C-mount (cameras, 1-32 UN) and RMS (microscope objectives, 0.8-36). A retaining ring screws into
+   one. The bore for an internal one is at its minor diameter (ISO 68: major less 1.0825 pitches), which the optic
+   passes through; there is no clearance hole for these. */
+const OPTICS = [
+  ['SM05', 'SM05 (0.535-40)', 0.535 * IN, IN / 40], ['SM1', 'SM1 (1.035-40)', 1.035 * IN, IN / 40], ['SM2', 'SM2 (2.035-40)', 2.035 * IN, IN / 40],
+  ['SM30', 'SM30 (M30.5 × 0.5)', 30.5, 0.5], ['C-mount', 'C-mount (1-32)', IN, IN / 32], ['RMS', 'RMS (0.8-36)', 0.8 * IN, IN / 36],
+].map(([size, label, major, pitch]) => ({ size, label, major: +major.toFixed(4), pitch: +pitch.toFixed(4), tap: +(major - 1.0825 * pitch).toFixed(3), close: null, normal: null, family: 'optics' }));
+const THREADS = [...METRIC, ...UN, ...OPTICS];
+/* optics' usual diameters, by name (any other is typed) */
+const OPTIC_SIZES = { '0.5in': 12.7, '1in': 25.4, '2in': 50.8, '12.5mm': 12.5, '25mm': 25, '50mm': 50 };
+/* cage systems' rod spacings (the square's side), by name */
+const CAGE_SIZES = { '16mm': 16, '30mm': 30, '60mm': 60 };
+/* the screws among them (what a clearance hole, a counterbore or a set screw is for) */
+const SCREWS = THREADS.filter(t => t.family !== 'optics');
 const threadOf = size => THREADS.find(t => t.size === size) || null;
 /* how a thread is written on a drawing: M6×1, and its depth when it does not go right through */
-const threadLabel = (t, depth) => (t ? t.size.replace(/x[\d.]+$/, '') + '×' + t.pitch : '') + (depth ? ' ▾' + String(+(+depth).toFixed(2)) : '');
+const threadLabel = (t, depth) => (t ? t.label || t.size.replace(/x[\d.]+$/, '') + '×' + t.pitch : '') + (depth ? ' ▾' + String(+(+depth).toFixed(2)) : '');
 /* the minor diameter of an external thread (ISO 68: major less 1.22687 pitches) */
 const extMinor = t => t.major - 1.22687 * t.pitch;
 /* ==========================================================================
@@ -5291,14 +5315,17 @@ function normFeature(f, i) {
   if (!f || !FEATURE_KINDS[f.type]) return null;
   // (an extrude from a file that does not say: a new part, as it was before Add became what a new extrude starts as)
   if (f.type === 'extrude' && typeof f.op !== 'string') f = Object.assign({}, f, { op: 'new' });
-  const D = f.type === 'lpattern' && f.two === true ? Object.assign({}, FEATURE_KINDS.lpattern.defaults, SECOND_DIR) : FEATURE_KINDS[f.type].defaults, o = { id: isStr(f.id, 40) && f.id ? f.id : sketchId('f'), type: f.type, name: isStr(f.name, 80) && f.name.trim() ? f.name : featureLabel(f.type) + ' ' + (i + 1) };
+  // (a Hole's optic bore and its layout round each point have their fields only when chosen, as a pattern's second
+  // direction: a Hole saved before them gains none)
+  const D = f.type === 'lpattern' && f.two === true ? Object.assign({}, FEATURE_KINDS.lpattern.defaults, SECOND_DIR)
+    : f.type === 'hole' && (f.kind === 'optic' || (f.layout && f.layout !== 'points')) ? holeDefaults(f) : FEATURE_KINDS[f.type].defaults, o = { id: isStr(f.id, 40) && f.id ? f.id : sketchId('f'), type: f.type, name: isStr(f.name, 80) && f.name.trim() ? f.name : featureLabel(f.type) + ' ' + (i + 1) };
   if (f.suppressed) o.suppressed = true;
   if (f.hide) o.hide = true;              // a sketch or plane not drawn
   for (const [k, dv] of Object.entries(D)) {
     const v = f[k];
     if (k === 'dir2') o[k] = /^[xyz]$/.test(v) ? v : dv;
     else if (typeof dv === 'boolean') o[k] = typeof v === 'boolean' ? v : dv;
-    else if (typeof dv === 'string' && /^(op|end|end2|kind|of|dir|axis|format|size|fit)$/.test(k)) o[k] = isStr(v, 40) ? v : dv;
+    else if (typeof dv === 'string' && /^(op|end|end2|kind|of|dir|axis|format|size|fit|optic|retain|ring|setSize|layout|cage)$/.test(k)) o[k] = isStr(v, 40) ? v : dv;
     else if (typeof dv === 'string' && (k === 'file' || k === 'data')) o[k] = typeof v === 'string' ? v : dv;
     else if (typeof dv === 'string') o[k] = exprOr(v, dv);
     else if (k === 'regions') o[k] = ptsOk(v);
@@ -5516,6 +5543,10 @@ function fieldValue(f, key, vars, kind) {
 }
 const FIELD_NAMES = { depth: 'Depth', depth2: 'Second depth', draft: 'Draft angle', angle: 'Angle', radius: 'Radius', distance: 'Distance', thickness: 'Thickness', dia: 'Diameter', cbDia: 'Counterbore diameter', cbDepth: 'Counterbore depth', csDia: 'Countersink diameter', csAngle: 'Countersink angle', count: 'Instances', spacing: 'Spacing', count2: 'Second instances', spacing2: 'Second spacing', offset: 'Offset' };
 /* the features that make or change solids from a tool body, and so can be patterned or mirrored as features */
+/* an optic bore's settings, and a layout's, which a Hole has only when they are chosen */
+const HOLE_OPTIC = { optic: '1in', opticDia: '25.4 mm', opticThick: '6 mm', lip: '1.5 mm', retain: 'ring', ring: 'SM1', ringSpace: '3 mm', modelThread: false, clearance: '0.1 mm', recess: '0 mm', setSize: '4-40', setCount: '2', setAngle: '0 deg' };
+const HOLE_LAYOUT = { layout: 'points', cage: '30mm', cageSize: '30 mm', boltCount: '4', boltDia: '30 mm', boltAngle: '45 deg', gridX: '3', gridY: '3', gridSpacing: '25 mm' };
+const holeDefaults = f => Object.assign({}, FEATURE_KINDS.hole.defaults, f.kind === 'optic' ? HOLE_OPTIC : {}, f.layout && f.layout !== 'points' ? HOLE_LAYOUT : {});
 const TOOL_FEATURES = ['extrude', 'revolve', 'sweep', 'loft', 'hole'];
 /* what each feature reads of the ones before it: the ids it names (for reordering: a feature cannot move above what it uses) */
 function featureUses(f) {
@@ -6393,20 +6424,26 @@ function makeKernel(oc) {
       return {};
     },
     hole(S, f, V) {
-      const sk = sketchOf(S, f.sketch), pts = sk.ents.filter(e => e.t === 'point' && !e.k);
+      const sk = sketchOf(S, f.sketch), at = holeLayout(f, V), pts = sk.ents.filter(e => e.t === 'point' && !e.k).flatMap(pe => at.map(o => ({ c: [pe.c[0] + o[0], pe.c[1] + o[1]] })));
       if (!pts.length) throw new Error('the sketch has no points: put a point where each hole goes');
       // a tapped hole is drilled at its size's tap drill and its wall carries the thread; a clearance hole is the
       // size its screw passes through (close or normal fit)
       const thr = f.kind === 'tapped' || f.kind === 'clear' ? threadOf(f.size) : null;
       if ((f.kind === 'tapped' || f.kind === 'clear') && !thr) throw new Error('choose a thread size');
-      const d = f.kind === 'tapped' ? thr.tap : f.kind === 'clear' ? (f.fit === 'close' ? thr.close : thr.normal) : fieldValue(f, 'dia', V, 'len'), r = d / 2;
+      if (f.kind === 'clear' && !thr.normal) throw new Error(thr.size + ' is a thread for optics, not for a screw: choose a screw size');
+      // an optic bore: the optic's seat down to a lip, the clear aperture past it (opticBore gives the profile)
+      const ob = f.kind === 'optic' ? opticBore(f, V) : null;
+      const d = ob ? ob.aperture * 2 : f.kind === 'tapped' ? thr.tap : f.kind === 'clear' ? (f.fit === 'close' ? thr.close : thr.normal) : fieldValue(f, 'dia', V, 'len'), r = d / 2;
       if (!(r > 1e-9)) throw new Error('the diameter must be more than 0');
       const w = v3.mul(sk.frame.n, f.flip ? 1 : -1), u = sk.frame.x, L = bigLength(S, sk.frame);      // (down from the sketch's plane, or up)
       const D = f.end === 'through' ? L : fieldValue(f, 'depth', V, 'len'), z0 = -Math.max(0.5, d * 0.2);
       if (!(D > 1e-9)) throw new Error('the depth must be more than 0');
       // the profile, (radius, depth into the material), from the axis round
       let prof = [[0, z0]];
-      if (f.kind === 'cbore') {
+      if (ob) {
+        if (!(D > ob.depth + 1e-6)) throw new Error('the hole stops before the lip: make it deeper than the bore (' + +ob.depth.toFixed(3) + ' mm), or Through all');
+        prof.push([ob.bore, z0], [ob.bore, ob.depth], [r, ob.depth]);
+      } else if (f.kind === 'cbore') {
         const R = fieldValue(f, 'cbDia', V, 'len') / 2, cd = fieldValue(f, 'cbDepth', V, 'len');
         if (!(R > r) || !(cd > 0) || cd >= D) throw new Error('the counterbore must be wider than the hole and shallower than it');
         prof.push([R, z0], [R, cd], [r, cd]);
@@ -6433,6 +6470,18 @@ function makeKernel(oc) {
         segs.forEach((e, si) => { try { for (const g of listOf(mk.Generated(e))) names.set(hash(g), [g, f.id + '.h' + k + '.' + si]); } catch (err) { /* on the axis */ } });
         return fresh(f.id, mk.Shape(), fc => { const s = names.get(hash(fc)); return s && s[0].IsSame(fc) ? s[1] : null; });
       });
+      // an optic bore's set screws: tapped holes out through the wall, at the middle of the optic's edge
+      if (ob && ob.screws) {
+        const sc = ob.screws, zs = ob.depth - ob.thick / 2;
+        pts.forEach((pe, k) => {
+          const c = toWorld(sk.frame, pe.c), v2 = v3.cross(w, u);
+          for (let j = 0; j < sc.n; j++) {
+            const a = (sc.angle + 360 * j / sc.n) * DEGR, dir = v3.add(v3.mul(u, Math.cos(a)), v3.mul(v2, Math.sin(a))), o = v3.add(v3.add(c, v3.mul(w, zs)), v3.mul(dir, ob.bore * 0.5));
+            const cyl = T(new oc.BRepPrimAPI_MakeCylinder(T(new oc.gp_Ax2(pnt(o), gdir(dir))), sc.thread.tap / 2, L)).Shape();
+            tools.push(fresh(f.id, cyl, () => f.id + '.s' + k + '.' + j));
+          }
+        });
+      }
       const tool = fuseAll(tools, f.id, f.id);
       S.tools[f.id] = { tool, op: 'remove', targets: f.targets };
       const S0 = S.parts, r2 = applyTool(S, f.id, tool, 'remove', f.targets);
@@ -6444,6 +6493,16 @@ function makeKernel(oc) {
         // (the walls are known by the hole's name and their radius: so a pattern's or a mirror's copies are threaded too)
         S.threads[f.id] = { size: f.size, internal: true, prefix: f.id + '.', r, length: td };
       }
+      // a retaining ring's thread modelled (for a 3D print): its groove cut in the bore's wall over the ring's room
+      if (ob && ob.ring && f.modelThread) {
+        const cutters = pts.map((pe, k) => threadCutter(toWorld(sk.frame, pe.c), u, w, ob.ring, ob.bore, fieldValue(f, 'ringSpace', V, 'len'), f.id + '.t' + k));
+        const r3 = applyTool(S, f.id + '.t', fuseAll(cutters, f.id + '.t', f.id + '.t'), 'remove', f.targets);
+        S.parts = r3.parts;
+      }
+      // (the retaining ring's thread on the bore's wall, each set screw's on its own: by the hole's name and radius,
+      // as a tapped hole's, since joining the tools renames their faces)
+      if (ob && ob.ring) S.threads[f.id + '.ring'] = { size: ob.ring.size, internal: true, prefix: f.id + '.', r: ob.bore, length: null };
+      if (ob && ob.screws) S.threads[f.id + '.set'] = { size: ob.screws.thread.size, internal: true, prefix: f.id + '.', r: ob.screws.thread.tap / 2, length: null };
       const warn = r2.lost.length ? null : holesWarn(S, f, pts.map(pe => toWorld(sk.frame, pe.c)), w, prof, z0, k => S0.every(p => Math.abs(volOf(cutBody(p, tools[k], f.id, 'common'))) < 1e-6 * Math.abs(volOf(tools[k]))));
       return Object.assign({ holes: pts.length }, warn ? { warn: warn.words } : {}, warn && warn.away ? { away: true } : {}, leftNone(S0, S.parts, r2.lost));
     },
@@ -6593,6 +6652,78 @@ function makeKernel(oc) {
      part, there is material over the hole; and where all that is left of the wall is that little, or nothing, the hole
      goes away from the part or beside it, or an earlier Hole has drilled there. Points in one spot are one hole, and said
      to be. { words, away: is no part there for any of them }, or null. all: the points' places; w: the way they go; bare(k): does the hole of point k take nothing away */
+  /* an internal thread's groove as a solid to cut: its 60° profile, from just inside the bore's wall out to the
+     thread's major diameter, lofted through 72 places a turn round the helix (a loft rather than a sweep: OpenCascade
+     joins it to the part, and 72 a turn keeps the depth within a few per cent), from a pitch above the face down to
+     depth. c: the hole's centre on the face; u across; w into the material. */
+  function threadCutter(c, u, w, t, bore, depth, name) {
+    const P = t.pitch, rIn = bore - Math.min(0.05, P * 0.1), rOut = t.major / 2, per = 72, v = v3.cross(w, u);
+    const turns = Math.ceil((depth + P) / P), N = turns * per;
+    if (N > 72 * 60) throw new Error('the thread is too long to model (' + turns + ' turns): make the room for the ring smaller');
+    const ts = T(new oc.BRepOffsetAPI_ThruSections(true, false, 1e-6));
+    for (let i = 0; i <= N; i++) {
+      const a = 2 * Math.PI * i / per, z = -P + P * i / per, rad = v3.add(v3.mul(u, Math.cos(a)), v3.mul(v, Math.sin(a)));
+      const at = (r, dz) => pnt(v3.add(c, v3.add(v3.mul(rad, r), v3.mul(w, z + dz))));
+      const q = [at(rIn, -P * 0.45), at(rOut, 0), at(rIn, P * 0.45)], wire = T(new oc.BRepBuilderAPI_MakeWire());
+      for (let j = 0; j < 3; j++) wire.Add(T(new oc.BRepBuilderAPI_MakeEdge(q[j], q[(j + 1) % 3])).Edge());
+      ts.AddWire(wire.Wire());
+    }
+    ts.CheckCompatibility(false);
+    ts.Build(prog());
+    if (!ts.IsDone()) throw new Error('the thread could not be modelled');
+    return fresh(name, ts.Shape(), () => name);
+  }
+  /* where a Hole's holes go round each point of its sketch, in the sketch's own coordinates: the point itself; the
+     four corners of a cage's square (16, 30 or 60 mm, or another size: the rods of a cage system); holes equally round
+     a circle; or a grid from the point (a breadboard's 25 mm or 1 inch) */
+  function holeLayout(f, V) {
+    const n = k => fieldValue(f, k, V, 'num'), len = k => fieldValue(f, k, V, 'len');
+    if (f.layout === 'cage') { const a = (CAGE_SIZES[f.cage] || len('cageSize')) / 2; if (!(a > 0)) throw new Error('the cage’s size must be more than 0'); return [[-a, -a], [a, -a], [a, a], [-a, a]]; }
+    if (f.layout === 'circle') {
+      const c = Math.round(n('boltCount')), R = len('boltDia') / 2, a0 = fieldValue(f, 'boltAngle', V, 'ang');
+      if (!(c >= 1 && c <= 64)) throw new Error('between 1 and 64 holes round the circle');
+      if (!(R > 0)) throw new Error('the circle’s diameter must be more than 0');
+      return Array.from({ length: c }, (_, i) => { const a = (a0 + 360 * i / c) * DEGR; return [R * Math.cos(a), R * Math.sin(a)]; });
+    }
+    if (f.layout === 'grid') {
+      const nx = Math.round(n('gridX')), ny = Math.round(n('gridY')), sp = len('gridSpacing');
+      if (!(nx >= 1 && ny >= 1 && nx * ny <= 400)) throw new Error('a grid of 1 to 400 holes');
+      if (!(sp > 0)) throw new Error('the grid’s spacing must be more than 0');
+      const out = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) out.push([i * sp, j * sp]);
+      return out;
+    }
+    return [[0, 0]];
+  }
+  /* an optic bore's sizes: the bore the optic sits in (a retaining ring's thread's minor diameter, else the optic
+     with its clearance), down to the lip it sits on, the lip leaving the clear aperture; the bore's depth (the optic,
+     and above it the ring's room); the ring's thread or the set screws */
+  function opticBore(f, V) {
+    const dia = OPTIC_SIZES[f.optic] || fieldValue(f, 'opticDia', V, 'len'), thick = fieldValue(f, 'opticThick', V, 'len'), lip = fieldValue(f, 'lip', V, 'len');
+    if (!(dia > 0)) throw new Error('the optic’s diameter must be more than 0');
+    if (!(thick > 0)) throw new Error('the optic’s thickness must be more than 0');
+    if (!(lip > 0) || lip >= dia / 2) throw new Error('the lip must be more than 0 and less than the optic’s radius');
+    const out = { thick, aperture: dia / 2 - lip };
+    if (f.retain === 'ring') {
+      const t = threadOf(f.ring);
+      if (!t) throw new Error('choose the retaining ring’s thread');
+      if (t.tap < dia - 1e-6) throw new Error('a ' + dia.toFixed(2) + ' mm optic does not pass through ' + t.size + ' (its bore is ' + t.tap.toFixed(2) + ' mm): choose a bigger thread');
+      const room = fieldValue(f, 'ringSpace', V, 'len');
+      if (!(room > 0)) throw new Error('the room above the optic for the ring must be more than 0');
+      return Object.assign(out, { bore: t.tap / 2, depth: thick + room, ring: t });
+    }
+    const clear = fieldValue(f, 'clearance', V, 'len');
+    if (!(clear >= 0)) throw new Error('the clearance cannot be below 0');
+    Object.assign(out, { bore: dia / 2 + clear / 2, depth: thick + fieldValue(f, 'recess', V, 'len') });
+    if (!(out.depth >= thick)) throw new Error('the recess above the optic cannot be below 0');
+    if (f.retain === 'screws') {
+      const t = threadOf(f.setSize), n = Math.round(fieldValue(f, 'setCount', V, 'num'));
+      if (!t || !t.normal) throw new Error('choose the set screws’ size');
+      if (!(n >= 1 && n <= 12)) throw new Error('between 1 and 12 set screws');
+      if (t.tap > thick + 1e-6) throw new Error('a ' + t.size + ' set screw is wider than the optic’s edge is thick: choose a smaller one');
+      out.screws = { thread: t, n, angle: fieldValue(f, 'setAngle', V, 'ang') };
+    }
+    return out;
+  }
   function holesWarn(S, f, all, w, prof, z0, bare) {
     const parts = S.parts, at = all.filter((c, i) => !all.slice(0, i).some(q => near(q, c) < 1e-3)), twins = all.length - at.length;
     const n = at.length, cap = new Float64Array(n), wall = new Float64Array(n), seen = new Uint8Array(n), reach = Math.max(...prof.map(q => q[0])) + 1e-6;
@@ -12879,9 +13010,24 @@ const DRAFT_SAYS = 'Leans the sides by this angle, so the shape narrows as it go
 const ENDS = [['blind', 'Blind'], ['symmetric', 'Symmetric'], ['upto', 'Up to face'], ['through', 'Through all']];
 /* a thread size as the lists name it: its pitch, and the hole drilled for it (tapped, or for the screw to pass) */
 function threadWords(t, f) {
-  const d = !f ? null : f.kind === 'clear' ? ['hole', f.fit === 'close' ? t.close : t.normal] : ['drill', t.tap];
-  return t.size.replace(/x.*/, '') + ' × ' + t.pitch + (t.size.includes('x') ? ' fine' : '') + (d ? ' · ' + d[0] + ' Ø' + d[1] : '');
+  const d = !f ? null : f.kind === 'clear' ? ['hole', f.fit === 'close' ? t.close : t.normal] : [t.family === 'optics' ? 'bore' : 'drill', t.tap];
+  return (t.label || t.size.replace(/x.*/, '') + ' × ' + t.pitch + (t.size.includes('x') ? ' fine' : '')) + (d ? ' · ' + d[0] + ' Ø' + d[1] : '');
 }
+/* an optic bore's settings, shown only for that kind of hole */
+const OPTIC = f => f.kind === 'optic';
+const OPTIC_ROWS = [
+  ['optic', 'Optic', 'select', { options: [['0.5in', 'Ø½″ (12.7 mm)'], ['1in', 'Ø1″ (25.4 mm)'], ['2in', 'Ø2″ (50.8 mm)'], ['12.5mm', 'Ø12.5 mm'], ['25mm', 'Ø25 mm'], ['50mm', 'Ø50 mm'], ['custom', 'Another diameter']], show: OPTIC }],
+  ['opticDia', 'Optic diameter', 'expr', { unit: 'len', show: f => OPTIC(f) && f.optic === 'custom' }], ['opticThick', 'Optic thickness (at its edge)', 'expr', { unit: 'len', show: OPTIC }],
+  ['lip', 'Lip (how far it reaches in under the optic)', 'expr', { unit: 'len', show: OPTIC }],
+  ['retain', 'Held by', 'select', { options: [['ring', 'A retaining ring'], ['screws', 'Set screws'], ['none', 'Nothing (glued or pressed in)']], show: OPTIC }],
+  ['ring', 'Ring’s thread', 'select', { options: () => THREADS.filter(t => t.family === 'optics').map(t => [t.size, threadWords(t, { kind: 'tapped' })]), show: f => OPTIC(f) && f.retain === 'ring' }],
+  ['ringSpace', 'Room above the optic for the ring', 'expr', { unit: 'len', show: f => OPTIC(f) && f.retain === 'ring' }],
+  ['modelThread', 'Model the thread (for a 3D print; slower)', 'check', { show: f => OPTIC(f) && f.retain === 'ring' }],
+  ['clearance', 'Clearance round the optic (on its diameter)', 'expr', { unit: 'len', show: f => OPTIC(f) && f.retain !== 'ring' }],
+  ['recess', 'Recess above the optic', 'expr', { unit: 'len', show: f => OPTIC(f) && f.retain !== 'ring' }],
+  ['setSize', 'Set screws', 'select', { options: () => SCREWS.map(t => [t.size, threadWords(t, { kind: 'tapped' })]), show: f => OPTIC(f) && f.retain === 'screws' }],
+  ['setCount', 'How many, equally round', 'expr', { unit: 'num', show: f => OPTIC(f) && f.retain === 'screws' }], ['setAngle', 'The first one’s angle', 'expr', { unit: 'ang', show: f => OPTIC(f) && f.retain === 'screws' }],
+];
 const SEL_WORDS = { regions: ['region', 'regions'], edges: ['edge or face', 'edges and faces'], faces: ['face', 'faces'], face: ['face', 'a face'], edge: ['edge', 'an edge'], plane: ['plane or flat face', 'a plane or a flat face'], sketchLine: ['line of the sketch', 'a line of the sketch, or the x, y or z axis'], sketch: ['sketch', 'a sketch'], parts: ['part', 'parts'], features: ['feature', 'features'], sections: ['profile', 'profiles'] };
 /* each feature's settings: [key, label, kind, more] */
 const FEATURE_FORMS = {
@@ -12899,9 +13045,13 @@ const FEATURE_FORMS = {
   fillet: [['edges', 'Edges or faces to round (tangent edges follow)', 'sel', { pick: 'edges' }], ['radius', 'Radius', 'expr', { unit: 'len' }]],
   chamfer: [['edges', 'Edges or faces to bevel (tangent edges follow)', 'sel', { pick: 'edges' }], ['distance', 'Distance', 'expr', { unit: 'len' }]],
   shell: [['faces', 'Faces to remove', 'sel', { pick: 'faces' }], ['thickness', 'Thickness', 'expr', { unit: 'len' }], ['outward', 'Thicken outward', 'check']],
-  hole: [['sketch', 'Where the holes go', 'sel', { pick: 'sketch' }], ['kind', 'Hole', 'select', { options: [['simple', 'Simple'], ['tapped', 'Tapped'], ['clear', 'Clearance for a screw'], ['cbore', 'Counterbore'], ['csink', 'Countersink']] }],
-    ['size', 'Thread', 'select', { options: f => THREADS.map(t => [t.size, threadWords(t, f)]), show: f => f.kind === 'tapped' || f.kind === 'clear' }], ['fit', 'Fit', 'select', { options: [['close', 'Close'], ['normal', 'Normal']], show: f => f.kind === 'clear' }],
-    ['dia', 'Diameter', 'expr', { unit: 'len', show: f => f.kind !== 'tapped' && f.kind !== 'clear' }],
+  hole: [['sketch', 'Where the holes go', 'sel', { pick: 'sketch' }], ['kind', 'Hole', 'select', { options: [['simple', 'Simple'], ['tapped', 'Tapped'], ['clear', 'Clearance for a screw'], ['cbore', 'Counterbore'], ['csink', 'Countersink'], ['optic', 'Optic bore (with a lip)']] }],
+    ['size', 'Thread', 'select', { options: f => (f.kind === 'clear' ? SCREWS : THREADS).map(t => [t.size, threadWords(t, f)]), show: f => f.kind === 'tapped' || f.kind === 'clear' }], ['fit', 'Fit', 'select', { options: [['close', 'Close'], ['normal', 'Normal']], show: f => f.kind === 'clear' }],
+    ['dia', 'Diameter', 'expr', { unit: 'len', show: f => f.kind !== 'tapped' && f.kind !== 'clear' && f.kind !== 'optic' }], ...OPTIC_ROWS,
+    ['layout', 'Layout round each point', 'select', { options: [['points', 'One at each point'], ['cage', 'Cage rods (four on a square)'], ['circle', 'Equally round a circle'], ['grid', 'A grid from the point']] }],
+    ['cage', 'Cage', 'select', { options: [['16mm', '16 mm (SM05 cage)'], ['30mm', '30 mm (SM1 cage)'], ['60mm', '60 mm (SM2 cage)'], ['custom', 'Another size']], show: f => f.layout === 'cage' }], ['cageSize', 'Square’s side', 'expr', { unit: 'len', show: f => f.layout === 'cage' && f.cage === 'custom' }],
+    ['boltCount', 'How many', 'expr', { unit: 'num', show: f => f.layout === 'circle' }], ['boltDia', 'Circle’s diameter', 'expr', { unit: 'len', show: f => f.layout === 'circle' }], ['boltAngle', 'The first one’s angle', 'expr', { unit: 'ang', show: f => f.layout === 'circle' }],
+    ['gridX', 'Across (along the sketch’s x)', 'expr', { unit: 'num', show: f => f.layout === 'grid' }], ['gridY', 'Up (along its y)', 'expr', { unit: 'num', show: f => f.layout === 'grid' }], ['gridSpacing', 'Spacing (25 mm, or 1 in)', 'expr', { unit: 'len', show: f => f.layout === 'grid' }],
     ['end', 'End', 'select', { options: [['blind', 'Blind'], ['through', 'Through all']] }], ['depth', 'Depth', 'expr', { unit: 'len', show: f => f.end === 'blind' }], ['threadDepth', 'Thread depth', 'expr', { unit: 'len', show: f => f.kind === 'tapped' && f.end === 'blind' }], ['tip', 'Drill tip (118°)', 'check', { show: f => f.end === 'blind' }], ['flip', 'Opposite direction', 'check'],
     ['cbDia', 'Counterbore diameter', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }], ['cbDepth', 'Counterbore depth', 'expr', { unit: 'len', show: f => f.kind === 'cbore' }],
     ['csDia', 'Countersink diameter', 'expr', { unit: 'len', show: f => f.kind === 'csink' }], ['csAngle', 'Countersink angle', 'expr', { unit: 'ang', show: f => f.kind === 'csink' }], ['targets', 'Parts to cut (none: all)', 'sel', { pick: 'parts' }]],
@@ -12936,7 +13086,14 @@ function secondDir(E) {
   if (!f.two && E.field && E.field.key === 'dirRef2') activate('items');
 }
 /* a tapped hole's sizes as a thread size is chosen: the thread two diameters deep, the drill a few pitches deeper */
-function holeSizeDefaults(f) {
+function holeSizeDefaults(f, key) {
+  // (an optic chosen: the retaining ring that fits it; a clearance hole is for a screw, not an optics thread)
+  // (an optic bore's settings, and a layout's, given their starting values when first chosen)
+  for (const [k, v] of Object.entries(holeDefaults(f))) if (f[k] === undefined) f[k] = v;
+  // (cage rods are Ø6 mm: a plain hole for one starts at that)
+  if (key === 'layout') { if (f.layout === 'cage' && f.kind === 'simple' && f.dia === '5 mm') f.dia = '6 mm'; return; }
+  if (key === 'optic') { const ring = { '0.5in': 'SM05', '12.5mm': 'SM05', '1in': 'SM1', '25mm': 'SM1', '2in': 'SM2', '50mm': 'SM2' }[f.optic]; if (ring) f.ring = ring; return; }
+  if (f.kind === 'clear' && threadOf(f.size) && !threadOf(f.size).normal) f.size = 'M6';
   const t = threadOf(f.size);
   if (!t || f.kind !== 'tapped') return;
   const mm = v => String(+v.toFixed(2)) + ' mm';
@@ -13467,7 +13624,7 @@ function showDialog() {
     if (kind === 'expr') rows.push(exprField(f, key, label, more.unit));
     else if (kind === 'sel') { rows.push(selField(E, fd)); if (f.type === 'hole' && key === 'sketch') rows.push(holeRows(E)); if (key === 'regions') { const all = E.nest ? nestRows(E) : allTaken(E); if (all) rows.push(all); } }
     else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; if (key === 'flip') E.ownWay = true; if (key === 'two') secondDir(E); showDialog(); regenSoon(0); } }), label));
-    else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); const means = /^end2?$/.test(key) && END_SAYS[f[key]]; if (means) s.setAttribute('aria-describedby', 'fw-' + key); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s, means ? h('span', { class: 'cad-means', id: 'fw-' + key }, means) : null)); }
+    else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind' || key === 'optic' || key === 'layout')) holeSizeDefaults(f, key); if (f[key] === 'upto' && (key === 'end' || key === 'end2')) activate(key === 'end' ? 'upto' : 'upto2'); else if (E.field && /^upto/.test(E.field.key) && f[E.field.key === 'upto' ? 'end' : 'end2'] !== 'upto') activate('regions'); else showDialog(); regenSoon(0); } }, ...(typeof more.options === 'function' ? more.options(f) : more.options).map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); const means = /^end2?$/.test(key) && END_SAYS[f[key]]; if (means) s.setAttribute('aria-describedby', 'fw-' + key); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s, means ? h('span', { class: 'cad-means', id: 'fw-' + key }, means) : null)); }
     else if (kind === 'seg') rows.push(h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': featureLabel(f.type) + ' kind' }, ...more.options.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'data-key': key, 'data-val': v, 'aria-checked': String(f[key] === v), class: f[key] === v ? 'on' : null, onclick: () => { f[key] = v; if (key === 'of') f.items = []; if (key === 'op' && E.auto) { const sk = app.doc.features.find(x => x.id === f.sketch); if (sk) f.regions = f.split ? splitDefaultPts(sk, f.type === 'extrude' && v === 'remove') : defaultRegionPts(sk.ents, v === 'remove'); } if (E.field) activate(E.field.key); else showDialog(); regenSoon(0); if (key === 'op') wayAgain(E); } }, t))));
     else if (kind === 'file') rows.push(fileRow(f, label));
   }
@@ -15810,8 +15967,13 @@ async function normalToSel() {
 /* ==========================================================================
    The version, and what is new in it (Help › What’s new)
    ========================================================================== */
-const APP_VERSION = '0.13.1';
+const APP_VERSION = '0.14.0';
 const NEWS = [
+  { v: '0.14.0', date: '30 Dec 2026', items: [
+    '<b>Optic bore</b>: a Hole for a lens or a mirror, its seat down to a lip, held by a retaining ring’s thread (SM05, SM1, SM2, SM30, C-mount, RMS), set screws or nothing. The ring’s thread can be modelled for a 3D print.',
+    'Holes take <b>inch threads</b>: 2-56, 4-40, 6-32, 8-32, 10-32, ¼-20 and ¼-80, and the optics threads.',
+    'A Hole’s <b>Layout</b> puts its holes on a 16, 30 or 60 mm cage’s rods, equally round a circle, or in a grid at a breadboard’s spacing.',
+  ] },
   { v: '0.13.1', date: '25 Dec 2026', items: [
     'A line that ends on a point already there, upright or level but for a pixel or two, is made exactly so. An outline closed a hair off straight no longer leans when a size is changed.',
     'A slot drawn level or upright is held so, whether its length is clicked or typed.',

@@ -3,7 +3,7 @@ layout: docs
 docs: jekcad
 title: Features
 permalink: /jek/docs/jekcad/features/
-description: "JEKcad's features: extrude, revolve, sweep, loft, fillet, chamfer, shell, hole, linear and circular patterns, mirror, boolean and offset plane, and the Variables table."
+description: "JEKcad's features: extrude, revolve, sweep, loft, fillet, chamfer, shell, hole (with optic bores and cage layouts), linear and circular patterns, mirror, boolean and offset plane, and the Variables table."
 ---
 
 <p class="dx-lead">Each feature has a dialog with its settings and the things it uses. Click a selection box to make it active, then click the regions, faces, edges or parts it takes in the view. A sketch can also be clicked in the feature list. The feature's result is drawn over the model while you edit it: green where it adds material, red where it cuts. A cut's outline shows through the part, and an arrow shows which way an extruded cut goes and how deep.</p>
@@ -51,7 +51,30 @@ The holes are the points of a sketch on that face, which goes into the feature l
 
 A new Hole starts with the type and sizes of the last one in the list. It goes down from the sketch's plane or, where the part is only on the other side, up into the part. **Opposite direction** turns it round. A hole that removes next to nothing or is already drilled by an earlier Hole, a point on top of another, or a through hole that stops short of going through, is marked ⚠ in the list, with the reason in its tip and in the dialog.
 
-A **Tapped** hole takes an ISO metric thread size, from M1.6 to M24 with three common fine pitches. The list gives each size's pitch and tapping drill. The hole is drilled at that size (Ø5 for M6) and its wall carries the thread. A blind tapped hole has a thread depth as well as a drill depth; picking a size sets both to usual values. A **Clearance** hole is the hole a screw of the size passes through, with a close or normal fit (ISO 273: Ø6.4 or Ø6.6 for M6).
+A **Tapped** hole takes an ISO metric thread size, from M1.6 to M24 with three common fine pitches, an inch screw size (2-56, 4-40, 6-32, 8-32, 10-32, ¼-20 and the ¼-80 adjuster thread), or one of the threads optics are held by (SM05, SM1, SM2, SM30, C-mount and RMS). The list gives each size's pitch and tapping drill. The hole is drilled at that size (Ø5 for M6) and its wall carries the thread. A blind tapped hole has a thread depth as well as a drill depth; picking a size sets both to usual values. A **Clearance** hole is the hole a screw of the size passes through, with a close or normal fit (ISO 273: Ø6.4 or Ø6.6 for M6).
+
+### Optic bores
+
+**Optic bore** is a Hole for mounting a lens, mirror or window. It cuts a bore the optic sits in, down to a lip that holds it, and the clear aperture through the rest of the part.
+
+| Setting | What it does |
+|---|---|
+| Optic | Ø½″, Ø1″, Ø2″, Ø12.5, Ø25 or Ø50 mm, or another diameter |
+| Optic thickness | The optic's thickness at its edge: the depth of its seat |
+| Lip | How far the lip reaches in under the optic. The clear aperture is the optic's diameter less twice this |
+| Held by | A retaining ring, set screws, or nothing (an optic glued or pressed in) |
+
+Held by a **retaining ring**, the bore is the ring's thread (SM05, SM1, SM2, SM30, C-mount or RMS) at its minor diameter, with room above the optic for the ring. Choosing the optic picks the ring that fits it: SM1 for Ø1″. An optic bigger than the thread's bore is refused, as Ø1″ is for C-mount. The thread is cosmetic, as other threads are, unless you tick **Model the thread**: then its groove is cut in the wall over the ring's room, for a 3D-printed mount. That takes a second or so to make.
+
+Held by **set screws**, the bore is the optic with a clearance round it (0.1 mm on its diameter to start with), and the screws are tapped holes out through the wall at the middle of the optic's edge: how many, equally round, the size and the first one's angle. Nylon-tipped set screws are usual, so as not to mark the optic. A screw wider than the optic's edge is thick is refused.
+
+### Layouts round each point
+
+**Layout** puts holes round each point of the Hole, for any kind of hole:
+
+- **Cage rods:** four holes on the corners of a square, 16 mm (the SM05 cage), 30 mm (SM1) or 60 mm (SM2), or another size. A plain hole starts at Ø6 mm, the rods' size. Tapped 4-40 holes in the same layout take the cage's mounting screws.
+- **Equally round a circle:** how many, the circle's diameter and the first one's angle.
+- **A grid:** from the point, across and up along the sketch's x and y, at a spacing: 25 mm or 1 in for a breadboard's holes.
 
 **Thread** puts a thread on round faces that are already there: a hole drilled at a size's tapping drill, or a shaft at its major diameter. The face's size must match the thread chosen, and selecting the face first picks the size for you. A thread runs the whole length of the face, or a length from the face's open end.
 

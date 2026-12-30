@@ -15,9 +15,11 @@ How to keep it:
 
 ## In progress
 
+- **Drawn light, RB-6 and RB-11 of the reel ledger** (owner's QA session, `claude/intelligent-brahmagupta-h1s4f4`): built and waiting for the owner's word for main. Settled (owner, 30 Dec 2026):
+  a laser under threshold is drawn faint, against 1 mW at the least; a particle's scattered light stays visible, its strength following its colour. Once on main, mark both in the ledger.
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
-  then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main. Built and tested on the
-  branch, for the owner's review: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving
+  then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main, and since 30 Dec 2026 (4ec5558c)
+  so is what the QA session made of it: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving
   first visit (`ui/welcome.js`), a set bench size, the Bench settings window taken into the menu, the thin-crystal holder. Timed on the owner's laptop
   (30 Dec 2026, d74d7690): the laser lock opens in 3D in 8.3 to 8.6 s (live 9.2 to 10.5) and turns at 41 to 42 frames a second at Fast straight after (live 42 to 56),
   with one stop of 0.3 to 0.4 s as its light appears. Left: mounts for the radio examples (the stock ones stop short of 100 to 200 mm optics and
@@ -124,8 +126,7 @@ How to keep it:
   4.2 mW/cm² and fails the check. Beams must share a polarisation axis (parallel linear, or circular along the cell);
   crossed linear needs coherences (the density matrix, later) and keeps today's model, the readout saying so. Cost:
   tables over the beams' intensities, worked out in the worker.
-- **Overhauls 3 to 5** (owner, noted after overhauls 1 and 2):
-  - 3: a screen's readout tabs follow the bench's light model.
+- **Overhauls 4 and 5** (owner, noted after overhauls 1 and 2):
   - 4: a source's kind chosen first (laser beam, ray fan, lamp or LED), its settings following.
   - 5: saving and keeping routes.
   Each needs its own plan agreed with the owner before building.
@@ -167,6 +168,8 @@ would open a new tab beside the bench they are meant for.
 
 - **The 2D field on the graphics card**, on for everyone since 30 Dec 2026, has been tried on a software renderer alone since it was given its checks
   (`engines/field-card.js`): to be tried on a real card.
+- The browser check 'A polarisation sweep of a Mie particle: two solves…' passes with its group and fails on its own (`kept` 5 of 8 steps): it leans on what the checks
+  before it left worked out (30 Dec 2026).
 - The levitated trap's sweep takes well over a minute to start on a four-core machine (29 Dec 2026): its field's 24 steps are done in 44 s, then its particles' scattering is
   solved a step at a time on one worker (`SCW` in `ui/scatter.js`), which builds a step's answer from the ones before it. More workers would each need a share of steps that lie together.
 - JEKray's browser check 'A field left before it is done is let go…' failed three times on GitHub, three ways (899f24e0: the box “This field will take about…” not up within its fifth look;

@@ -15,6 +15,10 @@ A screen is a line across the bench, flat or curved, facing the light it records
 
 A screen, detector or camera that no light reaches says why under its name: there is no source, the light meets its back or its edge, it fell below the power floor, or the part it ends at on the way (**The light ends at Stop 1**), a stop, a crossed polariser, the back of a mirror, a housing. Up to three are named, the one that takes the most first, with how many others take a hundredth of the light or more (**and 2 others**), and none where more of the light leaves the bench than ends on it. A photodetector says only **No beam reaches it**. The Bench panel has the same row. A curved screen's centre of curvature can be on either side. A negative radius puts it on the side the light comes from, like a retina.
 
+### Setup and Readout
+
+The panel is in two. **Setup** has the screen's name, its place and its settings, with its main reading in a line under the name. **Readout** has what it reads: the main figures first, then a tab for each kind of reading. **Figures** lists the rest of the numbers, and the other tabs are Diffraction, Rays, Aberrations, Pulse and Trap. A tab the bench's [light model](/jek/docs/jekray/free-space/#the-light-model) has nothing for is grey, and says why when it is opened. Choose another part and the panel stays on the side you left it.
+
 ### Rays
 
 Each ray that lands is recorded with where it lands, its power, its direction, its optical path and its polarisation. From the rays the screen gives:
@@ -36,7 +40,7 @@ With interpolation on (the default, `binInterp`), each beam of rays is laid onto
 
 ### Gaussian beams
 
-With the bench's light worked out as **Gaussian beams** (**Settings › Gaussian beams**), the **Screen** tab's readout is of the beams that arrive, those of one launch added as fields. It says **Read from** the Gaussian beams, and counts **Beams arriving**, where in Rays it counts **Rays hitting**. An unpolarised source sends its light as two beams, its s and p halves, so its one spot counts as two beams. Its rays are counted once each, not once a half. A source with no beam of its own, a lamp for instance, is still traced as rays, and they are counted beside the beams. **Power received** is in mW and as a share of what the sources emit.
+With the bench's light worked out as **Gaussian beams** (**Settings › Gaussian beams**), the Readout is of the beams that arrive, those of one launch added as fields. It says **Read from** the Gaussian beams, and counts **Beams arriving**, where in Rays it counts **Rays hitting**. An unpolarised source sends its light as two beams, its s and p halves, so its one spot counts as two beams. Its rays are counted once each, not once a half. A source with no beam of its own, a lamp for instance, is still traced as rays, and they are counted beside the beams. **Power received** is in mW and as a share of what the sources emit.
 
 Where the beams that arrive cancel all over the screen, as at the dark output of a balanced interferometer, the screen is dark: it says so under its name, gives no spot and draws no profile, and **Power without interference** is what the same beams would bring added as powers. Light under $$10^{-12}$$ of that is taken as none: it is a phase of $$10^{-6}$$ radians, less than the arithmetic keeps of a path of many wavelengths.
 
@@ -50,7 +54,7 @@ the second-moment width of ISO 11146. For a Gaussian beam it is $$2w$$, the dist
 
 A Gaussian beam stays a Gaussian through every lens, so its radius and waist leave out the lens's **aberration**. Where that would change the radius at the screen by a tenth or more, a row names the part that adds most of it and gives about what the radius is with it. The line under the screen's name gives the spot with it too, and the note under the readout how far off the beam is then narrowest. It is told from 512 rays drawn from the beam and bent by the real surfaces. A 4 mm beam through the opening bench's lens is about 1.6 times as wide at the Gaussian figures' focus as they say, and its smallest spot is a little nearer the lens; the diffracted field has both.
 
-In the diffracted field that readout, and the line under the screen's name, are still the Gaussian beams' and say so. The field's own figures are on the Diffraction tab.
+In the diffracted field the main figures, and the line under the screen's name, are the field's own: the power that arrives and the beam's radius across and up, as the Diffraction tab gives them. The Figures tab then keeps what only the beams can give, such as the waist, the Rayleigh range and the optical path, and says they are the Gaussian beams'.
 
 ### The diffracted field
 

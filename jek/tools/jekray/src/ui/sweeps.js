@@ -1065,8 +1065,8 @@ export function sweepHoldTick() {
   if (HOLD.plain && !HOLD.on) holdCheck(null);
   return HOLD.on || answering();
 }
-/* screens whose diffracted field is on show: their panel is open at the Diffraction tab */
-const openScreens = () => project.elements.filter(e => (e.type === 'screen' || e.type === 'mirror') && (vs(e).screenTab === 'plots' || vs(e).screenTab === 'trap') &&
+/* screens whose diffracted field is on show: their panel is open at the Diffraction tab, or at its figures in the diffracted field */
+const openScreens = () => project.elements.filter(e => (e.type === 'screen' || e.type === 'mirror') && (vs(e).screenTab === 'plots' || vs(e).screenTab === 'trap' || vs(e).screenTab === 'figs' && lightOf().field) &&
   (e.id === selectedId || pins.includes(e.id)));
 /* whether the sweeps given (those rendering or playing) have a field to be rendered ahead: the tab on show has one, or an
    open screen, on a tab joined to one of theirs. A sweep on a tab apart moves none of it, and plays without: the field on
@@ -1115,7 +1115,7 @@ export function sweepFieldSaid() {
 /* the elements whose diffracted field a sweep's frames work out: every screen, and a mirror
    whose Diffraction tab is open (a bench has many mirrors, and few are read) */
 export const fieldReadouts = () => {
-  const all = project.elements.filter(e => e.type === 'screen' || (e.type === 'mirror' && vs(e).screenTab === 'plots'));
+  const all = project.elements.filter(e => e.type === 'screen' || (e.type === 'mirror' && (vs(e).screenTab === 'plots' || vs(e).screenTab === 'figs')));
   // (the bench not showing the field: only the screens that show theirs, a Diffraction or Trap tab open or the pattern
   // painted on the face in 3D; the rest show the rays' hits, and are worked out when one is opened)
   if (lightOf().field) return all;

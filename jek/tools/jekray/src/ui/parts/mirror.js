@@ -102,7 +102,7 @@ function drawMirrorBody(el, sel, f, s, pts) {
 
 function mirrorPanel(el) {
   // what arrives at its face: the rays, the diffracted field and a pulse, read as a screen reads them
-  if (readoutTabs(el, [['params', 'Mirror'], ['rays', 'Rays'], ['plots', 'Diffraction'], ['pulse', 'Pulse']])) return;
+  if (readoutTabs(el, [['figs', 'Figures'], ['plots', 'Diffraction'], ['rays', 'Rays'], ['pulse', 'Pulse']])) return;
   // (its sections are named by what they hold: a film beam splitter's alone by what it is)
   if (el.film) panel.append(h('h3', null, 'Film beam splitter'));
   if (el.retro) {

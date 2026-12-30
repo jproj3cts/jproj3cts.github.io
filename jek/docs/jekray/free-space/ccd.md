@@ -44,13 +44,13 @@ $$
 \sigma = \sqrt{n + i_d t + \sigma_r^2 + g^2/12},
 $$
 
-the last term the step between counts. The panel gives the noise in the dark and the dynamic range $$20\log_{10}(W/\sigma_\text{dark})$$ among the settings, and the signal-to-noise at the brightest pixel on the Frame tab.
+the last term the step between counts. The panel gives the noise in the dark and the dynamic range $$20\log_{10}(W/\sigma_\text{dark})$$ among the settings, and the signal-to-noise at the brightest pixel on its Readout.
 
 A mean above 50 electrons is drawn as a rounded Gaussian of the same mean and spread, which a Poisson distribution is by then.
 
 ### One exposure
 
-The **Frame** tab shows one exposure. **Seed** picks the noise: the same seed gives the same frame, another seed another exposure of the same light. With **Noise** off the frame is the mean one, with no shot, dark or read noise drawn. A pixel at the converter's last count is red in the picture, and the readout counts the pixels at the full well and at the last count and says when the frame is saturated. A line sensor's frame is a plot of counts against pixel.
+The panel's **Readout** shows one exposure. **Seed** picks the noise: the same seed gives the same frame, another seed another exposure of the same light. With **Noise** off the frame is the mean one, with no shot, dark or read noise drawn. A pixel at the converter's last count is red in the picture, and the readout counts the pixels at the full well and at the last count and says when the frame is saturated. A line sensor's frame is a plot of counts against pixel.
 
 ### Colour
 

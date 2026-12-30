@@ -19,9 +19,14 @@ const bench = (name, change) => file('../usersim/files/' + name + '.jekray', cha
 const seen = (t, rate, f) => { CLOCK.on = new Map(ELEC.driveAll().map(g => [g.id, null])); CLOCK.rate = rate; CLOCK.slow = rate !== 1; setClockT(t / rate); try { E.TRACE.traceScene(); return f(); } finally { CLOCK.on = null; CLOCK.rate = 1; CLOCK.slow = false; setClockT(0); } };
 /* a part's Readout as its panel has it: [rows, the words under them] */
 function readout(id) {
-  const box = { childNodes: [], style: {}, replaceChildren() {} };
-  try { RO.updateReadoutsIn({ querySelector: () => box }, by(id)); } catch (err) { if (!box._sig) throw err; }
-  const [rows, note] = JSON.parse(box._sig);
+  // (a screen's and a mirror's are in two: the main figures above the Readout's tabs, the rest on the tab Figures)
+  const el = by(id), kinds = !el ? ['bench'] : el.type === 'screen' || el.type === 'mirror' && !el.mmw ? ['main', 'screen'] : [el.type], rows = [], notes = [];
+  for (const kind of kinds) {
+    const box = { childNodes: [], style: {}, dataset: { readout: kind }, replaceChildren() {} };
+    try { RO.updateReadoutsIn({ querySelectorAll: () => [box] }, el); } catch (err) { if (!box._sig) throw err; }
+    const [r, n] = JSON.parse(box._sig); rows.push(...r); if (n) notes.push(n);
+  }
+  const note = notes.join(' ');
   return { rows, note, get: n => (rows.find(r => r[0] === n) || [])[1] };
 }
 const J = (n, x) => { let s = 0; for (let i = 0; i < 2000; i++) { const a = Math.PI * (i + 0.5) / 2000; s += Math.cos(n * a - x * Math.sin(a)) / 2000; } return s; };

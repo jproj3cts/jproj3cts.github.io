@@ -13,11 +13,11 @@ import { pauseBench, playBench } from './drives.js';
 import { allSweeps, benchToSave, isPlaying, pauseAll, stopAll, sweepEdited, sweepLimit, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
-  GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
+  GOAL_LABEL, metricFams, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
   closedKey, closedName, scanBench, metricBare, metricRaw, metricRead, metricText, metricTexts, metricsOf, monteCarloGen, plotGone, optimiseGen, optimiseSaid, runStudy, scanGen, scanPeaks,
   scanValue, sensitivityGen, studyJob
 } from './optimise.js';
-import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
+import { SW_AIM, SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
 import { benchBox, boxNote, limitText, mainPanel, naming, numInput, panelsAsked, panelsToggle, phoneSheet, readEntry, refusalText, renderPanel, showAboutPart, sideTab, withRefs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -369,10 +369,18 @@ function fillMetrics(targetSel, metricSel, famSel) {
   famSel.replaceChildren();
   famSel.onchange = () => { famSel.dataset.fam = famSel.value; fillMetrics(targetSel, metricSel, famSel); metricSel.dispatchEvent(new Event('change')); };
   // the light model changed while this is shown: the lists again, and what follows the metric with them if it had to change
-  famSel._again = () => { if (lightMode() === mode) return; const k = metricSel.value; fillMetrics(targetSel, metricSel, famSel); if (metricSel.value !== k) metricSel.dispatchEvent(new Event('change')); };
+  famSel._again = () => {
+    if (lightMode() === mode) return;
+    const k = metricSel.value, was = famSel.dataset.picked; fillMetrics(targetSel, metricSel, famSel);
+    if (metricSel.value !== k) { metricSel.dispatchEvent(new Event('change')); if (was) famSel.dataset.picked = was; else delete famSel.dataset.picked; }
+  };
+  metricSel.onchange = () => { famSel.dataset.picked = '1'; };
   if (!el) { for (const s of [famSel, metricSel]) s.append(h('option', { value: '', disabled: '', selected: '' }, 'none')); return; }
   const all = metricsOf(el);
-  const fams = METRIC_FAMS.filter(([f]) => all.some(m => m.fam === f));
+  // (opened on another light model than it was last filled in, with nothing picked by hand: that model's own)
+  if (famSel.dataset.light && famSel.dataset.light !== mode && !famSel.dataset.picked) famSel.dataset.fam = '';
+  famSel.dataset.light = mode;
+  const fams = metricFams(el).filter(([f]) => all.some(m => m.fam === f));
   const option = (value, label, no) => h('option', { value, disabled: no ? '' : undefined, title: no || undefined }, label + (no ? ' (' + no.replace(/^.*: choose /, 'choose ') + ')' : ''));
   const why = new Map(fams.map(([f]) => { const w = all.filter(m => m.fam === f).map(m => metricWhy(el, m)); return [f, w.every(x => x) ? w[0] : '']; }));
   if (!fams.some(([f]) => f === famSel.dataset.fam && !why.get(f))) famSel.dataset.fam = (fams.find(([f]) => !why.get(f)) || fams[0] || [''])[0];
@@ -697,7 +705,7 @@ export function wireTours() {
       const opts = s => [...s.options].filter(o => !o.disabled).map(o => o.value);
       if (was) {
         // a goal set up already, the list filled again
-        if (opts(targetSel).includes(was.target)) { targetSel.value = was.target; famBox.dataset.fam = was.fam; }
+        if (opts(targetSel).includes(was.target)) { targetSel.value = was.target; famBox.dataset.fam = was.fam; famBox.dataset.light = was.light; if (was.picked) famBox.dataset.picked = was.picked; }
         fillMetrics(targetSel, metricSel, famBox);
         if (opts(metricSel).includes(was.key)) { metricSel.value = was.key; fillGoals(); goalSel.value = was.goal; tVal.value = was.tVal; wVal.value = was.wVal; showTarget(); } else fillGoals();
       } else {
@@ -713,7 +721,7 @@ export function wireTours() {
         }
         fillGoals();
       }
-      row._keep = () => ({ target: targetSel.value, fam: famBox.dataset.fam, key: metricSel.value, goal: goalSel.value, tVal: tVal.value, wVal: wVal.value });
+      row._keep = () => ({ target: targetSel.value, fam: famBox.dataset.fam, light: famBox.dataset.light, picked: famBox.dataset.picked, key: metricSel.value, goal: goalSel.value, tVal: tVal.value, wVal: wVal.value });
       row._read = () => ({ target: getEl(targetSel.value), key: metricSel.value, goal: goalSel.value, targetVal: Number(tVal.value), weight: Number(wVal.value) });
       return row;
     };
@@ -797,10 +805,15 @@ export function wireTours() {
       onclick: () => document.getElementById('btnExportData').click() }, 'More formats…')));
     // what it measures (the tab of measures and the one picked in it), kept in the browser as its Steps are: found again
     // wherever the part measured offers it
+    const inField = () => (lightMode() === 'field' ? 'Field' : '');
     const measure = () => {
-      if (sweepsPref('scanFam')) famBox.dataset.fam = sweepsPref('scanFam');
+      // (the diffracted field's own apart from the beams': a choice made in one light model is not brought into the other)
+      famBox.dataset.fam = sweepsPref('scanFam' + inField()) || '';
+      delete famBox.dataset.light;
       fillMetrics(targetSel, metricSel, famBox);
-      const key = sweepsPref('scanMetric'); if ([...metricSel.options].some(o => o.value === key)) metricSel.value = key;
+      const mode = lightMode();
+      famBox._again = () => { if (lightMode() === mode) return; const k = metricSel.value; measure(); if (metricSel.value !== k) metricSel.dispatchEvent(new Event('change')); };
+      const key = sweepsPref('scanMetric' + inField()); if ([...metricSel.options].some(o => o.value === key)) metricSel.value = key;
       fitWords();
     };
     // a choice too long for its box's line on two (a closed box cuts what does not fit): asked again as it changes, and as
@@ -815,7 +828,7 @@ export function wireTours() {
     };
     for (const s of lists) s.addEventListener('change', fitWords);
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fitWords)).observe(varSel.closest('.rt-rows'));
-    metricSel.addEventListener('change', () => { sweepsPref('scanFam', famBox.dataset.fam); sweepsPref('scanMetric', metricSel.value); });
+    metricSel.addEventListener('change', () => { sweepsPref('scanFam' + inField(), famBox.dataset.fam); sweepsPref('scanMetric' + inField(), metricSel.value); });
     targetSel.addEventListener('change', measure);
     // its steps, 2 to 1001, kept in the browser: the box shows the count used
     const nBox = document.getElementById('scanN');
@@ -833,6 +846,14 @@ export function wireTours() {
     nBox.addEventListener('change', scanSteps);
     nBox.addEventListener('input', () => boxNote(nBox, ''));
     nBox.addEventListener('dblclick', () => nBox.select());
+    // Scan this on a part's Readout: that part, and the measure its panel leads with
+    SW_AIM.scan = (id, key) => {
+      if (![...targetSel.options].some(o => o.value === id)) return;
+      targetSel.value = id; famBox.dataset.fam = metricByKey(key).fam;
+      fillMetrics(targetSel, metricSel, famBox); metricSel.value = key;
+      metricSel.dispatchEvent(new Event('change'));
+      measure(); SW_SYNC.scan();
+    };
     SW_FILL.scan = keep => {
       const was = varSel.value, had = varTab; varTab = project.tab;
       varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, settingName(el, path) + ' of ' + sweptPart(el))));      // (the setting first: a closed box too narrow for both cuts the part's name)

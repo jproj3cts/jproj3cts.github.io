@@ -233,6 +233,22 @@ function wavesOnLattice(L, lat, k, fr) {
   }
   return E;
 }
+/* How strongly a particle's scattered light is drawn for its colour: its power would not show beside the beam at all, so it
+   is drawn far brighter than it is, but a colour it scatters less of is drawn fainter. The share is the sphere of its
+   volume's scattering cross-section at this wavelength over its largest across the visible, by Lorenz-Mie theory, and its
+   cube root is drawn (a small sphere's 700 nm light has a tenth of its 400 nm light's power, and is drawn at 0.47 of the
+   strength), times TONE_TOP, so that the visible's middle is drawn at about 1, and TONE_LEAST at the least, so that red still
+   shows and infrared is no fainter than it. rEq in nm, nMed the medium's index */
+const TONE_TOP = 1.6, TONE_LEAST = 0.7, TONE_NMS = [400, 450, 500, 550, 600, 650, 700], TONES = new Map();
+export function scatTone(mat, rEq, nMed, nm) {
+  const key = [mat, rEq, nMed, nm].join('|');
+  if (TONES.has(key)) return TONES.get(key);
+  const Q = l => { const [r, i] = particleIndex(mat, l); return mieQ(mieCoeffs(2 * Math.PI * nMed * rEq / l, r / nMed, i / nMed)).Qsca; };
+  const top = Math.max(...TONE_NMS.map(Q)), t = Math.max(TONE_LEAST, TONE_TOP * Math.min(1, Math.cbrt(Q(nm) / top))) || 1;
+  if (TONES.size > 400) TONES.clear();
+  TONES.set(key, t);
+  return t;
+}
 /* which model a particle gets, and why: { model, auto, note } */
 export function scatterModel(el, P, k, mAbs) {
   const want = SCAT_MODELS.includes(el.scatModel) ? el.scatModel : 'auto', sphere = P.shape === 'sphere';

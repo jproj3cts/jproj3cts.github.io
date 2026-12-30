@@ -28,6 +28,7 @@ import { lastTrace, lastTraceKey, paraxial, waitsLight, zOf, sourceMw } from '..
 import { partNms } from '../engines/part-light.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
+import { diffractionLater } from '../engines/pd-cavity.js';
 import { lostAberration } from '../engines/aberration.js';
 import { beamWasCut, detectorReading, facePending, facesTwisted, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
 import { glassTakes, netOnShow, tipReading } from '../engines/steady.js';
@@ -43,7 +44,7 @@ import { cellInfo, portPower, portRows } from './panels.js';
 import { blockedFrom, blockedPct, blockedRays, countedFrom, countedRays, fieldLeftOut, throughCavity } from '../engines/pd-cavity.js';
 import { leftOutWords } from './heavy.js';
 import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
-import { lightEnds, missedSide, noSource, underFloor, unlit } from '../engines/dark.js';
+import { darkLine, lightEnds, missedSide, noSource, underFloor, unlit } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { gainNow } from '../engines/cavity.js';
 import { pctThrough } from './optimise.js';
@@ -276,32 +277,69 @@ export function rowKeys(rows) {
 /* a photodiode's signal to noise, as its reading (or a fibre one's noise) has it: none with the output at its limit */
 const snrSaid = r => (r.snr !== null ? (+r.snr.toPrecision(4)) + ' dB' : r.sat ? 'none: at its limit' : 'n/a');
 export function updateReadoutsIn(container, el) {
-  const box = container.querySelector('[data-readout]');
-  if (!box) return;
+  for (const box of container.querySelectorAll('[data-readout]')) fillReadout(box, el);
+}
+/* what the diffracted field says of the light on a screen or a mirror's face, for the first rows of its Readout and the line
+   under its name: { D, old } its figures (old: the last field's, while the bench's own is worked out), or { says } why there are none yet; null where the field has nothing to say here */
+export function fieldSays(el) {
+  if (lightMode() !== 'field') return null;
+  const F = diffractionLater(el, true);
+  return F.D ? { D: F.D, old: F.busy } : F.busy ? { says: F.held ? (playing.size ? 'read when the sweep is paused' : 'read when it is let go') : 'being worked out\u2026' } : null;
+}
+const FIELD_W = D => (D.wEdge ? 'Radius (1/e\u00b2)' : 'Beam radius w');
+function fieldMain(el, F) {
+  const from = ['Read from', 'the diffracted field' + (F.old ? ', as last worked out: a new one is on its way' : '')], D = F.D;
+  if (!D) return [from, ['Light', F.says]];
+  return [from, ['Power arriving', (+(100 * D.power).toPrecision(4)) + '%'],
+    ...(D.dark ? [['Spot', 'none: the beams cancel']] : D.symmetric ? [[FIELD_W(D), fmtLen(D.wx)]] : [[FIELD_W(D) + ', across', fmtLen(D.wx)], [FIELD_W(D) + ', up', fmtLen(D.wy)]])];
+}
+/* the same in one line, for the panel's Setup */
+export function fieldLine(el, F) {
+  const D = F.D;
+  if (!D) return 'The field here is ' + F.says;
+  const r = v => fmtLen(v);
+  return (D.dark ? 'Dark: the beams cancel' : FIELD_W(D) + ' ' + (D.symmetric ? r(D.wx) : r(D.wx) + ' across, ' + r(D.wy) + ' up')) + ' \u00b7 ' + (+(100 * D.power).toPrecision(4)) + '% arriving' + (F.old ? ', as last worked out' : '');
+}
+/* a screen's or a mirror's figures are in two places: the main ones above the Readout's tabs, the rest on the tab Figures.
+   Where the field gives its own, the beams' figures of the same things are left out, and the rest say whose they are */
+const MAIN_ROW = /^(Light$|Read from|Power received|Power, all crossings|Spot$|Power without interference|RMS spot|Full width|Width \()/;
+const FIELD_HAS = /^(Beam radius w|w with |s : p|Circular|Linear at|Degree of pol|Fringe vis|Interference)/;
+function lightParts(kind, el, parts, dark) {
+  const F = fieldSays(el), rows = parts[0];
+  if (kind === 'main') return [F && !(dark && (F.old || !F.D) && darkLine(el)) ? fieldMain(el, F) : dark ? rows : rows.filter(r => MAIN_ROW.test(r[0])), ''];
+  const rest = dark ? [] : rows.filter(r => !MAIN_ROW.test(r[0]) && !(F && FIELD_HAS.test(r[0])));
+  if (!rest.length) return [[], F ? 'The field\u2019s other figures are under its plots, on the Diffraction tab.' : ''];
+  const note = el.type === 'mirror' ? parts[1].replace(/\bscreen\b/g, 'mirror') : parts[1];
+  return F ? [[['Read from', 'the Gaussian beams'], ...rest], 'What the field does not give is read from the beams here; its other figures are under its plots, on the Diffraction tab. ' + note] : [rest, note];
+}
+function fillReadout(box, el) {
+  const kind = box.dataset.readout, lit = !!el && (kind === 'main' || kind === 'screen');
   const live = playing.size > 0;
-  let parts;
+  let parts, lightNow = null;
   // (the light on show is of another light model: nothing is read from it, and none of its rows kept)
   const other = waitsLight(el);
-  if (other) parts = [[['Light', 'being traced\u2026']], ''];
+  if (other) parts = [lit && kind === 'screen' ? [] : [['Light', 'being traced\u2026']], ''];        // (said once, above the tabs)
   else if (!el) {
     parts = benchReadout();
-  } else if ((el.type === 'screen' || el.type === 'detector') && hooks.figWaits(el)) {
+  } else if (lit && hooks.figWaits(el)) {
+    parts = lightParts(kind, el, [[['Light', 'being worked out\u2026']], ''], true);
+  } else if (el.type === 'detector' && hooks.figWaits(el)) {
     parts = [[['Light', 'being worked out\u2026']], ''];
-  } else if (el.type === 'screen') {
-    const st = screenStats(el);
+  } else if (lit) {
+    const st = screenStats(el), stops = el.absorb || el.type === 'mirror';
     // what its figures are read from, as a detector says it: beams counted as beams, and rays only where rays land
-    const mode = lightMode(), beamsIn = mode !== 'rays', rayRow = n => [el.absorb ? 'Rays hitting' : 'Crossings recorded', String(n)];
+    const mode = lightMode(), beamsIn = mode !== 'rays', rayRow = n => [stops ? 'Rays hitting' : 'Crossings recorded', String(n)];
     // (a lamp has no beam in any light model: its rays are what is read, alone or beside the beams)
     const from = screenReadFrom(st).map(w => 'the ' + w).join(' and ');
-    const model = ['Read from', from + (mode === 'field' && from !== 'the rays' ? '; the Diffraction tab reads the field' : '')];
+    const model = ['Read from', from];
     let rows, lost = null;
     // (nothing arrives: nothing is read from anything)
     if (!st && tracing()) rows = [['Light', 'being traced\u2026']];
-    else if (!st) rows = [['Light', el.absorb && missedSide(el) === 'back' ? 'reaches its back, which stops it' : 'none reaches it'], beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
-    else if (st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
+    else if (!st) rows = [['Light', el.absorb && missedSide(el) === 'back' ? 'reaches its back, which stops it' : 'none reaches it'], beamsIn ? [stops ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
+    else if (st.empty) rows = [model, beamsIn ? [stops ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
     else {
-      rows = [model, ...(el.absorb && missedSide(el) === 'back' ? [['Light on its back', 'some, stopped there']] : []), ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
-        [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit' + countedFrom(countedRays(el))],
+      rows = [model, ...(el.absorb && missedSide(el) === 'back' ? [['Light on its back', 'some, stopped there']] : []), ...(st.beams ? [[stops ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
+        [stops ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit' + countedFrom(countedRays(el))],
         ...cavityRow(el), ...(st.beams && beamWasCut(el) ? [['Beam', 'cut on its way; its spread from the cut is in the diffracted field']] : []),
         ...(st.dark ? [['Spot', 'none: the beams cancel'], ['Power without interference', fmtMw(st.incMw)]] : [['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid, st.centroidV), ['RMS spot', fmtLen(st.rms)], [widthName(st), fmtLen(st.full)]]),
         ['Mean optical path', fmtLen(st.oplMean)]];
@@ -350,6 +388,7 @@ export function updateReadoutsIn(container, el) {
       (st && st.mixed ? ' Path figures use the most common wavelength on this screen.' : '') +
       (lost ? ' The Gaussian beam\u2019s radius and waist leave out ' + lost.name + '\u2019s aberration, which matters here; the diffracted field has it.' +
         (lost.focus && Math.abs(lost.focus.at) > 1e-6 && Math.abs(lost.focus.at) < 1e5 ? ' With it the beam is narrowest about ' + fmtLen(+Math.abs(lost.focus.at).toPrecision(2)) + (lost.focus.at < 0 ? ' before' : ' past') + ' this screen, w about ' + fmtLen(+lost.focus.w.toPrecision(2)) + '.' : '') : '')];
+    lightNow = { dark: !st || !!st.empty };
   } else if (el.type === 'pic') {
     parts = PIC_UI.readout(el);                                                                   // PIC hook
   } else if (el.type === 'elec') {
@@ -510,7 +549,7 @@ export function updateReadoutsIn(container, el) {
   } else if (el.type === 'filter' || el.type === 'gain') {
     // (with no source, a gain medium's at the centre of its line)
     const none = el.type === 'gain' && !project.elements.some(e => e.type === 'source');
-    const rows = (none ? [el.centre] : benchNms()).map(nm => [el.mmw ? fmtGHz(C_NM_GHZ / nm) : nm + ' nm', el.type === 'filter' ? pctThrough(100 * filterT(el, nm)) + ' through'
+    const rows = (none ? [el.centre] : benchNms()).map(nm => [el.mmw ? fmtGHz(nm) : nm + ' nm', el.type === 'filter' ? pctThrough(100 * filterT(el, nm)) + ' through'
       : '×' + (+gainNow(el, nm).toPrecision(4)) + ' a pass']);
     parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : none ? 'Power gain at the centre of its line, as there is no source.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop' || el.type === 'block') {
@@ -540,12 +579,13 @@ export function updateReadoutsIn(container, el) {
   } else if (el.type === 'chopper') {
     parts = ELEC.chopperReadout(el);                                                           // ELEC hook
   } else return;
-  if (el && !other && el.type !== 'elec') parts = ELEC.moreReadout(el, parts);                // ELEC hook
+  if (lit && lightNow) parts = lightParts(kind, el, parts, lightNow.dark);
+  if (el && !other && el.type !== 'elec' && kind !== 'main') parts = ELEC.moreReadout(el, parts);                // ELEC hook
   // (its field stopped at a source's cap on beam segments: how much of the light is not in the figures)
-  const cut = el && !other && lightMode() === 'field' && fieldLeftOut(el);
+  const cut = el && !other && !(lit && kind !== 'main') && lightMode() === 'field' && fieldLeftOut(el);
   if (cut) parts = [[...parts[0], ['Left out', leftOutWords(cut) + ': it comes by more beam segments than its field follows']], ...parts.slice(1)];
   // what the bench's light model does not read here says so, first
-  const no = el && !other && notRead(el);
+  const no = el && !other && !(lit && kind !== 'main') && notRead(el);
   if (no && !parts[0].some(r => r[1] === no)) parts = [[['Not read', no], ...parts[0]], ...parts.slice(1)];
   // and while it plays, a line that comes and goes (a reading only shown past a threshold) keeps
   // its place, blank, so the lines below it do not jump; nor does the box shrink and grow
@@ -579,7 +619,7 @@ export function updateReadoutsIn(container, el) {
   if (live) box.style.minHeight = Math.max(box.offsetHeight, parseFloat(box.style.minHeight) || 0) + 'px';
   const open = box._open || (box._open = new Set()), keep = (key, on) => { if (on) open.add(key); else open.delete(key); }, keys = rowKeys(parts[0]);
   box.replaceChildren(h('dl', null, ...parts[0].flatMap(([a, b, late], i) => sayRow(a, b, late, open.has(keys[i]), on => keep(keys[i], on)))),
-    parts[2] ? h('details', { class: 'rt-about', open: open.has(''), ontoggle: e => keep('', e.target.open) }, h('summary', null, 'About these figures'), h('p', { class: 'note' }, parts[1])) : h('p', { class: 'note' }, parts[1]));
+    parts[2] ? h('details', { class: 'rt-about', open: open.has(''), ontoggle: e => keep('', e.target.open) }, h('summary', null, 'About these figures'), h('p', { class: 'note' }, parts[1])) : parts[1] ? h('p', { class: 'note' }, parts[1]) : '');
 }
 
 /* ---------- An RF lens: what it costs the beam, how well the beam fits it, and whether it prints ----------

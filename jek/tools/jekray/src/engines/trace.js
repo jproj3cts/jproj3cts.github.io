@@ -3396,6 +3396,8 @@ function traceSceneAsPosed() {
     lastTrace = { light: lightMode(), raySc, srcMw, srcPw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: lastTrace.systems, net: lastTrace.net, pulses, cells: cellHits, nlc: nlcDone };
   }
   if (hasGain) {
+    // the tabs with a cavity whose gain is under threshold: its light is a seed's, drawn as one (ui/render.js powerTop)
+    const cold = [...new Set(findCavities().filter(c => { const L = laserState(c); return L && !L.above; }).map(c => (getEl(c.surfaces[0]) || {}).bench))];
     const las = laserSources();
     if (las.length) {
       for (const v of las) VSRC.set(v.id, v);
@@ -3403,6 +3405,7 @@ function traceSceneAsPosed() {
       lastTrace = { light: lightMode(), raySc, srcMw, srcPw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed, tally, systems: lastTrace.systems, net, pulses, cells: cellHits, nlc: lastTrace.nlc };
       setCavCache(null);
     }
+    lastTrace.cold = cold;
   }
   // Particles: the light each scatters, sent to the parts that catch it. A fan of probe rays one step out from each
   // particle says what the light meets first; then a cone to each of those parts is traced as rays of the driving laser

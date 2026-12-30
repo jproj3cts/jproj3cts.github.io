@@ -48,7 +48,8 @@ test('a fibre photodetector has a heading of its own where its light is driven, 
   assert.equal(tracesWhen(false), 'settled'); assert.equal(tracesWhen(false, true), 'being worked out', 'a loop not solved yet');
   bench(); seen(0.1, 1, false, () => { assert.equal(tracesWhen(true), 'now'); assert.equal(tracesWhen(false), 'settled'); }); seen(0.1, 1, true, () => assert.equal(tracesWhen(true), 'paused'));
   file('../usersim/files/three-tones.jekray', p => { p.fibres = p.fibres.filter(F => !F.wire); });
-  assert.equal(partHeadline(by('Photodiode')), '');
+  // (nothing driving it: its reading all the same, the one line of it on its Setup, and no word of a mean)
+  assert.match(partHeadline(by('Photodiode')), /^[\d.]+ .?W on it \u00b7 [\d.]+ V out$/);
 });
 
 test('the heading’s tooltip says what its word means', () => {
@@ -65,7 +66,7 @@ test('a photodiode that no light comes to says so, and where a drive shuts its l
 
 test('a modulator’s shares are said to be at its drive’s mean where it stands there (TB-54)', async () => {
   const { updateReadoutsIn } = await import('../../src/ui/readouts.js');
-  const note = () => { const box = { childNodes: [], style: {}, replaceChildren() {} }; try { updateReadoutsIn({ querySelector: () => box }, E.ST.project.elements.find(e => e.type === 'eom')); } catch (err) { if (!box._sig) throw err; } return box._sig; };
+  const note = () => { const box = { childNodes: [], style: {}, dataset: { readout: 'eom' }, replaceChildren() {} }; try { updateReadoutsIn({ querySelectorAll: () => [box] }, E.ST.project.elements.find(e => e.type === 'eom')); } catch (err) { if (!box._sig) throw err; } return box._sig; };
   withRead('detector', 1); assert.match(note(), /at its drive’s mean/);
   seen(0.1, 1, false, () => { assert.doesNotMatch(note(), /at its drive’s mean/); assert.match(note(), /where its drive has it/); });
   withRead('detector', 1, p => { p.fibres = []; }); assert.match(note(), /at the bias set\./);

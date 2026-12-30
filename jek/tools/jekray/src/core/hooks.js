@@ -25,6 +25,7 @@ export const hooks = Object.assign(appHooks, {
   exerciseDraw() {}, exerciseTick() {}, exercisePanel() {}, exerciseStep() {},
   // the line under a part's name in its panel: what it reads now (ui/optimise.js partHeadline)
   partHeadline: () => '',
+  readTab: () => 'figs',                // which of a part's readout tabs opens with its Readout (ui/panels.js)
   // what the page is doing meanwhile
   playing: () => false,                 // a sweep is playing
   byHand: () => false,                  // a part is being moved by hand

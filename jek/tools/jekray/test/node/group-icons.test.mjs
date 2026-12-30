@@ -22,3 +22,16 @@ test('every group of parts has its own icon, and every icon its group', () => {
     assert.deepEqual(Object.keys(GROUP_ICONS[pal]).sort(), groups.map(g => g[0]).sort(), pal);
   }
 });
+
+test('every part offered has an icon of its own, and every icon its part', async () => {
+  const { PALETTE_PARTS } = await import('../../src/parts/registry.js'), { PART_ICONS, partIconOf } = await import('../../src/ui/part-icons.js');
+  const keys = new Set(Object.values(PALETTE_PARTS).flatMap(P => P.flatMap(e => (e.picker || []).map(k => k.key)))), seen = new Map();
+  for (const k of keys) {
+    const svg = partIconOf(k);
+    assert.ok(svg, k + ' has no icon');
+    assert.ok(!seen.has(svg), k + ' is drawn as ' + seen.get(svg)); seen.set(svg, k);
+    assert.match(svg, /class="(a|dot)"/, k + ' shows its light or signal');
+    assert.doesNotMatch(svg, /stroke=|fill=|style=|NaN|undefined/, k + ' takes its colours from the page');
+  }
+  assert.deepEqual(Object.keys(PART_ICONS).sort(), [...keys].sort());
+});

@@ -1938,7 +1938,8 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.3rem, 1fr)); gap: 0.35rem; }
   .rt-ptile { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.35rem 0.25rem 0.4rem; font: 600 0.72rem var(--jek-sans); line-height: 1.2;
     color: var(--jek-ink); background: none; border: 1px solid var(--jek-line); border-radius: 2px; cursor: pointer; text-align: center; }
-  .rt-picon { background: var(--rt-bench); }   /* (a part's symbol still to be drawn: its room, in the bench's colour) */
+  .rt-picon { color: inherit; } .rt-picon svg { stroke-width: 1.15; }
+  .rt-gicon .a2 { stroke: #4aa3df; } .rt-gicon .dot { fill: var(--c, currentColor); stroke: none; } .rt-gicon .ink { fill: currentColor; stroke: none; }
   .rt-ptile img { display: block; width: 48px; height: 48px; border-radius: 2px; pointer-events: none; }
   .rt-ptile:hover, .rt-ptile:focus-visible { outline: none; border-color: var(--c, var(--jek-ink-soft)); background: var(--jek-well); }
   .rt-pnone { margin: 1rem 0; color: var(--jek-ink-soft); font-size: 0.875rem; }
@@ -27886,7 +27887,7 @@ function themeShown() {
   for (const k in cssCache) delete cssCache[k];       // the page's colours read afresh
   benchStyleShown();
   try { renderPanel(); } catch (err) { /* the panel is not made yet */ }   // its plots and readouts, drawn in the theme's ink
-  document.dispatchEvent(new Event('rt-theme'));     // the parts' symbols (the rail, the picker) drawn again
+  document.dispatchEvent(new Event('rt-theme'));     // the coating and lens workspaces drawn again
   requestRender();
 }
 const benchHoles = () => benchStyle().holes !== false;
@@ -94213,87 +94214,6 @@ function partGroups(pal) {
   if (rest.length) out.push({ name: 'Other', parts: rest });
   return out;
 }
-/* a part's symbol, drawn as the bench draws it (on the bench's own colour), once per part and theme */
-const partIcons = new Map();
-function partIcon(key) {
-  const theme = benchBg(), ck = key + '|' + theme;
-  if (partIcons.has(ck)) return partIcons.get(ck);
-  if (!project) return '';
-  const N = 48, cv = document.createElement('canvas');
-  cv.width = cv.height = N * 2;
-  const c = cv.getContext('2d');
-  c.setTransform(2, 0, 0, 2, 0, 0); c.fillStyle = theme; c.fillRect(0, 0, N, N);
-  const keep = { ctx, W, H, DPR, view: project.view, names: project.elements };
-  let url = '';
-  try {
-    const el = makeElement(key, 0, 0);
-    if (el) {
-      let r = Math.max(halfSize(el), el.type === 'fcomp' || el.type === 'elec' || el.type === 'pic' ? 9 : 0, el.type === 'source' ? 14 : 0, 4), cx = el.x, cy = el.y;
-      // the symbol alone, not the part added: a curved mirror's curve is drawn deeper than a new one's really is (200 mm
-      // on a 25 mm mirror is all but flat at this size), so concave, convex and plane tell apart; and a corner cube is
-      // framed about its whole depth, not its opening
-      if (el.type === 'mirror' && el.R && !el.offset) el.R = Math.sign(el.R) * el.length * 0.8;
-      if (el.type === 'mirror' && el.retro) { const D = el.length / Math.SQRT2, a = el.angle * Math.PI / 180; cx -= D / 2 * Math.cos(a); cy -= D / 2 * Math.sin(a); r = Math.hypot(el.length / 2, D / 2); }
-      setCtx(c); setW(N); setH(N); setDPR(2); project.view = { cx, cy, scale: N * 0.4 / r };
-      asOnBench(() => draw(el));
-      url = cv.toDataURL();
-    }
-  } catch (err) { url = ''; } finally { setCtx(keep.ctx); setW(keep.W); setH(keep.H); setDPR(keep.DPR); project.view = keep.view; }
-  partIcons.set(ck, url);
-  return url;
-}
-/* The symbols on the page are made a few at a time, each few after a frame has been drawn, so that neither the bench's
-   first drawing nor a click waits for them all. A symbol still to come has its room kept, in the bench's colour. */
-const ICON_MS = 8, iconWaits = new Map();                                 // the pictures waiting for their symbol, with its part
-// (a clear dot stands in it meanwhile: a picture with none is drawn with a frame round it)
-const ICON_CLEAR = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-let iconsDue = false;
-function iconOf(key, size) {
-  const img = h('img', { alt: '', class: 'rt-picon', 'data-icon': key, width: size, height: size });
-  iconInto(img, key);
-  return img;
-}
-function iconInto(img, key) {
-  const kept = partIcons.get(key + '|' + benchBg());
-  if (kept !== undefined) { iconPut(img, kept); return; }
-  if (!img.src) img.src = ICON_CLEAR;
-  img.dataset.wait = ''; iconWaits.set(img, key); iconsSoon();
-}
-/* the theme changed: each symbol on show made again on the new bench's colour, the old one there until it is */
-function iconsAgain() { for (const img of document.querySelectorAll('.rt-picon')) if (!img.closest('[hidden]')) iconInto(img, img.dataset.icon); }
-function iconPut(img, src) { iconWaits.delete(img); delete img.dataset.wait; img.src = src; }
-function iconsSoon() {
-  if (iconsDue) return;
-  iconsDue = true;
-  // (after the frame, not in it: what has just been asked for is seen first)
-  requestAnimationFrame(() => setTimeout(iconsSome, 0));
-}
-function iconsSome() {
-  iconsDue = false;
-  const t0 = performance.now();
-  for (const [img, key] of project ? iconWaits : []) {
-    if (!img.isConnected) { iconWaits.delete(img); continue; }            // (its list closed or made again since)
-    iconPut(img, partIcon(key));
-    if (performance.now() - t0 > ICON_MS) break;
-  }
-  if (iconWaits.size) iconsSoon(); else iconsAhead();
-}
-/* with none on show left to make, the others are made while the page has nothing else to do, so that Add opens with them */
-let aheadDue = false;
-function iconsAhead() {
-  if (aheadDue || TEST_MODE || typeof window.requestIdleCallback !== 'function') return;
-  aheadDue = true;
-  window.requestIdleCallback(d => {
-    aheadDue = false;
-    // (a hand on the bench, or a sweep playing, has the time between two frames to itself: a symbol takes as long as a frame)
-    if (drag || playing.size) { setTimeout(iconsAhead, 1000); return; }
-    if (iconWaits.size) return;                                           // (those first: iconsSome comes back here)
-    const p = project && palettesOn().flatMap(partsOf).find(q => !partIcons.has(q.key + '|' + benchBg()));
-    if (!p) return;
-    if (d.timeRemaining() > 8) partIcon(p.key);
-    iconsAhead();
-  });
-}
 const RECENT_KEY = 'jek-raytracer-recent-parts';
 const recentParts = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter(k => palettesOn().some(p => partsOf(p).some(q => q.key === k))); } catch (err) { return []; } };
 /* add a part: in the middle of the view, or where it was dropped (screen point) */
@@ -94358,10 +94278,9 @@ function addPart(key, at) {
 const PART_DRAG = 'application/x-jekray-part';
 // a part's tile: its symbol and name; clicked to add, dragged onto the bench
 function partTile(p, onAdd, where) {
-  const img = iconOf(p.key, 48);
+  const img = partIcon(p.key, 48);
   const b = h('button', { type: 'button', class: 'rt-ptile ' + p.pal, 'data-add': p.key, title: p.long, draggable: 'true' }, img, h('span', null, p.short, where ? h('small', null, PALETTE_NAMES[p.pal]) : null));
   b.addEventListener('click', e => { e.stopPropagation(); onAdd(p.key, e); });
-  b.addEventListener('pointerdown', () => { if (iconWaits.has(img)) iconPut(img, partIcon(p.key)); });     // (a drag carries it)
   b.addEventListener('dragstart', e => carryPart(e, p.key, img, () => [makeElement(p.key, 0, 0)]));
   return b;
 }
@@ -94717,6 +94636,152 @@ function groupIcon(pal, name) {
   s.innerHTML = '<svg viewBox="0 0 24 24" width="26" height="26">' + (groupIconOf(pal, name) || OTHER) + '</svg>';
   return s;
 }
+/* The parts' icons in Add and the bar's lists: a line drawing for each, 32 units square, of the same hand as the bar's groups
+   (ui/group-icons.js). Light, or a signal, comes in from the left. By the part's key:
+     a  the light or the signal, in its palette's colour     a2  light of another colour
+     p  the part itself, in the text's ink                   g   its glass, palely filled      d  what is secondary, dimmed
+     dot  a spot of the light     ink  a small solid piece of the part */
+const icP = d => '<path d="' + d + '"/>', icA = d => '<path class="a" d="' + d + '"/>', icB = d => '<path class="a2" d="' + d + '"/>',
+  icG = d => '<path class="g" d="' + d + '"/>', icD = d => '<path class="dim" d="' + d + '"/>', icF = d => '<path class="a dim" d="' + d + '"/>',
+  icO = (x, y, r, c) => '<circle' + (c ? ' class="' + c + '"' : '') + ' cx="' + x + '" cy="' + y + '" r="' + r + '"/>';
+const IC_AXES = icP('M5 5v21h23'), IC_CHIP = icD('M2 5h28v22H2z'), IC_SHOW = icP('M4 7h24v18H4z');
+const IC_PAIR = icP('M11 4a5 5 0 0 1 0 10zM11 18a5 5 0 0 1 0 10zM16 9h5v4M16 23h5v-4M19.7 16h2.6M24 16h6') + icO(21, 16, 3);
+const PART_ICONS = {
+  /* free space */
+  'source': icP('M3 11h15v10H3zM18 13.5h2.5v5H18') + icA('M23 16h7'),
+  'lamp': icG('M13.5 19.5a6.5 6.5 0 1 1 5 0z') + icP('M13.5 19.5v5h5v-5M14.5 27.5h3') + icA('M16 4V1.5M7.8 6.8L6 5M24.2 6.8L26 5M6 14H3M26 14h3'),
+  'screen': icP('M18 8l8-4v20l-8 4z') + icA('M3 16h13') + '<ellipse class="dot" cx="22" cy="16" rx="1.5" ry="2.8"/>',
+  'phosphor': icP('M9 4h14v17H9zM14 21v7h4v-7') + icO(16, 12.5, 1.8, 'dot') + icA('M16 7.2v2M16 15.8v2M10.7 12.5h2M19.3 12.5h2M12.3 8.8l1.4 1.4M18.3 14.8l1.4 1.4M19.7 8.8l-1.4 1.4M13.7 14.8l-1.4 1.4'),
+  'detector': icP('M12 7h11v18H12zM12 11H9v10h3M23 13.5h3v5h-3M26 16h4') + icA('M2 16h5'),
+  'photodiode': icP('M11 11v12l9-6zM20 11v12M4 17h7M20 17h8') + icA('M7 3l4.5 4.5M11.5 4.5v3h-3M14 3l4.5 4.5M18.5 4.5v3h-3'),
+  'balanced': IC_PAIR + icA('M2 9h7M2 23h7'),
+  'qpd': icO(16, 16, 11) + icP('M16 5v22M5 16h22') + icO(18.5, 13.5, 3, 'dot'),
+  'spectrometer': icP('M9 6h19v20H9z') + icA('M2 16h10l12-6M12 16h12') + icB('M12 16l12 6'),
+  'ccd': icP('M8 8h16v16H8zM11 5v3M16 5v3M21 5v3M11 24v3M16 24v3M21 24v3') + icD('M13.3 8v16M18.7 8v16M8 13.3h16M8 18.7h16') + '<path class="dot" d="M13.3 13.3h5.4v5.4h-5.4z"/>',
+  'ccdline': icP('M3 11h26v8H3zM7 19v5M16 19v5M25 19v5') + icD('M7.3 11v8M11.7 11v8M16 11v8M20.3 11v8M24.7 11v8') + '<path class="dot" d="M11.7 11H16v8h-4.3z"/>',
+  'mirror': icP('M8 8l16 16') + icD('M11 8.5h3M14.5 12h3M18 15.5h3M21.5 19h3') + icA('M2 16h14v14'),
+  'spherical': icP('M22 4q7 12 0 24') + icD('M26 9.5h3M27 14h3M27 18h3M26 22.5h3') + icA('M3 9h21.3L9 16l15.3 7H3'),
+  'parabolic': icP('M12 6q3 13 14 17V6z') + icA('M2 12h11.8L11 29M2 18.5h16.3L11 29'),
+  'chirped': icP('M18 5v22') + icD('M20 5v22M22.7 5v22M26.4 5v22') + icA('M2 13c2.5 0 3.5-6 6-6s3.5 6 6 6M4 26c3 0 3-10 4-10s1 10 4 10'),
+  'steering': icP('M8 8l16 16M21 5a13 13 0 0 1 6 6M27.5 7.5V11H24') + icA('M2 16h14v13') + icF('M16 16l7 12M16 16L9 28'),
+  'dichroic': icG('M7.5 9.5l2-2 15 15-2 2z') + icA('M2 15.5h12v14') + icB('M2 18.5h14.5M19.5 18.5H30'),
+  'retro': icP('M17 4l10 12-10 12') + icA('M3 11h19.8v10H3M6.5 17.5L3 21l3.5 3.5'),
+  'lens': icG('M16 4c5 7 5 17 0 24c-5-7-5-17 0-24z') + icA('M2 10h14l14 6M2 22h14l14-6'),
+  'diverging': icG('M10.5 4h11c-5 8-5 16 0 24h-11c5-8 5-16 0-24z') + icA('M2 12.5h14l14-6M2 19.5h14l14 6'),
+  'asphere': icG('M19 4c-6 0-10 5-10 12s4 12 10 12z') + icA('M2 10h17l8 6-8 6H2'),
+  'diffractive': icG('M20 3v26h-3l-4-5h4l-4.5-5c-1.2-2-1.2-4 0-6L17 8h-4l4-5z') + icA('M20 9l9 7-9 7M2 11h8.5M2 21h8.5'),
+  'grinrod': icG('M7 9h18v14H7z') + icA('M1 12.5h6q9 0 18 3.5l6 2.5M1 19.5h6q9 0 18-3.5l6-2.5'),
+  'cylinder': icG('M4 21c2-8 10-8 12 0z') + icP('M10 15l12-9M16 21l12-9H27.5c-1.4-4.5-3.5-6-5.5-6') + icA('M10 29l12-9'),
+  'axicon': icG('M12 4v24l9-12z') + icA('M2 10h14.5L30 20M2 22h14.5L30 12'),
+  'cube': icG('M8 8h16v16H8z') + icP('M8 24L24 8') + icA('M2 16h28M16 16V2'),
+  'pellicle': '<ellipse cx="17" cy="15" rx="7" ry="12"/><ellipse class="g" cx="17" cy="15" rx="5" ry="9.5"/>' + icA('M2 15h28M17 15L8 29'),
+  'sampler': icG('M7 21L20 8l5.5 4L11 25z') + icA('M2 16h10M19.5 17.5L30 18') + icF('M12 16V2'),
+  'waveplate': icO(16, 16, 11, 'g') + icD('M8.2 23.8L23.8 8.2') + icA('M21 16a5 5 0 1 1-2-4M19.3 8.6V12h-3.4'),
+  'halfwave': icO(16, 16, 11, 'g') + icD('M8.2 23.8L23.8 8.2') + icA('M16 24V9M13.5 11.5L16 9l2.5 2.5M8 16h15M20.5 13.5L23 16l-2.5 2.5'),
+  'polariser': icO(16, 16, 11) + icD('M8 8.5v15M12 5.7v20.6M20 5.7v20.6M24 8.5v15') + icA('M16 9v14M13.5 11.5L16 9l2.5 2.5M13.5 20.5L16 23l2.5-2.5'),
+  'crystal': icG('M10 7h16l-4 18H6z') + icA('M1 16h7l17 0h6') + icB('M8 16l16.5-4.5H31'),
+  'faraday': icG('M8 10h16v14H8z') + icD('M9 5h13M19 2.5L22 5l-3 2.5') + icA('M1 17h7M24 17h7M12 19a4.2 4.2 0 1 1 7.5 .600M20.8 16.8l-1.3 3-3-1.3'),
+  'isolator': icG('M6 9h20v14H6z') + icP('M22 12v8') + icA('M1 16h5M10 16h9M15.8 12.8L19 16l-3.2 3.2M26 16h5'),
+  'stop': icO(16, 16, 12) + icP('M13 11h6l3 5-3 5h-6l-3-5zM13 11l8.5-5.6M19 11l9 3.2M22 16l1 9.5M19 21l-8.5 5.6M13 21l-9-3.2M10 16L9 6.5') + icO(16, 16, 2, 'dot'),
+  'block': icP('M17 6h10v20H17z') + icD('M17 13l7-7M17 20L27 10M18 26l9-9') + icA('M2 16h11M9.5 12.5L13 16l-3.5 3.5'),
+  'mask': icP('M12 3v8M12 14v4M12 21v8') + icA('M2 12.5h6M2 19.5h6M15.5 9.5a4 4 0 0 1 0 6M15.5 16.5a4 4 0 0 1 0 6M20.5 8a11 11 0 0 1 0 16M25.5 6a16 16 0 0 1 0 20'),
+  'filter': icG('M13 4h6v24h-6z') + icA('M2 16h28') + icB('M2 10.5h11M2 21.5h11'),
+  'grating': icP('M20 4h4v24h-4l-3-4h3l-3-4h3l-3-4h3l-3-4h3l-3-4z') + icA('M2 20h14L6 6') + icB('M16 20L13 4'),
+  'prism': icG('M16 5l11 20H5z') + icA('M1 20l9.5-5h11l9 2') + icB('M21.5 15l8 7'),
+  'gain': icG('M7 12h18v9H7z') + icP('M12 3v5.5M10 6.5l2 2 2-2M20 3v5.5M18 6.5l2 2 2-2') + icA('M1 16.5h6M25 14h6M25 16.5h6M25 19h6'),
+  'cell': icG('M7 9h18a2.5 7 0 0 1 0 14H7a2.5 7 0 0 1 0-14z') + icA('M1 16h30') + [[9, 12.5], [13, 19.5], [15, 12], [19, 19.8], [21.5, 12.8], [24, 19]].map(q => icO(q[0], q[1], 1, 'ink')).join(''),
+  'nlc': icG('M10 11h12v10H10z') + icP('M10 11l3-3h12l-3 3M25 8v10l-3 3') + icA('M1 16q2.2-6 4.5 0t4.5 0') + icB('M22 16q1-6 2 0t2 0 2 0 2 0'),
+  'particle': icO(16, 16, 4, 'g') + icA('M1 16h9M21.5 16H30M20.5 12.5l5.5-5M20.5 19.5l5.5 5M14 10.5L12 5M14 21.5L12 27'),
+  'aom': icG('M10 5h9v18h-9z') + icD('M10 8.5h9M10 11.5h9M10 14.5h9M10 17.5h9M10 20.5h9') + icP('M11 23h7v4h-7z') + icA('M1 14h9M19 14h11M19 14l11-7'),
+  'eom': icG('M7 12h18v8H7z') + icP('M7 9.5h18M7 22.5h18M16 9.5v-4M16 22.5v4') + icO(16, 4, 1.5) + icO(16, 28, 1.5) + icA('M1 16h30'),
+  'chopper': icO(16, 16, 12) + '<path class="ink dim" d="M16 16V4a12 12 0 0 1 10.4 6zM16 16l10.4 6A12 12 0 0 1 16 28zM16 16L5.6 22a12 12 0 0 1 0-12z"/>' + icO(23.5, 16, 1.8, 'dot'),
+  'link': icP('M4 7h9l3 4h12v15H4z') + icA('M9 18.5h13M18.5 15l3.5 3.5-3.5 3.5'),
+  'fibre': icP('M12 13h7v6h-7z') + icA('M2 25c6 0 4-9 10-9M20 15l10-5M20 17l10 5'),
+  'collimator': icP('M9 10h12v12H9z') + icG('M21 10c3.5 3.5 3.5 8.5 0 12z') + icA('M1 25c5 0 3-9 8-9M25 12.5h6M25 19.5h6'),
+  /* fibre network */
+  'laser': icP('M2 9h15v14H2z') + icA('M17 16c8 0 5 8 13 8M9.5 11.5v9M5 16h9M6.5 13l6 6M12.5 13l-6 6'),
+  'led': icP('M4 11v12l9-6zM13 11v12') + icA('M13 17c10 0 7 8 17 8M12 7.5l4-4M13.2 3.5H16v2.8M18 9.5l4-4M19.2 5.5H22v2.8'),
+  'coupler': icA('M2 7c8 0 7 7.5 14 7.5S22 7 30 7M2 25c8 0 7-7.5 14-7.5s6 7.5 14 7.5') + icD('M10 11h12v10H10z'),
+  'splitter': icA('M2 16h9M15 16c5 0 5-10 15-10M15 16h15M15 16c5 0 5 10 15 10') + icP('M11 12h4v8h-4z'),
+  'combiner': icA('M30 16h-9M17 16c-5 0-5-10-15-10M17 16H2M17 16c-5 0-5 10-15 10') + icP('M17 12h4v8h-4z'),
+  'star': icO(16, 16, 4.5) + icA('M2 5c7 0 6 8 10.5 8.5M2 16h9.5M2 27c7 0 6-8 10.5-8.5M30 5c-7 0-6 8-10.5 8.5M30 16h-9.5M30 27c-7 0-6-8-10.5-8.5'),
+  'switch': icP('M8 6h16v20H8z') + icF('M2 21h9l10-10h9') + icA('M2 11h9l10 10h9'),
+  'circ': icO(16, 14, 8) + icP('M11.7 15.5a4.5 4.5 0 1 1 8.6 0M22 13l-1.7 2.5-2.6-1.5') + icA('M1 14h7M24 14h7M16 22v8'),
+  'iso': icP('M8 10h16v12H8zM11.5 16h6M15 13.5l2.5 2.5-2.5 2.5M20.5 12.5v7') + icA('M1 16h7M24 16h7'),
+  'pc': [7, 16, 25].map(x => icO(x, 11, 3.7, 'g')).join('') + icP('M7 14.7V23M16 14.7V23M25 14.7V23') + icA('M1 23h30'),
+  'pol': icO(16, 16, 8.5) + icP('M16 11v10M13.8 13.2L16 11l2.2 2.2M13.8 18.8L16 21l2.2-2.2') + icA('M1 16h6.5M24.5 16H31'),
+  'pbs': icG('M10 11h12v12H10z') + icP('M10 23l12-12') + icA('M1 23c6 0 3-6 9-6M22 17c6 0 3 6 9 6M16 11c0-5 7-3 7-9'),
+  'depol': icP('M8 10h16v12H8zM16 12.5v7M13 14.3l6 3.4M19 14.3l-6 3.4') + icA('M1 16h7M24 16h7'),
+  'wdm': icP('M11 12l9-5v18l-9-5z') + icA('M2 16h9M20 11h10M20 16h10') + icB('M20 21h10'),
+  'fbg': icA('M1 13h30') + icP('M10 7.5v11M13 7.5v11M16 7.5v11M19 7.5v11M22 7.5v11') + icB('M12 25H3M6 22l-3 3 3 3'),
+  'tbf': IC_AXES + icP('M11.5 7h9M13.5 5l-2 2 2 2M18.5 5l2 2-2 2') + icA('M7 24c5.5 0 6-12 9-12s3.5 12 9 12'),
+  'voa': icP('M10 11h12v10H10zM8 27L25 5M25 10V5h-4.5') + icA('M1 16h9M22 16h9'),
+  'delay': icA('M1 26h14.5a8.5 8.5 0 1 1 1 0H31') + icP('M12 17.5h8M14 15.5l-2 2 2 2M18 15.5l2 2-2 2'),
+  'amp': icP('M10 6l14 10-14 10z') + icA('M1 16h9M24 16h7'),
+  'soa': icP('M8 10h16v12H8zM13 13l6.5 3-6.5 3zM16 10V5') + icO(16, 3.7, 1.3) + icA('M1 16h7M24 16h7'),
+  'faom': icP('M10 6h12v17H10zM13 23h6v4h-6z') + icD('M10 9h12M10 12h12M10 17.5h12M10 20.5h12') + icA('M1 14.7h9M22 14.7h9'),
+  'feom': icP('M7 8h18v16H7zM16 8V3') + icA('M1 16h7c4 0 3-4 6-4h4c3 0 2 4 6 4h7M8 16c4 0 3 4 6 4h4c3 0 2-4 6-4'),
+  'stretch': icP('M10 5h12v17H10zM7 27h18M9.5 24.5L7 27l2.5 2.5M22.5 24.5L25 27l-2.5 2.5') + icA('M1 19h9l12-2.5M10 15l12-2.5M10 11l12-2.5h9'),
+  'pd': icP('M11 8h12v16H11zM15 12a4 4 0 0 1 0 8zM23 13.5h3v5h-3M26 16h4') + icA('M1 25c6 0 4-9 10-9'),
+  'pdiode': icP('M11 10v12l9-6zM20 10v12M20 16h9') + icA('M1 25c7 0 4-9 10-9'),
+  'bpd': IC_PAIR + icA('M1 4c6 0 4 5 10 5M1 28c6 0 4-5 10-5'),
+  'osa': IC_SHOW + icA('M7 22h4l1.7-11 1.7 11h3l1.6-7 1.6 7h4.4'),
+  'fmir': icA('M1 13h19M13 22H4M7 19l-3 3 3 3') + icP('M20 5v16') + icD('M20 8l4-3M20 13l4-3M20 18l4-3'),
+  'fm': icP('M7 8h12v16H7zM9.8 17.5a3.4 3.4 0 1 1 6.4 0M17.6 15.3l-1.4 2.2-2.2-1.2M24 6v20') + icD('M24 10l4-3M24 16l4-3M24 22l4-3') + icA('M1 16h6M19 16h5'),
+  'term': icA('M1 16h11') + icP('M12 10l12 4v4l-12 4z') + icD('M27.5 12v8M30 14v4'),
+  'thru': icO(16, 16, 5) + icP('M16 3v8M16 21v8') + icA('M1 16h10M21 16h10') + icO(16, 16, 1.5, 'ink'),
+  /* circuits */
+  'elec:dc': icO(16, 16, 8.5) + icP('M16 10.5v5M13.5 13h5M13.5 19.5h5') + icA('M16 1.5v6M16 24.5v6'),
+  'elec:sig': icO(14, 16, 9.5) + icA('M8.5 16q2.75-8 5.5 0t5.5 0M23.5 16H31'),
+  'elec:noise': icO(14, 16, 9.5) + icA('M7.5 16l1.7-3 1.7 6 1.7-9 1.8 11 1.7-8 1.7 6 1.7-3M23.5 16H31'),
+  'elec:amp': icP('M9 5l16 11L9 27z') + icA('M1 16h8M25 16h6'),
+  'elec:tia': icP('M9 11l13 8.5L9 28zM5.5 19.5V6H9l1.2-2.2 2.4 4.4L15 3.8l2.4 4.4L18.6 6H26v13.5') + icA('M1 19.5h8M22 19.5h9'),
+  'elec:att': icP('M8 9h16v14H8zM11.5 13h3.5v3h3v3h3') + icA('M1 16h7M24 16h7'),
+  'elec:lpf': IC_AXES + icA('M6 10h10c5 0 5 13 11 13'),
+  'elec:hpf': IC_AXES + icA('M7 23c6 0 6-13 11-13h9'),
+  'elec:bpf': IC_AXES + icA('M7 23c5 0 4-13 7.5-13h3c3.5 0 2.5 13 7.5 13'),
+  'elec:mixer': icO(16, 14, 8.5) + icP('M10 8l12 12M22 8L10 20') + icA('M1 14h6.5M24.5 14H31M16 22.5v7'),
+  'elec:sum': icO(16, 14, 8.5) + icP('M16 9v10M11 14h10') + icA('M1 14h6.5M24.5 14H31M16 22.5v7'),
+  'elec:biastee': icP('M11 5v12M14.5 5v12M22 11v1.5c4 0 4 4 0 4c4 0 4 4 0 4c4 0 4 4 0 4') + icA('M1 11h10M14.5 11H31M22 24.5V30'),
+  'elec:comp': icP('M9 5l16 11L9 27zM12 12h4M14 10v4M12 20h4') + icA('M1 12h8M1 20h8M25 16h6'),
+  'elec:custom': icP('M8 7h16v18H8zM19 11.5c-3.5-1.5-3.5 1-3.5 4.5s0 6-3.5 4.5M13 15.5h5') + icA('M1 16h7M24 16h7'),
+  'elec:node': icA('M2 16h28M16 16v14') + icO(16, 16, 3.5, 'dot'),
+  'elec:thru': icP('M11 11h10v10H11zM16 3v8M16 21v8') + icA('M1 16h10M21 16h10') + icO(16, 16, 1.5, 'ink'),
+  'elec:servo': IC_AXES + icD('M5 13h23') + icA('M6 24c4 0 3-17 7-17 3 0 2.5 9 5 9 2 0 2-3 4-3h6'),
+  'elec:scope': IC_SHOW + icD('M16 7v18M4 16h24') + icA('M7 16q3-12 6 0t6 0 6 0'),
+  'elec:spec': IC_SHOW + icA('M9 22v-4M12.5 22v-6M16 22V10.5M19.5 22v-5M23 22v-3'),
+  'elec:lockin': icP('M5 7h22v18H5zM9.5 13.5l5 5M14.5 13.5l-5 5') + icO(12, 16, 3.6) + icA('M1 16h7.4M15.6 16H17M18.5 12c5 0 2 8 6.5 8M27 16h4'),
+  'elec:daq': IC_AXES + icD('M6 23c4 0 6-14 11-14s6 14 11 14') + icA('M6 22h4v-5h3v-5h3V9h3v4h3v5h3v4h3'),
+  /* RF */
+  'rf:horn': icP('M2 13h7l12-8v22L9 19H2z') + icA('M24 11q2.5 5 0 10M28 8q3.5 8 0 16'),
+  'rf:rx': icP('M30 13h-7L11 5v22l12-8h7z') + icA('M8 11q-2.5 5 0 10M4 8q-3.5 8 0 16'),
+  'rf:lens': icG('M12 4c8 6 8 18 0 24z') + icA('M3 7v18M7.5 7v18M23 9q-3 7 0 14M28 12q-2 4 0 8'),
+  'rf:grin': icG('M11 4h8v24h-8z') + icD('M11 8.5h8M11 12h8M11 14.5h8M11 17.5h8M11 20h8M11 23.5h8') + icA('M3 7v18M7.5 7v18M24 9q-3 7 0 14M29 12q-2 4 0 8'),
+  'rf:mirror': icP('M8 8l16 16 3-3L11 5z') + icA('M1 16h15v15M5 13v6M9 13v6M13 23.5h6M13 27.5h6'),
+  'rf:fmirror': icP('M21 4q7 12 0 24h5q7-12 0-24z') + icA('M2 9h21.3L8 16l15.3 7H2'),
+  'rf:reflector': icP('M9 3q17 3 19 23M4.5 24.5l5-3 3 5-5 3z') + icA('M11 23L17.5 6H2M11 23l14-7.5H2'),
+  'rf:radome': icG('M14 4c4 7 4 17 0 24h4c4-7 4-17 0-24z') + icA('M4 8v16M8.5 8v16M12.5 11v10M25 8v16M29 8v16'),
+  'rf:grid': icP('M5 5h22v22H5z') + icD('M9 5v22M12.5 5v22M16 5v22M19.5 5v22M23 5v22') + icA('M8 16h16M10.8 13.2L8 16l2.8 2.8M21.2 13.2L24 16l-2.8 2.8'),
+  'rf:bs': icP('M8 24L24 8M5.5 21.5l5 5M21.5 5.5l5 5') + icA('M1 16h30M16 16V2'),
+  'rf:mesh': icO(16, 16, 11) + icP('M12 9.5v5M9.5 12h5M20 9.5v5M17.5 12h5M12 17.5v5M9.5 20h5M20 17.5v5M17.5 20h5') + icA('M1 16h3.5M27.5 16H31'),
+  'rf:load': icP('M28 4v24M28 4l-10 4 10 4-10 4 10 4-10 4 10 4') + icA('M2 16h11M9.5 12.5L13 16l-3.5 3.5'),
+  /* photonic chips */
+  'pic:gc': IC_CHIP + icP('M7 14v9M10 14v9M13 14v9M16 14v9') + icA('M16 18.5h14M5 2l5.5 8.5M11 7v3.5H7.5'),
+  'pic:dc': IC_CHIP + icA('M2 10h5c4 0 4 4.5 7 4.5h4c3 0 3-4.5 7-4.5h5M2 22h5c4 0 4-4.5 7-4.5h4c3 0 3 4.5 7 4.5h5'),
+  'pic:mmi12': IC_CHIP + icP('M11 10h10v12H11z') + icA('M2 16h9M21 12.5h9M21 19.5h9'),
+  'pic:mmi22': IC_CHIP + icP('M11 10h10v12H11z') + icA('M2 12.5h9M2 19.5h9M21 12.5h9M21 19.5h9'),
+  'pic:ring': IC_CHIP + icO(16, 13.5, 5.5, 'a') + icA('M2 21.5h28'),
+  'pic:ringad': IC_CHIP + icO(16, 16, 4.8, 'a') + icA('M2 9h28M2 23h28'),
+  'pic:ps': IC_CHIP + icP('M9 9v5.5h2l1.3-3 2.5 6 2.5-6 2.5 6 1.2-3h2V9') + icA('M2 21.5h28'),
+  'pic:pd': IC_CHIP + icP('M13 11v10l8-5zM21 11v10M21 16h5') + icA('M2 16h11'),
+};
+const partIconOf = key => PART_ICONS[key] || null;
+/* a part's icon, size pixels across (one with no drawing of its own: three dots) */
+function partIcon(key, size) {
+  const s = h('span', { class: 'rt-gicon rt-picon', 'aria-hidden': 'true', 'data-icon': key });
+  s.innerHTML = '<svg viewBox="0 0 32 32" width="' + size + '" height="' + size + '">' + (partIconOf(key) || [8, 16, 24].map(x => icO(x, 16, 2)).join('')) + '</svg>';
+  return s;
+}
 /* ==========================================================================
    Motion
    A part put on the bench comes down the last of the way; the Bench panel, a part's panel and the Sweeps slide. It is
@@ -94988,7 +95053,6 @@ function wireRail() {
   });
 
   benchStyleShown();
-  document.addEventListener('rt-theme', iconsAgain);
 
   document.getElementById('btnNamesUp').addEventListener('click', () => labelSize(1.25));
 
@@ -98800,7 +98864,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.","A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.","A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.","The <b>2D diffracted field uses your graphics card</b> where that is quicker, in a browser with WebGPU: a 512 grid comes about three times sooner, a 1024 grid about five. It was an experimental feature. The card is checked against the processor first, and a field it fails is worked out by the processor. Settings › Field rendering has the choice.","A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.","<b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.","A <b>laser below threshold</b> looks dark. Its seed’s light, a microwatt or so, was the strongest on the bench and drawn as brightly as a working laser’s. It is drawn faint now.","A <b>particle’s scattered light</b> is drawn fainter in the colours it scatters less of. Red and blue were equally bright, though a small sphere scatters ten times as much at 400 nm as at 700 nm.","<b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.","In the <b>diffracted field</b>, Scan, Optimise and Tolerance open on the field’s own measures, so they agree with the part’s panel. They opened on the Gaussian beams’, which are still there and say so.","The panel of <b>every part that reads something</b> is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part. A scope, an analyser, a lock-in and a servo keep their screen beside their knobs.","A <b>mesh filter’s</b> readout gives its frequency in GHz. At 150 GHz it said 1999 THz.","In the <b>diffracted field</b> a screen’s and a mirror’s main figures are now the field’s own. They were the Gaussian beams’: behind a double slit the panel gave a spot of 252 µm where the field is 4 mm across.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],672],
+  ["1.1","12 October 2026",["<b>New icons for every part</b> in Add and the parts bar’s lists: a line drawing of what each does to the light, in the bar’s own style, in place of a small picture of it on the bench.","A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.","A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.","A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.","The <b>2D diffracted field uses your graphics card</b> where that is quicker, in a browser with WebGPU: a 512 grid comes about three times sooner, a 1024 grid about five. It was an experimental feature. The card is checked against the processor first, and a field it fails is worked out by the processor. Settings › Field rendering has the choice.","A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.","<b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.","A <b>laser below threshold</b> looks dark. Its seed’s light, a microwatt or so, was the strongest on the bench and drawn as brightly as a working laser’s. It is drawn faint now.","A <b>particle’s scattered light</b> is drawn fainter in the colours it scatters less of. Red and blue were equally bright, though a small sphere scatters ten times as much at 400 nm as at 700 nm.","<b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.","In the <b>diffracted field</b>, Scan, Optimise and Tolerance open on the field’s own measures, so they agree with the part’s panel. They opened on the Gaussian beams’, which are still there and say so.","The panel of <b>every part that reads something</b> is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part. A scope, an analyser, a lock-in and a servo keep their screen beside their knobs.","A <b>mesh filter’s</b> readout gives its frequency in GHz. At 150 GHz it said 1999 THz.","In the <b>diffracted field</b> a screen’s and a mirror’s main figures are now the field’s own. They were the Gaussian beams’: behind a double slit the panel gave a spot of 252 µm where the field is 4 mm across.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],673],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

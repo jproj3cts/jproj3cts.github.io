@@ -24328,8 +24328,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A change of theme shows its colours and its name at once, the parts’ symbols following',
-    why: 'a page opened afresh in a frame of its own, Add open in it, the other theme chosen: before the click is over the page’s colours, the bench’s, the bar’s icons and the menu’s tick are the new theme’s, while the symbols of the parts in Add still wait to be made on it, the old ones in their place; a little later all of them are new (1 when all hold)',
+    name: 'A change of theme shows its colours, its name and the parts’ icons in them at once',
+    why: 'a page opened afresh in a frame of its own, Add open in it, the other theme chosen: before the click is over the page’s colours, the bench’s, the bar’s icons and the menu’s tick are the new theme’s, and so is every part’s icon in Add (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
@@ -24340,24 +24340,21 @@ const TESTS = [
         const W = f.contentWindow, t0 = performance.now();
         for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.document.querySelector('#themeMenu [data-theme]') && W.document.getElementById('btnAddPart')); i++) await wait(25);       // (its script is there a moment before its parts bar)
         { const o = W.document; if (!o.getElementById('btnAddPart')) throw new Error('the page in the frame is not open: ' + JSON.stringify({ after: Math.round(performance.now() - t0), at: W.location.href, state: o.readyState, app: !!W.JEKray, length: o.body ? o.body.innerHTML.length : 0, rail: W.localStorage.getItem('jek-raytracer-rail') })); }
-        const D = W.document, imgs = () => [...D.querySelectorAll('#picker .rt-ptile img')], inks = () => { const g = D.querySelector('#rail .rt-rgroup.free .rt-gicon'); return W.getComputedStyle(g).color + W.getComputedStyle(g.querySelector('.a')).stroke; }, left = () => imgs().filter(i => i.hasAttribute('data-wait')).length;
+        const D = W.document, icons = () => [...D.querySelectorAll('#picker .rt-ptile .rt-picon')].map(i => W.getComputedStyle(i.querySelector('svg')).stroke), inks = () => { const g = D.querySelector('#rail .rt-rgroup.free .rt-gicon'); return W.getComputedStyle(g).color + W.getComputedStyle(g.querySelector('.a')).stroke; };
         D.getElementById('btnAddPart').click();
-        for (let i = 0; i < 400 && (left() || !imgs().length); i++) await wait(25);
-        const ink0 = inks(), was = imgs().map(i => i.src), bg0 = D.getElementById('stage').style.background;
+        const ink0 = inks(), was = icons(), bg0 = D.getElementById('stage').style.background;
         D.querySelector('#themeMenu [data-theme="dark"]').click();
-        const now = { theme: D.documentElement.dataset.rtTheme, bg: D.getElementById('stage').style.background !== bg0, tick: D.querySelector('#themeMenu [data-theme="dark"]').getAttribute('aria-checked'), bar: inks() !== ink0, wait: left(), old: imgs().filter((im, i) => im.src === was[i]).length };
-        for (let i = 0; i < 400 && left(); i++) await wait(25);
-        const end = { left: left(), fresh: imgs().filter((im, i) => im.src !== was[i]).length };
+        const now = { theme: D.documentElement.dataset.rtTheme, bg: D.getElementById('stage').style.background !== bg0, tick: D.querySelector('#themeMenu [data-theme="dark"]').getAttribute('aria-checked'), bar: inks() !== ink0, fresh: icons().filter((c, i) => c !== was[i]).length };
         D.querySelector('#themeMenu [data-theme="light"]').click();
-        const ok = now.theme === 'dark' && now.bg && now.tick === 'true' && now.bar && was.length > 20 && now.wait === was.length && now.old === was.length && !end.left && end.fresh === was.length;
-        if (!ok) console.warn('theme', JSON.stringify({ n: was.length, now, end }));
+        const ok = now.theme === 'dark' && now.bg && now.tick === 'true' && now.bar && was.length > 20 && now.fresh === was.length;
+        if (!ok) console.warn('theme', JSON.stringify({ n: was.length, now }));
         return ok ? 1 : 0;
       } finally { f.remove(); }
     },
   },
   {
-    name: 'The first Add opens with every name at once, its symbols coming after, and the search works meanwhile',
-    why: 'a page opened afresh in a frame of its own, Add clicked: before the click is over the window is open, with the names of all of the palette’s parts and symbols still to come; “lens” typed there and then lists lenses; and a little later every symbol on show is made (1 when all hold)',
+    name: 'The first Add opens with every name and icon at once, and the search works straight away',
+    why: 'a page opened afresh in a frame of its own, Add clicked: before the click is over the window is open, with the names of all of the palette’s parts and an icon drawn for each; “lens” typed there and then lists lenses, each with its icon (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
@@ -24368,15 +24365,12 @@ const TESTS = [
         const W = f.contentWindow, t0 = performance.now();
         for (let i = 0; i < 1200 && !(W.JEKray && W.JEKray.load && W.document.getElementById('btnAddPart')); i++) await wait(25);
         { const o = W.document; if (!o.getElementById('btnAddPart')) throw new Error('the page in the frame is not open: ' + JSON.stringify({ after: Math.round(performance.now() - t0), at: W.location.href, state: o.readyState, app: !!W.JEKray, length: o.body ? o.body.innerHTML.length : 0, rail: W.localStorage.getItem('jek-raytracer-rail') })); }
-        const D = W.document, P = D.getElementById('picker'), tiles = () => [...P.querySelectorAll('.rt-ptile')], left = () => P.querySelectorAll('.rt-ptile img[data-wait]').length;
+        const D = W.document, P = D.getElementById('picker'), tiles = () => [...P.querySelectorAll('.rt-ptile')], drawn = () => tiles().every(t => t.querySelector('.rt-picon .a, .rt-picon .dot'));
         D.getElementById('btnAddPart').click();
-        const n = tiles().length, open = !P.hidden && n > 20 && tiles().every(t => t.textContent.trim()), some = left();
+        const n = tiles().length, open = !P.hidden && n > 20 && tiles().every(t => t.textContent.trim()), all = drawn();
         const s = P.querySelector('input[type="search"]'); s.value = 'lens'; s.dispatchEvent(new W.Event('input', { bubbles: true }));
-        const found = tiles().length > 0 && tiles().length < n && tiles().some(t => t.dataset.add === 'lens');
-        s.value = ''; s.dispatchEvent(new W.Event('input', { bubbles: true }));
-        for (let i = 0; i < 400 && left(); i++) await wait(25);
-        const out = { n, open, some, found, left: left(), made: tiles().every(t => /^data:image\/png/.test(t.querySelector('img').src)) };
-        const ok = open && some > 0 && found && !out.left && out.made;
+        const found = tiles().length > 0 && tiles().length < n && tiles().some(t => t.dataset.add === 'lens') && drawn();
+        const out = { n, open, all, found }, ok = open && all && found;
         if (!ok) console.warn('first add', JSON.stringify(out));
         return ok ? 1 : 0;
       } finally { f.remove(); }

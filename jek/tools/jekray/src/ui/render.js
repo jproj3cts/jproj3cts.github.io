@@ -305,7 +305,7 @@ export function themeShown() {
   for (const k in cssCache) delete cssCache[k];       // the page's colours read afresh
   benchStyleShown();
   try { renderPanel(); } catch (err) { /* the panel is not made yet */ }   // its plots and readouts, drawn in the theme's ink
-  document.dispatchEvent(new Event('rt-theme'));     // the parts' symbols (the rail, the picker) drawn again
+  document.dispatchEvent(new Event('rt-theme'));     // the coating and lens workspaces drawn again
   requestRender();
 }
 export const benchHoles = () => benchStyle().holes !== false;

@@ -239,7 +239,9 @@ export function partHeadline(el) {
   if (waitsLight(el)) return 'Its light is being traced\u2026';
   // (in the diffracted field a screen's and a mirror's line is the field's own, as its Readout has it)
   const field = el.type === 'screen' || el.type === 'mirror' && !el.mmw ? fieldSays(el) : null;
-  if (field && !(field.D && !(field.D.power > 1e-14))) return fieldLine(el, field) + (field.D ? whenSaid(readingWhen()) : '');
+  // (while the field is being worked out, no beam coming to it is known already, and what stops them: that is said)
+  if (field && (field.old || !field.D) && el.type === 'screen') { const p = metricRaw(el, 'power'), why = p > 1e-12 ? '' : darkLine(el); if (why) return why; }
+  if (field && !(field.D && !(field.D.power > 1e-14))) return fieldLine(el, field) + (field.D && !field.old ? whenSaid(readingWhen()) : '');
   if (hooks.figWaits(el)) return 'Its light is being worked out\u2026';
   const v = k => metricRaw(el, k), t = (k, x) => (x !== null && isFinite(x) && metricByKey(k).per ? fmtMw(x) : metricText(k, x));      // (a power as the Readout has it)
   // (what a crossed polariser's rounding lets by is nothing)

@@ -48,7 +48,8 @@ test('a fibre photodetector has a heading of its own where its light is driven, 
   assert.equal(tracesWhen(false), 'settled'); assert.equal(tracesWhen(false, true), 'being worked out', 'a loop not solved yet');
   bench(); seen(0.1, 1, false, () => { assert.equal(tracesWhen(true), 'now'); assert.equal(tracesWhen(false), 'settled'); }); seen(0.1, 1, true, () => assert.equal(tracesWhen(true), 'paused'));
   file('../usersim/files/three-tones.jekray', p => { p.fibres = p.fibres.filter(F => !F.wire); });
-  assert.equal(partHeadline(by('Photodiode')), '');
+  // (nothing driving it: its reading all the same, the one line of it on its Setup, and no word of a mean)
+  assert.match(partHeadline(by('Photodiode')), /^[\d.]+ .?W on it \u00b7 [\d.]+ V out$/);
 });
 
 test('the heading’s tooltip says what its word means', () => {

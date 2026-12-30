@@ -44,7 +44,7 @@ import { cellInfo, portPower, portRows } from './panels.js';
 import { blockedFrom, blockedPct, blockedRays, countedFrom, countedRays, fieldLeftOut, throughCavity } from '../engines/pd-cavity.js';
 import { leftOutWords } from './heavy.js';
 import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
-import { lightEnds, missedSide, noSource, underFloor, unlit } from '../engines/dark.js';
+import { darkLine, lightEnds, missedSide, noSource, underFloor, unlit } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { gainNow } from '../engines/cavity.js';
 import { pctThrough } from './optimise.js';
@@ -280,15 +280,15 @@ export function updateReadoutsIn(container, el) {
   for (const box of container.querySelectorAll('[data-readout]')) fillReadout(box, el);
 }
 /* what the diffracted field says of the light on a screen or a mirror's face, for the first rows of its Readout and the line
-   under its name: { D } its figures, or { says } why there are none yet; null where the field has nothing to say here */
+   under its name: { D, old } its figures (old: the last field's, while the bench's own is worked out), or { says } why there are none yet; null where the field has nothing to say here */
 export function fieldSays(el) {
   if (lightMode() !== 'field') return null;
   const F = diffractionLater(el, true);
-  return F.D ? { D: F.D } : F.busy ? { says: F.held ? (playing.size ? 'read when the sweep is paused' : 'read when it is let go') : 'being worked out\u2026' } : null;
+  return F.D ? { D: F.D, old: F.busy } : F.busy ? { says: F.held ? (playing.size ? 'read when the sweep is paused' : 'read when it is let go') : 'being worked out\u2026' } : null;
 }
 const FIELD_W = D => (D.wEdge ? 'Radius (1/e\u00b2)' : 'Beam radius w');
 function fieldMain(el, F) {
-  const from = ['Read from', 'the diffracted field'], D = F.D;
+  const from = ['Read from', 'the diffracted field' + (F.old ? ', as last worked out: a new one is on its way' : '')], D = F.D;
   if (!D) return [from, ['Light', F.says]];
   return [from, ['Power arriving', (+(100 * D.power).toPrecision(4)) + '%'],
     ...(D.dark ? [['Spot', 'none: the beams cancel']] : D.symmetric ? [[FIELD_W(D), fmtLen(D.wx)]] : [[FIELD_W(D) + ', across', fmtLen(D.wx)], [FIELD_W(D) + ', up', fmtLen(D.wy)]])];
@@ -298,7 +298,7 @@ export function fieldLine(el, F) {
   const D = F.D;
   if (!D) return 'The field here is ' + F.says;
   const r = v => fmtLen(v);
-  return (D.dark ? 'Dark: the beams cancel' : FIELD_W(D) + ' ' + (D.symmetric ? r(D.wx) : r(D.wx) + ' across, ' + r(D.wy) + ' up')) + ' \u00b7 ' + (+(100 * D.power).toPrecision(4)) + '% arriving';
+  return (D.dark ? 'Dark: the beams cancel' : FIELD_W(D) + ' ' + (D.symmetric ? r(D.wx) : r(D.wx) + ' across, ' + r(D.wy) + ' up')) + ' \u00b7 ' + (+(100 * D.power).toPrecision(4)) + '% arriving' + (F.old ? ', as last worked out' : '');
 }
 /* a screen's or a mirror's figures are in two places: the main ones above the Readout's tabs, the rest on the tab Figures.
    Where the field gives its own, the beams' figures of the same things are left out, and the rest say whose they are */
@@ -306,7 +306,7 @@ const MAIN_ROW = /^(Light$|Read from|Power received|Power, all crossings|Spot$|P
 const FIELD_HAS = /^(Beam radius w|w with |s : p|Circular|Linear at|Degree of pol|Fringe vis|Interference)/;
 function lightParts(kind, el, parts, dark) {
   const F = fieldSays(el), rows = parts[0];
-  if (kind === 'main') return [F ? fieldMain(el, F) : dark ? rows : rows.filter(r => MAIN_ROW.test(r[0])), ''];
+  if (kind === 'main') return [F && !(dark && (F.old || !F.D) && darkLine(el)) ? fieldMain(el, F) : dark ? rows : rows.filter(r => MAIN_ROW.test(r[0])), ''];
   const rest = dark ? [] : rows.filter(r => !MAIN_ROW.test(r[0]) && !(F && FIELD_HAS.test(r[0])));
   if (!rest.length) return [[], F ? 'The field\u2019s other figures are under its plots, on the Diffraction tab.' : ''];
   const note = el.type === 'mirror' ? parts[1].replace(/\bscreen\b/g, 'mirror') : parts[1];

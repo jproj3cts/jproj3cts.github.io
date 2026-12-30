@@ -432,3 +432,8 @@ test('decision 7: a telescope says its angular magnification and exit pupil, as 
   const P2 = D.designPrescription(a); P2.gaps[2] += 0.05; D.commitDesign(a, P2); assert.ok(look(a).F.scope);
   for (const r of [50, 1000]) assert.equal(look(load([stopAt('S', -5, 5), lensAt('L', 0, r, -r)], star(5, [0, 1]))).F.scope, null);
 });
+test('decision 9: a run of damped least squares that has all but stopped is known for it, and one still gaining is not', async () => {
+  const O = await import('../../src/engines/lens-opt.js'), trail = f => Array.from({ length: 80 }, (_, i) => [4 * i, f(4 * i)]);
+  assert.equal(O.optStalled(trail(n => 1 - 1e-6 * n)), true, '0.02% in 200 cycles'); assert.equal(O.optStalled(trail(n => 1 - 1e-5 * n)), false, '0.2% in 200');
+  assert.equal(O.optStalled(trail(() => 1).slice(0, 50)), false, 'not before 200 cycles'); assert.equal(O.optStalled(trail(() => 1).slice(0, 51)), true); assert.equal(O.optStalled(trail(n => (n < 200 ? 2 : 1))), false, 'a gain within the last 200');
+});

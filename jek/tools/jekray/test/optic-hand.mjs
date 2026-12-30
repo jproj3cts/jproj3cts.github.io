@@ -106,6 +106,23 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   say('13 the names stay as the table is scrolled, and a row has a right-click menu', seen && v === 1 && n1 === n0 + 2 && n2 === n0, [seen, v, n0, n1, n2]);
 }
 {
+  // Use on a bench: its own empty tab beside what the bench has, and its image screen going with it as the design changes
+  const c = await b.newContext({ viewport: { width: 1600, height: 950 } }), at = `http://localhost:${srv.address().port}/jek/tools/jekray.html`, p = await c.newPage();
+  const bench = await c.newPage(); await bench.goto(at); await bench.waitForTimeout(2500);
+  await bench.evaluate(() => { JEKray.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'Z', name: 'Laser', x: -60, y: 0, angle: 0 }, { type: 'lens', id: 'Y', name: 'Mine', x: 0, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 80 }, { R: -80 }], gaps: [5], materials: [{ glass: 'N-BK7' }] }] }); window.name = 'jekray'; });
+  await p.goto(at + '?optic'); await p.waitForTimeout(2500); await p.locator('.rt-lname').click(); await p.keyboard.press('Control+A'); await p.keyboard.type('My singlet'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  const opened = c.waitForEvent('page', { timeout: 4000 }).catch(() => bench); await p.locator('#lensWs').getByRole('button', { name: 'Use on a bench' }).or(p.getByRole('button', { name: 'Use on a bench' })).first().click(); const t = await opened; await t.waitForTimeout(3500);
+  const see = () => t.evaluate(() => { const s = JEKray.serialize(), on = s.elements.filter(e => e.bench === s.tab), scr = on.find(e => /^Image of/.test(e.name)); return { tabs: s.benches.map(x => x.name), mine: on.some(e => e.name === 'Laser' || e.name === 'Mine'), lens: on.some(e => e.type === 'lens'), x: scr && scr.x, n: s.elements.length, bfl: (JEKray.lensFigures('My singlet') || {}).image }; });
+  const a = await see(); const i = p.locator('#lensWs input[aria-label^="Radius of surface 2"]').first(); await i.click(); await p.keyboard.press('Control+A'); await p.keyboard.type('80'); await p.keyboard.press('Enter'); await p.waitForTimeout(1800);
+  const d = await see();
+  say('14 Use on a bench is a tab of its own, and its image screen follows the design', a.tabs.length > 1 && a.tabs.includes('My singlet') && !a.mine && a.lens && Math.abs((d.x - a.x) - (d.bfl - a.bfl)) < 1 && d.bfl - a.bfl > 5, [a, d]);
+}
+{
+  // what running the optimiser needs is said before the setting up: beside V in the table, and over the merit
+  const p = await page(), key = await p.locator('.rt-lkey .rt-lneed').isVisible().catch(() => false); await p.getByRole('tab', { name: 'Merit' }).click(); await p.waitForTimeout(400);
+  say('15 the optimiser says it needs JEKrayPro before the work of setting it up', key && await p.locator('.rt-lnote.rt-lneed').isVisible().catch(() => false), [key]); await p.screenshot({ path: process.env.SHOT || '/dev/null', type: 'png' }).catch(() => {});
+}
+{
   // the keyboard alone: Return keeps the box, the shortcuts work after one another, Escape gives an entry up, the arrows go along the tabs
   const p = await page(), at = () => p.evaluate(() => { const a = document.activeElement; return a.getAttribute('aria-label') || a.textContent.slice(0, 30); }), box = l => p.locator(`#lensWs input[aria-label*="${l}"]`).first(), val = l => box(l).inputValue(), out = [];
   await box('Radius').focus(); const label = await at(), was = await val('Radius'), key = async (...ks) => { for (const k of ks) { await p.keyboard.press(k); await p.waitForTimeout(350); } }, type = async v => { await p.keyboard.press('Control+A'); await p.keyboard.type(v); };

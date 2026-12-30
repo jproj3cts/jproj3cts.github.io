@@ -2211,6 +2211,8 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-ltable.stick tr > :nth-child(1) { box-sizing: border-box; min-width: 2.7rem; }
   .rt-ltable.stick tr > :nth-child(2) { left: 2.7rem; }
   .rt-ltable.stick tr.sel > :nth-child(-n+2) { background-image: linear-gradient(rgba(0,146,178,0.1), rgba(0,146,178,0.1)); }
+  /* what running the optimiser needs, said only while it is needed */
+  .rt-lneed:not(.rt-proneed) { display: none; }
   .rt-ltable td.n { font-family: var(--jek-mono); color: var(--jek-ink-soft); width: 2.4rem; }
   .rt-ltable td.nm { font-weight: 600; white-space: nowrap; cursor: pointer; }
   .rt-ltable td.tl { white-space: nowrap; }
@@ -65811,7 +65813,7 @@ function dataCard(asm, P) {
     h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => takeOut(asm, sel) }, 'Remove'),
     h('button', { class: 'rt-btn', type: 'button', 'aria-pressed': String(moved), disabled: P.surfaces.some(x => x.mirror || x.tilt || x.dec) ? '' : null,
       title: P.surfaces.some(x => x.mirror) ? 'A design with a mirror shows each part’s tilt already. A mirror is turned, not decentred: the axis is taken through its middle' : 'Each part’s tilt (degrees) and decentre (mm) about its first vertex: in the plane of the fields (across the bench) and out of it (up and down): to type, or to vary', onclick: () => { WS.poseOn = !WS.poseOn; renderWs(); } }, 'Tilts and decentres'),
-    h('span', { class: 'rt-lkey' }, h('b', null, 'V'), ' a variable for the optimiser (' + D.vars.length + ' now) · ', h('b', null, 'S'), ' a solve · ', h('b', null, 'P'), ' a pickup · ', h('b', null, 'A'), ' a clear radius that follows the beam'));
+    h('span', { class: 'rt-lkey' }, h('b', null, 'V'), ' a variable for the optimiser (' + D.vars.length + ' now)', proMark(h('span', { class: 'rt-lneed' }, ', which needs '), 'optimise a design'), ' · ', h('b', null, 'S'), ' a solve · ', h('b', null, 'P'), ' a pickup · ', h('b', null, 'A'), ' a clear radius that follows the beam'));
   card.append(bar);
   return card;
 }
@@ -66130,9 +66132,11 @@ function meritEdit(fn) {
   renderWs();
 }
 const shareBar = v => h('div', { class: 'rt-lshare' }, h('div', { class: 'bar' }, h('span', { style: 'width:' + Math.min(100, 100 * v).toFixed(1) + '%' })), h('span', { class: 'mono' }, (100 * v).toFixed(v < 0.001 ? 2 : 1) + '%'));
+/* before the work of setting a run up: that running it needs JEKrayPro, while it does */
+const optNeed = () => proMark(h('div', { class: 'rt-lnote rt-lneed' }, 'You can set the variables and the merit here. Running the optimiser on them needs '), 'optimise a design');
 function meritCard(asm, P) {
   const D = designOf(asm), M = D.merit, R = meritReport(optProblem(asm, P)), wf = M.crit === 'wfe';
-  const card = h('div', { class: 'rt-lcard', role: 'tabpanel' });
+  const card = h('div', { class: 'rt-lcard', role: 'tabpanel' }, optNeed());
   const sel = (label, opts, v, set) => { const x = h('select', { 'aria-label': label }, ...opts.map(([k, t]) => h('option', { value: String(k) }, t))); x.value = String(v); x.addEventListener('change', fromField(x, () => set(x.value))); return x; };
   card.append(h('div', { class: 'rt-lmerit' }, h('span', null, 'Merit'), h('b', { class: 'mono' }, wsFmt(R.merit, 5)), h('span', { class: 'rt-lsub' }, wf ? 'waves' : 'mm')));
   card.append(h('div', { class: 'rt-lrow rt-lmrow' }, h('span', null, 'Image:'),
@@ -66231,6 +66235,10 @@ function optBatch() {
     // the global search's designs, kept with the design: the best distinct ones it has reached
     if (out.found && out.found.length) { const dd = designOf(asm), L = dd.found || (dd.found = []), t = Date.now(); for (const f of out.found) keepFound(L, { vars: out.vars, x: f.x, merit: f.merit, t, glasses: foundGlasses(prob.P, out.vars) }); changed(false); }
     if (O.mode === 'dls' && out.done) { O.running = false; O.note = 'Done: no step makes it better.'; }
+    else if (O.mode === 'dls') {
+      (O.trail || (O.trail = [[0, O.start]])).push([O.cycles, O.now]);
+      if (optStalled(O.trail)) { O.running = false; O.note = 'Stopped: the last ' + STALL_CYCLES + ' cycles took less than 0.1% off the merit. Optimise again to carry on; a global search, or more variables, may do better.'; }
+    }
     if (O.mode === 'global' && O.trials >= O.maxTrials) { O.running = false; O.note = 'Done: ' + O.trials + ' trials.'; }
     // while it runs, redrawn a few times a second (so its Stop button stays put), and at once when it ends
     if (O.running) liveRender(); else renderWs();
@@ -66344,6 +66352,7 @@ function optCard(asm, P) {
   const prob = optProblem(asm, P), V = optVars(prob), O = OPT && OPT.id === asm.id ? OPT : null, running = !!(O && O.running);
   const card = h('div', { class: 'rt-lcard rt-lopt', role: 'tabpanel' });
   const count = q => V.filter(v => v.at.q === q && v.part !== 'vd').length;
+  card.append(optNeed());
   card.append(h('p', null, 'Variables: ', h('b', null, String(V.length)), V.length ? ' (radii ' + count('R') + ', thicknesses ' + count('t') + ', conics ' + count('k') + (count('g') ? ', model glasses ' + count('g') + ', each its nd and Vd' : '') + ')' : ' — mark values V in the element data.', substIndices(prob).length ? ' ' + substIndices(prob).length + (substIndices(prob).length === 1 ? ' glass' : ' glasses') + ' marked V to substitute.' : ''));
   if (V.length) card.append(limitsCard(asm, prob, V, running));
   WS.method = WS.method || 'dls';
@@ -84807,6 +84816,16 @@ function meritReport(prob) {
     configs: mcOf(prob.design) ? prob.design.mc.configs.map(c => c.name) : null };
 }
 
+/* a run of damped least squares that has all but stopped: its last STALL_CYCLES cycles took less than a thousandth off the
+   merit. trail: [cycles so far, merit then], a pair a batch, oldest first */
+const STALL_CYCLES = 200, STALL_SHARE = 1e-3;
+function optStalled(trail) {
+  const [n, m] = trail[trail.length - 1];
+  let was = null;
+  for (const t of trail) if (n - t[0] >= STALL_CYCLES) was = t; else break;
+  return !!was && !((was[1] - m) > STALL_SHARE * was[1]);
+}
+
 /* ---------- Damped least squares ---------- */
 function evalAt(prob, V, x) { const P = designAt(prob, V, x), T = meritTerms(prob, P); return T; }
 function dls(prob, V, x0, iters, lambda0) {
@@ -91071,12 +91090,16 @@ function selectEl(el) {
 
 function addBench() {
   checkpoint();
+  freshBench();
+  changed(true);
+}
+/* an empty tab, gone to: called name, or the next Bench n */
+function freshBench(name) {
   let n = project.benches.length + 1;
   while (project.benches.some(b => b.name === 'Bench ' + n)) n++;
   let k = n; while (project.benches.some(b => b.id === 'b' + k)) k++;
-  project.benches.push({ id: 'b' + k, name: 'Bench ' + n, view: { cx: 0, cy: 0, scale: 4 } });
+  project.benches.push({ id: 'b' + k, name: name ? name.slice(0, 40) : 'Bench ' + n, view: { cx: 0, cy: 0, scale: 4 } });
   switchTab('b' + k);
-  changed(true);
 }
 
 /* a tab with parts on it is asked about first (the page's own question: the browser's box holds everything, the sweeps
@@ -99187,7 +99210,11 @@ function placeDesign(data, src, opts) {
 /* and with light (horns) for it, in clear space: over the parts and the light already there, moved to the nearest place without */
 function placeLit(K, data, src) {
   traceScene();                          // (a page just opened by the hand-over has not drawn its light yet)
-  const was = new Set(project.elements.map(e => e.id)), asm = placeDesign(data, src);
+  // (an optical design goes on a bench of its own where this one has parts: a starter bench's laser and lens would be in its
+  // light and its readouts. The step of Undo is the whole of it)
+  const busy = K.key === 'optic' && project.elements.some(e => e.bench === project.tab);
+  if (busy) { checkpoint(); freshBench(String(data.name || 'Design')); }
+  const was = new Set(project.elements.map(e => e.id)), asm = placeDesign(data, src, { quiet: busy });
   K.lit(asm);
   const at = asmPlace(asm), a = at ? at.angle * deg : 0;
   const made = project.elements.filter(e => !was.has(e.id));
@@ -99239,8 +99266,19 @@ function designIsOn(asm, content) {
   return near(rec(Object.assign({}, D.rec, { ref: map.get(D.rec.ref), ...(D.rec.seq ? { seq: D.rec.seq.map(q => map.get(q) || q) } : {}), id: asm.id, design: remapDesign(D.rec.design, map) }), M), rec(asm, M));
 }
 /* a linked assembly given its design's newer content, where it stands (an RF design's horns kept, and moved to follow) */
+/* where a design's image plane stands on the bench, and the screens standing at it, facing the light (as Use on a bench puts
+   one there): those move with it when the design changes; one moved by hand is somewhere else, and stays */
+function imageAt(asm) {
+  try {
+    const P = designPrescription(asm), F = designFigures(asm, P), im = asmAxisAt(P, F.S.imageZ);
+    return isFinite(im.p[0]) && isFinite(im.p[1]) ? { p: im.p, a: Math.atan2(im.d[1], im.d[0]) / deg + 180, len: Math.max(4, Math.ceil(2.4 * Math.abs(F.imgH) + 2)) } : null;
+  } catch (err) { return null; }
+}
+const angDiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+const screensAt = (asm, I) => (I ? project.elements.filter(e => e.type === 'screen' && e.bench === asm.bench && !e.locked && Math.hypot(e.x - I.p[0], e.y - I.p[1]) < 1e-3 && angDiff(e.angle, I.a) < 1e-3) : []);
 function updateDesign(asm, data, src, quiet) {
   const at = asmPlace(asm), horns = asm.rf ? { feed: asm.rf.feed && asm.rf.feed.id, rx: asm.rf.goal && asm.rf.goal.rx && asm.rf.goal.rx.id } : null;
+  const I0 = asm.rf ? null : imageAt(asm), scr = screensAt(asm, I0);
   if (!quiet) checkpoint();
   // (its parts keep their place in the parts list)
   const first = project.elements.findIndex(e => e.group === asm.id);
@@ -99250,6 +99288,9 @@ function updateDesign(asm, data, src, quiet) {
   const rest = project.elements.filter(e => e.group !== a.id);
   rest.splice(first, 0, ...asmMembers(a));
   project.elements = rest;
+  const I1 = scr.length ? imageAt(a) : null;
+  // (as wide as its image asks, unless it was given a width of its own)
+  if (I1) for (const e of scr) { e.x = I1.p[0]; e.y = I1.p[1]; e.angle = I1.a; if (e.length === I0.len) e.length = I1.len; }
   if (horns && a.rf) {
     if (horns.feed && a.rf.feed) a.rf.feed.id = horns.feed;
     if (horns.rx && a.rf.goal && a.rf.goal.rx) a.rf.goal.rx.id = horns.rx;

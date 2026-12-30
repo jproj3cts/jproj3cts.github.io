@@ -15,7 +15,7 @@ import { rayPath } from '../engines/lens-engine.js';
 import { stackOrder } from '../core/sag.js';
 import { ghostPath, ghostsTraceable } from '../engines/lens-ghost.js';
 import {
-  FOUND_MAX, GLASS_MAKERS, LIMITED, atLimits, pastLimits, glassCandidates, isModel, keepFound, limitKey, meritReport, modelOf,
+  FOUND_MAX, GLASS_MAKERS, LIMITED, STALL_CYCLES, optStalled, atLimits, pastLimits, glassCandidates, isModel, keepFound, limitKey, meritReport, modelOf,
   nearestGlass, optApply, optProblem, optRun, optValues, optVars, foundApply, foundGlasses, foundHere, substIndices, withGlass
 } from '../engines/lens-opt.js';
 import {
@@ -958,7 +958,7 @@ function dataCard(asm, P) {
     h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => takeOut(asm, sel) }, 'Remove'),
     h('button', { class: 'rt-btn', type: 'button', 'aria-pressed': String(moved), disabled: P.surfaces.some(x => x.mirror || x.tilt || x.dec) ? '' : null,
       title: P.surfaces.some(x => x.mirror) ? 'A design with a mirror shows each part’s tilt already. A mirror is turned, not decentred: the axis is taken through its middle' : 'Each part’s tilt (degrees) and decentre (mm) about its first vertex: in the plane of the fields (across the bench) and out of it (up and down): to type, or to vary', onclick: () => { WS.poseOn = !WS.poseOn; renderWs(); } }, 'Tilts and decentres'),
-    h('span', { class: 'rt-lkey' }, h('b', null, 'V'), ' a variable for the optimiser (' + D.vars.length + ' now) · ', h('b', null, 'S'), ' a solve · ', h('b', null, 'P'), ' a pickup · ', h('b', null, 'A'), ' a clear radius that follows the beam'));
+    h('span', { class: 'rt-lkey' }, h('b', null, 'V'), ' a variable for the optimiser (' + D.vars.length + ' now)', proMark(h('span', { class: 'rt-lneed' }, ', which needs '), 'optimise a design'), ' · ', h('b', null, 'S'), ' a solve · ', h('b', null, 'P'), ' a pickup · ', h('b', null, 'A'), ' a clear radius that follows the beam'));
   card.append(bar);
   return card;
 }
@@ -1277,9 +1277,11 @@ function meritEdit(fn) {
   renderWs();
 }
 export const shareBar = v => h('div', { class: 'rt-lshare' }, h('div', { class: 'bar' }, h('span', { style: 'width:' + Math.min(100, 100 * v).toFixed(1) + '%' })), h('span', { class: 'mono' }, (100 * v).toFixed(v < 0.001 ? 2 : 1) + '%'));
+/* before the work of setting a run up: that running it needs JEKrayPro, while it does */
+const optNeed = () => proMark(h('div', { class: 'rt-lnote rt-lneed' }, 'You can set the variables and the merit here. Running the optimiser on them needs '), 'optimise a design');
 function meritCard(asm, P) {
   const D = designOf(asm), M = D.merit, R = meritReport(optProblem(asm, P)), wf = M.crit === 'wfe';
-  const card = h('div', { class: 'rt-lcard', role: 'tabpanel' });
+  const card = h('div', { class: 'rt-lcard', role: 'tabpanel' }, optNeed());
   const sel = (label, opts, v, set) => { const x = h('select', { 'aria-label': label }, ...opts.map(([k, t]) => h('option', { value: String(k) }, t))); x.value = String(v); x.addEventListener('change', fromField(x, () => set(x.value))); return x; };
   card.append(h('div', { class: 'rt-lmerit' }, h('span', null, 'Merit'), h('b', { class: 'mono' }, wsFmt(R.merit, 5)), h('span', { class: 'rt-lsub' }, wf ? 'waves' : 'mm')));
   card.append(h('div', { class: 'rt-lrow rt-lmrow' }, h('span', null, 'Image:'),
@@ -1378,6 +1380,10 @@ function optBatch() {
     // the global search's designs, kept with the design: the best distinct ones it has reached
     if (out.found && out.found.length) { const dd = designOf(asm), L = dd.found || (dd.found = []), t = Date.now(); for (const f of out.found) keepFound(L, { vars: out.vars, x: f.x, merit: f.merit, t, glasses: foundGlasses(prob.P, out.vars) }); changed(false); }
     if (O.mode === 'dls' && out.done) { O.running = false; O.note = 'Done: no step makes it better.'; }
+    else if (O.mode === 'dls') {
+      (O.trail || (O.trail = [[0, O.start]])).push([O.cycles, O.now]);
+      if (optStalled(O.trail)) { O.running = false; O.note = 'Stopped: the last ' + STALL_CYCLES + ' cycles took less than 0.1% off the merit. Optimise again to carry on; a global search, or more variables, may do better.'; }
+    }
     if (O.mode === 'global' && O.trials >= O.maxTrials) { O.running = false; O.note = 'Done: ' + O.trials + ' trials.'; }
     // while it runs, redrawn a few times a second (so its Stop button stays put), and at once when it ends
     if (O.running) liveRender(); else renderWs();
@@ -1491,6 +1497,7 @@ function optCard(asm, P) {
   const prob = optProblem(asm, P), V = optVars(prob), O = OPT && OPT.id === asm.id ? OPT : null, running = !!(O && O.running);
   const card = h('div', { class: 'rt-lcard rt-lopt', role: 'tabpanel' });
   const count = q => V.filter(v => v.at.q === q && v.part !== 'vd').length;
+  card.append(optNeed());
   card.append(h('p', null, 'Variables: ', h('b', null, String(V.length)), V.length ? ' (radii ' + count('R') + ', thicknesses ' + count('t') + ', conics ' + count('k') + (count('g') ? ', model glasses ' + count('g') + ', each its nd and Vd' : '') + ')' : ' — mark values V in the element data.', substIndices(prob).length ? ' ' + substIndices(prob).length + (substIndices(prob).length === 1 ? ' glass' : ' glasses') + ' marked V to substitute.' : ''));
   if (V.length) card.append(limitsCard(asm, prob, V, running));
   WS.method = WS.method || 'dls';

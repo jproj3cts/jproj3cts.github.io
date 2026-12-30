@@ -308,6 +308,16 @@ export function meritReport(prob) {
     configs: mcOf(prob.design) ? prob.design.mc.configs.map(c => c.name) : null };
 }
 
+/* a run of damped least squares that has all but stopped: its last STALL_CYCLES cycles took less than a thousandth off the
+   merit. trail: [cycles so far, merit then], a pair a batch, oldest first */
+export const STALL_CYCLES = 200, STALL_SHARE = 1e-3;
+export function optStalled(trail) {
+  const [n, m] = trail[trail.length - 1];
+  let was = null;
+  for (const t of trail) if (n - t[0] >= STALL_CYCLES) was = t; else break;
+  return !!was && !((was[1] - m) > STALL_SHARE * was[1]);
+}
+
 /* ---------- Damped least squares ---------- */
 function evalAt(prob, V, x) { const P = designAt(prob, V, x), T = meritTerms(prob, P); return T; }
 export function dls(prob, V, x0, iters, lambda0) {

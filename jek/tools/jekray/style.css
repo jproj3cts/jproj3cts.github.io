@@ -1078,6 +1078,8 @@
   .rt-ltable.stick tr > :nth-child(1) { box-sizing: border-box; min-width: 2.7rem; }
   .rt-ltable.stick tr > :nth-child(2) { left: 2.7rem; }
   .rt-ltable.stick tr.sel > :nth-child(-n+2) { background-image: linear-gradient(rgba(0,146,178,0.1), rgba(0,146,178,0.1)); }
+  /* what running the optimiser needs, said only while it is needed */
+  .rt-lneed:not(.rt-proneed) { display: none; }
   .rt-ltable td.n { font-family: var(--jek-mono); color: var(--jek-ink-soft); width: 2.4rem; }
   .rt-ltable td.nm { font-weight: 600; white-space: nowrap; cursor: pointer; }
   .rt-ltable td.tl { white-space: nowrap; }

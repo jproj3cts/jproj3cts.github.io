@@ -80,6 +80,10 @@ How to keep it:
   and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
 
 ## Decided, not started
+- **Build sheet** (owner, 30 Dec 2026; wanted, and the first of the two). A bench as what it takes to build it: a shopping list of the
+  optics, mounts and posts, and a table plan with hole positions and beam heights. A plan and a mock-up to be agreed before building.
+- **Noise budget** (owner, 30 Dec 2026; wanted, after the build sheet). For a detector or a locked cavity, the shot, electronic, laser and
+  vibration noise against frequency on one plot, and which of them sets the limit. Its plan to be agreed first.
 
 - **What JEKray's third QA campaign, modulation and time, left** (landed 28 Dec 2026; reset point `pre-qa-campaign-3`, main at `c0ddb16b`: never push to it,
   merge into it or delete it). Report and decisions `jek/tools/jekray/test/usersim/REPORT-3.md`, each fault in `TIME-BUGS.md` beside it. The owner said yes

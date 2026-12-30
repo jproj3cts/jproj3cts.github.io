@@ -10759,9 +10759,11 @@ const TESTS = [
         for (const b of D.querySelectorAll('#picker [data-add]')) if (!kinds.includes(b.dataset.add) && b.dataset.add !== 'elec:custom') kinds.push(b.dataset.add);
       }
       D.getElementById('btnAddPart').click();
-      J.load(bench('every part', [{ type: 'detector', id: 'big', name: 'Wide PD', x: 0, y: -400, angle: 0, length: 30 }]));
-      for (const k of kinds) J.add(k);
-      const B = J.serialize(); B.elements.forEach((e, i) => { e.x = 400 * (i % 10); e.y = 400 * Math.floor(i / 10); }); J.load(B);
+      // (each added to a bench of its own, then all laid out apart: added to one bench they stand on each other, two beam
+      // splitters among them, and the light between those took minutes to trace)
+      const made = [{ type: 'detector', id: 'big', name: 'Wide PD', x: 0, y: -400, angle: 0, length: 30 }];
+      for (const k of kinds) { J.load(bench('one part', [])); J.add(k); const e = J.serialize().elements; if (e.length !== 1) throw new Error(k + ' put down ' + e.length + ' parts'); made.push({ ...e[0], id: 'k' + made.length }); }
+      const B = bench('every part', made); B.elements.forEach((e, i) => { e.x = 400 * (i % 10); e.y = 400 * Math.floor(i / 10); }); J.load(B);
       try {
         await J.view3d.set(true); await new Promise(r => setTimeout(r, 200));
         const S = J.view3d.stats(), n = J.serialize().elements.length, seen = Object.values(S.kinds).reduce((a, b) => a + b, 0);

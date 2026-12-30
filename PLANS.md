@@ -16,11 +16,12 @@ How to keep it:
 ## In progress
 
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
-  then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main. Left: Fast, Fine and Finest
-  timed on heavy benches with a real graphics card; the examples gone through in 3D in both themes; closer gallery pictures for
-  Fox–Li, Young's slits and Poisson's spot; mounts for the radio examples (the stock ones stop short of 100 to 200 mm optics and horns);
-  the same icons in JEKion, JEKfilm and JEKcad, and the view cube in JEKcad; a moving bench in place of the welcome box (built on the branch,
-  `ui/welcome.js`; the owner's review still to come). Turned down: true reflections in mirrors, wear and scratches, a beam glow, a blurred background, a photo button,
+  then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main. Built and tested on the
+  branch, for the owner's review: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving
+  first visit (`ui/welcome.js`), a set bench size, the Bench settings window taken into the menu, the thin-crystal holder. Timed on the owner's laptop
+  (30 Dec 2026, d74d7690): the laser lock opens in 3D in 8.3 to 8.6 s (live 9.2 to 10.5) and turns at 41 to 42 frames a second at Fast straight after (live 42 to 56),
+  with one stop of 0.3 to 0.4 s as its light appears. Left: mounts for the radio examples (the stock ones stop short of 100 to 200 mm optics and
+  horns; the owner's to decide, the session's advice being to wait until JEKrf goes on sale). Turned down: true reflections in mirrors, wear and scratches, a beam glow, a blurred background, a photo button,
   a calmer side panel, a studio picture export.
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested
@@ -159,7 +160,7 @@ would open a new tab beside the bench they are meant for.
   here, alone or on a loaded processor; the check now says which job was left and for how much longer.) (7b4cbdd0, 29 Dec 2026: the same in 'A double click on a button that opens and shuts…'; the check's error now says what the page had got to.) The heavy group 'The 2D field on the graphics card' runs beside it there: whether that keeps the frame from drawing is still to be tried.
 - The same check, 29 Dec 2026 (448f3dd7): the field worker was still on the field half a second after it was left, and on nothing a moment later. It hears a cancel between two beam segments, and one on 1024 points takes that long on a slow machine. The limit is left as it is.
 - jek-api's `links.test.js`, 'a paid seat in a team makes links too…', ran out of vitest's 5 s once on CI (73aa5cb9, 30 Dec 2026), the other 350 passing; nothing in `jek-api/` had changed. Seen once.
-- The mounts' plain shapes, timed again on the laptop (99a91868, 29 Dec 2026): the Michelson 2.5 s (live 4.3), the laser lock 4.1 s (live 14.5). Play straight after opening the laser lock shows more pictures on the live page only because its mounts are still coming in; its lock is solved at the same moment on both.
+- The mounts' plain shapes, timed again on the laptop (99a91868, 29 Dec 2026): the Michelson 2.5 s (live 4.3), the laser lock 4.1 s (live 14.5). Play straight after opening the laser lock showed more pictures on the live page (2.1 a second, ours 0.3): its lock is solved at the same moment on both, so what changes there looks to be its mounts still coming in. Not timed again since.
 - JEKray's browser check 'A change of theme shows its colours…' failed once on main (d9a7edbb, run 52428859407): the page it opens in a frame had no Add button after up to 30 s. Not
   met again on crowded machines here; it now says what it found, so the next failure gives the reason.
 - **The green cavity lock example on its mounts** (29 Dec 2026) solves its lock in 42 s headless, 20 s bare: on 15 stock holders, its parts spaced so that none run into each other. The crystal's

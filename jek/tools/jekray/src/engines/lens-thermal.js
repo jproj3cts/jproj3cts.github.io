@@ -103,7 +103,7 @@ export function thermalAnalysis(asm, P, temps, p, cteH) {
   const fields = asm.cond.fields;
   const one = T => {
     const { A, missing, image } = thermalSystems(asm, P, T, p, cteH), S = A.Sp;
-    return { T, efl: S.par.efl, focus: S.par.back - (isFinite(image) ? image : S.par.back), rms: fields.map(f => spotDiagram(A, f.deg, 15).rms), missing };
+    return { T, efl: S.par.efl, focus: S.par.back - (isFinite(image) ? image : S.par.back), rms: fields.map(f => spotDiagram(A, f.deg, 21).rms), missing };
   };
   const nom = one(T_NOMINAL), rows = temps.map(one);
   rows.forEach(r => { r.defocus = r.focus - nom.focus; r.defl = r.efl - nom.efl; });

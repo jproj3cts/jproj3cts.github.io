@@ -1,4 +1,4 @@
-import { primaryNm, surfaceParts } from '../engines/lens-design.js';
+import { designOf, primaryNm, surfaceParts } from '../engines/lens-design.js';
 import { greyInk, inkA, plotPaper } from './render.js';
 import { ZERNIKE_NAMES, anaSystems, fieldCurves, paraxHeight, footprints, huygensFinish, huygensPlan, huygensRows, longitudinal, throughFocusPlan, mtfAnalysis, opdFans, psfAnalysis, rayFans, relIllum, spotDiagram, wavefrontMap } from '../engines/lens-analysis.js';
 import { ghostAnalysis, ghostsTraceable } from '../engines/lens-ghost.js';
@@ -13,7 +13,7 @@ import { checkpoint } from './tabs.js';
 import { getEl } from '../state/elements.js';
 import { helpLine } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
-import { drawAxes, magma, plotArea, plotCsv, plotSaveRow, whenLaid } from './plots.js';
+import { axisScale, drawAxes, magma, plotArea, plotCsv, plotSaveRow, whenLaid } from './plots.js';
 import { fmtSig } from '../core/format.js';
 import { mirrorCoated } from '../core/mirror-coat.js';
 
@@ -24,11 +24,20 @@ import { mirrorCoated } from '../core/mirror-coat.js';
    solid and sagittal dashed. Every plot carries a legend and saves its numbers as CSV.
    ========================================================================== */
 export const WAVE_COLOURS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
-const waveColour = i => WAVE_COLOURS[i % WAVE_COLOURS.length];
+/* the fields' colours on a plot and on paper: the layout's (FIELD_COLOURS, lens-workspace.js), each its own darker shade, so a field is one colour everywhere */
+const FIELD_INKS = ['#2a78d6', '#1baf7a', '#e34948', '#d39100', '#8a4be0', '#1c9d9d', '#e0609b', '#7d868f'];
+export const fieldInk = i => FIELD_INKS[i % FIELD_INKS.length];
+/* the design's wavelengths in the order of their colours, the shortest towards violet and the longest red, whatever order they are listed in */
+const WAVE_INKS = ['#6250d6', '#2a78d6', '#1baf7a', '#eda100', '#eb6834', '#e34948'];
+export function waveInks(waves) {
+  const by = waves.map((w, i) => i).sort((a, b) => waves[a].nm - waves[b].nm || a - b), n = by.length, out = [];
+  by.forEach((i, r) => { out[i] = n > WAVE_INKS.length ? WAVE_COLOURS[r % WAVE_COLOURS.length] : n === 1 ? WAVE_INKS[1] : WAVE_INKS[n === 6 ? r : 1 + Math.round(r * 4 / (n - 1))]; });
+  return out;
+}
 const VIEWS = [['spot', 'Spot diagram'], ['fans', 'Ray fans'], ['opd', 'OPD fans'], ['field', 'Field curvature and distortion'], ['long', 'Longitudinal and colour'],
   ['wave', 'Wavefront'], ['psf', 'PSF'], ['mtf', 'MTF'], ['tfm', 'Through-focus MTF'], ['ri', 'Relative illumination'], ['foot', 'Footprints'], ['seidel', 'Seidel'], ['ghost', 'Ghosts'], ['pol', 'Polarisation'], ['therm', 'Thermal'], ['imsim', 'Image simulation']];
 const anFmt = (v, p) => fmtSig(v, p || 4);
-const um = v => anFmt(1000 * v, 4) + ' µm';
+const um = v => (Math.abs(v) < 1e-9 ? '0' : anFmt(1000 * v, 4)) + ' µm';          // (under a picometre is rounding)
 
 const anaCache = new Map();
 function cached(key, fn) {
@@ -38,7 +47,9 @@ function cached(key, fn) {
   if (anaCache.size > 40) anaCache.delete(anaCache.keys().next().value);
   return v;
 }
-const designKey = (asm, P) => JSON.stringify([P.surfaces.map(s => [s.R, s.k, s.a2, s.A, s.odd, s.semi]), P.gaps, P.materials, P.image, asm.cond]);
+// (all of the prescription, not a list of what counts: a term left off such a list is an analysis that stays as it was
+// when that term is changed, as the freeform terms, the holes and the tilts once were)
+export const designKey = (asm, P) => JSON.stringify([P, asm.cond]);
 
 /* st: the view's state ({ view, field, wave }), kept by the workspace; redraw: draws the workspace again */
 /* a field's unit: degrees from infinity, millimetres of object height from a finite object */
@@ -61,13 +72,16 @@ export function analysesPanel(asm, P, F, st, redraw) {
     chip(!huy, 'FFT', () => { st.psfm = 'fft'; redraw(); }, { title: 'The Fourier transform of the pupil function: quick; the image square to the chief ray' }),
     chip(huy, 'Huygens', () => { st.psfm = 'huy'; redraw(); }, { title: 'Huygens wavelets from the reference sphere summed on the image plane itself: slower; right for a beam meeting the image slantwise, and over all the wavelengths' })));
   if (st.view === 'wave' || st.view === 'psf' || st.view === 'pol') card.append(h('div', { class: 'rt-lchips', role: 'group', 'aria-label': 'Wavelength' }, h('span', { class: 'rt-lsub' }, 'Wavelength'),
-    ...c.waves.map((w, i) => chip(st.wave === i, anFmt(w.nm, 5) + ' nm', () => { st.wave = i; redraw(); }, { style: '--sw:' + waveColour(i) })),
+    ...c.waves.map((w, i) => chip(st.wave === i, anFmt(w.nm, 5) + ' nm', () => { st.wave = i; redraw(); }, { style: '--sw:' + waveInks(c.waves)[i] })),
     ...(huy && c.waves.length > 1 ? [chip(st.wave === -1, 'All, weighted', () => { st.wave = -1; redraw(); })] : [])));
   const key = designKey(asm, P), A = cached(key + '|sys', () => anaSystems(asm, P)), deg = c.fields[st.field].deg;
   const body = h('div', { class: 'rt-lanabody' });
   card.append(body);
   const view = st.view;
-  if (view === 'spot') spotView(body, A, cached(key + '|spot', () => c.fields.map(f => spotDiagram(A, f.deg, 21))));
+  // (one that cannot be drawn is said, and does not take the rest of the page with it)
+  try {
+  if (!isFinite(A.fw) && ['psf', 'mtf', 'tfm', 'imsim'].includes(view)) body.append(h('p', { class: 'rt-lnote' }, 'The light leaves this design parallel, at no focus, so it makes no image to judge: bring it to a focus for this one.'));
+  else if (view === 'spot') spotView(body, A, asm, P, cached(key + '|spot', () => c.fields.map(f => spotDiagram(A, f.deg, 21))));
   else if (view === 'fans') fanView(body, A, cached(key + '|fans|' + deg, () => rayFans(A, deg, 41)), false);
   else if (view === 'opd') fanView(body, A, cached(key + '|opd|' + deg, () => opdFans(A, deg, 41)), true);
   else if (view === 'field') fieldView(body, A, cached(key + '|field', () => fieldCurves(A, 21)));
@@ -88,6 +102,10 @@ export function analysesPanel(asm, P, F, st, redraw) {
   else if (view === 'mtf') mtfView(body, A, cached(key + '|mtf|' + deg, () => mtfAnalysis(A, deg)));
   else if (view === 'ghost') ghostView(body, A, P, cached(key + '|ghost|' + deg + '|' + coatKey(P), () => ghostAnalysis(A, coatsOf(P), deg, 15)), st, redraw);
   else seidelView(body, asm, P, F);
+  } catch (e) {
+    body.replaceChildren(h('p', { class: 'rt-lnote' }, 'This analysis cannot be worked out for the design as it is.'));
+    setTimeout(() => { throw e; }, 0);
+  }
   return card;
 }
 
@@ -101,6 +119,8 @@ function canvasIn(parent, H, label) {
 function legend(items) {
   return h('div', { class: 'rt-llegend' }, ...items.map(([t, col, dash]) => h('span', null, h('i', { class: dash ? 'dash' : '', style: '--sw:' + col, 'aria-hidden': 'true' }), t)));
 }
+/* a value under the pointer as its axis is marked: a length in the axis's own unit, with it said */
+const hoverVal = (v, ax, r) => { if (v === null || !isFinite(v) || ax.kind !== 'len') return anFmt(v, 4); const [k, u] = axisScale('len', r[0], r[1]); return anFmt(v * k, 4) + ' ' + u; };
 /* a line plot: series of { label, colour, dash, xs, ys } (null for no value); xs across, ys up; x/y specs as drawAxes takes them */
 export function linePlot(parent, o) {
   const { cv, wrap } = canvasIn(parent, o.H || 260, o.label);
@@ -146,7 +166,7 @@ export function linePlot(parent, o) {
     const ref = o.hoverY ? o.series[0].ys : o.series[0].xs;
     let k = 0; ref.forEach((t, i) => { if (t !== null && Math.abs(t - v) < Math.abs(ref[k] - v)) k = i; });
     const at = ref[k];
-    read.textContent = (o.hoverY ? o.yName : o.xName) + ' ' + anFmt(at, 4) + ': ' + o.series.map(s => s.label + ' ' + anFmt(o.hoverY ? s.xs[k] : s.ys[k], 4)).join(' · ');
+    read.textContent = (o.hoverY ? o.yName : o.xName) + ' ' + anFmt(at, 4) + ': ' + o.series.map(s => s.label + ' ' + hoverVal(o.hoverY ? s.xs[k] : s.ys[k], o.hoverY ? o.x : o.y, o.hoverY ? xr : yr)).join(' · ');
     draw({ v: at });
   });
   cv.addEventListener('pointerleave', () => { read.textContent = ' '; draw(); });
@@ -157,17 +177,25 @@ export function linePlot(parent, o) {
 const pair = parent => { const row = h('div', { class: 'rt-lpair' }); parent.append(row); const a = h('div'), b = h('div'); row.append(a, b); return [a, b]; };
 
 /* ---------- The views ---------- */
-function spotView(body, A, spots) {
-  const c = A.c;
+/* what stops the rays that do not reach the image, in words (a spotDiagram's blocked) */
+export function blockedSays(s, P) {
+  const sp = surfaceParts(P)[s.blockedAt], of = id => (getEl(id) || { name: 'a part' }).name, n = Math.max(1, Math.round(100 * s.blocked)) + '% of the rays ';
+  if (s.blockedHow === 'shade') return n + 'are in the shadow of ' + of(s.shadeId);
+  if (s.blockedHow === 'hole') return n + 'go through the hole in ' + of(sp.id) + ' and are lost';
+  const at = sp.kind === 'stop' ? 'the stop' : 'surface ' + (s.blockedAt + 1) + ' (' + of(sp.id) + ')';
+  return s.blockedHow === 'miss' ? n + 'are lost, most at ' + at + ': they miss it, or are totally reflected' : n + 'are blocked, most at ' + at;
+}
+function spotView(body, A, asm, P, spots) {
+  const c = A.c, inks = waveInks(c.waves);
   // one scale for every field: the largest spot or Airy disc, about the chief ray
   let ext = 0;
-  for (const s of spots) { ext = Math.max(ext, s.airy * 1.2); for (const w of s.waves) for (const [x, y] of w.pts) ext = Math.max(ext, Math.abs(x - s.centroid[0]), Math.abs(y - s.centroid[1])); }
+  for (const s of spots) { ext = Math.max(ext, isFinite(s.airy) ? s.airy * 1.2 : 0); for (const w of s.waves) for (const [x, y] of w.pts) ext = Math.max(ext, Math.abs(x - s.centroid[0]), Math.abs(y - s.centroid[1])); }
   ext = ext * 1.1 || 1e-3;
   const row = h('div', { class: 'rt-lspots' });
   body.append(row);
   spots.forEach((s, fi) => {
     const cell = h('div', { class: 'rt-lspot' }), cv = h('canvas', { role: 'img', 'aria-label': 'Spot diagram at ' + anFmt(s.deg, 4) + FU + ': RMS radius ' + um(s.rms) });
-    cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, anFmt(s.deg, 4) + FU), ' RMS ' + um(s.rms) + ' · largest ' + um(s.geo)));
+    cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, anFmt(s.deg, 4) + FU), ' RMS ', h('span', { class: 'nb' }, um(s.rms)), ' · largest ', h('span', { class: 'nb' }, um(s.geo)), ...(s.blocked >= 0.005 ? [' · ', h('span', { class: s.blockedHow === 'shade' ? 'rt-lsub' : 'rt-lblocked' }, blockedSays(s, P))] : [])));
     row.append(cell);
     whenLaid(() => {
       const dpr = window.devicePixelRatio || 1, S = Math.max(140, Math.min(260, cell.clientWidth || 200));
@@ -175,51 +203,54 @@ function spotView(body, A, spots) {
       const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.fillStyle = plotPaper(); g.fillRect(0, 0, S, S); g.strokeStyle = inkA(0.15); g.strokeRect(0.5, 0.5, S - 1, S - 1);
       const k = (S / 2 - 6) / ext, X = x => S / 2 + (x - s.centroid[0]) * k, Y = y => S / 2 - (y - s.centroid[1]) * k;
-      // the Airy disc, about the centroid
-      g.strokeStyle = inkA(0.55); g.lineWidth = 1; g.beginPath(); g.arc(S / 2, S / 2, s.airy * k, 0, 2 * Math.PI); g.stroke();
-      s.waves.forEach((w, wi) => { g.fillStyle = waveColour(wi); for (const [x, y] of w.pts) { g.beginPath(); g.arc(X(x), Y(y), 1.6, 0, 2 * Math.PI); g.fill(); } });
+      s.waves.forEach((w, wi) => { g.fillStyle = inks[wi]; for (const [x, y] of w.pts) { g.beginPath(); g.arc(X(x), Y(y), 1.6, 0, 2 * Math.PI); g.fill(); } });
+      // the Airy disc, about the centroid, over the dots
+      if (isFinite(s.airy)) { g.beginPath(); g.arc(S / 2, S / 2, s.airy * k, 0, 2 * Math.PI); g.strokeStyle = plotPaper(); g.lineWidth = 3; g.stroke(); g.strokeStyle = inkA(0.95); g.lineWidth = 1.2; g.stroke(); }
     });
     if (!fi) plotCsv(cv, 'spot diagram', ['field (' + FU_CSV + ')', 'wavelength (nm)', 'x (mm)', 'y (mm)'], () => spots.flatMap(sp => sp.waves.flatMap(w => w.pts.map(([x, y]) => [sp.deg, w.nm, x, y]))));
     if (!fi) cell.append(plotSaveRow(cv));
   });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', waveColour(i)]).concat([['Airy disc (' + um(spots[0].airy) + ' radius)', greyInk('#555')]])));
-  body.append(h('p', { class: 'rt-lsub' }, 'Each box ' + um(2 * ext) + ' across, about the centroid; ' + spots[0].rays + ' rays a wavelength across the pupil. RMS and largest radius about the centroid of all the wavelengths, weighted.'));
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]]).concat([[isFinite(spots[0].airy) ? 'Airy disc (' + um(spots[0].airy) + ' radius)' : 'no Airy disc: the light comes to no focus', greyInk('#555')]])));
+  body.append(h('p', { class: 'rt-lsub' }, 'Each box ' + um(2 * ext) + ' across, about the centroid; ' + spots[0].rays + ' rays a wavelength aimed across the pupil. The image is where the table puts it' + ((designOf(asm).solves['t:image'] || {}).kind === 'focus' ? ', now the paraxial focus' : '') + '. RMS and largest radius are about the centroid of all the wavelengths, weighted; the largest is also of rays at the pupil’s very edge, which the dots and the RMS leave out.'));
 }
 function fanView(body, A, F, opd) {
-  const [a, b] = pair(body), c = A.c, xs = F.p;
-  const ser = key => F.waves.map((w, i) => ({ label: anFmt(w.nm, 5) + ' nm', colour: waveColour(i), xs, ys: w[key] }));
+  const [a, b] = pair(body), c = A.c, xs = F.p, inks = waveInks(c.waves);
+  const ser = key => F.waves.map((w, i) => ({ label: anFmt(w.nm, 5) + ' nm', colour: inks[i], xs, ys: w[key] }));
   const y = opd ? { kind: 'plain', title: 'OPD, waves' } : { kind: 'len', title: 'Ray error' };
   const rows = () => xs.map((p, k) => [p, ...F.waves.flatMap(w => [w.tan[k], w.sag[k]])]);
   const cols = ['pupil'].concat(F.waves.flatMap(w => [w.nm + ' nm tangential', w.nm + ' nm sagittal']));
   let m = 0;
   for (const w of F.waves) for (const v of w.tan.concat(w.sag)) if (v !== null && isFinite(v)) m = Math.max(m, Math.abs(v));
-  const yr = [-(m * 1.08 || 1e-6), m * 1.08 || 1e-6];
+  // (never so fine an axis that a perfect lens's rounding fills it: a nanometre, a ten-thousandth of a wave)
+  const least = opd ? 1e-4 : 1e-6, perfect = m < least * 1e-2, lost = F.waves.some(w => w.tan.concat(w.sag).some(v => v === null || !isFinite(v)));
+  const top = Math.max(m * 1.08, least), yr = [-top, top];
   linePlot(a, { label: 'Tangential ' + (opd ? 'OPD' : 'ray') + ' fan', x: { kind: 'plain', title: 'Pupil y' }, y, xr: [-1, 1], yr, series: ser('tan'), xName: 'pupil', H: 240, csv: { name: (opd ? 'OPD' : 'ray') + ' fans ' + F.deg + ' deg', cols, rows } });
   linePlot(b, { label: 'Sagittal ' + (opd ? 'OPD' : 'ray') + ' fan', x: { kind: 'plain', title: 'Pupil x' }, y, xr: [-1, 1], yr, series: ser('sag'), xName: 'pupil', H: 240 });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', waveColour(i)])));
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]])));
   body.append(h('p', { class: 'rt-lsub' }, opd ? 'The wavefront error along the pupil’s diameters, tangential (in the plane of the fields) and sagittal, each wavelength about its own chief ray.'
-    : 'Where each ray lands on the image plane, from the primary wavelength’s chief ray: its error across the field (tangential, against the pupil’s y) and out of it (sagittal, against its x).'));
+    : 'Where each ray lands on the image plane, from the primary wavelength’s chief ray: its error across the field (tangential, against the pupil’s y) and out of it (sagittal, against its x).' + (perfect ? ' There is none here, to the rounding of the sums.' : '') + (lost ? ' A curve that stops short of the pupil’s edge is of rays that do not get through the lens: see Footprints.' : '')));
 }
 function fieldView(body, A, C) {
-  const [a, b] = pair(body), c = A.c, ys = C.degs;
+  if (!(Math.max(...C.degs.map(Math.abs)) > 0)) { body.append(h('p', { class: 'rt-lnote' }, 'Field curvature and distortion are seen off the axis, and the only field here is on it: add a field in the design conditions.')); return; }
+  const [a, b] = pair(body), c = A.c, ys = C.degs, inks = waveInks(c.waves);
   const series = [];
-  C.waves.forEach((w, i) => { series.push({ label: anFmt(w.nm, 5) + ' T', colour: waveColour(i), xs: w.tan, ys }); series.push({ label: anFmt(w.nm, 5) + ' S', colour: waveColour(i), dash: true, xs: w.sag, ys }); });
+  C.waves.forEach((w, i) => { series.push({ label: anFmt(w.nm, 5) + ' T', colour: inks[i], xs: w.tan, ys }); series.push({ label: anFmt(w.nm, 5) + ' S', colour: inks[i], dash: true, xs: w.sag, ys }); });
   linePlot(a, { label: 'Field curvature', x: { kind: 'len', title: 'Focus from the image plane' }, y: { kind: 'plain', title: 'Field, ' + FU_WORD }, yr: [0, Math.max(...ys) || 1], symX: true, series, hoverY: true, yName: 'field', H: 260,
     csv: { name: 'field curvature', cols: ['field (' + FU_CSV + ')'].concat(C.waves.flatMap(w => [w.nm + ' nm T (mm)', w.nm + ' nm S (mm)']), ['distortion (%)']), rows: () => ys.map((g, k) => [g, ...C.waves.flatMap(w => [w.tan[k], w.sag[k]]), C.dist[k]]) } });
   linePlot(b, { label: 'Distortion', x: { kind: 'plain', title: 'Distortion, %' }, y: { kind: 'plain', title: 'Field, ' + FU_WORD }, yr: [0, Math.max(...ys) || 1], symX: true,
-    series: [{ label: 'Distortion %', colour: waveColour(c.primary), xs: C.dist, ys }], hoverY: true, yName: 'field', H: 260 });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', waveColour(i)]).concat([['tangential', greyInk('#555')], ['sagittal', greyInk('#555'), true]])));
+    series: [{ label: 'Distortion %', colour: inks[c.primary], xs: C.dist, ys }], hoverY: true, yName: 'field', H: 260 });
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]]).concat([['tangential', greyInk('#555')], ['sagittal', greyInk('#555'), true]])));
   const k = ys.length - 1;
   body.append(h('p', { class: 'rt-lsub' }, 'At ' + anFmt(ys[k], 4) + FU + ': tangential focus ' + um(C.waves[c.primary].tan[k]) + ', sagittal ' + um(C.waves[c.primary].sag[k]) + ' from the image plane (astigmatism ' + um(C.waves[c.primary].tan[k] - C.waves[c.primary].sag[k]) + '); distortion ' + anFmt(C.dist[k], 4) + '%, the real chief ray against the paraxial.'));
 }
 function longView(body, A, L) {
-  const [a, b] = pair(body), c = A.c;
+  const [a, b] = pair(body), c = A.c, inks = waveInks(c.waves);
   linePlot(a, { label: 'Longitudinal aberration', x: { kind: 'len', title: 'Focus from the paraxial focus' }, y: { kind: 'plain', title: 'Pupil height' }, yr: [0, 1], symX: true,
-    series: L.waves.map((w, i) => ({ label: anFmt(w.nm, 5) + ' nm', colour: waveColour(i), xs: w.dz, ys: L.rho })), hoverY: true, yName: 'pupil', H: 260,
+    series: L.waves.map((w, i) => ({ label: anFmt(w.nm, 5) + ' nm', colour: inks[i], xs: w.dz, ys: L.rho })), hoverY: true, yName: 'pupil', H: 260,
     csv: { name: 'longitudinal aberration', cols: ['pupil height'].concat(L.waves.map(w => w.nm + ' nm (mm)')), rows: () => L.rho.map((p, k) => [p, ...L.waves.map(w => w.dz[k])]) } });
   linePlot(b, { label: 'Chromatic focal shift', x: { kind: 'len', title: 'Paraxial focus shift' }, y: { kind: 'plain', title: 'Wavelength, nm' }, symX: true,
-    series: [{ label: 'shift', colour: '#444', xs: L.shift, ys: L.lam }], hoverY: true, yName: 'nm', H: 260 });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', waveColour(i)])));
+    series: [{ label: 'shift', colour: WAVE_COLOURS[0], xs: L.shift, ys: L.lam }], hoverY: true, yName: 'nm', H: 260 });
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]])));
   const lo = Math.min(...L.shift), hi = Math.max(...L.shift);
   body.append(helpLine('Longitudinal aberration (left) and the focus over the wavelengths (right).', ['Left: where rays from each height in the pupil, on the axis, cross it, from the primary wavelength’s paraxial focus. Right: the paraxial focus over the wavelengths; it spans ' + um(hi - lo) + ' here.'], 'rt-lsub'));
 }
@@ -255,6 +286,7 @@ function waveView(body, A, M) {
   right.append(h('h3', null, 'Fringe Zernike terms'), tbl);
 }
 function psfView(body, A, F, spot) {
+  if (!F.I.some(v => v > 0)) { body.append(h('p', { class: 'rt-lnote' }, 'No light gets through at ' + anFmt(F.deg, 4) + FU + ', so there is no PSF.')); return; }
   const row = h('div', { class: 'rt-lpair' }), left = h('div'), right = h('div');
   row.append(left, right); body.append(row);
   // the middle of the PSF, about 8 Airy radii across (or the spot, if larger)
@@ -334,7 +366,9 @@ function mtfView(body, A, M) {
     series: [{ label: 'tangential', colour: WAVE_COLOURS[0], xs: v, ys: M.tan }, { label: 'sagittal', colour: WAVE_COLOURS[1], dash: true, xs: v, ys: M.sag }, { label: 'diffraction limit', colour: '#666', xs: v, ys: M.limT }],
     xName: 'cycles/mm', H: 280, csv: { name: 'MTF ' + M.deg + ' deg', cols: ['cycles/mm', 'tangential', 'sagittal', 'diffraction limit (T)', 'diffraction limit (S)'], rows: () => v.map((f, k) => [f, M.tan[k], M.sag[k], M.limT[k], M.limS[k]]) } });
   body.append(legend([['tangential', WAVE_COLOURS[0]], ['sagittal', WAVE_COLOURS[1], true], ['diffraction limit', '#666']]));
-  const at = f => { const k = Math.min(v.length - 1, Math.round(f / v[v.length - 1] * (v.length - 1))); return anFmt(M.tan[k], 3) + ' / ' + anFmt(M.sag[k], 3); };
+  // (read between the curve's points, as it is drawn)
+  const on = (L, f) => { const x = f / v[v.length - 1] * (v.length - 1), k = Math.min(v.length - 2, Math.floor(x)); return x > v.length - 1 ? 0 : L[k] + (L[k + 1] - L[k]) * (x - k); };
+  const at = f => anFmt(on(M.tan, f), 3) + ' / ' + anFmt(on(M.sag, f), 3);
   body.append(h('p', { class: 'rt-lsub' }, 'The diffraction MTF over the wavelengths, weighted, from the pupil’s autocorrelation; cutoff ' + anFmt(M.cutoff, 4) + ' cycles/mm at the primary wavelength. Tangential / sagittal at 10, 30 and 50 cycles/mm: ' + at(10) + ', ' + at(30) + ', ' + at(50) + '.'));
   // an object at infinity: the same curve read as detail on the sky, a cycle of so many arcseconds (206265 / (ν f))
   const f = A && !A.finite && A.Sp && isFinite(A.Sp.par.efl) ? Math.abs(A.Sp.par.efl) : 0;
@@ -364,16 +398,16 @@ function footView(body, A, P, F, st, redraw) {
   tbl.append(h('thead', null, h('tr', null, ...[['Surface', 'Choose one to draw its footprint'], ['Clear radius', 'The surface’s clear (semi-) diameter'], ['Beam', 'The farthest any ray lands from its vertex'], ['Margin', 'The clear radius less the beam; below 0 it stops rays'], ['Used', 'The beam over the clear radius'], ['Rays stopped', 'Of those reaching it, over every field and wavelength']].map(([t, tip]) => h('th', { scope: 'col', title: tip }, t)))));
   const tb = h('tbody');
   L.forEach((u, i) => {
-    const on = st.surf === i, m = fin(u.semi) ? u.semi - u.beam : Infinity;
+    const on = st.surf === i, gap = fin(u.semi) ? u.semi - u.beam : Infinity, m = Math.abs(gap) < 1e-9 * u.semi ? 0 : gap;      // (the beam cut to the edge itself is no shortfall)
     tb.append(h('tr', { class: on ? 'on' : '' },
       h('td', null, h('button', { type: 'button', class: 'rt-link', 'aria-pressed': String(on), 'aria-label': 'Show the footprint on surface ' + name(i), onclick: () => { st.surf = i; redraw(); } }, name(i))),
       h('td', { class: 'mono' }, fin(u.semi) ? anFmt(u.semi, 4) + ' mm' : '—'), h('td', { class: 'mono' }, u.reach ? anFmt(u.beam, 4) + ' mm' : '—'),
       h('td', { class: 'mono' + (m < 0 ? ' warn' : '') }, isFinite(m) ? anFmt(m, 3) + ' mm' : '—'), h('td', { class: 'mono' }, fin(u.semi) && u.reach ? anFmt(100 * u.beam / u.semi, 3) + '%' : '—'),
-      h('td', { class: 'mono' + (u.stopped ? ' warn' : '') }, u.reach ? (u.stopped ? anFmt(100 * u.stopped / u.reach, 3) + '%' : '0') : '—')));
+      h('td', { class: 'mono' + (u.stopped ? ' warn' : '') }, u.reach ? (u.share ? anFmt(100 * u.share, 3) + '%' : u.stopped ? 'at the edge only' : '0') : '—')));
   });
   tbl.append(tb);
   body.append(h('div', { class: 'rt-ltwrap' }, tbl));
-  const u = L[st.surf], col = fi => WAVE_COLOURS[fi % WAVE_COLOURS.length];
+  const u = L[st.surf], col = fieldInk;
   const cell = h('div', { class: 'rt-lspot rt-lfootcell' }), cv = h('canvas', { role: 'img', 'aria-label': 'The footprint on surface ' + name(st.surf) + ': beam radius ' + anFmt(u.beam, 4) + ' mm' + (fin(u.semi) ? ', clear radius ' + anFmt(u.semi, 4) + ' mm' : '') });
   cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, 'Surface ' + name(st.surf)), fin(u.semi) ? ', its clear radius dashed' : '', '; x across, y up, from its vertex'));
   body.append(h('div', { class: 'rt-lfootwrap' }, cell));
@@ -412,10 +446,10 @@ function tfmView(body, A, asm, P, key, st, redraw) {
   const T = anaCache.has(k) ? anaCache.get(k) : imPending(body, k, () => throughFocusPlan(asm, P, st.tfNu, st.tfSpan, 31, 32), redraw, sameWork(A, P) + k.slice(key.length), 'Tracing through focus');
   if (!T) return;
   const xs = T.dz, series = [];
-  T.fields.forEach((f, i) => { series.push({ label: anFmt(f.deg, 4) + FU + ' T', colour: waveColour(i), xs, ys: f.tan }); series.push({ label: anFmt(f.deg, 4) + FU + ' S', colour: waveColour(i), dash: true, xs, ys: f.sag }); });
+  T.fields.forEach((f, i) => { series.push({ label: anFmt(f.deg, 4) + FU + ' T', colour: fieldInk(i), xs, ys: f.tan }); series.push({ label: anFmt(f.deg, 4) + FU + ' S', colour: fieldInk(i), dash: true, xs, ys: f.sag }); });
   linePlot(body, { label: 'Through-focus MTF', x: { kind: 'len', title: 'Image plane moved from where the design has it' }, y: { kind: 'plain', title: 'Modulation at ' + anFmt(T.nu, 4) + ' cycles/mm' }, xr: [-T.span, T.span], yr: [0, 1.02],
     series, xName: 'focus', H: 280, csv: { name: 'through-focus MTF', cols: ['focus shift (mm)'].concat(T.fields.flatMap(f => [f.deg + ' ' + FU_CSV + ' T', f.deg + ' ' + FU_CSV + ' S'])), rows: () => xs.map((d, i) => [d, ...T.fields.flatMap(f => [f.tan[i], f.sag[i]])]) } });
-  body.append(legend(T.fields.map((f, i) => [anFmt(f.deg, 4) + FU, waveColour(i)]).concat([['tangential', greyInk('#555')], ['sagittal', greyInk('#555'), true]])));
+  body.append(legend(T.fields.map((f, i) => [anFmt(f.deg, 4) + FU, fieldInk(i)]).concat([['tangential', greyInk('#555')], ['sagittal', greyInk('#555'), true]])));
   const fb = T.fields.map(f => anFmt(f.deg, 4) + FU + ' ' + ghLen(f.best.at)).join(', ');
   body.append(helpLine('Best focus ' + ghLen(T.best.at) + ' from the design’s image plane.', ['The diffraction MTF at ' + anFmt(T.nu, 4) + ' cycles/mm (cutoff ' + anFmt(T.cutoff, 4) + '), over the wavelengths, weighted, as the image plane is moved along the axis. ' +
     'Best focus, the mean over the fields of tangential and sagittal at its peak (' + anFmt(T.best.v, 3) + '): ' + ghLen(T.best.at) + ' from the design’s image plane' +
@@ -442,8 +476,8 @@ function thermView(body, A, asm, P, key, st, redraw) {
     series: [{ label: 'focus', colour: WAVE_COLOURS[0], xs, ys: R.rows.map(r => r.defocus) }], xName: '°C', H: 240,
     csv: { name: 'thermal', cols: ['temperature (C)', 'EFL (mm)', 'focus beyond the detector (mm)'].concat(asm.cond.fields.map(f => 'RMS spot ' + f.deg + ' ' + FU_CSV + ' (mm)')), rows: () => R.rows.map(r => [r.T, r.efl, r.defocus, ...r.rms]) } });
   linePlot(b, { label: 'RMS spot on the detector', x: { kind: 'plain', title: 'Temperature, °C' }, y: { kind: 'len', title: 'RMS spot radius' },
-    series: asm.cond.fields.map((f, i) => ({ label: anFmt(f.deg, 4) + FU, colour: waveColour(i), xs, ys: R.rows.map(r => r.rms[i]) })), xName: '°C', H: 240 });
-  b.append(legend(asm.cond.fields.map((f, i) => [anFmt(f.deg, 4) + FU, waveColour(i)])));
+    series: asm.cond.fields.map((f, i) => ({ label: anFmt(f.deg, 4) + FU, colour: fieldInk(i), xs, ys: R.rows.map(r => r.rms[i]) })), xName: '°C', H: 240 });
+  b.append(legend(asm.cond.fields.map((f, i) => [anFmt(f.deg, 4) + FU, fieldInk(i)])));
   const tbl = h('table', { class: 'rt-ltable rt-lghost rt-ltherm' });
   tbl.append(h('thead', null, h('tr', null, ...['Temperature', 'Focal length', 'Change', 'Focus beyond the detector', ...asm.cond.fields.map(f => 'RMS spot ' + anFmt(f.deg, 4) + FU)].map(t => h('th', { scope: 'col' }, t)))));
   const tb = h('tbody');
@@ -452,7 +486,8 @@ function thermView(body, A, asm, P, key, st, redraw) {
   body.append(h('div', { class: 'rt-ltwrap' }, tbl));
   body.append(helpLine('The focus moves ' + ghLen(R.drift) + ' per kelvin against the detector.', ['Against the design at ' + T_NOMINAL + ' °C and one atmosphere, here at ' + anFmt(R.p, 3) + ' atm in ' + H[1].toLowerCase() + ': the focus moves ' + ghLen(R.drift) + ' per kelvin against the detector (' + (Math.abs(R.drift) < 1e-4 ? 'near athermal' : R.drift > 0 ? 'beyond it as it warms' : 'short of it as it warms') + '), the focal length ' + ghLen(R.eflDrift) + ' per kelvin. ' +
     'Each glass’s index by its maker’s formula and the air’s at that temperature and pressure; the lenses grow with their glasses, the spacers, the stop and the detector’s distance with the housing.' +
-    (R.missing.length ? ' No data for ' + R.missing.join(', ') + ': taken as not changing.' : '')], 'rt-lsub'));
+    ''], 'rt-lsub'));
+  if (R.missing.length) body.append(h('p', { class: 'rt-lnote' }, 'No thermal data for ' + R.missing.join(', ') + ': its index is taken as not changing, so these figures leave its part out.'));
 }
 
 /* ---------- Polarisation ---------- */
@@ -491,17 +526,18 @@ function polView(body, A, P, st, R, redraw) {
   const row = h('div', { class: 'rt-lpolmaps' });
   body.append(row);
   const n = R.n, size = 170;
-  const mapCell = (title, vals, lo, hi, fmt, ramp) => {
-    const cell = h('div', { class: 'rt-lspot' }), fin = Array.from(vals).filter(isFinite), a = lo === null ? Math.min(...fin) : lo, b = hi === null ? Math.max(...fin) : hi;
+  // (least: a spread smaller than this is the sums' own rounding, and is drawn as one level)
+  const mapCell = (title, vals, lo, hi, fmt, ramp, least = 0) => {
+    const cell = h('div', { class: 'rt-lspot' }), fin = Array.from(vals).filter(isFinite), a = lo === null ? Math.min(...fin) : lo, b0 = hi === null ? Math.max(...fin) : hi, b = b0 - a < least ? a : b0;
     const cv = heat(cell, n, (i, j) => { const v = vals[j * n + i]; return isFinite(v) ? (b > a ? (v - a) / (b - a) : 0.5) : null; }, ramp, title + ': ' + fmt(a) + ' to ' + fmt(b), size);
-    cell.append(h('div', { class: 'rt-lsub' }, h('b', null, title), ' ' + fmt(a) + ' to ' + fmt(b)));
+    cell.append(h('div', { class: 'rt-lsub' }, h('b', null, title), ' ' + (b > a ? fmt(a) + ' to ' + fmt(b) : fmt(a) + ' all over')));
     row.append(cell);
     return cv;
   };
   const pct = v => Math.abs(v) < 1e-12 ? '0' : anFmt(100 * v, 4) + '%';
   mapCell('Transmission', polMap(R, n, 'T'), null, null, pct, v => magma(v));
-  mapCell('Diattenuation', polMap(R, n, 'D'), 0, null, v => anFmt(v, 3), v => magma(v));
-  mapCell('Retardance', polMap(R, n, 'ret'), 0, null, deg, v => magma(v));
+  mapCell('Diattenuation', polMap(R, n, 'D'), 0, null, v => anFmt(v, 3), v => magma(v), 1e-9);
+  mapCell('Retardance', polMap(R, n, 'ret'), 0, null, deg, v => magma(v), 1e-6);
   if (pin !== 'none') {
     // the polarisation out across the pupil: an ellipse at every other ray
     const cell = h('div', { class: 'rt-lspot' }), cv = h('canvas', { role: 'img', 'aria-label': 'The polarisation leaving each part of the pupil' });

@@ -1,5 +1,5 @@
 import { lensSystem, pupilRings, rayAt, seidel, traceField } from './lens-engine.js';
-import { asphGet, asphSet, cfgApply, cfgCond, designEpd, designOf, objOpts, editable, getV, mcOf, posOf, setV, primaryNm, solveDesign, surfSag, surfaceParts, conicMost, curvMost } from './lens-design.js';
+import { asphGet, asphSet, cfgApply, cfgCond, designEpd, designOf, objOpts, editable, getV, keyAt, mcOf, posOf, setV, primaryNm, solveDesign, surfSag, surfaceParts, conicMost, curvMost } from './lens-design.js';
 import { glassInfo, glassSearch } from '../core/glass.js';
 import { CATALOG_MAKERS } from '../../../shared/core/glass-cat.js';
 import { mtfAt, paraxHeight } from './lens-analysis.js';
@@ -253,7 +253,7 @@ function meritOne(c, M, mops, P, detail) {
   const B = M.bounds, sps = surfaceParts(P), N = P.surfaces.length;
   let bsq = 0;
   // always a term each (0 while kept), so the residuals keep their number from one step to the next
-  const broke = (over, what) => { const e = over > 0 ? BOUND_W * over : 0; r.push(e); bsq += e * e; if (e && detail) detail.push({ what, over }); };
+  const broke = (over, what) => { const e = over > 0 ? BOUND_W * over : 0; r.push(e); bsq += e * e; if (over > 1e-6 && detail) detail.push({ what, over }); };          // (a nanometre past, where the optimiser settles against it, is on it)
   for (let i = 0; i < N - 1; i++) {
     const a = P.surfaces[i], b = P.surfaces[i + 1], t = P.gaps[i], inside = sps[i].pi === sps[i + 1].pi;
     const hs = [a.semi, b.semi].filter(h => h > 0 && isFinite(h)), h = hs.length ? Math.min(...hs) : 0;
@@ -298,6 +298,11 @@ function meritOne(c, M, mops, P, detail) {
 export function meritReport(prob) {
   const P = designAt(prob, [], []);
   const broken = [], T = meritTerms(prob, P, broken), tot = T.ss || 1;
+  // (a field of no weight adds nothing to the merit, and its spot is what it is: worked out as if it had one)
+  if (prob.cond.fields.some(f => !f.w)) {
+    const U = meritTerms(Object.assign({}, prob, { cond: Object.assign({}, prob.cond, { fields: prob.cond.fields.map(f => Object.assign({}, f, { w: f.w || 1 })) }) }), P, []);
+    T.fields.forEach((f, i) => { if (!(f.part > 0) && U.fields[i]) f.rms = U.fields[i].rms; });
+  }
   return { merit: T.merit, crit: prob.design.merit.crit, fields: T.fields.map(f => ({ deg: f.deg, rms: f.rms, share: f.part / tot, cfg: f.cfg })),
     ops: T.ops.map(o => ({ op: o.op, value: o.value, target: o.target, weight: o.weight, share: o.part / tot, f: o.f, p: o.p, v: o.v, cfg: o.cfg, j: o.j })), bounds: { share: T.bounds / tot, broken },
     configs: mcOf(prob.design) ? prob.design.mc.configs.map(c => c.name) : null };
@@ -516,14 +521,31 @@ export function sameDesign(a, b) {
   for (let j = 0; j < a.length; j++) if (Math.abs(a[j] - b[j]) > 1e-3 * (Math.abs(a[j]) + Math.abs(b[j]) + 1e-3)) return false;
   return true;
 }
-/* item ({ x, merit, …}) into the list, best first, at most n: in place of the same design if it is better */
+/* the glasses a design has besides the ones it varies: kept with its values, which are good with those glasses alone */
+export function foundGlasses(P, vars) {
+  const out = [];
+  P.materials.forEach((m, i) => { if (!editable(P, 'g', i)) return; const k = keyAt(P, 'g', i); if (!vars.some(v => v.k === k)) out.push({ k, m: JSON.parse(JSON.stringify(m)) }); });
+  return out;
+}
+const sameGlasses = (a, b) => !a || !b || JSON.stringify(a) === JSON.stringify(b);
+/* whether a kept design is the one in P now: its values and its glasses */
+export const foundHere = (P, prob, f) => sameDesign(f.x, optValues(prob)) && sameGlasses(f.glasses, foundGlasses(P, f.vars));
+/* a kept design put back: its glasses, then its values */
+export function foundApply(P, prob, f, D) {
+  const at = new Map(P.materials.map((m, i) => [editable(P, 'g', i) ? keyAt(P, 'g', i) : '', i]));
+  for (const g of f.glasses || []) if (at.has(g.k)) P.materials[at.get(g.k)] = JSON.parse(JSON.stringify(g.m));
+  optApply(P, prob, f, D);
+}
+/* item ({ x, merit, …}) into the list, best first, at most n: in place of the same design if it is better; those kept by hand besides */
 export function keepFound(list, item, n) {
   if (!item || !isFinite(item.merit)) return list;
-  const k = list.findIndex(f => sameDesign(f.x, item.x));
-  if (k >= 0) { if (item.merit < list[k].merit) list[k] = item; else return list; }
+  const k = list.findIndex(f => sameDesign(f.x, item.x) && sameGlasses(f.glasses, item.glasses));
+  if (k >= 0) { if (item.merit < list[k].merit) list[k] = list[k].by === 'hand' ? Object.assign({}, item, { by: 'hand' }) : item; else return list; }
   else list.push(item);
   list.sort((a, b) => a.merit - b.merit);
-  list.length = Math.min(list.length, n || FOUND_MAX);
+  // (one kept by hand stays until it is taken off by hand: only the search's own give way)
+  let left = n || FOUND_MAX;
+  for (let j = 0; j < list.length; j++) if (list[j].by !== 'hand' && --left < 0) { list.splice(j, 1); j--; }
   return list;
 }
 
@@ -554,6 +576,12 @@ export function limitsX(prob, V) {
   return { lo, hi };
 }
 export function clampX(x, L) { for (let j = 0; j < x.length; j++) x[j] = Math.min(L.hi[j], Math.max(L.lo[j], x[j])); return x; }
+/* which variables are past a limit by more than that: a value typed outside, not yet brought in (a radius is held as its
+   curvature, so it is compared as that, never in the millimetres its limits are typed in) */
+export function pastLimits(prob, V, x) {
+  const L = limitsX(prob, V);
+  return V.map((v, j) => { const e = 1e-6 * (Math.abs(x[j]) + 1e-6); return x[j] < L.lo[j] - e || x[j] > L.hi[j] + e; });
+}
 /* which variables are at a limit (within a part in 10⁶ of it): for the table */
 export function atLimits(prob, V, x) {
   const L = limitsX(prob, V);

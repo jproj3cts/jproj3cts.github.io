@@ -1,5 +1,5 @@
 import { RFD } from '../core/constants.js';
-import { asmAxisAt, asmCheck, asmMembers, mirrorSecApply, normCond, normRfCond } from '../core/assembly.js';
+import { assemblies, asmAxisAt, asmCheck, asmWay, asmMembers, mirrorSecApply, normCond, normRfCond } from '../core/assembly.js';
 import { C_NM_GHZ, PRINTER, RF_HORNS, RF_MAT, applyRf, hornGeom, lensZones, mountVolume, mountedDia, normMount, normZoned, printedMatch, rfBeam } from '../core/rf.js';
 import { lensThickness, lensVolume } from './readouts.js';
 import { orderRow } from '../io/order.js';
@@ -107,7 +107,7 @@ export const rfDesignAsm = () => (RW ? RW.asm : null);
 export const rfPlaceOnBench = asm => rwPlace(asm);
 export const rfFollowHorns = asm => rwToBench(asm, designPrescription(asm));
 export function openRfDesign(asm, opts) {
-  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev });
+  const C = asmCheck(asmMembers(asm), asmWay(asm));
   if (!C.ok) { toast('Its parts are no longer on one axis: ' + C.why, true); return false; }
   designOf(asm); track('designer', 'rf');
   const P = designPrescription(asm);
@@ -145,7 +145,7 @@ function rwShell() {
   if (sec) return sec;
   sec = h('section', { class: 'rt-lens rt-rfws', id: 'rfWs', hidden: '', tabindex: '-1', 'aria-label': 'RF design' });
   sec.addEventListener('keydown', e => {
-    const k = e.key.toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+    const k = String(e.key || '').toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
     if (k === 'escape') { if (RFD) return; e.preventDefault(); rwLeave(); }
     else if (RFD && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); rwAfterUndo(); }
@@ -158,7 +158,7 @@ function rwShell() {
 function rwAfterUndo() {
   if (!RW) return;
   const a = (project.assemblies || []).find(x => x.id === RW.asm.id);
-  if (!a || !asmMembers(a).length) { RW = null; document.getElementById('rfWs').hidden = true; document.body.classList.remove('rt-lens-open'); toast('The design was undone'); if (RFD) opticShow(); return; }
+  if (!a || !asmMembers(a).length) { RW = null; document.getElementById('rfWs').hidden = true; document.body.classList.remove('rt-lens-open'); if (!(RFD && assemblies().length)) toast('The design was undone'); if (RFD) opticShow(); return; }
   RW.asm = a; designOf(a);
   rwRender();
 }
@@ -173,7 +173,7 @@ export function rwRender() {
 }
 function rwDraw() {
   const sec = document.getElementById('rfWs'), asm = RW.asm;
-  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev });
+  const C = asmCheck(asmMembers(asm), asmWay(asm));
   if (!C.ok) { closeRfDesign(); toast('Its parts are no longer on one axis: ' + C.why, true); return; }
   const P = designPrescription(asm), T = rfBand(asm, P);
   const scroll = sec.querySelector('.rt-lbody') ? sec.querySelector('.rt-lbody').scrollTop : 0;

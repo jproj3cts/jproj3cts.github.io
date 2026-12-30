@@ -35,7 +35,7 @@ const gaussSrcs = () => allSources().filter(s => s.gauss);
    suit the span), 'hz' (shown in GHz to Hz) or 'plain'; title names what is plotted, and fmt,
    if given, writes each tick's label itself. */
 export const axisFont = () => '10px ' + getCss('--jek-mono');
-function axisScale(kind, a, b) {
+export function axisScale(kind, a, b) {
   const m = Math.max(Math.abs(a), Math.abs(b), Math.abs(b - a));
   if (kind === 'len') return m >= 2000 ? [1e-3, 'm'] : m >= 0.5 ? [1, 'mm'] : m >= 5e-4 ? [1e3, 'µm'] : [1e6, 'nm'];
   if (kind === 'hz') return m >= 1e9 ? [1e-9, 'GHz'] : m >= 1e6 ? [1e-6, 'MHz'] : m >= 1e3 ? [1e-3, 'kHz'] : [1, 'Hz'];

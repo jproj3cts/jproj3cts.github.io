@@ -31,7 +31,11 @@ const KIND_ROWS = [['rad', 'Radius', 'fringes', 'Each lens surface’s sag at it
 const tolFmt = (v, p) => fmtSig(v, p || 4);
 let TOL = null;
 export const lensTolState = () => TOL && { running: TOL.running, mode: TOL.mode, sens: TOL.sens, inv: TOL.inv, mc: TOL.mc && { n: TOL.mc.trials.length, stats: mcStats(TOL.mc.trials.map(t => t.crit)) }, note: TOL.note };
-export function tolStop(note) { if (TOL && TOL.running) { TOL.running = false; TOL.note = note || 'Stopped.'; } }
+export function tolStop(note) {
+  if (!TOL || !TOL.running) return;
+  const [n, of, what] = TOL.mode === 'mc' ? [TOL.mc.trials.length, TOL.mc.target, 'builds'] : TOL.mode === 'inv' ? [TOL.inv.rows.length, TOL.inv.count, 'tolerances'] : [TOL.sens.rows.length, TOL.sens.count, 'tolerances'];
+  TOL.running = false; TOL.note = (note || 'Stopped.') + ' ' + n + (of ? ' of ' + of : '') + ' ' + what + ' done.';
+}
 // (the yield's specification is left out: it is worked out again from the builds as they are, whatever it says)
 const keyOf = prob => JSON.stringify([prob.P.surfaces.map(s => [s.R, s.k, s.semi]), prob.P.gaps, prob.P.materials, prob.P.image, prob.cond, prob.design.merit, Object.assign({}, prob.design.tol, { yield: null })]);
 
@@ -72,7 +76,8 @@ function tolBatch(ctx) {
       if (S.rows.length >= S.count) { O.running = false; O.note = 'Done: ' + S.count + ' tolerances.'; }
     } else {
       M.trials.push(...out.trials);
-      if (M.trials.length >= M.target) { O.running = false; O.note = 'Done: ' + M.trials.length + ' builds.'; }
+      if (M.trials.length >= M.target) { O.running = false; const Yd = yieldOf(M.trials, O.prob.design.tol.yield);
+        O.note = 'Done: ' + M.trials.length + ' builds' + (Yd ? ', ' + tolFmt(100 * Yd.rate, 3) + '% within the specification' : '') + '. The results are below, under Monte Carlo.'; }
     }
     // while it runs, redrawn a few times a second (so its Stop button stays put), and at once when it ends
     if (O.running) (O.live || (O.live = throttle(() => { if (TOL === O) (ctx.live || ctx.redraw)(); }, 200)))(); else ctx.redraw();
@@ -289,7 +294,7 @@ function histogram(parent, vals, k, u, nominal, p90) {
     const X = v => l + (v - lo) / span * (r - l);
     g.font = '10px ' + (getComputedStyle(document.body).getPropertyValue('--jek-mono') || 'monospace'); g.fillStyle = greyInk('#555'); g.textAlign = 'left';
     g.fillText(tolFmt(k * lo, 4) + ' ' + u, l, b + 14); g.textAlign = 'right'; g.fillText(tolFmt(k * hi, 4) + ' ' + u, r, b + 14);
-    const mark = (v, label, dash) => { const x = X(v); g.strokeStyle = greyInk('#222'); g.setLineDash(dash ? [4, 3] : []); g.beginPath(); g.moveTo(x + 0.5, t); g.lineTo(x + 0.5, b); g.stroke(); g.setLineDash([]); g.textAlign = x > W / 2 ? 'right' : 'left'; g.fillStyle = '#222'; g.fillText(label, x + (x > W / 2 ? -4 : 4), t + 10); };
+    const mark = (v, label, dash) => { const x = X(v); g.strokeStyle = greyInk('#222'); g.setLineDash(dash ? [4, 3] : []); g.beginPath(); g.moveTo(x + 0.5, t); g.lineTo(x + 0.5, b); g.stroke(); g.setLineDash([]); g.textAlign = x > W / 2 ? 'right' : 'left'; g.fillStyle = greyInk('#222'); g.fillText(label, x + (x > W / 2 ? -4 : 4), t + 10); };
     if (nominal !== null) mark(nominal, 'nominal', false);
     mark(p90, '90%', true);
     g.fillStyle = greyInk('#555'); g.textAlign = 'center'; g.fillText('Criterion over the builds (count of builds in each bin, most ' + top + ')', W / 2, H - 6);

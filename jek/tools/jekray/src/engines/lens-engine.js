@@ -109,7 +109,7 @@ const lrefl3 = (v, m) => { const k = 2 * dot3(v, m); return [v[0] - k * m[0], v[
 function geometry(S, P) {
   let p = [0, 0, 0], e1 = [1, 0, 0], e2 = [0, 1, 0], d = [0, 0, 1];
   S.fr = []; S.ax = [];
-  S.shade = null;
+  S.shade = null; S.mid = null;
   for (let i = 0; i < S.N; i++) {
     if (i) p = ladd3(p, d, P.gaps[i - 1]);
     const s = P.surfaces[i], t = s.tilt || [0, 0], dt = s.dtilt || [0, 0], dc = s.dec || [0, 0, 0];
@@ -122,7 +122,8 @@ function geometry(S, P) {
         const k = P.surfaces.findIndex(u => u.from && u.from.id === q.id && !u.shadeOnly), r = k >= 0 && isFinite(P.surfaces[k].semi) ? P.surfaces[k].semi : q.r || 0;
         const c = Math.cos(q.phi || 0), sn = Math.sin(q.phi || 0);
         const rx = k >= 0 && P.surfaces[k].semiX > 0 ? P.surfaces[k].semiX : r;      // (an elliptical one: its half-height, out of the plane)
-        return { C: ladd3(p, d, -q.back), n: [e2[0] * sn + d[0] * c, e2[1] * sn + d[1] * c, e2[2] * sn + d[2] * c], up: e1.slice(), r2: r * r, rx2: rx * rx, r, rx, id: q.id };
+        const ho = k >= 0 ? P.surfaces[k].obs || P.surfaces[k].hole || 0 : 0;      // (light goes through a hole in it from behind too)
+        return { C: ladd3(p, d, -q.back), n: [e2[0] * sn + d[0] * c, e2[1] * sn + d[1] * c, e2[2] * sn + d[2] * c], up: e1.slice(), r2: r * r, rx2: rx * rx, r, rx, id: q.id, h2: ho * ho };
       });
     }
     const toG = v => [e1[0] * v[0] + e2[0] * v[1] + d[0] * v[2], e1[1] * v[0] + e2[1] * v[1] + d[1] * v[2], e1[2] * v[0] + e2[2] * v[1] + d[2] * v[2]];
@@ -133,6 +134,11 @@ function geometry(S, P) {
     };
     const [gx, gy, gz] = axes(t[0] + dt[0], t[1] + dt[1]);
     const o = ladd3(ladd3(ladd3(p, e1, dc[0]), e2, dc[1]), d, dc[2] || 0);
+    // an off-axis section's own middle, in its frame (its parent's vertex at the origin): what its clear radius, a hole in it and the stop are about
+    if (s.sec) {
+      const c = s.sec.c || [0, 0, 0], m = ladd3(ladd3(ladd3(p, e1, c[0] || 0), e2, c[1] || 0), d, c[2] || 0), v = [m[0] - o[0], m[1] - o[1], m[2] - o[2]];
+      (S.mid || (S.mid = new Array(S.N).fill(null)))[i] = [dot3(v, gx), dot3(v, gy)];
+    }
     S.fr.push({ o, R: [gx[0], gy[0], gz[0], gx[1], gy[1], gz[1], gx[2], gy[2], gz[2]] });
     // a mirror folds the axis by its tilt as designed (dtilt, an error in making it, moves the face alone)
     if (s.mirror) { const nz = dt[0] || dt[1] ? axes(t[0], t[1])[2] : gz; e1 = lrefl3(e1, nz); e2 = lrefl3(e2, nz); d = lrefl3(d, nz); }
@@ -233,6 +239,17 @@ function dsagOverR(S, i, r2) {
    0 while alive. Traces from where it is through surfaces i0 to i1 (inclusive), in place. Flag on
    failing: 1 + the surface it was vignetted at, or -(1 + the surface) where it missed or turned back. */
 const DB = [0, 0, 0];
+/* how far along a line from (x, y, z), z from the vertex, it meets the sheet of face i's conic that the vertex is on, on the side
+   the light comes from; null where it misses it */
+function conicMeet(S, i, x, y, z, L, M, Nn) {
+  const cl = S.cyl ? S.cyl[i] : 0, c = S.c[i], q = 1 + S.k[i]; if (cl === 1) x = L = 0; if (cl === 2) y = M = 0;
+  if (!c) return -z / Nn;
+  const a = c * (L * L + M * M + q * Nn * Nn), b = c * (x * L + y * M + q * z * Nn) - Nn, g = c * (x * x + y * y + q * z * z) - 2 * z, D = b * b - a * g;
+  if (D < 0) return null;
+  // the root met with the light going through the face the way it goes along the axis: there a t + b has the sign of -Nn
+  const w = -b + (Nn > 0 ? -1 : 1) * Math.sqrt(D), v = -b - (Nn > 0 ? -1 : 1) * Math.sqrt(D), t = Math.abs(a) > 1e-14 && Math.abs(w) >= Math.abs(v) ? w / a : v ? g / v : null;
+  return t !== null && 1 - q * c * (z + Nn * t) > 0 ? t : null;
+}
 /* how far along a straight line from (x, y, z) the way (L, M, N) surface i is (in the system's frame), or null */
 function meetT(S, i, x, y, z, L, M, Nn) {
   const F = S.fr ? S.fr[i] : null;
@@ -301,7 +318,7 @@ export function traceRay(S, R, i0, i1, noClip, rec) {
       const ax = x + L * tq - q.C[0], ay = y + M * tq - q.C[1], az = z + Nn * tq - q.C[2];
       // (in the disc's own plane: up out of the plane of the fields, and across)
       const up = ax * q.up[0] + ay * q.up[1] + az * q.up[2], ac2 = ax * ax + ay * ay + az * az - up * up;
-      if (up * up / q.rx2 + ac2 / q.r2 < 1 - 1e-12) { F = null; return stop(1 + i); }
+      if (up * up / q.rx2 + ac2 / q.r2 < 1 - 1e-12 && !(up * up + ac2 < q.h2)) { F = null; return stop(1 + i); }
     }
     F = S.fr ? S.fr[i] : null;
     if (F) local();
@@ -309,22 +326,29 @@ export function traceRay(S, R, i0, i1, noClip, rec) {
     // to the vertex plane, then Newton along the ray onto the surface (a zoned face: searched with its steps; at a wall the ray is lost)
     let t = (zi - z) / Nn, ok = false;
     if (S.zone && S.zone[i]) { const tz = zoneMeet(S, i, x, y, z, L, M, Nn, zi); if (tz === null) return stop(1 + i); t = tz; ok = true; }
-    else for (let it = 0; it < 40; it++) {
-      // a cylinder's sag goes with one coordinate alone: y (curved in the plane of the fields) or x (out of it)
-      const cl = S.cyl ? S.cyl[i] : 0, X = x + L * t, Y = y + M * t, Z = z + Nn * t, r2 = cl === 1 ? Y * Y : cl === 2 ? X * X : X * X + Y * Y, FF = S.FL && S.FL[i];
-      let f = Z - zi - sag(S, i, r2), d = Nn - dsagOverR(S, i, r2) * (cl === 1 ? Y * M : cl === 2 ? X * L : X * L + Y * M);
-      if (FF) { const [gx, gy] = ffGrad(FF, X, Y); f -= ffSag(FF, X, Y); d -= gx * L + gy * M; }
-      if (!isFinite(f) || Math.abs(d) < 1e-15) break;
-      const dt = f / d;
-      t -= dt;
-      // settled past the edge of the conic's sphere, on its sag clamped there for the search: it misses the surface
-      if (Math.abs(dt) < 1e-13 * (1 + Math.abs(t))) { ok = !pastEdge(S.c[i], S.k[i], r2); break; }
+    else for (let go = 0; go < 2 && !ok; go++) {
+      // (lost from the vertex plane, or met from its far side: again from where the line meets the face's conic, for a steep face far from its vertex)
+      if (go) { t = conicMeet(S, i, x, y, z - zi, L, M, Nn); if (t === null) break; }
+      for (let it = 0; it < 40; it++) {
+        // a cylinder's sag goes with one coordinate alone: y (curved in the plane of the fields) or x (out of it)
+        const cl = S.cyl ? S.cyl[i] : 0, X = x + L * t, Y = y + M * t, Z = z + Nn * t, r2 = cl === 1 ? Y * Y : cl === 2 ? X * X : X * X + Y * Y, FF = S.FL && S.FL[i];
+        let f = Z - zi - sag(S, i, r2), d = Nn - dsagOverR(S, i, r2) * (cl === 1 ? Y * M : cl === 2 ? X * L : X * L + Y * M);
+        if (FF) { const [gx, gy] = ffGrad(FF, X, Y); f -= ffSag(FF, X, Y); d -= gx * L + gy * M; }
+        if (!isFinite(f) || Math.abs(d) < 1e-15) break;
+        const dt = f / d;
+        t -= dt;
+        // settled past the edge of the conic's sphere, on its sag clamped there for the search: it misses the surface
+        if (Math.abs(dt) < 1e-13 * (1 + Math.abs(t))) { ok = d * Nn > 0 && !pastEdge(S.c[i], S.k[i], r2); break; }
+      }
     }
     if (!ok) return stop(-(1 + i));
     x += L * t; y += M * t; z += Nn * t; opl += (GM ? nHere : ni) * t;
     const r2 = x * x + y * y;
-    if (!noClip && (S.semiX && S.semiX[i] ? x * x / (S.semiX[i] * S.semiX[i]) + y * y / (S.semi[i] * S.semi[i]) > 1 + 1e-12 : r2 > S.semi[i] * S.semi[i] * (1 + 1e-12))) return stop(1 + i);
-    if (!noClip && S.obs && S.obs[i] && r2 < S.obs[i] * S.obs[i] * (1 - 1e-12)) return stop(1 + i);
+    if (!noClip) {
+      const m = S.mid && S.mid[i], ax = m ? x - m[0] : x, ay = m ? y - m[1] : y, h2 = m ? ax * ax + ay * ay : r2;
+      if (S.semiX && S.semiX[i] ? ax * ax / (S.semiX[i] * S.semiX[i]) + ay * ay / (S.semi[i] * S.semi[i]) > 1 + 1e-12 : h2 > S.semi[i] * S.semi[i] * (1 + 1e-12)) return stop(1 + i);
+      if (S.obs && S.obs[i] && h2 < S.obs[i] * S.obs[i] * (1 - 1e-12)) return stop(1 + i);
+    }
     // the surface's normal, along +z: (-s' x / rho, -s' y / rho, 1), and Snell's law
     const cl = S.cyl ? S.cyl[i] : 0, rs = cl === 1 ? y * y : cl === 2 ? x * x : r2;
     const g = dsagOverR(S, i, rs), FG = S.FL && S.FL[i] ? ffGrad(S.FL[i], x, y) : null, nx = (cl === 1 ? 0 : -g * x) - (FG ? FG[0] : 0), ny = (cl === 2 ? 0 : -g * y) - (FG ? FG[1] : 0), nn = Math.sqrt(nx * nx + ny * ny + 1);
@@ -402,13 +426,30 @@ function atStop(S, th, a, b, out) {
     // in the stop's own frame
     const F = S.fr[S.stop], Q = F.R, dx = tmp[0] - F.o[0], dy = tmp[1] - F.o[1], dz = tmp[2] - F.o[2];
     out[0] = Q[0] * dx + Q[3] * dy + Q[6] * dz; out[1] = Q[1] * dx + Q[4] * dy + Q[7] * dz;
+    const m = S.mid && S.mid[S.stop]; if (m) { out[0] -= m[0]; out[1] -= m[1]; }
   } else { out[0] = tmp[0]; out[1] = tmp[1]; }
   return tmp[7] === 0;
 }
-/* where the ray of field th (radians) through pupil point (px, py) starts: [a, b], or null if none can be found */
+/* where the ray of field th (radians) through pupil point (px, py) starts: [a, b], or null if none can be found.
+   Newton's steps from the paraxial pupil; where the pupil of a wide field has moved too far from it for those (a fisheye), the
+   field is walked out from the axis, each one's answer the next one's start, the step halved where it is lost. */
 export function aimRay(S, th, px, py) {
+  const at = aimFrom(S, th, px, py, px * S.epr, py * S.epr);
+  if (at || S.obj || !(Math.abs(th) > 0.2)) return at;
+  let c = aimFrom(S, 0, px, py, px * S.epr, py * S.epr), was = null, t0 = 0, dt = th / 8;
+  if (!c) return null;
+  for (let n = 0; n < 200; n++) {
+    const last = Math.abs(t0 + dt) >= Math.abs(th) - 1e-12, t1 = last ? th : t0 + dt;
+    // (from where the last two answers point)
+    const g = was ? (t1 - t0) / (t0 - was.t) : 0, a = c[0] + (was ? (c[0] - was.c[0]) * g : 0), b = c[1] + (was ? (c[1] - was.c[1]) * g : 0);
+    const q = aimFrom(S, t1, px, py, a, b);
+    if (q) { if (last) return q; was = { c, t: t0 }; c = q; t0 = t1; continue; }
+    dt /= 2; if (Math.abs(dt) < 1e-3) return null;
+  }
+  return null;
+}
+function aimFrom(S, th, px, py, a, b) {
   const want = [px * S.stopR, py * S.stopR], cur = [0, 0], d1 = [0, 0], d2 = [0, 0];
-  let a = px * S.epr, b = py * S.epr;
   const h = 1e-6 * Math.max(1, S.epr);
   for (let it = 0; it < 30; it++) {
     if (!atStop(S, th, a, b, cur)) return null;

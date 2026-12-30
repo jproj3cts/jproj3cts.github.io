@@ -1,12 +1,12 @@
 import { DESIGNER, OPTIC, OPTIC_FORMAT, PAGE_MODE, RFAPP, RFD, RFD_FORMAT, VERSION, cloud } from '../core/constants.js';
 import { asmCheck, asmKind, asmMembers, asmOfSelection, assemblies, normAssemblies, remapDesign } from '../core/assembly.js';
 import { closeRfDesign, isRfAsm, newRfDesign, openRfDesign, rfDesignAsm, rfDesignOpen, rfFollowHorns, rfPlaceOnBench } from '../ui/rf-workspace.js';
-import { V, nextName, project, uid } from '../state/project.js';
+import { V, history, nextName, project, setHistory, uid } from '../state/project.js';
 import { isOpticUid, normElement, opticUid } from '../state/elements.js';
 import { benchToSave } from '../ui/sweeps.js';
 import { setSelection } from '../ui/render.js';
 import { traceScene } from '../engines/trace.js';
-import { changed, designStandsClear, showAll, toast } from '../ui/actions.js';
+import { changed, designStandsClear, showAll, toast, updateUndoButtons } from '../ui/actions.js';
 import { checkpoint } from '../ui/tabs.js';
 import { asmMoveTo, asmPlace, draftAssembly, makeAssembly, newLensDesign } from '../ui/assembly.js';
 import { asmBenchLight, closeLensDesign, lensDesignAsm, lensDesignOpen, openLensDesign, placeOnBench } from '../ui/lens-workspace.js';
@@ -93,7 +93,7 @@ export function placeDesign(data, src, opts) {
     project.elements.push(e);
   }
   if (!made.length) throw new Error('That design has no parts.');
-  const [asm] = normAssemblies([Object.assign({}, D.rec, { id: gid, ref: map.get(D.rec.ref) || made[0].id, name: String(data.name || D.rec.name || 'Design'),
+  const [asm] = normAssemblies([Object.assign({}, D.rec, { id: gid, ref: map.get(D.rec.ref) || made[0].id, ...(D.rec.seq ? { seq: D.rec.seq.map(q => map.get(q) || q) } : {}), name: String(data.name || D.rec.name || 'Design'),
     design: remapDesign(D.rec.design, map), lock: true, src })], made);
   project.assemblies = (project.assemblies || []).filter(a => a.id !== gid).concat([asm]);
   asmMoveTo(asm, opts.at || { x: Math.round(V().cx), y: Math.round(V().cy) });
@@ -151,7 +151,7 @@ function designIsOn(asm, content) {
   }
   const rec = (a, m) => { const [r] = normAssemblies([a], m), o = JSON.parse(JSON.stringify(Object.assign({}, r, { id: 0, name: 0, bench: 0, src: 0, lock: 0, z: 0 })));
     if (o.rf) { if (o.rf.feed) delete o.rf.feed.id; if (o.rf.goal && o.rf.goal.rx) delete o.rf.goal.rx.id; } return o; };
-  return near(rec(Object.assign({}, D.rec, { ref: map.get(D.rec.ref), id: asm.id, design: remapDesign(D.rec.design, map) }), M), rec(asm, M));
+  return near(rec(Object.assign({}, D.rec, { ref: map.get(D.rec.ref), ...(D.rec.seq ? { seq: D.rec.seq.map(q => map.get(q) || q) } : {}), id: asm.id, design: remapDesign(D.rec.design, map) }), M), rec(asm, M));
 }
 /* a linked assembly given its design's newer content, where it stands (an RF design's horns kept, and moved to follow) */
 export function updateDesign(asm, data, src, quiet) {
@@ -296,6 +296,12 @@ export function placeDesignFile(data, label) {
 }
 
 /* ---------- In a designer ---------- */
+/* a designer's file given another name (a copy made of it, a rename in Files): its design goes by it too, on the bar as in the file */
+export function designNamed(name) {
+  const a = PAGE_KIND && assemblies().find(PAGE_KIND.is); if (!a || !name) return;
+  a.name = String(name).slice(0, 80);
+  for (const n of document.querySelectorAll('.rt-lname')) if (n !== document.activeElement) n.value = a.name;
+}
 /* the one design the page holds, opened: made from what was opened when it is not yet one (a single lens, say), or
    a new design when there is nothing to design */
 export function opticShow() {
@@ -314,9 +320,12 @@ export function opticShow() {
   }
   // (a design made empty in the cloud, by JEKsuite's New, keeps the name it was given there)
   if (!asm) {
-    const nm = project.name && !/^(Untitled bench|New design|New RF design)$/.test(project.name) ? project.name : K.key === 'rfd' ? 'New RF design' : 'New design';
+    const nm = project.name && !/^(Untitled bench|New design|Untitled design|New RF design)$/.test(project.name) ? project.name : K.key === 'rfd' ? 'New RF design' : 'Untitled design';
     if (K.isOpen()) K.close();
-    K.make(); asm = assemblies().find(K.is); if (asm) project.name = asm.name = nm;
+    // (the page's own doing: no step of its own, or an Undo of New would stop at the emptied page and be filled again, for ever)
+    const steps = history.slice(); K.make(); setHistory(steps); updateUndoButtons();
+    asm = assemblies().find(K.is); if (asm) project.name = asm.name = nm;
+    const n = document.getElementById('projName'); if (n) n.value = project.name;
   }
   // the design's name is the file's
   else if (project.name && asm.name !== project.name) asm.name = String(project.name).slice(0, 80);
@@ -388,11 +397,11 @@ export function opticPageSetup() {
   say('#btnCloudList', 'Files…', 'Every file in the cloud, of every app, on JEKsuite (in its own tab)');
   say('#btnCloudFork', 'Make a copy…', 'Carry on in a new cloud design, leaving this one as it is');
   const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
-  const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current design will be cleared. Save it as a ' + K.ext + ' file first if you want to keep it. You can still undo this.';
+  const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The page starts again from the ready-made design. Changes to this one that you have not saved are cleared: save it as a ' + K.ext + ' file first if you want to keep them. You can still undo this.';
   const nh = document.querySelector('#newDialog h2'); if (nh) nh.textContent = 'Start a new design?';
   const nc = document.getElementById('newConfirm'); if (nc) nc.textContent = 'Start a new design';
   // the bench's own: examples, packs, objects, the layout's and the bench's exports, share links (a design's are to come)
-  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImport', '#btnImportStl', '#btnImportCloud', '#btnPacks', '#btnExportFigure', '#btnExportZmx', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
+  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImport', '#btnImportStl', '#btnImportCloud', '#importSub', '#btnPacks', '#btnExportFigure', '#btnExportZmx', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
 }
 
 /* ---------- The hash, the channels ---------- */

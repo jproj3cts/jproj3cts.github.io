@@ -12868,7 +12868,7 @@ const TESTS = [
       const P = J.asmPrescription(a), D = J.assemblies()[0].design, L = J.project().elements.find(e => e.id === 'L');
       const rows = [...doc.querySelectorAll('.rt-ltable:not(.rt-lpath) tbody tr')].map(r => r.textContent.replace(/\s+/g, ' ').trim());
       const okStack = L.surfaces.length === 3 && L.gaps.join() === '0,3.6' && L.surfaces[0].hole === 6.35 && L.surfaces[1].semi === 6.35 && L.surfaces[1].R === null &&
-        P.surfaces.map(s => s.from.i).join() === '1,2' && D.vars.join() === 'R:L.2' && rows.some(r => /Lens 2 \(on 1\)/.test(r)) && rows.some(r => /Lens 1.*not on the light/.test(r)) && !!doc.querySelector('.rt-lpath');
+        P.surfaces.map(s => s.from.i).join() === '1,2' && D.vars.join() === 'R:L.2' && rows.some(r => /Lens, face 2 \(on 1\)/.test(r)) && rows.some(r => /Lens, face 1.*not on the light/.test(r)) && !!doc.querySelector('.rt-lpath');
       J.closeLensDesign && J.closeLensDesign();
       if (!(okConv && okRays && okStack)) throw new Error(JSON.stringify({ okConv, okRays, okStack, gaps: T.gaps, st: st && { count: st.count, rms: st.rms }, L: L.surfaces.map(s => [s.R, s.semi, s.hole]), from: P.surfaces.map(s => s.from.i), vars: D.vars, rows }));
       return 1;
@@ -17664,8 +17664,50 @@ const TESTS = [
           words: D.getElementById('btnNew').textContent === 'New design' && /^Open a \.optic file/.test(D.getElementById('btnOpen').textContent),
           hidden: !shown('btnExportData') && !shown('btnImportStl') && !shown('btnPacks'), file: P.format === 'jekoptic' && /^o[a-z0-9]{8,}$/.test(P.uid) && (P.assemblies || []).length === 1,
         };
-        const ok = r.title === 'New design | Optics designer' && r.open && r.inHead && r.leave && r.words && r.hidden && r.file;
-        if (!ok) console.log('optic page', r);
+        const ok = r.title === 'Untitled design | Optics designer' && r.open && r.inHead && r.leave && r.words && r.hidden && r.file;
+        if (!ok) console.log('optic page', JSON.stringify(r));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
+    name: 'The Optics designer’s table and Undo: an entry is one step, New can be undone, and the table stays where it is',
+    why: 'the page in a frame: a radius typed is one step, and the same value typed again none; after File › New, Undo brings the design back (it filled the page with a fresh singlet for ever); a value typed leaves the table where it stood, along and down (it jumped back and up); the name’s box is as wide as the name being typed (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1280px;height:720px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?test&optic';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.serialize && W.document.getElementById('lensUse')); i++) await wait(100);
+        const D = W.document, box = l => [...D.querySelectorAll('#lensWs .rt-ldata input')].find(i => l.test(i.getAttribute('aria-label')));
+        const type = async (l, v) => { const i = box(l); i.focus(); i.value = v; i.dispatchEvent(new W.Event('change')); await wait(150); };
+        const radius = () => W.JEKray.serialize().elements.find(e => e.type === 'lens').surfaces[0].R;
+        const undo = async () => { D.querySelector('#lensWs button[title^="Undo"], #lensWs button[aria-label^="Undo"]').click(); await wait(200); };
+        const place = () => { const w = D.querySelector('.rt-ldata .rt-ltwrap'); return [w.getBoundingClientRect().top, w.scrollLeft]; };
+        const r = {}, body = () => D.querySelector('.rt-lbody');
+        body().scrollTop = 1e5; D.querySelector('.rt-ldata .rt-ltwrap').scrollLeft = 60;
+        const a = place();
+        await type(/adius/, '77'); const b = place();
+        r.still = a[1] > 0 && Math.abs(a[0] - b[0]) < 1.5 && a[1] === b[1];
+        await type(/adius/, '80'); await type(/adius/, '80');
+        await undo(); r.one = radius() === 77;
+        D.getElementById('btnNew').click(); await wait(100); D.getElementById('newConfirm').click(); await wait(400);
+        r.fresh = radius() === 51.5;
+        await undo(); r.back = radius() === 77;
+        const n = D.querySelector('.rt-lname'); n.value = 'Air-spaced achromat'; n.dispatchEvent(new W.Event('input')); r.wide = n.scrollWidth <= n.clientWidth + 1;
+        // a menu above the table: not opened by coming up under a pointer that has not moved (its choices would take a click meant
+        // for the table), opened by one that rests on its button; and a wavelength before the primary taken away leaves the primary
+        const wrap = [...D.querySelectorAll('#lensWs .rt-dropup')].find(w => /Insert an element/.test(w.textContent)), btn = wrap.firstChild, menu = wrap.querySelector('.rt-dropmenu');
+        const pe = (el, t, o) => el.dispatchEvent(new W.PointerEvent(t, { pointerType: 'mouse', bubbles: /move/.test(t), ...o }));
+        pe(wrap, 'pointerenter'); pe(btn, 'pointerenter'); pe(btn, 'pointermove', { movementX: 0, movementY: 0 }); await wait(500); const shut = menu.hidden;
+        pe(btn, 'pointermove', { movementX: 3, movementY: 1 }); await wait(500); r.rests = shut && !menu.hidden; pe(wrap, 'pointerleave'); await wait(300);
+        const cond = () => W.JEKray.serialize().assemblies[0].cond, nm = () => cond().waves[cond().primary].nm, p0 = nm();
+        D.querySelector('#lensWs [aria-label="Remove wavelength 1"]').click(); await wait(150); r.primary = cond().waves.length === 2 && nm() === p0;
+        const ok = r.still && r.one && r.fresh && r.back && r.wide && r.rests && r.primary;
+        if (!ok) console.log('designer table and undo', JSON.stringify(r), a, b, radius());
         return ok ? 1 : 0;
       } finally { f.remove(); }
     },
@@ -23643,7 +23685,7 @@ const TESTS = [
     },
   },
   {
-    name: 'The Optics designer says beside its element table that a glass is thinner than its edge allows, in the bench’s own words, and no more once it is not',
+    name: 'The Optics designer says beside its element table that a glass is thinner than its edge allows, in the bench’s own words and the table’s own numbers, and no more once it is not',
     why: 'a new doublet’s first glass (surface 2, the stop is 1) set 0.5 mm thick: under the table, the doublet’s name and the sentence its panel on the bench gives (nothing in the designer said it, and the design traced on). Set 9 mm thick, it goes. 1 when both hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
@@ -23654,7 +23696,7 @@ const TESTS = [
       wsSet(label, 0.5); await wait(); const thin = says();
       wsSet(label, 9); await wait(); const thick = says();
       J.closeLensDesign();
-      const ok = !before && thin.length === 1 && /: faces 1 and 2 cross before its rim \(its edge would be -[\d.]+ mm thick\): make it thicker, or smaller across\.$/.test(thin[0]) && !thick.length;
+      const ok = !before && thin.length === 1 && /: surfaces 2 and 3 cross before its rim \(its edge would be -[\d.]+ mm thick\): make it thicker, or smaller across\.$/.test(thin[0]) && !thick.length;
       if (!ok) console.log('designer edge', JSON.stringify({ label, before, thin, thick }));
       return ok ? 1 : 0;
     },

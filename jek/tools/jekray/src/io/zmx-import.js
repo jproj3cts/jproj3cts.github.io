@@ -141,7 +141,8 @@ export function parseZmx(text, fileName, agf) {
     else if (key === 'DISZ') cur.disz = /INF/i.test(tok[1]) ? Infinity : (parseFloat(tok[1]) || 0);
     else if (key === 'DIAM') cur.diam = parseFloat(tok[1]) || 0;
     else if (key === 'COAT') cur.coat = (tok[1] || '').replace(/^"|"$/g, '');
-    else if (key === 'CLAP') cur.clap = parseFloat(tok[2]) || parseFloat(tok[1]) || 0;
+    else if (key === 'CLAP') { cur.clap = parseFloat(tok[2]) || parseFloat(tok[1]) || 0; if (parseFloat(tok[2]) > 0 && parseFloat(tok[1]) > 0) cur.clapMin = parseFloat(tok[1]); }
+    else if (key === 'OBDC') cur.obdc = [parseFloat(tok[1]) || 0, parseFloat(tok[2]) || 0];      // (the aperture's own decentre)
     else if (key === 'FLAP') { /* a floating aperture: the surface's own diameter, as read */ }
     else if (key === 'SQAP' || key === 'OBSC' || key === 'RAAP' || key === 'ELAP') warnings.add('a non-circular or obscuring aperture was ignored');
     else if (key === 'GLAS') {
@@ -167,7 +168,7 @@ export function parseZmx(text, fileName, agf) {
     waves: ks.length ? ks.map(k => ({ nm: Math.round(wavm[k] * 1e6) / 1000, w: wwgt[k] !== undefined ? wwgt[k] : 1 })) : null,
     primary: Math.max(0, ks.indexOf(pwav)),
   };
-  return { title, unit, surfs, warnings, design, cond, agf: agf || null };
+  return { title, unit, surfs, warnings, read: [...warnings], design, cond, agf: agf || null };
 }
 
 export const IMPORT_AS = { auto: 'Work it out from the file', lens: 'Lens', mirror: 'Mirror', cube: 'Beam splitter cube', prism: 'Right-angle prism', window: 'Window' };
@@ -175,7 +176,7 @@ export const IMPORT_AS = { auto: 'Work it out from the file', lens: 'Lens', mirr
 /* a moulded glass's name: the maker's glass with _MOLD after it, or a CDGM D- glass with an M
    (Thorlabs' and LightPath's aspheres); the moulded index is a little below the glass's, which the
    catalogue carries for D-ZK3M and the file may carry as nd and Vd */
-function zmxMaterial(g, warnings, agf) {
+export function zmxMaterial(g, warnings, agf) {
   let key = glassKey(g.name);
   if (!key && /_MOLD$/i.test(g.name)) { key = glassKey(g.name.replace(/_MOLD$/i, '')); if (key) warnings.add(g.name + ' was read as ' + key + ', the glass it is moulded from (a moulded glass\u2019s index runs a few parts in a thousand lower)'); }
   if (!key && /^D-.*[A-Z]M$/i.test(g.name) && !isFinite(g.nd)) { key = glassKey(g.name.replace(/M$/i, '')); if (key) warnings.add(g.name + ' was read as ' + key + ', the glass it is moulded from (a moulded glass\u2019s index runs a few parts in a thousand lower)'); }
@@ -188,6 +189,34 @@ function zmxMaterial(g, warnings, agf) {
   if (isFinite(g.vd) && g.vd > 0) m.vd = g.vd;
   if (!isFinite(m.nd)) warnings.add('glass ' + g.name + ' has no index in the file, so n = 1.5 was used');
   return m;
+}
+
+/* a file surface's shape: its radius and conic, and its aspheric terms in mm (cyl: a cylinder) */
+export function zmxShape(s, unit, warnings) {
+  const c = s.curv / unit, out = { R: c === 0 ? null : 1 / c, k: s.conic, a2: 0, A: [] };
+  if (s.type === 'ODDASPH' || s.type === 'ODDASPHE') {
+    const odd = [];
+    for (let q = 1; q <= 8; q++) odd.push((s.parm[q] || 0) * Math.pow(unit, 1 - q));
+    while (odd.length && odd[odd.length - 1] === 0) odd.pop();
+    out.odd = odd.length ? odd : undefined;
+  } else if (s.type === 'EVENASPH') {
+    out.a2 = (s.parm[1] || 0) * Math.pow(unit, -1);
+    const A = [];
+    for (let q = 2; q <= 8; q++) A.push((s.parm[q] || 0) * Math.pow(unit, 1 - 2 * q));
+    while (A.length && A[A.length - 1] === 0) A.pop();
+    out.A = A;
+  } else if (s.type === 'TOROIDAL') {
+    // CURV is the curvature in the YZ plane, PARM 1 the radius of rotation in XZ: 0 is a cylinder
+    if (!(s.parm[1] || 0)) out.cyl = true;
+    else warnings.add('a toroidal surface was traced with its in-plane curvature only');
+  } else if (s.type.startsWith('BICONIC')) {
+    warnings.add('biconic surfaces were traced with their in-plane curvature only');
+  } else if (s.type === 'PARAXIAL') {
+    warnings.add('a paraxial (ideal lens) surface was skipped; it has no real shape to trace');
+  } else if (s.type !== 'STANDARD') {
+    warnings.add(s.type + ' surfaces were traced as standard surfaces, so any extra terms were dropped');
+  }
+  return out;
 }
 
 /* Turn a parsed prescription into an element, as `mode` asks or by inspection */
@@ -328,33 +357,10 @@ export function zmxToElement(Z, fileName, mode) {
   let cylinder = false;
   const lensCoat = arCoat();
   const surfaces = range.map((s, si) => {
-    const c = s.curv / unit;
     // only the outer faces meet air, so only they carry the coating
-    const outer = si === 0 || si === range.length - 1;
-    const out = { R: c === 0 ? null : 1 / c, k: s.conic, a2: 0, A: [], semi: semiOf(s),
-      coat: outer ? lensCoat : normCoat({ mode: 'bare' }) };
-    if (s.type === 'ODDASPH' || s.type === 'ODDASPHE') {
-      const odd = [];
-      for (let q = 1; q <= 8; q++) odd.push((s.parm[q] || 0) * Math.pow(unit, 1 - q));
-      while (odd.length && odd[odd.length - 1] === 0) odd.pop();
-      out.odd = odd.length ? odd : undefined;
-    } else if (s.type === 'EVENASPH') {
-      out.a2 = (s.parm[1] || 0) * Math.pow(unit, -1);
-      const A = [];
-      for (let q = 2; q <= 8; q++) A.push((s.parm[q] || 0) * Math.pow(unit, 1 - 2 * q));
-      while (A.length && A[A.length - 1] === 0) A.pop();
-      out.A = A;
-    } else if (s.type === 'TOROIDAL') {
-      // CURV is the curvature in the YZ plane, PARM 1 the radius of rotation in XZ: 0 is a cylinder
-      if (!(s.parm[1] || 0)) cylinder = true;
-      else warnings.add('a toroidal surface was traced with its in-plane curvature only');
-    } else if (s.type.startsWith('BICONIC')) {
-      warnings.add('biconic surfaces were traced with their in-plane curvature only');
-    } else if (s.type === 'PARAXIAL') {
-      warnings.add('a paraxial (ideal lens) surface was skipped; it has no real shape to trace');
-    } else if (s.type !== 'STANDARD') {
-      warnings.add(s.type + ' surfaces were traced as standard surfaces, so any extra terms were dropped');
-    }
+    const outer = si === 0 || si === range.length - 1, out = Object.assign(zmxShape(s, unit, warnings), { semi: semiOf(s), coat: outer ? lensCoat : normCoat({ mode: 'bare' }) });
+    if (out.cyl) cylinder = true;
+    delete out.cyl;
     return out;
   });
   const gaps = range.slice(0, -1).map(s => {

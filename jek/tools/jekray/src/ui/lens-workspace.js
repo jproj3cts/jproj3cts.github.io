@@ -1,13 +1,13 @@
 import {
   ASM_FIELDS_MAX, ASM_WAVES_MAX, ASPH_ORDERS, MERIT_AT_FIELD, MERIT_AT_FREQ, MERIT_AT_PUPIL, MERIT_OPS, SOLVE_KINDS,
-  asmAxisAt, asmCheck, asmKind, asmMembers, normCond, normLims, normMerit, lensPathed
+  assemblies, asmAxisAt, asmCheck, asmWay, asmKind, asmMembers, normCond, normLims, normMerit, lensPathed
 } from '../core/assembly.js';
 import { OPTIC } from '../core/constants.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
-import { glassKey, glassSearch, matLabel } from '../core/glass.js';
+import { glassKey, glassSearch, matLabel, outOfRange } from '../core/glass.js';
 import { drawLaid, glassFacts, whenLaid } from './plots.js';
-import { project, history } from '../state/project.js';
+import { future, history, project } from '../state/project.js';
 import { getEl, normElement } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
 import { lastTrace, sourceLines, traceScene } from '../engines/trace.js';
@@ -15,8 +15,8 @@ import { rayPath } from '../engines/lens-engine.js';
 import { stackOrder } from '../core/sag.js';
 import { ghostPath, ghostsTraceable } from '../engines/lens-ghost.js';
 import {
-  FOUND_MAX, GLASS_MAKERS, LIMITED, atLimits, glassCandidates, isModel, keepFound, limitKey, meritReport, modelOf,
-  nearestGlass, optApply, optProblem, optRun, optValues, optVars, sameDesign, substIndices, withGlass
+  FOUND_MAX, GLASS_MAKERS, LIMITED, atLimits, pastLimits, glassCandidates, isModel, keepFound, limitKey, meritReport, modelOf,
+  nearestGlass, optApply, optProblem, optRun, optValues, optVars, foundApply, foundGlasses, foundHere, substIndices, withGlass
 } from '../engines/lens-opt.js';
 import {
   cfgSolved, mcAdd, mcKey, mcOf, mcRemove, mcSwitch, mcValue, startAs, startOf, designFaces, facesRefused, conicMost,
@@ -31,7 +31,8 @@ import { h } from '../../../shared/ui/dom.js';
 import { FF_KEYS, ffLabel } from '../core/freeform.js';
 import { DP_KEYS, DP_N, dpLabel } from '../core/diffractive.js';
 import { GR_N, grLabel } from '../core/gradient.js';
-import { analysesPanel } from './lens-analyses.js';
+import { analysesPanel, blockedSays } from './lens-analyses.js';
+import { anaSystems, spotDiagram } from '../engines/lens-analysis.js';
 import { lensTolState, tolCard, tolStart, tolStop } from './lens-tolerance.js';
 import { drawingsCard, lensDrawings } from './lens-drawing.js';
 import { makeCard } from './lens-make.js';
@@ -41,9 +42,11 @@ import { setSelection } from './render.js';
 import { changed, toast } from './actions.js';
 import { saveBench } from '../io/cloud.js';
 import { handedLight, opticShow, useOnBench } from '../io/designs.js';
-import { checkpoint, dropStep, redo, undo } from './tabs.js';
+import { checkpoint, dropStep, redo, snapshot, undo } from './tabs.js';
 import { isRfAsm, openRfDesign } from './rf-workspace.js';
-import { fmtWs } from '../core/format.js';
+import { fmtWs, typedNumber } from '../core/format.js';
+import { typedDone } from './typed.js';
+import { savedShown } from '../../../shared/io/saved-line.js';
 import { designPro, keepSign, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { deg } from '../core/maths.js';
@@ -80,7 +83,7 @@ export function openLensDesign(asm, opts) {
   if (!(opts && opts.optical) && isRfAsm(asm)) return openRfDesign(asm, opts);
   // a graded-index RF disc is the RF designer's alone (the optical designer has no such part)
   if (asmMembers(asm).some(e => asmKind(e) === 'grin')) { toast(isRfAsm(asm) ? 'A graded-index RF disc is designed in the RF designer only.' : 'A graded-index RF disc can be designed only with RF parts, in the RF designer.', true); return false; }
-  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev });
+  const C = asmCheck(asmMembers(asm), asmWay(asm));
   if (!C.ok) { toast('Its parts are no longer on one axis: ' + C.why, true); return false; }
   designOf(asm); track('designer', 'optical');
   // (in the Optics designer the design is the document: never a draft waiting for a bench)
@@ -121,27 +124,42 @@ function shell() {
   let sec = document.getElementById('lensWs');
   if (sec) return sec;
   sec = h('section', { class: 'rt-lens', id: 'lensWs', hidden: '', tabindex: '-1', 'aria-label': 'Optics designer' });
+  // (an entry is taken once: its own box begins the Undo step that would otherwise take it again from inside, a relative one twice over)
+  sec.addEventListener('change', e => typedDone(e.target), true);
   // the bench's own keys stay on the bench: here Esc goes back, and undo and redo act on the design
-  sec.addEventListener('keydown', e => {
-    const k = e.key.toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
-    if (k === 'escape') { if (closePop()) { e.stopPropagation(); return; } if (OPTIC) return; e.preventDefault(); leave(); }
+  const keys = e => {
+    const k = String(e.key || '').toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !(e.target.tagName === 'INPUT' && e.target.value === e.target.defaultValue);      // (a box come to and not typed in: Undo is the design's)
+    if (WS) WS.tabTo = k === 'tab' ? tabGoal(e.target, e.shiftKey) : null;
+    if (k === 'escape') { if (closePop()) { e.stopPropagation(); return; } if (typing && e.target.tagName === 'INPUT') { e.target.value = e.target.defaultValue; typedDone(e.target); if (e.target.select) e.target.select(); e.preventDefault(); e.stopPropagation(); return; } if (OPTIC) return; e.preventDefault(); leave(); }
     else if (OPTIC && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); afterUndo(); }
+    // Escape gives up what is being typed; the arrows go along the row of tabs
+    else if (!e.ctrlKey && !e.metaKey && !e.altKey && /^(arrowleft|arrowright|home|end)$/.test(k) && e.target.getAttribute('role') === 'tab') {
+      const T = [...e.target.parentElement.querySelectorAll('[role=tab]')], n = T[k === 'home' ? 0 : k === 'end' ? T.length - 1 : (T.indexOf(e.target) + (k === 'arrowright' ? 1 : T.length - 1)) % T.length]; e.preventDefault(); n.focus(); n.click();
+    }
     e.stopPropagation();
-  });
+  };
+  sec.addEventListener('keydown', keys);
+  // (with nothing in focus the keys are the designer's still, while it is open)
+  document.addEventListener('keydown', e => { if (WS && !sec.hidden && e.target === document.body && !document.querySelector('dialog[open]') && String(e.key).toLowerCase() !== 'tab') keys(e); });
   ['keyup', 'copy', 'cut', 'paste'].forEach(t => sec.addEventListener(t, e => e.stopPropagation()));
   wsPress(sec);
   document.body.append(sec);
   return sec;
 }
+const nameFile = name => { if (project.name === name) return; project.name = name; const n = document.getElementById('projName'); if (n) n.value = name; savedShown(); };
 function afterUndo() {
+  // (what the last message said was done is undone)
+  const said = document.getElementById('lensToast'); if (said) said.classList.remove('show', 'act');
   if (!WS) return;
   optStop('Stopped: undone.');
   tolStop('Stopped: undone.');
   // the record is replaced by an undo: find it again by its id
   const a = (project.assemblies || []).find(x => x.id === WS.asm.id);
-  if (!a || !asmMembers(a).length) { WS = null; document.getElementById('lensWs').hidden = true; document.body.classList.remove('rt-lens-open'); toast('The design was undone'); if (OPTIC) opticShow(); return; }
+  if (!a || !asmMembers(a).length) { WS = null; document.getElementById('lensWs').hidden = true; document.body.classList.remove('rt-lens-open'); if (!(OPTIC && assemblies().length)) toast('The design was undone'); if (OPTIC) opticShow(); return; }
   WS.asm = a; designOf(a);
+  WS.asp = WS.ff = WS.ph = null;                    // (rows of terms opened and not yet typed in go with the step that opened them)
+  if (OPTIC) nameFile(a.name);
   renderWs();
 }
 function leave() {
@@ -155,14 +173,21 @@ function leave() {
 let rendering = false, deferRender = false, renderTimer = 0;
 // the theme changed: the workspace drawn again, its charts in the new ink (the coating workspace's wiring calls it)
 export function wsRetheme() { if (WS) renderWs(); }
+/* what is in focus, by its name and which of that name it is: found again in the page drawn anew, so Return, Undo or a tab
+   chosen leaves the keyboard where it was */
+// (a V is Vary, pressed, and Fix after: the same button)
+const focusName = e => e.tagName + '|' + (e.getAttribute('aria-label') || e.textContent).replace(/^(Vary|Fix) /, 'V ');
+const focusLike = e => [...document.querySelectorAll('#lensWs ' + e.tagName.toLowerCase())].filter(x => focusName(x) === focusName(e));
+function focusKept() {
+  const a = document.activeElement; if (!a || !a.closest || !a.closest('#lensWs') || a.id === 'lensWs' || WS.tabTo) return () => {};
+  const n = focusLike(a).indexOf(a);
+  return () => { if (document.activeElement !== document.body) return; const e = focusLike(a)[n]; if (e && !e.disabled) { e.focus({ preventScroll: true }); if (e.select) e.select(); } };
+}
 function renderSoon() {
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => {
     renderTimer = 0;
-    const a = document.activeElement, lab = a && a.closest && a.closest('#lensWs') && a.getAttribute('aria-label');
     renderWs();
-    const n = lab && [...document.querySelectorAll('#lensWs [aria-label]')].find(x => x.getAttribute('aria-label') === lab);
-    if (n) { n.focus(); if (n.select) n.select(); }
   }, 0);
 }
 /* a field's change: ignored while the page is being drawn again (a field taken away fires its own) */
@@ -171,11 +196,20 @@ function renderWs() {
   if (!WS) return;
   if (deferRender) { renderSoon(); return; }
   clearTimeout(renderTimer); renderTimer = 0;
+  const back = focusKept();
   rendering = true;
   try { drawWs(); } finally { rendering = false; }
+  back();
 }
 /* the tab chosen, as a card */
-const tabCard = (asm, P, F) => WS.tab === 'data' ? dataCard(asm, P) : WS.tab === 'cfg' ? configsCard(asm, P) : WS.tab === 'merit' ? meritCard(asm, P) : WS.tab === 'opt' ? optCard(asm, P) : WS.tab === 'tol' ? tolCard({ asm, P, redraw: renderWs, live: liveRender, state: WS.tolState || (WS.tolState = {}), edit: tolEdit }) : WS.tab === 'draw' ? drawTab(asm) : WS.tab === 'stock' ? stockCard({ asm, P, redraw: renderWs, edit, toast }) : analysesPanel(asm, P, F, WS.ana || (WS.ana = {}), lateRedraw);
+function tabCard(asm, P, F) {
+  // (a tab that cannot be drawn is said, and leaves the others, the table and Undo where they are)
+  try { return tabCardOf(asm, P, F); } catch (e) {
+    setTimeout(() => { throw e; }, 0);
+    return h('div', { class: 'rt-lcard', role: 'tabpanel' }, h('p', { class: 'rt-lnote' }, 'This cannot be shown for the design as it is. Undo takes back the last change.'));
+  }
+}
+const tabCardOf = (asm, P, F) => WS.tab === 'data' ? dataCard(asm, P) : WS.tab === 'cfg' ? configsCard(asm, P) : WS.tab === 'merit' ? meritCard(asm, P) : WS.tab === 'opt' ? optCard(asm, P) : WS.tab === 'tol' ? tolCard({ asm, P, redraw: renderWs, live: liveRender, state: WS.tolState || (WS.tolState = {}), edit: tolEdit }) : WS.tab === 'draw' ? drawTab(asm) : WS.tab === 'stock' ? stockCard({ asm, P, redraw: renderWs, edit, toast }) : analysesPanel(asm, P, F, WS.ana || (WS.ana = {}), lateRedraw);
 /* Drawn again while an optimiser or a tolerance run works the design (a few times a second): the layout, the figures and
    the tab's own card alone, put in place of what was there, so the page stays scrolled where it is (a wheel's scroll goes
    on through it), and never between a press and its release, nor under a box being typed in: a click is never lost. */
@@ -190,12 +224,12 @@ function drawLive() {
   if (!WS) return;
   if (wsPressed) { wsOwed = true; return; }
   const sec = document.getElementById('lensWs'), asm = WS.asm, main = sec.querySelector('.rt-lmain'), cond = sec.querySelector('.rt-lcond');
-  if (!main || !cond || main.children.length !== 4 || !asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev }).ok) { renderWs(); return; }
+  if (!main || !cond || main.children.length !== 4 || !asmCheck(asmMembers(asm), asmWay(asm)).ok) { renderWs(); return; }
   const P = designPrescription(asm), F = designFigures(asm, P), [layout, figs, , card] = main.children;
   rendering = true;
   try {
     main.style.minHeight = main.offsetHeight + 'px';                    // (no shorter while its cards are changed over: the scroll would jump)
-    layout.replaceWith(layoutCard(asm, P, F)); figs.replaceWith(figuresStrip(F));
+    layout.replaceWith(layoutCard(asm, P, F)); figs.replaceWith(figuresStrip(F, P));
     const c2 = conditionsCard(asm, F); if (c2.outerHTML !== cond.outerHTML && !wsTyping(cond)) cond.replaceWith(c2);
     if (!wsTyping(card)) card.replaceWith(tabCard(asm, P, F));
     drawLaid();
@@ -203,19 +237,42 @@ function drawLive() {
 }
 /* what an analysis asks for once its own work is done (redraw.late): drawn as a run draws it, the page left where it is */
 const lateRedraw = Object.assign(() => renderWs(), { late: () => liveRender() });
+const nameSize = t => String(Math.max(6, Math.min(40, t.length + 1)));
 function drawWs() {
   const sec = document.getElementById('lensWs'), asm = WS.asm;
-  const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev });
-  if (!C.ok) { closeLensDesign(); toast('Its parts are no longer on one axis: ' + C.why, true); return; }
+  const C = asmCheck(asmMembers(asm), asmWay(asm));
+  if (!C.ok) {
+    // a step just made that the light can no longer be followed through is not kept: the design as it was, and why
+    const step = history[history.length - 1];
+    if (WS.goodSteps !== undefined && history.length > WS.goodSteps && step) {
+      WS.goodSteps = undefined;
+      dropStep(step); afterUndo();
+      if (WS) toast('That was not done: ' + C.why + ' The design is as it was.', true);
+      return;
+    }
+    closeLensDesign(); toast('Its parts are no longer on one axis: ' + C.why, true); return;
+  }
+  WS.goodSteps = history.length;
+  // (another tab's table is another table: the page, and the row of tabs on it, stays where it is)
+  const sameTab = WS.tabDrawn === WS.tab; WS.tabDrawn = WS.tab;
   const said = document.getElementById('lensToast');        // (what it last said stays up as the design is drawn again)
   const P = designPrescription(asm), F = designFigures(asm, P);
   const scroll = sec.querySelector('.rt-lbody') ? sec.querySelector('.rt-lbody').scrollTop : 0;
+  // (the tables of the tab shown: each stays where it was on the screen, along and down, whatever grows or goes above it)
+  const tables = () => [...sec.querySelectorAll('.rt-lmain > :last-child .rt-ltwrap')], topOf = () => { const b = sec.querySelector('.rt-lbody'), w = tables()[0]; return b && w ? w.getBoundingClientRect().top - b.getBoundingClientRect().top : null; };
+  // (an entry in the conditions keeps their card where it is instead: the box is there under the mouse)
+  const inCond = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#lensWs .rt-lcond')) || WS.condEdit; WS.condEdit = false;
+  const was = WS.shownTab === WS.tab && WS.shownAsm === asm.id ? { top: topOf(), left: tables().map(w => w.scrollLeft) } : null;
+  WS.shownTab = WS.tab; WS.shownAsm = asm.id;
   sec.replaceChildren();
-  const name = h('input', { class: 'rt-lname', type: 'text', value: asm.name, size: String(Math.max(6, Math.min(40, asm.name.length + 1))), 'aria-label': 'Design name', spellcheck: 'false' });
-  name.addEventListener('change', fromField(name, () => { checkpoint(); asm.name = String(name.value || 'Assembly').slice(0, 80); changed(false); }));
+  const name = h('input', { class: 'rt-lname', type: 'text', value: asm.name, size: nameSize(asm.name), 'aria-label': 'Design name', title: 'The design’s name: click to change it', spellcheck: 'false' });
+  // (as wide as the name as it is typed; Return finishes it)
+  name.addEventListener('input', () => { name.size = nameSize(name.value); });
+  name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } });
+  name.addEventListener('change', fromField(name, () => { checkpoint(); asm.name = String(name.value || 'Assembly').slice(0, 80); changed(false); renderWs(); }));
   // the Optics designer: the design is the document, its name the file's, and the page's own bar (JEKsuite's mark, File,
   // the keep sign, Save, the account) is moved up here, the bench under it never shown
-  if (OPTIC) name.addEventListener('change', () => { project.name = asm.name; const n = document.getElementById('projName'); if (n) n.value = asm.name; });
+  if (OPTIC) name.addEventListener('change', () => nameFile(asm.name));
   const moved = barPiece;
   sec.append(h('header', { class: 'rt-lhead' + (OPTIC ? ' rt-ophead' : '') },
     ...(OPTIC ? [moved('btnSpace'), h('a', { class: 'rt-hmark rt-opmark', href: '/jek/products/design-software/jekray/#optics-designer', target: '_blank', rel: 'noopener', title: 'About the Optics designer, on JEKray\u2019s page' }, 'Optics designer'), moved('btnFile'),
@@ -224,8 +281,8 @@ function drawWs() {
         h('nav', { class: 'rt-lcrumb', 'aria-label': 'Where you are' }, h('span', { class: 'from' }, benchName(asm.bench)), h('span', { 'aria-hidden': 'true' }, '›'), name, h('span', { class: 'rt-lpill' }, 'Optics designer'))]),
     h('span', { class: 'rt-lgap' }),
     ...cfgPicker(asm),
-    h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: 'Undo (Ctrl+Z)', 'aria-label': 'Undo', onclick: () => { undo(); afterUndo(); } }, '↶'),
-    h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: 'Redo (Ctrl+Y)', 'aria-label': 'Redo', onclick: () => { redo(); afterUndo(); } }, '↷'),
+    h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: history.length ? 'Undo (Ctrl+Z)' : 'Nothing to undo', disabled: history.length ? null : '', 'aria-label': 'Undo', onclick: () => { undo(); afterUndo(); } }, '↶'),
+    h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: future.length ? 'Redo (Ctrl+Y)' : 'Nothing to redo', disabled: future.length ? null : '', 'aria-label': 'Redo', onclick: () => { redo(); afterUndo(); } }, '↷'),
     ...(isRfAsm(asm) ? [h('button', { class: 'rt-btn quiet', type: 'button', title: 'The same parts in the RF designer: the feed horn’s beam through them to its goal', onclick: () => { closeLensDesign(); openRfDesign(asm); } }, 'RF designer')] : []),
     proMark(h('button', { class: 'rt-btn', type: 'button', title: 'The design as a PDF: its conditions, first order, layout, prescription, Seidel sums, analyses, tolerances and each lens’s drawing', onclick: () => { if (designPro('save a design report')) saveReport(asm); } }, 'Report (PDF)'), 'save a design report'),
     ...(OPTIC ? [moved('btnSave'),
@@ -236,10 +293,26 @@ function drawWs() {
   // (the sign beside Save, made again beside it: ui/pro.js)
   if (OPTIC) keepSign();
   const body = h('div', { class: 'rt-lbody' });
-  body.append(conditionsCard(asm, F), h('div', { class: 'rt-lmain' }, layoutCard(asm, P, F), figuresStrip(F), tabsBar(), tabCard(asm, P, F)));
+  body.append(conditionsCard(asm, F), h('div', { class: 'rt-lmain' }, layoutCard(asm, P, F), figuresStrip(F, P), tabsBar(), tabCard(asm, P, F)));
   sec.append(body, said || h('div', { class: 'rt-toast', id: 'lensToast', role: 'status', 'aria-live': 'polite' }));
   drawLaid();                              // (its charts at their own heights before the scroll is put back)
   body.scrollTop = scroll;
+  if (was) {
+    const top = topOf(), H = body.clientHeight;
+    // where to scroll to: the table where it stood, measured from where the page is now (a page grown shorter is not at its old scroll);
+    // with room kept under a tab too short for that, so the page does not slide to its new end
+    const to = !inCond && sameTab && was.top !== null && top !== null && was.top < H ? Math.max(0, body.scrollTop + top - was.top) : scroll;
+    const short = to - (body.scrollHeight - body.clientHeight);
+    if (short > 0.5) body.lastChild.style.minHeight = body.lastChild.offsetHeight + short + 'px';
+    if (Math.abs(body.scrollTop - to) > 0.5) body.scrollTop = to;
+    tables().forEach((w, i) => { if (was.left[i]) w.scrollLeft = was.left[i]; });
+  }
+  // Tab from an entry goes on to the next box: the one it was making for (tabGoal) went with the old table, so its like is found in
+  // this one, once the browser has done with the key
+  if (WS.tabTo) {
+    const { label, tag, n } = WS.tabTo; WS.tabTo = null;
+    setTimeout(() => { const e = WS && document.activeElement === document.body && tabStops(sec.querySelector('.rt-lbody')).filter(x => x.tagName === tag && x.getAttribute('aria-label') === label)[n]; if (e) { e.focus({ preventScroll: false }); if (e.select) e.select(); } }, 0);
+  }
 }
 
 /* a change: undoable, solved, written to the parts, shown */
@@ -258,17 +331,26 @@ function drawTab(asm) {
 function edit(fn) {
   optStop('Stopped: the design was changed by hand.');
   tolStop('Stopped: the design was changed.');
-  checkpoint();
+  const ahead = future.slice(); checkpoint();
   const asm = WS.asm, step = history[history.length - 1], faces = designFaces(asm), P = designPrescription(asm);
   const r = fn(P, asm);
-  if (typeof r === 'string') { toast(r, true); return; }
+  if (typeof r === 'string') { dropStep(step, ahead); afterUndo(); toast(r, true); return; }
   if (r !== false) {
     const notes = commitDesign(asm, P);
     if (faceBack(step, faces)) return;
     if (notes.length) toast(notes.join(' '), true);
+    // (what was wrong before this step, and is not said again of it, is put right)
+    else { const s = document.getElementById('lensToast'); if (s && s.classList.contains('bad')) s.classList.remove('show', 'act', 'bad'); }
   }
+  if (noStep(step, ahead)) { renderWs(); return; }
   changed(false);
   renderWs();
+}
+/* an entry that was refused, or that left everything as it was (a box's own value entered again): no step for Undo, and what could be redone still can be */
+function noStep(step, ahead) {
+  if (snapshot() !== step) return false;
+  dropStep(step, ahead);
+  return true;
 }
 
 /* a change that leaves a face too tight to reach its edge is not kept: the design as it was before its step, and why (true) */
@@ -281,18 +363,19 @@ function faceBack(step, faces) {
 }
 
 /* ---------- Design conditions ---------- */
-function parseNum(v) { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : null; }
+const parseNum = v => typedNumber(v), notNumber = t => toast('\u2018' + String(t).slice(0, 30) + '\u2019 is not a number. It is as it was.', true);
 function wsNumInput(value, set, opts) {
   const i = h('input', { type: 'text', inputmode: 'decimal', value: wsFmt(value), class: 'rt-lnum', 'aria-label': opts.label, spellcheck: 'false' });
-  i.addEventListener('change', fromField(i, () => { const v = parseNum(i.value); if (v === null) { i.value = wsFmt(value); return; } set(v); }));
+  i.addEventListener('change', fromField(i, () => { const v = parseNum(i.value); if (v === null) { notNumber(i.value); i.value = wsFmt(value); if (document.activeElement === i) i.select(); return; } set(v); }));
   return i;
 }
 function condEdit(fn) {
-  checkpoint();
+  const ahead = future.slice(); checkpoint(); const step = history[history.length - 1];
   const c = JSON.parse(JSON.stringify(WS.asm.cond));
   fn(c);
-  WS.asm.cond = normCond(c);
+  WS.asm.cond = normCond(c); WS.condEdit = true;
   const notes = commitDesign(WS.asm, designPrescription(WS.asm));
+  if (noStep(step, ahead)) { renderWs(); return; }
   if (notes.length) toast(notes.join(' '), true);
   changed(false);
   renderWs();
@@ -327,7 +410,7 @@ function conditionsCard(asm, F) {
   card.append(h('h3', null, fin ? 'Fields (object height mm, weight)' : 'Fields (angle °, weight)'));
   c.fields.forEach((f, i) => card.append(h('div', { class: 'rt-lrow' },
     h('span', { class: 'rt-lswatch', style: 'background:' + FIELD_COLOURS[i % FIELD_COLOURS.length], 'aria-hidden': 'true' }),
-    wsNumInput(f.deg, v => condEdit(cc => { cc.fields[i].deg = v; }), { label: 'Field ' + (i + 1) + (fin ? ' height' : ' angle') }),
+    wsNumInput(f.deg, v => { if (!fin && Math.abs(v) > 89) { toast('A field angle is 89° at most, to either side. It is as it was.', true); renderWs(); return; } condEdit(cc => { cc.fields[i].deg = v; }); }, { label: 'Field ' + (i + 1) + (fin ? ' height' : ' angle') }),
     wsNumInput(f.w, v => condEdit(cc => { cc.fields[i].w = v; }), { label: 'Field ' + (i + 1) + ' weight' }),
     c.fields.length > 1 ? h('button', { class: 'rt-lx', type: 'button', 'aria-label': 'Remove field ' + (i + 1), onclick: () => condEdit(cc => { cc.fields.splice(i, 1); }) }, '×') : h('span', { class: 'rt-lx' }))));
   if (c.fields.length < ASM_FIELDS_MAX) card.append(h('button', { class: 'rt-link', type: 'button', onclick: () => condEdit(cc => { const m = Math.max(...cc.fields.map(f => f.deg)), st = fin ? Math.max(0.5, +(0.05 * cc.object.d).toPrecision(1)) : m > 0 ? +(0.5 * m).toPrecision(2) : 1;   /* from infinity: half as far again as the widest field (a telescope's fraction of a degree, a camera's tens); 1° from the axis alone */ cc.fields.push({ deg: +(m + st).toFixed(3), w: 1 }); }) }, 'Add a field'));
@@ -340,7 +423,7 @@ function conditionsCard(asm, F) {
     card.append(h('div', { class: 'rt-lrow' }, pr,
       wsNumInput(w.nm, v => condEdit(cc => { cc.waves[i].nm = v; }), { label: 'Wavelength ' + (i + 1) }),
       wsNumInput(w.w, v => condEdit(cc => { cc.waves[i].w = v; }), { label: 'Wavelength ' + (i + 1) + ' weight' }),
-      c.waves.length > 1 ? h('button', { class: 'rt-lx', type: 'button', 'aria-label': 'Remove wavelength ' + (i + 1), onclick: () => condEdit(cc => { cc.waves.splice(i, 1); if (cc.primary >= cc.waves.length) cc.primary = cc.waves.length - 1; }) }, '×') : h('span', { class: 'rt-lx' })));
+      c.waves.length > 1 ? h('button', { class: 'rt-lx', type: 'button', 'aria-label': 'Remove wavelength ' + (i + 1), onclick: () => condEdit(cc => { cc.waves.splice(i, 1); if (i < cc.primary) cc.primary--; if (cc.primary >= cc.waves.length) cc.primary = cc.waves.length - 1; }) }, '×') : h('span', { class: 'rt-lx' })));
   });
   const wb = h('div', { class: 'rt-lrow' });
   if (c.waves.length < ASM_WAVES_MAX) wb.append(h('button', { class: 'rt-link', type: 'button', onclick: () => condEdit(cc => { cc.waves.push({ nm: Math.round(Math.max(...cc.waves.map(w => w.nm)) + 50), w: 1 }); }) }, 'Add a wavelength'));
@@ -366,7 +449,7 @@ function takeFromBench() {
 /* ---------- The layout: the meridional rays of each field, traced by the lens engine ---------- */
 function layoutCard(asm, P, F) {
   const card = h('div', { class: 'rt-lcard rt-llayout' });
-  const stats = h('span', { class: 'mono' }, F.object ? 'm ' + wsFmt(F.mag, 4) + ' · NA ' + wsFmt(F.na, 3) + ' at the object · f/' + wsFmt(F.fno, 3) + ' working · fields to ' + wsFmt(F.fmax, 4) + ' mm'
+  const stats = h('span', { class: 'mono' }, F.object ? 'm ' + wsFmt(F.mag, 4) + ' · NA ' + wsFmt(Math.abs(F.na), 3) + ' at the object · f/' + wsFmt(Math.abs(F.fno), 4) + ' working · fields to ' + wsFmt(F.fmax, 4) + ' mm'
     : 'EFL ' + wsFmt(F.efl, 5) + ' mm · f/' + wsFmt(F.fno, 3) + ' · fields to ' + wsFmt(F.fmax, 3) + '°');
   card.append(h('div', { class: 'rt-lltop' }, h('span', null, 'Layout, in the plane of the fields'), stats));
   const cv = h('canvas', { role: 'img', 'aria-label': 'The design’s layout: its lenses, stop and image plane, with rays from each field' });
@@ -386,7 +469,11 @@ export function layoutData(asm, P, F) {
     const f = S.fr[i], Q = f.R;
     return [f.o[1] + Q[4] * y + Q[5] * zl, f.o[2] + Q[7] * y + Q[8] * zl];
   };
-  const prof = (k, hmax) => { const s = P.surfaces[k], pts = []; for (let q = 0; q <= 24; q++) { const y = -hmax + 2 * hmax * q / 24, zz = wsSag(s, y); pts.push([y, isFinite(zz) ? zz : 0]); } return pts; };
+  // heights across a face, closer together toward its edge where a steep one turns fastest; its sag there (at the very edge of a
+  // hemisphere, whose sag rounding can put out of reach, that of a point just inside)
+  const across = r => Array.from({ length: 49 }, (_, q) => (q === 24 ? 0 : -r * Math.cos(Math.PI * q / 48)));
+  const sagAt = (s, y) => { const v = wsSag(s, y); if (isFinite(v)) return v; const u = wsSag(s, y * (1 - 1e-9)); return isFinite(u) ? u : 0; };
+  const prof = (k, hmax) => { const s = P.surfaces[k], pts = []; for (const y of across(hmax)) pts.push([y, sagAt(s, y)]); return pts; };
   const semiOf = s => isFinite(s.semi) && s.semi > 0 ? s.semi : 10;
   let i = 0;
   while (i < P.surfaces.length) {
@@ -409,15 +496,15 @@ export function layoutData(asm, P, F) {
     const ks = stacks.map(st => st.m[0]);
     const stProf = st => {
       const semi = Math.max(...st.m.map(k => semiOf(P.surfaces[k]))), edges = [...new Set(st.m.flatMap(k => [P.surfaces[k].semi, P.surfaces[k].obs || 0].filter(r => r > 0 && r < semi)))];
-      const ys = []; for (let q = 0; q <= 24; q++) ys.push(-semi + 2 * semi * q / 24); for (const r of edges) for (const sg of [1, -1]) ys.push(sg * (r - 1e-6), sg * (r + 1e-6)); ys.sort((p, q) => p - q);
+      const ys = across(semi); for (const r of edges) for (const sg of [1, -1]) ys.push(sg * (r - 1e-6), sg * (r + 1e-6)); ys.sort((p, q) => p - q);
       const wide = st.m.reduce((p, q) => (semiOf(P.surfaces[q]) > semiOf(P.surfaces[p]) ? q : p));
-      return ys.map(y => { const r = Math.abs(y), k = st.m.filter(q => r >= (P.surfaces[q].obs || 0) - 1e-9 && r <= P.surfaces[q].semi + 1e-9).sort((a, b) => stackOrder({ semi: P.surfaces[a].semi, hole: P.surfaces[a].obs }, { semi: P.surfaces[b].semi, hole: P.surfaces[b].obs }))[0] ?? wide, zz = wsSag(P.surfaces[k], y); return [y, isFinite(zz) ? zz : 0, k]; });
+      return ys.map(y => { const r = Math.abs(y), k = st.m.filter(q => r >= (P.surfaces[q].obs || 0) - 1e-9 && r <= P.surfaces[q].semi + 1e-9).sort((a, b) => stackOrder({ semi: P.surfaces[a].semi, hole: P.surfaces[a].obs }, { semi: P.surfaces[b].semi, hole: P.surfaces[b].obs }))[0] ?? wide, zz = sagAt(P.surfaces[k], y); return [y, isFinite(zz) ? zz : 0, k]; });
     };
     const ps = stacks.map(stProf);
     for (let j = 0; j < sp.n; j++) {
       const k = i + j, s = P.surfaces[k];
       if (!s.mirror) continue;
-      const zz = y => { const v = wsSag(s, y); return isFinite(v) ? v : 0; };
+      const zz = y => sagAt(s, y);
       const seg = (lo, hi) => { const pts = []; for (let q = 0; q <= 12; q++) { const y = lo + (hi - lo) * q / 12; pts.push(at(k, y, zz(y))); } return pts; };
       const r1 = s.semi, r0 = s.obs || 0; (out.zones || (out.zones = [])).push(seg(r0, r1), seg(-r1, -r0));
     }
@@ -531,26 +618,75 @@ function drawLayout(cv, asm, P, F) {
   if (L.object) { g.strokeStyle = '#f2c14e'; g.lineWidth = 2; path(L.object); g.stroke(); }
 }
 
-function figuresStrip(F) {
+/* what is wrong or worth knowing with the light in this design, in words, under its figures: rays that do not get through, a
+   mirror it would have to go through, a glass asked for its index outside what its maker measured */
+function lightNotes(asm, P) {
+  const out = [], c = asm.cond;
+  let A; try { A = anaSystems(asm, P); } catch (e) { return out; }
+  const cut = c.fields.map(f => spotDiagram(A, f.deg, 21)).filter(s => s.blocked >= 0.01 && s.blockedAt >= 0).sort((a, b) => (a.blockedHow === 'shade') - (b.blockedHow === 'shade') || b.blocked - a.blocked), worst = cut[0];
+  const unit = A.finite ? ' mm' : '°', others = cut.slice(1).map(s => Math.max(1, Math.round(100 * s.blocked)) + '% at ' + wsFmt(s.deg, 4) + unit).join(', ');
+  if (worst) out.push([worst.blockedHow !== 'shade', 'At ' + wsFmt(worst.deg, 4) + unit + ', ' + blockedSays(worst, P) + (others ? ' (and ' + others + ')' : '') + (worst.blockedHow === 'clip' ? '. The figures are for the light that gets through; a wider clear radius there lets the rest in.' : '.')]);
+  for (const q of P.solid || []) if (q.to || q.at < P.image) { const m = getEl(q.id); if (m) out.push([true, 'The light goes back through ' + m.name + ', which has no hole: on the bench it stops there. Give it a hole in the element data.']); }
+  // the paraxial figures know nothing of a tilt or a decentre: said where a part that focuses has one
+  const off = [...new Set(P.surfaces.filter((s, i) => s.from && (Math.abs(getV(P, { q: 'T', i })) > 0.01 || Math.abs(getV(P, { q: 'D', i })) > 1e-3 || Math.abs(getV(P, { q: 'U', i })) > 0.01 || Math.abs(getV(P, { q: 'X', i })) > 1e-3)
+    && P.surfaces.some(x => x.from && x.from.id === s.from.id && x.R)).map(s => s.from.id))].map(id => (getEl(id) || {}).name).filter(Boolean);
+  if (off.length) out.push([false, off.join(', ') + (off.length === 1 ? ' is' : ' are') + ' tilted or decentred. The figures above, the paraxial focus and the Airy radius leave that out; the layout and the analyses trace it.']);
+  const said = new Set();
+  P.materials.forEach(m => c.waves.forEach(w => { const r = outOfRange(m, w.nm), k = matLabel(m); if (r && !said.has(k)) { said.add(k); out.push([true, k + ' is not measured at ' + wsFmt(w.nm, 5) + ' nm (its catalogue gives ' + wsFmt(r[0], 4) + ' to ' + wsFmt(r[1], 4) + ' nm): its index there is a guess, and it may not let the light through.']); } }));
+  return out;
+}
+function figuresStrip(F, P) {
   const row = (a, b, t) => h('div', { title: t || '' }, h('span', null, a), h('b', { class: 'mono' }, b));
-  return h('div', { class: 'rt-lfig' },
-    row('EFL', isFinite(F.efl) ? wsFmt(F.efl, 6) + ' mm' : 'afocal', 'Effective focal length at the primary wavelength'),
-    row('BFL', isFinite(F.bfl) ? wsFmt(F.bfl, 6) + ' mm' : '—', 'From the last surface to the paraxial focus (of an object at infinity)'),
+  // (a cylinder bends light one way only: these are for the plane drawn)
+  const cy = P.surfaces.some(s => s.cyl);
+  const notes = WS ? lightNotes(WS.asm, P) : [];
+  return h('div', { class: 'rt-lfigs' }, h('div', { class: 'rt-lfig' },
+    row(cy ? 'EFL, in the plane drawn' : 'EFL', isFinite(F.efl) ? wsFmt(F.efl, 6) + ' mm' : 'afocal', 'Effective focal length at the primary wavelength'),
+    row(cy ? 'BFL, in the plane drawn' : 'BFL', isFinite(F.bfl) ? wsFmt(F.bfl, 6) + ' mm' : '—', 'From the last surface to the paraxial focus (of an object at infinity)'),
     ...(F.object ? [row('Image distance', isFinite(F.imgDist) ? wsFmt(F.imgDist, 6) + ' mm' : '—', 'From the last surface to the paraxial image of the object'),
       row('Magnification', wsFmt(F.mag, 5), 'Paraxial: the image\u2019s height over the object\u2019s')] : []),
     row('Working F-number', isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—'),
-    row('Entrance pupil', wsFmt(F.epd, 5) + ' mm, ' + wsFmt(F.epz, 5) + ' mm from the first surface'),
-    row('Image height', wsFmt(F.imgH, 5) + ' mm', 'Paraxial, at the largest field'),
-    row('Total track', wsFmt(F.track, 6) + ' mm', 'First surface to the image'));
+    row('Entrance pupil', wsFmt(F.epd, 5) + ' mm, ' + (Math.abs(F.epz) < 5e-7 ? 'at the first surface' : wsFmt(Math.abs(F.epz), 5) + ' mm ' + (F.epz < 0 ? 'before' : 'after') + ' the first surface') + (P.surfaces[0].stop ? ', the stop' : '')),
+    row('Image height', wsFmt(F.imgH, 5) + ' mm', 'Where the paraxial chief ray of the largest field meets the image plane'),
+    row('Total track', wsFmt(F.track, 6) + ' mm', 'First surface to the image')),
+    ...notes.map(([bad, text]) => h('div', { class: 'rt-lnote' + (bad ? ' bad' : ''), role: 'note' }, text)));
 }
 function tabsRow() {
-  const tab = (id, label) => h('button', { type: 'button', role: 'tab', class: 'rt-ltab', 'aria-selected': String(WS.tab === id), onclick: () => { WS.tab = id; track('analysis', 'optical.' + id); renderWs(); } }, label);
+  const tab = (id, label) => h('button', { type: 'button', role: 'tab', class: 'rt-ltab', 'aria-selected': String(WS.tab === id), tabindex: WS.tab === id ? '0' : '-1', onclick: () => { WS.tab = id; track('analysis', 'optical.' + id); renderWs(); } }, label);
   return h('div', { class: 'rt-ltabs', role: 'tablist', 'aria-label': 'Design' }, tab('data', 'Element data'), tab('cfg', 'Configurations'), tab('merit', 'Merit'), tab('opt', 'Optimise the design'), tab('analyses', 'Analyses'), tab('tol', 'Tolerance the design'), tab('stock', 'Stock lenses'), tab('draw', 'Drawings'));
 }
 /* the tabs, and while the optimiser works, from any other tab than its own, that it does and a Stop */
 function tabsBar() {
   const on = OPT && OPT.running && WS.asm.id === OPT.id && WS.tab !== 'opt';
   return h('div', { class: 'rt-ltabbar' }, tabsRow(), on ? h('div', { class: 'rt-lrun', role: 'status' }, 'Optimising… ', stopButton('Stop', () => optStop('Stopped.'))) : '');
+}
+
+/* what Tab stops at in the workspace's lower part, in order, and the one it goes to from a box there: { label, tag, n }, the
+   n-th of that name */
+const tabStops = el => [...el.querySelectorAll('input, select, button, a[href]')].filter(e => !e.disabled && e.tabIndex >= 0 && e.offsetParent);
+function tabGoal(from, back) {
+  const sec = from && from.closest && from.closest('.rt-lbody'); if (!sec) return null;
+  const all = tabStops(sec), to = all[all.indexOf(from) + (back ? -1 : 1)]; if (!to) return null;
+  const label = to.getAttribute('aria-label');
+  return { label, tag: to.tagName, n: all.filter(x => x.tagName === to.tagName && x.getAttribute('aria-label') === label).indexOf(to) };
+}
+
+/* where a part just put in has gone: what it stands after, and how far, to be typed over */
+function saidPut(el) {
+  if (!WS || !el || !el.id) return;
+  const P = designPrescription(WS.asm), sps = surfaceParts(P), i = sps.findIndex(s => s.id === el.id);
+  if (i < 0) return;
+  toast(el.name + (i ? ' is ' + wsFmt(P.gaps[i - 1], 5) + ' mm after ' + surfaceName(P, sps, i - 1) : ' is in front, ' + wsFmt(P.gaps[sps[i].n - 1], 5) + ' mm before ' + surfaceName(P, sps, sps[i].n)) + '. Type over the thickness to move it.' + (el.type === 'lens' && el.surfaces.every(s => !s.R && !(s.A || []).some(v => v) && !s.ph) && !el.graded ? ' Its faces are flat until you type their radii.' : ''));
+}
+
+/* how far each surface is from the first, by the part and face it is */
+const placesOf = P => { let z = 0; const m = new Map(); P.surfaces.forEach((s, j) => { if (s.from && !m.has(s.from.id + '#' + s.from.i)) m.set(s.from.id + '#' + s.from.i, z); z += P.gaps[j] || 0; }); return [...m.values()]; };
+/* after a part is taken out: the others have not moved, so the thickness before it is now all the way to the next; or a
+   solve on that thickness has moved them */
+function saidGone(i, was) {
+  const P = WS && designPrescription(WS.asm); if (!P || !(i > 0 && i < P.surfaces.length)) return;
+  const now = placesOf(P), stayed = !was || now.every(z => was.some(q => Math.abs(q - z) < 1e-6)), who = surfaceName(P, surfaceParts(P), i - 1) + '’s thickness is now ' + wsFmt(P.gaps[i - 1], 5) + ' mm';
+  toast(stayed ? 'Taken out. The parts either side have not moved: ' + who + '.' : 'Taken out. ' + who + ', where its solve or pickup puts it: what is after it has moved.');
 }
 
 /* a button that opens a small menu above itself (a drop-up) of the kinds to choose from: [key, label, title] each */
@@ -564,7 +700,12 @@ function dropUp(label, title, kinds, pick) {
   const away = e => { if (!wrap.contains(e.target)) close(); };
   // the menu opens while the pointer is over its button or itself, and goes when it leaves (a moment's grace to cross the gap); a click or Enter opens it for keyboards and touch
   let leaving = 0;
-  wrap.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { clearTimeout(leaving); open(); } });
+  // (it opens once the pointer has rested on the button a moment, not as it passes over, or when a box above it closes: the menu
+  // covers the table, and a click meant for the table would choose from it)
+  let resting = 0;
+  btn.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && menu.hidden && (e.movementX || e.movementY)) { clearTimeout(resting); resting = setTimeout(open, 250); } });
+  btn.addEventListener('pointerleave', () => clearTimeout(resting));
+  wrap.addEventListener('pointerenter', () => clearTimeout(leaving));
   wrap.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !clicked) leaving = setTimeout(close, 220); });
   for (const [key, text, why] of kinds) menu.append(h('button', { type: 'button', role: 'menuitem', title: why || null, onclick: () => { close(); pick(key); } }, text));
   // a click opens it and keeps it open (one the pointer has just opened stays: the click is no reason to shut it); a second click shuts it
@@ -578,6 +719,16 @@ function dropUp(label, title, kinds, pick) {
   wrap.append(btn, menu);
   return wrap;
 }
+/* faces clear of each other out to their clear radii, and crossing before the glass's own rim, which its drawing, its CAD and the part made have; '' for none */
+function rimSays(el) {
+  const r = el.diameter / 2;
+  for (let i = 0; i + 1 < el.surfaces.length; i++) {
+    const a = el.surfaces[i], b = el.surfaces[i + 1], m = el.materials[Math.min(i, el.materials.length - 1)]; if (!m || m.glass === 'AIR' || !(el.gaps[i] > 0)) continue;
+    const e = el.gaps[i] + surfSag(b, r) - surfSag(a, r);
+    if (e < -1e-9) return 'Faces ' + (i + 1) + ' and ' + (i + 2) + ' cross before its rim: its diameter is ' + wsFmt(el.diameter, 5) + ' mm, wider than its clear radii, and there its edge would be ' + (+e.toPrecision(3)) + ' mm thick. Make it thicker, or its Diameter smaller, in its panel on the bench.';
+  }
+  return '';
+}
 /* ---------- Element data ---------- */
 /* why the gap after surface i can't be negative */
 const negGapWhy = (P, i) => P.surfaces[i] && P.surfaces[i].mirror ? 'After a mirror the light turns back: distances here run along the light, so this one is positive.' : 'A lens’s centre thickness can’t be negative. Between parts a thickness may be: the next part then sits behind this one.';
@@ -589,7 +740,7 @@ function surfaceName(P, sps, i) {
     const j = s.from.i, stacked = e.gaps && j > 0 && e.gaps[j - 1] === 0;
     let first = j; while (first > 0 && e.gaps[first - 1] === 0) first--;
     const plain = e.surfaces.length === 2 && !e.gaps.some(g => g === 0);
-    return nm + (plain ? (j === 0 ? ', front' : ', back') : ' ' + (j + 1) + (stacked ? ' (on ' + (first + 1) + ')' : ''));
+    return nm + (plain ? (j === 0 ? ', front' : ', back') : ', face ' + (j + 1) + (stacked ? ' (on ' + (first + 1) + ')' : ''));
   }
   if (sp.n === 2) return nm + (sp.j === 0 ? ', front' : ', back');
   return nm + ', ' + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][sp.j] + (sp.j > 5 ? ' ' + (sp.j + 1) : '');
@@ -599,6 +750,9 @@ function dataCard(asm, P) {
   const card = h('div', { class: 'rt-lcard rt-ldata', role: 'tabpanel' });
   // a new design, nothing in it changed yet: what it starts from
   const start = isRfAsm(asm) ? null : startOf(asm);
+  // (once it has been changed the row stays, saying what it was, so that the table under it does not jump up as the first value goes in)
+  if (start) WS.began = LENS_STARTS[start].label;
+  else if (WS.began && !isRfAsm(asm)) card.append(h('div', { class: 'rt-lstart was' }, h('span', null, 'Started from: ' + WS.began.toLowerCase())));
   if (start) card.append(h('div', { class: 'rt-lstart', role: 'group', 'aria-label': 'Start from' }, h('span', null, 'Start from'),
     ...Object.entries(LENS_STARTS).map(([kind, q]) => h('button', { class: 'rt-btn', type: 'button', 'data-start': kind, 'aria-pressed': String(kind === start), title: q.what,
       onclick: () => { if (kind === start) return; checkpoint(); startAs(asm, kind); commitDesign(asm, designPrescription(asm)); changed(true); renderWs(); } }, q.label))));
@@ -607,7 +761,7 @@ function dataCard(asm, P) {
   const moved = P.surfaces.some(s => s.mirror || s.tilt || s.dec) || !!WS.poseOn;
   // the columns some part here can take (a mirror alone: its tilt)
   const PQ = moved ? POSE_QS.filter(q => P.surfaces.some((_, i) => editable(P, q, i))) : [];
-  tbl.append(h('thead', null, h('tr', null, ...['', 'Surface', 'Radius (mm)', 'Thickness (mm)', 'Glass', 'Coating', 'Clear radius (mm)', 'Hole (mm)', 'Conic'].map(t => h('th', { scope: 'col' }, t)), ...PQ.map(q => { const [t, tip] = POSE_HEADS[POSE_QS.indexOf(q)]; return h('th', { scope: 'col', class: 'pose', title: tip }, t); }))));
+  tbl.append(h('thead', null, h('tr', null, ...['', 'Surface', 'Radius (mm)', 'Thickness (mm)', 'Glass', 'Coating', 'Clear radius (mm)', 'Hole (mm)', 'Conic'].map(t => h('th', { scope: 'col', title: COL_TIPS[t] || null }, t)), ...PQ.map(q => { const [t, tip] = POSE_HEADS[POSE_QS.indexOf(q)]; return h('th', { scope: 'col', class: 'pose', title: tip }, t); }))));
   const tb = h('tbody');
   const obj = h('tr', { class: 'obj' + (WS.sel === -2 ? ' sel' : ''), 'aria-selected': String(WS.sel === -2), title: 'Select it to insert a singlet in front of the first surface' },
     h('td', { class: 'n' }, 'OBJ'), h('td', { class: 'nm' }, 'Object'), h('td', { class: 'mono' }, 'Flat'), h('td', { class: 'mono', title: asm.cond.object ? 'The object’s distance, set in the design conditions' : 'At infinity' }, asm.cond.object ? wsFmt(asm.cond.object.d, 7) : '∞'), h('td'), h('td'), h('td'), h('td'), h('td'), ...PQ.map(() => h('td')));
@@ -640,7 +794,7 @@ function dataCard(asm, P) {
     const t = el.surfaces[j]; let first = j; while (first > 0 && el.gaps[first - 1] === 0) first--;
     const c = t.coat || { mode: 'bare' }, cname = c.mode === 'mirror' ? (c.metal && c.metal !== 'ideal' ? ({ Al: 'Aluminium', Ag: 'Silver', Au: 'Gold' }[c.metal] || c.metal) + ' mirror' : 'Mirror') : c.mode === 'bare' ? 'Bare glass' : c.mode === 'ar' ? 'AR coated' : 'Coated';
     tb.append(h('tr', { class: 'unmet', title: 'The light the design follows never meets this surface: it is edited on the bench' },
-      h('td', { class: 'n' }, String(num)), h('td', { class: 'nm' }, el.name + ' ' + (j + 1) + (first !== j ? ' (on ' + (first + 1) + ')' : ''), h('span', { class: 'rt-lsub' }, ' not on the light\u2019s path')),
+      h('td', { class: 'n' }, String(num)), h('td', { class: 'nm' }, el.name + ', face ' + (j + 1) + (first !== j ? ' (on ' + (first + 1) + ')' : ''), h('span', { class: 'rt-lsub' }, ' not on the light\u2019s path')),
       h('td', { class: 'mono ro' }, fmtR(t.R)), h('td', { class: 'mono ro' }, j < el.gaps.length ? (el.gaps[j] === 0 ? 'stacked' : wsFmt(el.gaps[j], 6)) : ''), h('td', { class: 'mono ro' }, j < el.materials.length && el.gaps[j] !== 0 ? matLabel(el.materials[j]) : ''),
       h('td', { class: 'ro' }, cname), h('td', { class: 'mono ro' }, wsFmt(t.semi || el.diameter / 2, 5)), h('td', { class: 'mono ro' }, t.hole ? wsFmt(t.hole, 4) : '0'), h('td', { class: 'mono ro' }, t.k ? wsFmt(t.k, 5) : ''), ...PQ.map(() => h('td'))));
   };
@@ -681,9 +835,9 @@ function dataCard(asm, P) {
     const gtd = h('td');
     if (gi >= 0 && editable(P, 'g', gi)) {
       const gk = keyAt(P, 'g', gi), gv = D.vars.includes(gk), lab = 'glass after surface ' + (i + 1);
-      gtd.append(h('div', { class: 'rt-lcell' }, glassInput(P.materials[gi], 'Glass after surface ' + (i + 1), name => edit(PP => { const m = parseGlass(name); if (!m) return 'No glass called ' + name + '. Type a catalogue name, or a model glass as nd/Vd (1.62/60), or AIR.'; PP.materials[gi] = m; })),
+      gtd.append(h('div', { class: 'rt-lcell' }, glassInput(P.materials[gi], 'Glass after surface ' + (i + 1), name => edit(PP => { const m = parseGlass(name); if (!m) return 'No glass called ' + name + '. Type a catalogue name, a model glass as nd/Vd (1.62/60), or an index alone (1.608). To take the glass out, select its row and press Remove.'; if (PP.materials[gi].grad) m.grad = PP.materials[gi].grad.slice(); PP.materials[gi] = m; })),
         h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(gv), 'aria-label': (gv ? 'Fix ' : 'Vary ') + lab, title: gv ? 'A variable: the optimiser may change this model glass’s nd and Vd. Click to fix it.' : 'Click to let the optimiser change it: it becomes a model glass (its nd and Vd), to be replaced by the nearest real glass afterwards',
-          onclick: () => edit((PP, a) => { const dd = designOf(a); if (gv) dd.vars = dd.vars.filter(k => k !== gk); else { PP.materials[gi] = modelOf(PP.materials[gi]); dd.vars = dd.vars.concat([gk]); } }) }, 'V')));
+          onclick: () => { const was = P.materials[gi], real = !gv && !isModel(was); edit((PP, a) => { const dd = designOf(a); if (gv) dd.vars = dd.vars.filter(k => k !== gk); else { PP.materials[gi] = modelOf(PP.materials[gi]); dd.vars = dd.vars.concat([gk]); } }); if (real) toast(matLabel(was) + ' is now a model glass of its nd and Vd, so the optimiser can change it, and the figures move a little. Substitute glasses, or Replace model glasses, puts real ones back; Undo brings ' + matLabel(was) + ' back.'); } }, 'V')));
     }
     else if (sp.kind === 'window' && sp.j === 0) gtd.append(h('span', { class: 'mono' }, matLabel(P.materials[i])));
     else if (sp.kind === 'mirror') gtd.append(h('span', { class: 'mono ro', title: 'A reflecting surface: the light turns back along the axis it folds' }, 'Mirror'));
@@ -718,7 +872,7 @@ function dataCard(asm, P) {
       // the part's own clear radius and hole (a stacked surface's: before its stack cuts it to its ring), typed or varied
       const ownC = getV(P, { q: 'c', i }), ownH = getV(P, { q: 'h', i });
       ctd.append(ownCell('c', i, ownC, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= ownH) return 'The clear radius reaches past the hole: more than ' + wsFmt(ownH, 4) + ' mm.'; const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; const own = PP.surfaces[i].own; if (own) own.max = Math.max(own.max || 0, v); setV(PP, { q: 'c', i }, v); }), 'Clear radius of surface ' + (i + 1), '4.2rem', P, D));
-      htd.append(ownCell('h', i, ownH, v => edit(PP => { if (!(v >= 0)) return 'A hole radius is 0 or more.'; if (v >= ownC) return 'The hole reaches the edge: less than ' + wsFmt(ownC, 4) + ' mm.'; setV(PP, { q: 'h', i }, v); }), 'Hole radius of surface ' + (i + 1), '3.6rem', P, D));
+      htd.append(ownCell('h', i, ownH, v => edit(PP => { if (!(v >= 0)) return 'A hole radius is 0 or more.'; if (v > 0 && sp.kind === 'lens' && !lensPathed(getEl(sp.id))) return 'A hole in one face of a solid lens changes nothing: it is for a mirror, a mirror-coated face, or a face with another stacked on it.'; if (v >= ownC) return 'The hole reaches the edge: less than ' + wsFmt(ownC, 4) + ' mm.'; setV(PP, { q: 'h', i }, v); }), 'Hole radius of surface ' + (i + 1), '3.6rem', P, D));
       // where the stack cuts it to less than its own, the ring it is met over
       if (s.own && (Math.abs(s.semi - ownC) > 1e-9 || Math.abs((s.obs || 0) - ownH) > 1e-9)) ctd.title = 'Met from ' + wsFmt(s.obs || 0, 4) + ' to ' + wsFmt(s.semi, 4) + ' mm: the rest of it is under another surface stacked on the face';
     } else if (sp.kind === 'lens') ctd.append(wsNumInput(s.semi, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) }));
@@ -729,6 +883,7 @@ function dataCard(asm, P) {
       { const hi = wsNumInput(s.semiX > 0 ? s.semiX : s.semi, v => edit(PP => { if (!(v > 0)) return 'A half-height is more than 0.'; if (Math.abs(v - PP.surfaces[i].semi) < 1e-9) delete PP.surfaces[i].semiX; else PP.surfaces[i].semiX = v; }), { label: 'Half-height of surface ' + (i + 1) });
         hi.title = 'Its half-height out of the plane of the fields. The same as the clear radius: a round mirror; another: an ellipse (a Newtonian\u2019s diagonal is \u221a2 times as wide as it is high)';
         ctd.append(h('span', { class: 'rt-lsub', style: 'margin:0 0.2rem' }, '\u00d7'), hi); ctd.style.whiteSpace = 'nowrap'; }
+      htd.title = COL_TIPS['Hole (mm)'];
       htd.append(wsNumInput(s.hole || 0, v => edit(PP => { if (!(v >= 0)) return 'A hole radius is 0 or more.'; if (v >= PP.surfaces[i].semi) return 'The hole reaches the edge: less than ' + wsFmt(PP.surfaces[i].semi, 4) + ' mm.'; setV(PP, { q: 'h', i }, v); }), { label: 'Hole radius of surface ' + (i + 1) }));
     }
     else ctd.append(h('span', { class: 'mono ro', title: sp.kind === 'stop' ? 'Set by the aperture in the design conditions' : sp.kind === 'mirror' ? 'Half the mirror’s length' : 'The window’s own size' }, wsFmt(s.semi, 5)));
@@ -748,7 +903,14 @@ function dataCard(asm, P) {
   tbl.append(tb);
   card.append(h('div', { class: 'rt-ltwrap' }, tbl));
   // a glass too thin for its edge, in the words of the lens's own panel (its faces numbered as the Surface column names them)
-  for (const part of P.parts) { const el = part.kind === 'lens' ? getEl(part.id) : null, no = el && crossSays(el); if (no) card.append(h('div', { class: 'rt-lnote bad', role: 'status' }, el.name + ': ' + no[0].toLowerCase() + no.slice(1))); }
+  for (const part of P.parts) { const el = part.kind === 'lens' ? getEl(part.id) : null, n0 = P.surfaces.findIndex(s => s.from && s.from.id === part.id) + 1, no = el && (crossSays(el) || rimSays(el)).replace(/^Faces (\d+) and (\d+)/, part.n === el.surfaces.length && !part.flip ? (_, a, b) => 'surfaces ' + (n0 + +a - 1) + ' and ' + (n0 + +b - 1) : '$&'); if (no) card.append(h('div', { class: 'rt-lnote bad', role: 'status' }, el.name + ': ' + no[0].toLowerCase() + no.slice(1))); }
+  // two lenses in the same place: the figures go on as if each were met alone
+  let q0 = 0;
+  P.parts.forEach((part, j) => {
+    const next = P.parts[j + 1], last = q0 + part.n - 1; q0 += part.n;
+    if (!next || pathed || part.kind !== 'lens' || next.kind !== 'lens' || !(P.gaps[last] < -1e-9)) return;
+    card.append(h('div', { class: 'rt-lnote bad', role: 'status' }, (getEl(part.id) || {}).name + ' and ' + (getEl(next.id) || {}).name + ' overlap: the distance between them is ' + wsFmt(P.gaps[last], 4) + ' mm, so they cannot both be made.'));
+  });
   if (pathed) {
     // the light's path: each meeting of a surface in the order the light makes them, read only (the surfaces are edited above)
     const pt = h('table', { class: 'rt-ltable rt-lpath' });
@@ -759,7 +921,7 @@ function dataCard(asm, P) {
       // a part the light passes from behind on its way here (a secondary, in the beam before the primary): where, and how much it shades
       for (const q of s.shade || []) {
         const el = getEl(q.id), k = P.surfaces.findIndex(u => u.from && u.from.id === q.id), rIn = k >= 0 ? P.surfaces[k].semi : q.r, r = k >= 0 && P.surfaces[k].semiX > 0 ? P.surfaces[k].semiX : rIn, across = rIn * Math.abs(Math.cos(q.phi || 0));
-        pb.append(h('tr', { class: 'shade' }, h('td', { class: 'n' }, ''), h('td', { class: 'nm' }, 'the back of ' + (el ? el.name : 'a mirror')), h('td', null, 'is passed'),
+        pb.append(h('tr', { class: 'shade' }, h('td', { class: 'n' }, ''), h('td', { class: 'nm' }, (el && el.type === 'lens' ? '' : 'the back of ') + (el ? el.name : 'a mirror')), h('td', null, 'is passed'),
           h('td', { class: 'mono ro' }, wsFmt(q.back, 6) + ' before ' + surfaceName(P, sps, i)), h('td', { class: 'mono ro' }, '—'),
           h('td', { class: 'mono ro', title: 'The part stands in the light as the disc it is: ' + wsFmt(r, 4) + ' mm out of the plane of the fields, ' + wsFmt(across, 4) + ' mm in it, as seen along the axis. It follows the part’s clear radius.' }, Math.abs(across - r) < 1e-6 ? wsFmt(r, 4) : wsFmt(across, 4) + ' × ' + wsFmt(r, 4))));
       }
@@ -781,7 +943,9 @@ function dataCard(asm, P) {
     dropUp('Insert a surface', 'A surface of the kind chosen, after the one selected: inside a lens it splits the glass (a cemented doublet); after its back, it adds glass behind',
       SURFACE_KINDS.filter(k => k[0] !== 'same'), kind => {
         if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
-        checkpoint(); const r = insertSurface(asm, designPrescription(asm), sel, kind); if (r !== true) { toast(r, true); return; } WS.sel = sel + 1; changed(true); renderWs();
+        checkpoint(); const n0 = designPrescription(asm), last = sel >= 0 && (sp => sp && sp.kind === 'lens' && sp.j === sp.n - 1)(surfaceParts(n0)[sel]), r = insertSurface(asm, n0, sel, kind); if (r !== true) { toast(r, true); return; } WS.sel = sel + 1; changed(true); renderWs();
+        const P1 = designPrescription(asm), g = P1.materials[sel], t1 = P1.gaps[sel];
+        if (g) toast(last ? 'The new surface is a further face of the lens: ' + wsFmt(t1, 4) + ' mm of ' + (g.glass || 'glass') + ' added behind it.' : 'The new surface splits the glass, ' + wsFmt(t1, 4) + ' mm in.');
       }),
     h('button', { class: 'rt-btn', type: 'button', title: SURFACE_KINDS.find(k => k[0] === 'same')[2] + ', after it', onclick: () => {
       if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
@@ -790,25 +954,31 @@ function dataCard(asm, P) {
     h('button', { class: 'rt-btn', type: 'button', title: 'A flat, bare surface stacked on the one selected, at the same vertex: it takes the centre of the face, the one selected holed to where it reaches. Each applies between its hole and its clear radius', onclick: () => {
       if (sel < 0) { toast('Select a surface of a lens first: the new one shares its vertex.', true); return; }
       checkpoint(); const r = stackSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
+      toast('A flat surface now stands in the middle of the face selected, which is holed to where it reaches.');
     } }, 'Stack a surface'),
     dropUp('Insert an element', 'An element of the kind chosen, after the part selected (in front of the first surface with the object selected; at the end with nothing selected)',
       ELEMENT_KINDS, kind => {
-        checkpoint(); const r = insertSinglet(asm, designPrescription(asm), WS.sel === -2 ? 'front' : sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
+        checkpoint(); const r = insertSinglet(asm, designPrescription(asm), WS.sel === -2 ? 'front' : sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidPut(r);
       }),
     dropUp('Insert a mirror', 'A mirror after the part selected (at the end with nothing selected): the axis folds at it',
       MIRROR_KINDS_NEW, kind => {
-        checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
+        checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidPut(r);
       }),
     h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => {
-      checkpoint(); const r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
+      checkpoint(); const was = placesOf(designPrescription(asm)), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel, was);
     } }, 'Remove'),
     h('button', { class: 'rt-btn', type: 'button', 'aria-pressed': String(moved), disabled: P.surfaces.some(x => x.mirror || x.tilt || x.dec) ? '' : null,
-      title: 'Each part’s tilt (degrees) and decentre (mm) about its first vertex: in the plane of the fields (across the bench) and out of it (up and down): to type, or to vary', onclick: () => { WS.poseOn = !WS.poseOn; renderWs(); } }, 'Tilts and decentres'),
+      title: P.surfaces.some(x => x.mirror) ? 'A design with a mirror shows each part’s tilt already. A mirror is turned, not decentred: the axis is taken through its middle' : 'Each part’s tilt (degrees) and decentre (mm) about its first vertex: in the plane of the fields (across the bench) and out of it (up and down): to type, or to vary', onclick: () => { WS.poseOn = !WS.poseOn; renderWs(); } }, 'Tilts and decentres'),
     h('span', { class: 'rt-lkey' }, h('b', null, 'V'), ' a variable for the optimiser (' + D.vars.length + ' now) · ', h('b', null, 'S'), ' a solve · ', h('b', null, 'P'), ' a pickup'));
   card.append(bar);
   return card;
 }
 const POSE_QS = ['T', 'D', 'U', 'X'];
+const COL_TIPS = {
+  'Radius (mm)': 'A lens face: positive when its centre of curvature is further on along the light. A mirror: negative is concave, positive convex, whichever way the light runs',
+  'Thickness (mm)': 'Along the light to the next surface, positive after a mirror too', 'Clear radius (mm)': 'Half the width light gets through, or a mirror reflects over',
+  'Hole (mm)': 'The radius of a hole through the middle: light inside it goes on through', Conic: '0 a sphere, -1 a paraboloid, below -1 a hyperboloid'
+};
 const POSE_HEADS = [['Tilt (°)', 'In the plane of the fields: turned across the bench, about its first vertex'], ['Decentre (mm)', 'In the plane of the fields: moved across the bench'],
   ['Tilt up (°)', 'Out of the plane of the fields: tipped up, about its first vertex'], ['Decentre up (mm)', 'Out of the plane of the fields: raised']];
 /* a lens surface's own clear radius or hole: typed, and its V (no solves; the optimiser varies it for the light it lets through,
@@ -821,31 +991,33 @@ function ownCell(q, i, v, set, label, width, P, D) {
   return h('div', { class: 'rt-lcell' }, wsNumInput(v, set, { label, width }), vb);
 }
 /* a radius, thickness or conic: its value (fixed by a solve or pickup, or typed), its V and its S/P */
+// a radius given as flat
+const FLAT_SAID = /^(|flat|plano|plane|inf(inity)?|\u221e)$/;
 function valueCell(P, D, q, i) {
   const td = h('td', { class: 'rt-lval' });
   if (!editable(P, q, i)) {
     // a face met again shows its first meeting's values, read only; a stop or a window's face is flat
     const s = P.surfaces[i], lk = s && s.link;
-    if (q === 't' || q === 'k') td.append(h('span', { class: 'mono ro' }, q === 'k' && !lk ? '' : wsFmt(getV(P, { q, i, image: i === P.surfaces.length - 1 }))));
+    if (q === 't' || q === 'k') td.append(h('span', { class: 'mono ro', title: q === 'k' && !lk ? 'A sphere: a lens put in as an Asphere, and a mirror, have a conic' : null }, q === 'k' && !lk ? '–' : wsFmt(getV(P, { q, i, image: i === P.surfaces.length - 1 }))));
     else td.append(h('span', { class: 'mono ro', title: lk ? 'The face as first met, seen from this side' : null }, lk && q === 'R' ? fmtR(s.R) : 'Flat'));
     return td; }
-  const key = keyAt(P, q, i), at = posOf(P, key), v = getV(P, at), sv = D.solves[key], pk = D.pickups[key], fixed = !!(sv || pk);
+  const key = keyAt(P, q, i), at = posOf(P, key), v0 = getV(P, at), v = 'TDUX'.includes(q) && Math.abs(v0) < 1e-9 ? 0 : v0, sv = D.solves[key], pk = D.pickups[key], fixed = !!(sv || pk);
   // the image distance at the paraxial focus can still be typed: a distance typed places the image plane there instead
   const typable = !!(at.image && sv && (sv.kind === 'focus' || sv.kind === 'hold') && !pk);
   const label = (q === 'R' ? 'Radius' : q === 't' ? (at.image ? 'Image distance' : 'Thickness') : q[0] === 'a' ? 'A' + q.slice(1) : q[0] === 'f' ? 'Freeform ' + ffLabel(q.slice(1)) : q[0] === 'p' ? 'Phase ' + dpLabel(+q[1] / 2 - 1) : q[0] === 'n' ? 'Gradient ' + grLabel(+q[1] / 2 - 1) : q === 'T' ? 'Tilt' : q === 'D' ? 'Decentre' : q === 'U' ? 'Tilt out of the plane' : q === 'X' ? 'Decentre out of the plane' : 'Conic') + (q[0] === 'n' ? ' after surface ' : ' of surface ') + (i + 1);
-  const asp = q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n', expo = x => !x ? '0' : x.toExponential(5).replace(/\.?0+e/, 'e'), MC = mcOf(D), inMc = !!(MC && MC.keys.includes(key));
+  const asp = q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n', expo = x => !x ? '0' : Math.abs(x) >= 1e-3 && Math.abs(x) < 1e5 ? wsFmt(x, 6) : x.toExponential(5).replace(/\.?0+e/, 'e'), MC = mcOf(D), inMc = !!(MC && MC.keys.includes(key));
   const inp = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum' + (asp ? ' wide' : '') + (fixed ? ' fixed' : '') + (inMc ? ' mc' : ''), value: q === 'R' ? fmtR(v) : asp ? expo(v) : wsFmt(v, 7), 'aria-label': label, spellcheck: 'false', readonly: fixed && !typable ? '' : null,
-    title: (typable && sv.kind === 'hold' ? 'The image plane held still. Type a distance to move it, and hold it there.' : typable ? 'Solved: the image at the paraxial focus. Type a distance to place the image plane there instead.' : fixed ? (sv ? 'Solved: ' + solveText(sv) : 'Picked up: ' + pickText(pk)) + '. Clear it with the button beside.' : '') + (inMc ? (fixed ? ' ' : '') + 'Its own in each configuration: this is ' + MC.configs[MC.active].name + '’s.' : '') });
+    title: (q === 'R' && P.surfaces[at.i] && P.surfaces[at.i].mirror ? 'A mirror: negative is concave (it brings light to a focus), positive convex. ' : '') + (typable && sv.kind === 'hold' ? 'The image plane held still. Type a distance to move it, and hold it there.' : typable ? 'Solved: the image at the paraxial focus. Type a distance to place the image plane there instead.' : fixed ? (sv ? 'Solved: ' + solveText(sv) : 'Picked up: ' + pickText(pk)) + '. Clear it with the button beside.' : '') + (inMc ? (fixed ? ' ' : '') + 'Its own in each configuration: this is ' + MC.configs[MC.active].name + '’s.' : '') });
   inp.addEventListener('change', fromField(inp, () => {
     const t = inp.value.trim().toLowerCase();
-    let val = q === 'R' && (t === '' || t === 'flat' || t === 'inf' || t === '∞' || t === 'infinity') ? null : parseNum(t);
-    if (val === null && q !== 'R') { inp.value = wsFmt(v, 7); return; }
-    edit((PP, A) => { const a = posOf(PP, key); if (q === 'R') PP.surfaces[a.i].R = val === 0 ? null : val; else if (q === 'k') PP.surfaces[a.i].k = val; else if (q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n' || q === 'T' || q === 'D' || q === 'U' || q === 'X') setV(PP, a, val); else if (a.image) { const dd = designOf(A), hs = dd.solves[key]; if (typable && hs && hs.kind === 'hold') { hs.v = val - imageHeld(PP, 0); } else if (typable) delete dd.solves[key]; PP.image = val; } else { if (val < 0 && !gapMayBeNegative(PP, a.i)) return negGapWhy(PP, a.i); PP.gaps[a.i] = val; } });
+    let val = q === 'R' && FLAT_SAID.test(t) ? null : parseNum(t);
+    if (val === null && !(q === 'R' && FLAT_SAID.test(t))) { notNumber(inp.value); inp.value = q === 'R' ? fmtR(v) : asp ? expo(v) : wsFmt(v, 7); if (document.activeElement === inp) inp.select(); return; }
+    edit((PP, A) => { const a = posOf(PP, key); if (q === 'R') PP.surfaces[a.i].R = val === 0 ? null : val; else if (q === 'k') PP.surfaces[a.i].k = val; else if (q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n' || q === 'T' || q === 'D' || q === 'U' || q === 'X') setV(PP, a, val); else if (a.image) { const dd = designOf(A), hs = dd.solves[key]; if (typable && hs && hs.kind === 'hold') { hs.v = val - imageHeld(PP, 0); } else if (typable) delete dd.solves[key]; PP.image = val; } else { if (val < 0 && !gapMayBeNegative(PP, a.i)) return negGapWhy(PP, a.i); if (val === 0 && surfaceParts(PP)[a.i].kind === 'lens' && !gapMayBeNegative(PP, a.i)) return 'A lens has some thickness: more than 0. To put two faces on one, press Stack a surface.'; PP.gaps[a.i] = val; } });
   }));
   const isVar = D.vars.includes(key);
   const vb = h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(isVar), 'aria-label': (isVar ? 'Fix ' : 'Vary ') + label.toLowerCase(), title: isVar ? 'A variable: the optimiser may change it. Click to fix it.' : 'Click to let the optimiser change it', disabled: fixed ? '' : null,
     onclick: () => { checkpoint(); D.vars = isVar ? D.vars.filter(k => k !== key) : D.vars.concat([key]); changed(false); renderWs(); } }, 'V');
-  const sb = h('button', { type: 'button', class: 'rt-ls' + (fixed ? ' on' : ''), 'aria-label': 'Solve or pickup for ' + label.toLowerCase(), title: 'A solve or a pickup for this value', onclick: e => openPop(e.currentTarget, P, D, key, q, i) },
+  const sb = h('button', { type: 'button', class: 'rt-ls' + (fixed ? ' on' : ''), 'aria-label': 'Solve or pickup for ' + label.toLowerCase(), title: sv ? 'Solved: ' + solveText(sv) : pk ? 'Picked up: ' + pickText(pk) : 'A solve or a pickup for this value', onclick: e => openPop(e.currentTarget, P, D, key, q, i) },
     sv ? 'S ' + (sv.kind === 'focus' ? 'focus' : sv.kind === 'hold' ? 'held' : sv.kind === 'fno' ? 'f/' + wsFmt(sv.v, 4) : 'edge') : pk ? 'P' : '…');
   td.append(h('div', { class: 'rt-lcell' }, inp, vb, sb));
   return td;
@@ -872,7 +1044,7 @@ function ffRow(P, D, i, sid, ks, nPose) {
 /* a diffractive face's phase terms, a row under it: c₁ρ² … each typed (radians), varied, solved or picked up; one more, or the last taken off */
 function phRow(P, D, i, sid, n, nPose) {
   const cells = h('div', { class: 'rt-laspc' });
-  for (let j = 0; j < n; j++) cells.append(h('div', { class: 'rt-lasp1' }, h('span', { class: 'mono' }, dpLabel(j)), valueCell(P, D, DP_KEYS[j], i)));
+  for (let j = 0; j < n; j++) cells.append(h('div', { class: 'rt-lasp1' }, h('span', { class: 'mono', title: 'Radians of phase for each ' + dpLabel(j) + ', ρ in mm from the axis' }, dpLabel(j) + ', rad'), valueCell(P, D, DP_KEYS[j], i)));
   const grow = m => { (WS.ph || (WS.ph = {}))[sid] = m; };
   if (n < DP_N) cells.append(h('button', { type: 'button', class: 'rt-link', 'aria-label': 'Add the ' + dpLabel(n) + ' phase term to surface ' + (i + 1), onclick: () => { grow(n + 1); renderWs(); } }, 'Add ' + dpLabel(n)));
   cells.append(h('button', { type: 'button', class: 'rt-link', title: 'Take the last term off (its value set to 0, and its variable, solve or pickup cleared)', onclick: () => {
@@ -912,6 +1084,11 @@ function glassInput(mat, label, set) {
   if (!dl) { dl = h('datalist', { id: 'lensGlasses' }); for (const [k, maker] of glassSearch('')) dl.append(h('option', { value: k, label: glassFacts(k, maker) })); document.body.append(dl); }
   const i = h('input', { type: 'text', class: 'rt-lglass', list: 'lensGlasses', value: isModel(mat) ? 'Model ' + (+mat.nd.toFixed(4)) + '/' + (+mat.vd.toFixed(2)) : matLabel(mat), 'aria-label': label, spellcheck: 'false',
     title: isModel(mat) ? 'A model glass: its nd and Vd alone. Type a glass’s name to use a real one.' : 'A glass by name, or a model glass as nd/Vd' });
+  // (the list as it is typed: the glass of that very name first, then those it begins, then the rest)
+  i.addEventListener('input', () => {
+    const t = i.value.trim().toUpperCase().replace(/[\s_]+/g, ''), rank = k => { const u = k.toUpperCase(), b = u.replace(/^[A-Z]-/, ''); return u === t ? 0 : b === t ? 1 : u.startsWith(t) || b.startsWith(t) ? 2 : 3; };
+    dl.replaceChildren(...glassSearch(t).map(([k, maker]) => [rank(k), k, maker]).sort((p, q) => p[0] - q[0]).slice(0, t ? 60 : undefined).map(([, k, maker]) => h('option', { value: k, label: glassFacts(k, maker) })));
+  });
   i.addEventListener('change', fromField(i, () => { if (i.value.trim()) set(i.value.trim()); }));
   return i;
 }
@@ -920,6 +1097,9 @@ function glassInput(mat, label, set) {
 function parseGlass(t) {
   const m = /^(?:model\s*)?(\d\.\d+)\s*[\/,\s]\s*(\d+(?:\.\d+)?)$/i.exec(t.trim());
   if (m) { const nd = +m[1], vd = +m[2]; if (nd >= 1.3 && nd <= 2.3 && vd >= 10 && vd <= 110) return { glass: 'Model', nd, vd }; return null; }
+  // an index alone, the same at every wavelength
+  const c = /^(?:n\s*=\s*)?(\d(?:\.\d+)?)$/i.exec(t.trim());
+  if (c) return +c[1] >= 1 && +c[1] <= 5 ? { glass: 'custom', n: +c[1] } : null;
   const k = glassKey(t);
   return k ? { glass: k } : null;
 }
@@ -1001,8 +1181,8 @@ function configsCard(asm, P) {
       const inp = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum' + (asp ? ' wide' : ''), value: shown, 'aria-label': keyLabel(P, sps, key) + ' in ' + c.name, spellcheck: 'false' });
       inp.addEventListener('change', fromField(inp, () => {
         const t = inp.value.trim().toLowerCase();
-        const val = at.q === 'R' && (t === '' || t === 'flat' || t === 'inf' || t === '∞') ? null : parseNum(t);
-        if (val === null && at.q !== 'R') { inp.value = shown; return; }
+        const val = at.q === 'R' && FLAT_SAID.test(t) ? null : parseNum(t);
+        if (val === null && !(at.q === 'R' && FLAT_SAID.test(t))) { notNumber(inp.value); inp.value = shown; return; }
         if (at.q === 't' && !at.image && val < 0 && !gapMayBeNegative(P, at.i)) { toast(negGapWhy(P, at.i), true); inp.value = shown; return; }
         if (ci === M.active) edit(PP => { setV(PP, posOf(PP, key), val); });
         else if (at.q === 'R' && val && Math.abs(1 / val) > curvMost(solved[ci].surfaces[at.i]) * (1 + 1e-9) || at.q === 'k' && val > conicMost(solved[ci].surfaces[at.i]) + 1e-9) {
@@ -1039,7 +1219,7 @@ function configsCard(asm, P) {
 }
 
 const OP_LABEL = { EFL: 'Focal length (mm)', FNO: 'Working F-number', TTL: 'Total track (mm)', DIST: 'Distortion at the largest field (%)',
-  SI: 'Spherical, SI (mm)', SII: 'Coma, SII (mm)', SIII: 'Astigmatism, SIII (mm)', SIV: 'Petzval, SIV (mm)', SV: 'Distortion, SV (mm)', CL: 'Axial colour, CL (mm)', CT: 'Lateral colour, CT (mm)',
+  SI: 'Spherical, SI (mm)', SII: 'Coma, SII (mm)', SIII: 'Astigmatism, SIII (mm)', SIV: 'Petzval, SIV (mm)', SV: 'Distortion, SV (mm)', CL: 'Axial colour, Seidel CL (mm)', CT: 'Lateral colour, CT (mm)',
   BFL: 'Back focal length (mm)', IMD: 'Image distance, paraxial (mm)', MAG: 'Magnification, paraxial', NA: 'NA in image space', XPD: 'Exit pupil before the image (mm)',
   IMH: 'Chief ray’s height on the image (mm)', CRA: 'Chief ray’s angle at the image (°)', RAYY: 'A ray’s height on the image (mm)',
   MTFT: 'MTF, tangential', MTFS: 'MTF, sagittal', MTFA: 'MTF, mean of the two', THRU: 'Light reaching the image (share of the pupil)' };
@@ -1099,11 +1279,11 @@ function meritCard(asm, P) {
   if (R.bounds.broken.length) card.append(h('div', { class: 'rt-lnote' }, 'Broken: ' + R.bounds.broken.map(b => b.what).join('; ') + '.'));
   const B = M.bounds, bnum = (label, k, t) => h('label', { class: 'rt-lbnd', title: t || '' }, label, wsNumInput(B[k], v => meritEdit(m => { m.bounds[k] = Math.max(0, v); }), { label }));
   card.append(h('h3', null, 'Boundaries every design keeps to (mm)'), h('div', { class: 'rt-lbnds' },
-    bnum('Glass at the centre, at least', 'glassMin'), bnum('Glass at the centre, at most', 'glassMax', '0 for no limit'),
+    bnum('Glass at the centre, at least', 'glassMin'), bnum('Glass at the centre, at most (0: no limit)', 'glassMax', '0 for no limit'),
     bnum('Glass at the edge, at least', 'edgeMin'), bnum('Air between lenses, at least', 'airMin', 'At the centre and at the edge'),
-    bnum('Aspheric departure, at most', 'aspMax', 'The sag the aspheric terms add to a surface, anywhere over its clear radius; 0 for no limit'),
-    bnum('Departure’s slope, at most (°)', 'slopeMax', 'How steep the aspheric terms’ own sag may get, in degrees; 0 for no limit')));
-  card.append(helpLine('The merit: the weighted RMS of its terms.', ['The merit is the square root of the sum of the squared terms over the image’s weight and the terms’ weights. A boundary counts only while it is broken. Rays are traced through every surface whatever its clear radius.'], 'rt-lsub'));
+    bnum('Aspheric departure, at most (0: no limit)', 'aspMax', 'The sag the aspheric terms add to a surface, anywhere over its clear radius; 0 for no limit'),
+    bnum('Departure’s slope, at most (°, 0: no limit)', 'slopeMax', 'How steep the aspheric terms’ own sag may get, in degrees; 0 for no limit')));
+  card.append(helpLine('The merit: the weighted RMS of its terms. Smaller is better.', ['The fields’ spots together weigh one, shared out by the fields’ and wavelengths’ weights; each other term has its own weight. The merit is the square root of the sum of the squared terms over the image’s weight and the terms’ weights. A boundary counts only while it is broken. Rays are traced through every surface whatever its clear radius.'], 'rt-lsub'));
   return card;
 }
 
@@ -1153,7 +1333,7 @@ function optBatch() {
     }
     O.now = out.outside ? out.merit : Math.min(O.now, out.merit); O.cycles += out.iters; O.trials += out.tried; O.better += out.better; O.lambda = out.lambda;
     // the global search's designs, kept with the design: the best distinct ones it has reached
-    if (out.found && out.found.length) { const dd = designOf(asm), L = dd.found || (dd.found = []), t = Date.now(); for (const f of out.found) keepFound(L, { vars: out.vars, x: f.x, merit: f.merit, t }); changed(false); }
+    if (out.found && out.found.length) { const dd = designOf(asm), L = dd.found || (dd.found = []), t = Date.now(); for (const f of out.found) keepFound(L, { vars: out.vars, x: f.x, merit: f.merit, t, glasses: foundGlasses(prob.P, out.vars) }); changed(false); }
     if (O.mode === 'dls' && out.done) { O.running = false; O.note = 'Done: no step makes it better.'; }
     if (O.mode === 'global' && O.trials >= O.maxTrials) { O.running = false; O.note = 'Done: ' + O.trials + ' trials.'; }
     // while it runs, redrawn a few times a second (so its Stop button stays put), and at once when it ends
@@ -1207,10 +1387,10 @@ function substBatch(O, asm, prob) {
 }
 /* each variable, its value now, and the least and greatest the optimiser may take it to */
 function limitsCard(asm, prob, V, running) {
-  const L = designOf(asm).lims || {}, x = optValues(prob), at = atLimits(prob, V, x), tb = h('tbody');
+  const L = designOf(asm).lims || {}, x = optValues(prob), at = atLimits(prob, V, x), past = pastLimits(prob, V, x), tb = h('tbody');
   const setLim = (id, side, txt) => edit((PP, a) => {
     const dd = designOf(a), all = Object.assign({}, dd.lims || {}), cur = Object.assign({}, all[id] || {}), t = String(txt).trim();
-    if (t === '') delete cur[side]; else { const n = parseNum(t); if (n === null) return 'Not a number: ' + t; cur[side] = n; }
+    if (t === '') delete cur[side]; else { const n = parseNum(t); if (n === null) return 'Not a number: ' + t; cur[side] = n; if (cur.lo > cur.hi) return 'The least (' + wsFmt(cur.lo) + ') is more than the greatest (' + wsFmt(cur.hi) + '): the limits are as they were.'; }
     all[id] = cur;
     const L2 = normLims(all), R = PP && limitBad(prob.P, id, L2 && L2[id]);
     if (R) return R;
@@ -1222,7 +1402,7 @@ function limitsCard(asm, prob, V, running) {
     const box = side => can ? h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum', value: isFinite(m[side]) ? wsFmt(m[side]) : '', placeholder: 'none', 'aria-label': (side === 'lo' ? 'Least ' : 'Greatest ') + name, disabled: running ? '' : null,
       onchange: e => setLim(id, side, e.target.value) }) : h('span', { class: 'rt-lsub' }, '\u2014');
     tb.append(h('tr', { class: at[j] ? 'on' : '' }, h('td', null, name), h('td', { class: 'mono' }, foundVal({ k: v.k, part: v.part || null }, x[j])), h('td', null, box('lo')), h('td', null, box('hi')),
-      h('td', { class: 'rt-lsub' }, at[j] ? 'at its limit' : '')));
+      h('td', { class: 'rt-lsub' }, at[j] ? (past[j] ? 'outside its limits' : 'at its limit') : '')));
   });
   const det = h('details', { class: 'rt-llims' }, h('summary', null, 'Limits on the variables' + (Object.keys(L).length ? ' (' + Object.keys(L).length + ' set)' : '')),
     h('div', { class: 'rt-ltwrap' }, h('table', { class: 'rt-ltable' }, h('thead', null, h('tr', null, ...['Variable', 'Now', 'Least', 'Greatest', ''].map(t => h('th', { scope: 'col' }, t)))), tb)),
@@ -1243,22 +1423,21 @@ const foundVal = (v, x) => v.k[0] === 'R' && !v.part ? (Math.abs(x) < 1e-12 ? 'f
    put back, its variables' values as they were, the rest of the design as it is now */
 function foundCard(asm, P, prob, V, running) {
   const D = designOf(asm), L = D.found || [], wrap = h('div', { class: 'rt-lfound' });
-  const keep = h('button', { class: 'rt-btn', type: 'button', disabled: running || !V.length ? '' : null, title: 'Keep the design as it is now in this list, to come back to',
+  const keep = h('button', { class: 'rt-btn', type: 'button', disabled: running || !V.length ? '' : null, title: V.length ? 'Keep the design as it is now in this list, to come back to' : 'What is kept is the values marked V: mark some in the element data first',
     onclick: () => edit((PP, a) => { const pr = optProblem(a, PP), VV = optVars(pr), dd = designOf(a), x = optValues(pr);
-      keepFound(dd.found || (dd.found = []), { vars: VV.map(v => ({ k: v.k, part: v.part || null, cfg: v.cfg === undefined ? null : v.cfg })), x, merit: meritReport(pr).merit, t: Date.now(), by: 'hand' }); return false; }) }, 'Keep this design');
+      keepFound(dd.found || (dd.found = []), { vars: VV.map(v => ({ k: v.k, part: v.part || null, cfg: v.cfg === undefined ? null : v.cfg })), glasses: foundGlasses(PP, VV), x, merit: meritReport(pr).merit, t: Date.now(), by: 'hand' }); return false; }) }, 'Keep this design');
   wrap.append(h('div', { class: 'rt-lrow' }, h('b', null, 'Designs kept'), keep,
     L.length ? h('button', { class: 'rt-link', type: 'button', disabled: running ? '' : null, onclick: () => edit((PP, a) => { delete designOf(a).found; return false; }) }, 'Clear the list') : null));
   if (!L.length) { wrap.append(h('p', { class: 'rt-lsub' }, 'A global search keeps here the ' + FOUND_MAX + ' best distinct designs it reaches, best first, saved with the design: a design a little worse may be easier to make. Keep this design adds the design as it is now.')); return wrap; }
   const now = meritReport(prob).merit, tb = h('tbody');
-  const curX = optValues(prob);
   L.forEach((f, i) => {
-    const same = f.vars.length === V.length && f.vars.every((v, j) => v.k === V[j].k && (v.part || null) === (V[j].part || null)), here = same && sameDesign(f.x, curX);
+    const same = f.vars.length === V.length && f.vars.every((v, j) => v.k === V[j].k && (v.part || null) === (V[j].part || null)), here = same && foundHere(P, prob, f);
     const vals = f.vars.slice(0, 4).map((v, j) => foundLabel(v) + ' ' + foundVal(v, f.x[j])).join(', ') + (f.vars.length > 4 ? ', \u2026' : '');
     tb.append(h('tr', { class: here ? 'on' : '' }, h('td', null, String(i + 1)), h('td', { class: 'mono' }, wsFmt(f.merit, 5)),
       h('td', null, (f.by === 'hand' ? 'kept by hand' : 'global search') + (f.t ? ', ' + new Date(f.t).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' }) : '')),
-      h('td', { class: 'rt-lsub' }, vals + (same ? '' : ' (other variables than now)')),
+      h('td', { class: 'rt-lsub' }, vals + (same ? '' : ' (other variables than now)') + (f.glasses && f.glasses.length ? ' · ' + f.glasses.map(g => matLabel(g.m)).join(', ') : '')),
       h('td', null, here ? h('span', { class: 'rt-lsub' }, 'the design now') : h('button', { class: 'rt-link', type: 'button', disabled: running ? '' : null, 'aria-label': 'Use design ' + (i + 1),
-        onclick: () => edit((PP, a) => { optApply(PP, optProblem(a, PP), f, designOf(a)); }) }, 'Use'),
+        onclick: () => edit((PP, a) => { foundApply(PP, optProblem(a, PP), f, designOf(a)); }) }, 'Use'),
         ' ', h('button', { class: 'rt-link', type: 'button', disabled: running ? '' : null, 'aria-label': 'Remove design ' + (i + 1), onclick: () => edit((PP, a) => { const dd = designOf(a); dd.found = (dd.found || []).filter(g => g !== dd.found[i]); if (!dd.found.length) delete dd.found; return false; }) }, 'Remove'))));
   });
   wrap.append(h('div', { class: 'rt-ltwrap' }, h('table', { class: 'rt-ltable rt-lfoundt' }, h('thead', null, h('tr', null, ...['', 'Merit when kept', 'From', 'Values', ''].map(t => h('th', { scope: 'col' }, t)))), tb)));
@@ -1269,7 +1448,7 @@ function optCard(asm, P) {
   const prob = optProblem(asm, P), V = optVars(prob), O = OPT && OPT.id === asm.id ? OPT : null, running = !!(O && O.running);
   const card = h('div', { class: 'rt-lcard rt-lopt', role: 'tabpanel' });
   const count = q => V.filter(v => v.at.q === q && v.part !== 'vd').length;
-  card.append(h('p', null, 'Variables: ', h('b', null, String(V.length)), V.length ? ' (radii ' + count('R') + ', thicknesses ' + count('t') + ', conics ' + count('k') + (count('g') ? ', model glasses ' + count('g') + ', each its nd and Vd' : '') + ')' : ' — mark values V in the element data.'));
+  card.append(h('p', null, 'Variables: ', h('b', null, String(V.length)), V.length ? ' (radii ' + count('R') + ', thicknesses ' + count('t') + ', conics ' + count('k') + (count('g') ? ', model glasses ' + count('g') + ', each its nd and Vd' : '') + ')' : ' — mark values V in the element data.', substIndices(prob).length ? ' ' + substIndices(prob).length + (substIndices(prob).length === 1 ? ' glass' : ' glasses') + ' marked V to substitute.' : ''));
   if (V.length) card.append(limitsCard(asm, prob, V, running));
   WS.method = WS.method || 'dls';
   const radio = (k, label, t) => h('button', { type: 'button', role: 'radio', class: 'rt-ltab', 'aria-checked': String(WS.method === k), 'aria-selected': String(WS.method === k), title: t, disabled: running ? '' : null, onclick: () => { WS.method = k; renderWs(); } }, label);
@@ -1288,13 +1467,13 @@ function optCard(asm, P) {
   }
   card.append(h('div', { class: 'rt-lbar' }, running
     ? stopButton('Stop', () => optStop('Stopped.'))
-    : proMark(h('button', { class: 'rt-btn primary', type: 'button', disabled: (WS.method === 'subst' ? substIndices(prob).length : V.length) ? null : '', onclick: () => optStart(WS.method) }, WS.method === 'subst' ? 'Substitute the glasses' : 'Optimise the design'), WS.method === 'subst' ? 'substitute glasses' : 'optimise a design')));
+    : proMark(h('button', { class: 'rt-btn primary', type: 'button', disabled: (WS.method === 'subst' ? substIndices(prob).length : V.length) ? null : '', title: (WS.method === 'subst' ? substIndices(prob).length : V.length) ? null : 'Mark the values it may change first: the V beside each in the element data', onclick: () => optStart(WS.method) }, WS.method === 'subst' ? 'Substitute the glasses' : 'Optimise the design'), WS.method === 'subst' ? 'substitute glasses' : 'optimise a design')));
   // (a run's figures while they are the design's: the merit or the design changed since, by hand or by Undo, and they are not)
   const R = running ? null : meritReport(prob), ran = O && (running || Math.abs(R.merit - O.now) <= 1e-6 * Math.max(Math.abs(O.now), 1e-9));
-  const rows = ran ? [['Merit at the start', wsFmt(O.start, 5)], ['Merit now', wsFmt(O.now, 5) + (O.start > 0 ? ' (' + (100 * (1 - O.now / O.start)).toFixed(1) + '% lower)' : '')],
-    O.mode === 'subst' ? ['Glasses tried', String(O.sub.log.reduce((a, l) => a + l.tried.length, 0) + (O.sub.cands ? O.sub.tried.length : 0))] : [O.mode === 'global' ? 'Trials' : 'Cycles', O.mode === 'global' ? O.trials + ' (' + O.better + ' better)' : String(O.cycles)]] : [['Merit now', wsFmt(R.merit, 5)]];
+  const rows = ran ? [['From', { dls: 'Damped least squares', global: 'Global search', subst: 'Substitute glasses' }[O.mode]], ['Merit at the start', wsFmt(O.start, 5)], ['Merit now', wsFmt(O.now, 5) + (O.start > 0 ? ' (' + (100 * (1 - O.now / O.start)).toFixed(1) + '% lower)' : '')],
+    O.mode === 'subst' ? ['Glasses tried', String(O.sub.log.reduce((a, l) => a + l.tried.length, 0) + (O.sub.cands ? O.sub.tried.length : 0))] : [O.mode === 'global' ? 'Trials' : 'Cycles', O.mode === 'global' ? O.trials + ' (' + O.better + ' better)' : String(O.cycles)]] : [['Merit now', wsFmt(R.merit, 5) + (R.bounds.share > 0.5 ? ' (' + (100 * R.bounds.share).toFixed(0) + '% of it from ' + R.bounds.broken.length + ' broken boundar' + (R.bounds.broken.length === 1 ? 'y' : 'ies') + ')' : '')]];
   card.append(h('div', { class: 'rt-readout' }, h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', { class: 'mono' }, b)]))));
-  if (ran && (O.note || running) || O && /was changed/.test(O.note)) card.append(h('div', { class: 'rt-lnote', role: 'status' }, (running ? (O.mode === 'global' ? 'Searching… it carries on until you stop it.' : O.mode === 'subst' ? (O.trying || 'Substituting…') + '…' : 'Optimising…') : O.note)));
+  if (ran && (O.note || running) || O && /was changed/.test(O.note)) card.append(h('div', { class: 'rt-lnote', role: 'status' }, (running ? (O.mode === 'global' ? 'Searching… it ends after ' + O.maxTrials + ' trials, or when you stop it.' : O.mode === 'subst' ? (O.trying || 'Substituting…') + '…' : 'Optimising…') : O.note)));
   if (ran && O.mode === 'subst' && O.sub.log.length) {
     const tb = h('tbody');
     for (const L of O.sub.log) tb.append(h('tr', null, h('td', null, 'After surface ' + (L.gi + 1)), h('td', null, L.from), h('td', null, L.to || 'kept'), h('td', { class: 'mono' }, wsFmt(L.merit, 5)),
@@ -1315,7 +1494,16 @@ function optCard(asm, P) {
 
 /* the solve and pickup chooser, beside a value */
 let pop = null;
-function closePop() { if (!pop) return false; pop.remove(); pop = null; return true; }
+let popFrom = null;
+function closePop() {
+  if (!pop) return false;
+  const had = pop.contains(document.activeElement);
+  pop.remove(); pop = null;
+  // (the keyboard goes back to the button it was opened from, not to the top of the page)
+  if (had && popFrom && popFrom.isConnected) popFrom.focus({ preventScroll: true });
+  popFrom = null;
+  return true;
+}
 function openPop(btn, P, D, key, q, i) {
   closePop();
   const kinds = Object.entries(SOLVE_KINDS).filter(([, K]) => K.on(key));
@@ -1358,12 +1546,18 @@ function openPop(btn, P, D, key, q, i) {
   };
   const apply = fn => { closePop(); edit((PP, asm) => { const dd = designOf(asm); fn(dd); }); };
   // below the button, or above it when there is no room below
+  let above = null;
   const place = () => { if (!pop) return; const r = btn.getBoundingClientRect(), ph = pop.offsetHeight;
     pop.style.left = Math.max(8, Math.min(window.innerWidth - 300, r.left - 120)) + 'px';
-    pop.style.top = (r.bottom + 6 + ph > window.innerHeight - 8 && r.top - 6 - ph >= 8 ? r.top - 6 - ph : Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 8 - ph))) + 'px'; };
+    // (on the side it opened on, as long as it fits there: choosing another kind does not move the buttons across the row)
+    const under = r.bottom + 6 + ph <= window.innerHeight - 8, over = r.top - 6 - ph >= 8;
+    above = above === true && over ? true : above === false && under ? false : !under && over;
+    pop.style.top = (above ? r.top - 6 - ph : Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 8 - ph))) + 'px'; };
   sel.addEventListener('change', () => { fill(); place(); });
   fill();
   pop = h('div', { class: 'rt-lpop', role: 'dialog', 'aria-label': 'Solve or pickup' }, sel, body, h('div', { class: 'rt-lrow' }, ok, h('button', { class: 'rt-btn', type: 'button', onclick: closePop }, 'Cancel')));
+  pop.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && ok.onclick) { e.preventDefault(); e.stopPropagation(); ok.click(); } });
+  popFrom = btn;
   document.getElementById('lensWs').append(pop);
   place();
   sel.focus();

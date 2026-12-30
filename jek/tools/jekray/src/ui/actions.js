@@ -364,7 +364,7 @@ export function pasteClip(clip, at) {
   // a whole assembly copied: its record with it, for the copy's own group
   for (const a of Array.isArray(clip.assemblies) ? clip.assemblies : []) {
     if (!groups.has(a.id) || !map.has(a.ref)) continue;
-    project.assemblies = (project.assemblies || []).concat(normAssemblies([Object.assign({}, a, { id: groups.get(a.id), ref: map.get(a.ref), name: String(a.name) + ' copy', design: remapDesign(a.design, map) })], made));
+    project.assemblies = (project.assemblies || []).concat(normAssemblies([Object.assign({}, a, { id: groups.get(a.id), ref: map.get(a.ref), ...(a.seq ? { seq: a.seq.map(q => map.get(q) || q) } : {}), name: String(a.name) + ' copy', design: remapDesign(a.design, map) })], made));
   }
   // mates between parts copied: held together in the copy too
   const mc = matesCopied(normMates(clip.mates, clip.elements), map);
@@ -799,6 +799,11 @@ export function fitView(quiet) {                // quiet === true: framed for a 
 }
 
 export function updateUndoButtons() {
+  // (the Optics designer's own two, on its bar)
+  for (const [l, L, no] of [['Undo', history, 'Nothing to undo'], ['Redo', future, 'Nothing to redo']]) {
+    const b = document.querySelector('#lensWs .rt-ophead button[aria-label="' + l + '"]') || document.querySelector('#lensWs button[aria-label="' + l + '"]');
+    if (b) { b.disabled = !L.length; b.title = L.length ? l + (l === 'Undo' ? ' (Ctrl+Z)' : ' (Ctrl+Y)') : no; }
+  }
   document.getElementById('btnUndo').disabled = !history.length;
   document.getElementById('btnRedo').disabled = !future.length;
 }

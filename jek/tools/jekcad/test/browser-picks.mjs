@@ -48,7 +48,9 @@ export async function checkPicks(b, base, ok, shot) {
     await key('d'); const h0 = await hint(); await click([10, 5]); const h1 = await hint(); await click([40, 25]); const h2 = await hint(), none = await box(), now = [];
     for (const u of [[25, 45], [65, 15], [25, 15]]) { await move(u); now.push(await J(() => { const n = window.JEKcad.sk.dimNew; return n && [n.dir, +n.v.toFixed(2)].join(' '); })); }
     await move([25, 45]); if (shot) await shot(q, 'picks-dimension'); const n0 = (await f()).dims.length;
-    await click([25, 45]); r = await box(); const D = (await f()).dims[0], at = D && await J(() => { const J2 = window.JEKcad, l = J2.sk.dimPos.get(J2.app.sketch.f.dims[0].id); return l; }), want = await J(() => window.JEKcad.toScreen([25, 45]));
+    await click([25, 45]);
+    // (the box takes the keyboard a turn after it opens: waited for, a second at most, then read)
+    await q.waitForFunction(() => { const i = document.getElementById('dimInput'); return i && document.activeElement === i; }, null, { timeout: 1000 }).catch(() => {}); r = await box(); const D = (await f()).dims[0], at = D && await J(() => { const J2 = window.JEKcad, l = J2.sk.dimPos.get(J2.app.sketch.f.dims[0].id); return l; }), want = await J(() => window.JEKcad.toScreen([25, 45]));
     ok('A dimension between two points goes with the pointer before anything is made: level above them, upright beside, straight between; the next click puts it there and asks for its value (CB-146, CB-201)', !none && n0 === 0 && now.join() === 'h 30,v 20, 36.06' && r && r.v === '30' && r.all && D.dir === 'h' && near(at[0], want[0], 1.5) && near(at[1], want[1], 1.5), JSON.stringify([none, n0, now, r, D, at, want]));
     ok('The hint says each step of it: what to click, the second thing, where the value goes, and to type it', /or two things/.test(h0) && /second point/.test(h1) && /above or below.*level.*beside.*upright.*straight/.test(h2) && /Type the value, then Enter/.test(await hint()), JSON.stringify([h0, h1, h2, await hint()]));
     await q.keyboard.type('33'); await key('Enter'); r = await f();

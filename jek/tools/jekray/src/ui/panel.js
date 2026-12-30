@@ -686,7 +686,11 @@ export function selectBox(options, get, set, opts = {}) {
   if (opts.aria) sel.setAttribute('aria-label', opts.aria);
   for (const [v, t] of options) sel.append(h('option', { value: v }, t));
   sel.value = get();
-  sel.addEventListener('change', () => { checkpoint(); const names = namesWere(), rows = rowsWere(sel); set(sel.value); namesFollow(names); changed(opts.rebuild !== false); rowsFollowed(rows); });
+  sel.addEventListener('change', () => {
+    // (a choice that asks elsewhere first changes nothing yet: the list goes back to what stands, and what comes is its own step of Undo)
+    if (opts.asks && opts.asks(sel.value)) { const v = sel.value; sel.value = get(); set(v); return; }
+    checkpoint(); const names = namesWere(), rows = rowsWere(sel); set(sel.value); namesFollow(names); changed(opts.rebuild !== false); rowsFollowed(rows);
+  });
   return sel;
 }
 

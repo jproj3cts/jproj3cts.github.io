@@ -154,7 +154,9 @@ export function normCoat(c) {
     if (c.src && typeof c.src === 'object' && /^[A-Za-z0-9_-]{1,40}$/.test(String(c.src.id))) out.src = { id: String(c.src.id), v: Math.max(1, Math.round(num(c.src.v, 1))) };
     // the substrate the JEKfilm coating was designed on (its name and index at the design wavelength): the face's note
     // says so when this face's glass differs (ui/panels.js filmNote)
-    if (c.sub && typeof c.sub === 'object' && isFinite(+c.sub.n) && +c.sub.n >= 1) out.sub = { name: String(c.sub.name || '').slice(0, 40), n: clamp(+c.sub.n, 1, 10) };
+    if (c.sub && typeof c.sub === 'object' && isFinite(+c.sub.n) && +c.sub.n >= 1) out.sub = { name: String(c.sub.name || '').slice(0, 40), n: clamp(+c.sub.n, 1, 10), ...(isFinite(+c.sub.from) && +c.sub.from > 1 ? { from: clamp(+c.sub.from, 1, 10) } : {}) };
+    // designed for light leaving the denser side: its layers, listed there from that side, are turned round here, where a face lists them from the thinner
+    if (c.turned === true) out.turned = true;
     // what a JEKfilm coating was designed to (its spec, make limits and tolerance settings, not its layers: those are the
     // face's own copy), so the part's drawing and Make the part give its coating specification; kept as given, bounded
     if (c.film && typeof c.film === 'object' && !Array.isArray(c.film)) {

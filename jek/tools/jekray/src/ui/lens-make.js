@@ -8,7 +8,7 @@ import { filmCoat } from '../io/film-coats.js';
 import { filmSpecRecs } from '../../../shared/io/film-pages.js';
 import { filmTolerance } from '../../../shared/core/film-tol.js';
 import { filmYield } from '../../../shared/core/film-make.js';
-import { filmSpec } from '../../../shared/core/film.js';
+import { filmSpec, specKnown } from '../../../shared/core/film.js';
 import { downloadFile, safeFileName, toast } from './actions.js';
 import { h } from '../../../shared/ui/dom.js';
 import { designPro, proMark } from '../../../shared/ui/pro.js';
@@ -111,7 +111,7 @@ export async function partFiles(D, o) {
   files.push({ name: safeFileName(D.name + ' - part specification') + '.pdf', data: await bytes(await pdfDoc([partSpecRec(D, films, o)], D.name + ' part specification', o)) });
   for (const f of films) {
     if (!f.doc) continue;
-    const spec = filmSpec(f.doc), tol = f.doc.layers.length ? filmTolerance(f.doc.layers, spec, f.doc.tol) : null;
+    const spec = filmSpec(f.doc), tol = f.doc.layers.length && specKnown(spec) ? filmTolerance(f.doc.layers, spec, f.doc.tol) : null;
     const yld = tol ? filmYield(tol.stacks, f.doc, spec, f.doc.make) : null;
     files.push({ name: coatFileName(D.name, f), data: await bytes(await pdfDoc(filmSpecRecs(VecCtx, f.doc, { date: o.date, tol, yield: yld }), f.doc.name + ' coating specification', o)) });
   }

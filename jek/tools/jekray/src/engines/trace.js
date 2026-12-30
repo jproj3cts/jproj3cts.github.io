@@ -3154,11 +3154,11 @@ function traceSceneAsPosed() {
           // reflected light would not cancel on resonance.
           const sg = cosd >= 0 ? 1 : -1, as = sg * Math.sqrt(Rms) * metalA, ap = sg * Math.sqrt(Rmp) * metalA;
           if (mF) {
-            // its coating's own reflection and transmission; a metal film passes nothing worth following, and from behind
-            // its light is absorbed in the metal
-            if (cosd >= 0 && coatOpaque(s.el.coat)) { ended(s.el, w); break; }
+            // its coating's own reflection and transmission; an opaque metal film passes nothing worth following, and from behind
+            // the light is stopped at its ground back
+            if (cosd >= 0 && coatOpaque(s.el.coat, nm)) { ended(s.el, w); break; }
             branch(mF.rs[0], mF.rs[1], mF.rp[0], mF.rp[1], { ts: mF.ts, tp: mF.tp });
-            if (coatOpaque(s.el.coat)) break;
+            if (coatOpaque(s.el.coat, nm)) break;
           } else if (Rms >= 1 && Rmp >= 1) {
             if (cosd >= 0 && s.kind === 'mirror' && !s.el.film) { ended(s.el, w); break; }           // back of a full mirror absorbs
             ldx -= 2 * cosd * nx; ldy -= 2 * cosd * ny; ldz -= 2 * cosd * nz;

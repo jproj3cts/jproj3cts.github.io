@@ -867,6 +867,7 @@ export function flipLens(el) {
     R: s.R === null ? null : -s.R, k: s.k, a2: -s.a2, A: s.A.map(v => -v),
     odd: s.odd ? s.odd.map(v => -v) : undefined, semi: s.semi,
     ...(s.F ? { F: ffTurn(s.F, -1, -1) } : {}), ...(s.ph ? { ph: s.ph.slice() } : {}), ...(s.coat ? { coat: s.coat } : {}),
+    ...(s.hole ? { hole: s.hole } : {}), ...(s.fresnel ? { fresnel: s.fresnel } : {}), ...(s.forCoat ? { forCoat: s.forCoat } : {}),
   }));
   el.gaps = el.gaps.slice().reverse();
   el.materials = el.materials.slice().reverse();

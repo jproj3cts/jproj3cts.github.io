@@ -41,7 +41,7 @@ export function faceCoatName(c) {
 /* a face's JEKfilm coating as a coating document (normFilm), when the face keeps what it was designed to (coat.film) */
 export function coatFilmDoc(c) {
   if (!c || c.mode !== 'stack' || !c.film) return null;
-  return normFilm(Object.assign({}, c.film, { name: c.label || c.film.name, layers: c.layers }));
+  return normFilm(Object.assign({}, c.film, { name: c.label || c.film.name, layers: c.turned ? c.layers.slice().reverse() : c.layers }));
 }
 /* each drawn face of a part, in the order drawn: its index on the part (a part turned round is drawn as the light meets
    it) and its coating */
@@ -248,7 +248,7 @@ export function drawSheet(g, D, meta) {
     D.toleranced ? 'Surface form (3/A(B)): A fringes of power and B of irregularity at 632.8 nm over the clear aperture. Centring (4/): surface tilt in arcminutes.' : 'No tolerances are set in the design’s tolerance settings.',
     ...(D.made ? ['Scratch-dig to MIL-PRF-13830B over the clear aperture. Chamfers: protective, at 45°, no wider than given.' + (D.diaTol ? ' Diameter +0/−' + dfmt(D.diaTol) + '.' : '')] : [])];
   // a JEKfilm coating: marked (λ) (λ in a circle, ISO 10110-9) on its face, its requirements as its specification gives them
-  for (const f of D.films || []) notes.push('* S' + f.surface + ' (λ) “' + f.doc.name + '”: ' + f.note.slice(1, -1).join('; ') + '. ' + f.note[f.note.length - 1] + '. See its coating specification.');
+  for (const f of D.films || []) notes.push('* S' + f.surface + ' (λ) “' + f.doc.name + '”' + (/, light from .*(?=:$)/.exec(f.note[0]) || [''])[0] + ': ' + f.note.slice(1, -1).join('; ') + '. ' + f.note[f.note.length - 1] + '. See its coating specification.');
   D.surfaces.forEach(s => {
     if (!(s.A.length || s.a2 || s.odd)) return;
     const terms = [];

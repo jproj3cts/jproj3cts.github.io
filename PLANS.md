@@ -15,6 +15,8 @@ How to keep it:
 
 ## In progress
 
+- **JEKray's side of the coating faults, FJ-1 to 18** (owner's QA session, `claude/intelligent-brahmagupta-h1s4f4`, 30 Dec 2026): built, being tested; what is left of them is at the top of
+  `jek/tools/jekfilm/test/usersim/FOR-JEKRAY-QA.md`. A face sent to the Coating designer carries a token in the bench's file (`forCoat`), which is how it is found again.
 - **Drawn light, RB-6 and RB-11 of the reel ledger** (owner's QA session, `claude/intelligent-brahmagupta-h1s4f4`): built and waiting for the owner's word for main. Settled (owner, 30 Dec 2026):
   a laser under threshold is drawn faint, against 1 mW at the least; a particle's scattered light stays visible, its strength following its colour. Once on main, mark both in the ledger.
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
@@ -200,8 +202,6 @@ would open a new tab beside the bench they are meant for.
   says to work on it (CLAUDE.md).
 - **API tests over their 5 s on a slow CI machine** (28 Dec 2026): `links.test.js` twice, `isolation.test.js` once (main, 9150b2b9), each under 1 s as a rule; they pass
   when run again.
-- **JEKcad: "A dimension between two points goes with the pointer before anything is made…" (CB-146, CB-201)** failed twice on GitHub on 29 Dec 2026 (52e58c91, 821988a7) and passed between them,
-  with nothing of JEKcad's changed. Not looked into.
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
   - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026): it looks at work while it goes on, and a quick machine may be done too
     soon. Not proved: it now logs what it saw. ("The bench’s bar counts a heavy field’s beam segments…" was that, proved by its log on 29 Dec 2026 and mended; again the same evening, as its second try had a finer grid, which a sweep's 128-point preview does not feel: it adds lenses now.)

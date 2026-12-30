@@ -1,3 +1,4 @@
+import { facesOf } from '../core/det-pair.js';
 import { MODS } from '../core/modulators.js';
 import { splitRoot } from '../core/coherence.js';
 import { project } from '../state/project.js';
@@ -46,11 +47,11 @@ export function driveReachOf(movers, dets) {
   if (driveReach.off || lightMode() === 'field' || MODS.packs.size) return null;
   const E = project.elements, sources = E.filter(e => e.type === 'source');
   if (sources.length < 2 || E.some(e => ACTS.has(e.type) || e.mmw || e.mod)) return null;
-  const known = E.slice(), detIds = [...new Set(dets.map(d => d.id))].map(id => E.find(e => e.id === id));
+  const known = E.slice(), detIds = [...new Set(dets.map(d => d.id))].map(id => dets.find(d => d.id === id));
   const turns = movers.some(m => m.type === 'mirror');
   let was = null, rest = null, falls = null, plan = null, ways = null;
   const fallsOn = W => {                     // each source's photodiodes, and whether it feeds the fibres
-    const F = new Map(), tips = E.filter(e => e.type === 'fibre').flatMap(partCircles), spots = detIds.filter(d => !inNet(d)).map(d => [d.id, partCircles(d)]);
+    const F = new Map(), tips = E.filter(e => e.type === 'fibre').flatMap(partCircles), spots = detIds.filter(d => !inNet(d)).map(d => [d.id, facesOf(d).flatMap(f => partCircles(f))]);
     for (const [id, legs] of W) F.set(id, { dets: new Set(spots.filter(([, C]) => meets(legs, C)).map(([d]) => d)), net: id !== NET && meets(legs, tips) });
     return F;
   };

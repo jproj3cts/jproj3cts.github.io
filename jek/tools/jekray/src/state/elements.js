@@ -1,3 +1,4 @@
+import { diodeById } from '../core/det-pair.js';
 import { normTable } from '../core/bench-size.js';
 import { laserHoused, laserModule } from '../core/laser-housing.js';
 import { studiesNew } from '../engines/data-export.js';
@@ -703,7 +704,7 @@ export function normFibres(list, els) {
 export let VSRC = new Map();                  // the sources fibre tips make, by id (see tipSources)
 export function setVSRC(v) { return (VSRC = v); }
 export const FIBRE_COLOUR = '#e86fa6';        // fibres and fibre ports, rose: yellow is the electronics'
-export const getEl = id => project.elements.find(e => e.id === id) || VSRC.get(id);
+export const getEl = id => project.elements.find(e => e.id === id) || VSRC.get(id) || diodeById(id, project.elements);
 /* every source: those on the benches, and those fibre tips make */
 export const allSources = () => project.elements.filter(e => e.type === 'source').concat([...VSRC.values()]);
 export const selected = () => selectedId ? getEl(selectedId) : null;

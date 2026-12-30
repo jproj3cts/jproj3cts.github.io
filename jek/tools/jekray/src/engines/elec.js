@@ -1,3 +1,4 @@
+import { diodesOf, facesOf, isPair, pairK } from '../core/det-pair.js';
 import { pdGain, pdLimit } from '../core/pd-model.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { clamp } from '../../../shared/core/limits.js';
@@ -1368,7 +1369,7 @@ function solveNow(lite) {
           if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) { const Fa = actFactors(E, P.name), S0 = input(E, base + k), h = heldAt(E, P.name, S0.unit); drives.push({ el: E, port: P.name, from: pkey(...feed.get(pkey(E.id, base + k))), S: h || loopNoise(Fa.length && !S0.refused ? through(S0, f => factorsH(Fa, f), S0.unit) : S0, seeds && seeds.acts && seeds.acts.get(pkey(E.id, P.name))) }); }
         });
         // (a QPD read as its three outputs, each through time on its own, and all the light on it, its gap's too: 'all')
-        if (isDet(E) && elecExtra(E).length) { if (E.qpd) for (const ch of [...QPD_CH, 'all']) dets.push({ el: E, ch }); else dets.push({ el: E }); }
+        if (isDet(E) && elecExtra(E).length) { if (E.qpd) for (const ch of [...QPD_CH, 'all']) dets.push({ el: E, ch }); else dets.push(...(isPair(E) ? diodesOf(E) : []).map(el => ({ el })), { el: E }); }
       }
       driven = drives.length > 0;
       // a drive that could not be worked out (clipped upstream): the light it moves is not worked out either
@@ -1376,7 +1377,7 @@ function solveNow(lite) {
       if (bad.length) {
         for (const D of bad) note(D.el, 'Its ' + D.port + ' input is ' + upstreamWhy(D.S) + ': it stands at rest on the bench, and the photodiodes read nothing worked out');
         for (const D of dets) if (D.ch !== 'all') {
-          const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
+          const [E, k] = detPort(D);
           out.set(pkey(E.id, k), refusedSig('V', bad[0].S.cause ? 'a drive not worked out' : 'a drive clipped upstream', bad[0].S.cause));
           if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'A drive on the bench (' + bad[0].el.name + ') is ' + upstreamWhy(bad[0].S) + ': neither is the light here');
         }
@@ -1388,16 +1389,16 @@ function solveNow(lite) {
       const OS = opticalSignals(drives, dets, stand.startsWith('|loopwait'));
       meanBench(() => { for (const D of dets) {
         if (D.ch === 'all') { thru.set(detKey(D), OS.P.get(detKey(D))); continue; }
-        const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
-        const P = OS.P.get(detKey(D)), why = E.type === 'detector' ? detectorReading(E).refused : '';
+        const [E, k] = detPort(D);
+        const P = OS.P.get(detKey(D)), why = E.type === 'detector' ? detectorReading(D.el).refused : '';
         if (why) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, why); out.set(pkey(E.id, k), refusedSig('V', 'not read in this light model', 'its light is not read in this light model')); continue; }
         if (P.pending) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is being worked out at each level of its drive: its output follows when it is'); out.set(pkey(E.id, k), pendingSig('V')); continue; }
         if (OS.old && !P.refused && D.ch !== 'y' && D.ch !== 'sum') note(E, 'Updating: its output with the drives on is of a moment ago');
         if (P.apart) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, apartSays(P.apart)); out.set(pkey(E.id, k), refusedApart('V', P.apart)); thru.set(detKey(D), P); continue; }
         if (P.refused && D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is not worked out (' + P.refused + '): neither is its output');
-        if (!P.refused && !D.ch) light.set(E.id, P.dc);
+        if (!P.refused && !D.ch) light.set(D.el.id, P.dc);
         thru.set(detKey(D), P);
-        out.set(pkey(E.id, k), P.refused ? refusedSig('V', P.refused) : detOutput(E, P, m => note(E, m), D.ch));
+        out.set(pkey(E.id, k), P.refused ? refusedSig('V', P.refused) : detOutput(D.el, P, m => note(E, m), D.ch));
       } });
       for (const m of OS.notes) for (const { el: E, ch } of dets) if (ch !== 'y' && ch !== 'sum' && ch !== 'all' && wires.some(F => F.a[0] === E.id)) note(E, m);
       optState = 2;
@@ -1667,7 +1668,7 @@ function lightReading(el, T) {
   const { P, S, W } = main, at = X => (T === null ? X.dc : signalAt(X, T)), mw = at(T === null ? P : W), mA = main.WI ? 1e3 * at(T === null ? scaled(P.I, 1e-3, 'A') : main.WI) : mw * Rw, no = !S || S.refused, vm = el.diode ? Infinity : pdLimit(el), g = el.diode ? 1e-3 : 1e-3 * pdGain(el);
   // (its output clipped past what can be followed: the light is known, the volts are not)
   const Vs = no ? null : spanV(S), q = 1.602176634e-19, n0 = fibre ? null : el.qpd ? rd.qpd.noiseI : rd.noiseI;
-  const Bn = Math.PI / 2 * el.bandwidth, noiseI = fibre ? null : Math.sqrt(Math.max(0, n0 ** 2 + 2 * q * (mA - rd.mA) * 1e-3 * Bn));
+  const Bn = Math.PI / 2 * el.bandwidth, noiseI = fibre ? null : Math.sqrt(Math.max(0, n0 ** 2 + (isPair(el) ? 0 : 2 * q * (mA - rd.mA) * 1e-3 * Bn)));
   const sat = !el.diode && Math.abs(mA * g) > vm, out = { ...(T === null ? {} : { now: true, avg: quickRest(W, T).some(t => Math.hypot(t.re, t.im) > 1e-6 * Math.abs(W.dc)), moves: W.tones.some(t => isSlow(t) && Math.hypot(t.re, t.im) > 1e-6 * Math.abs(W.dc)) }), mw, mA, V: no ? null : at(S), why: no && S ? S.cause || S.refused : '', sat, noiseI, noiseV: noiseI === null ? null : noiseI * pdGain(el), snr: noiseI && mA > 0 && !sat ? 20 * Math.log10(mA * 1e-3 / noiseI) : null, span: { mw: spanV(W), V: Vs } };
   if (el.qpd) out.ch = Object.fromEntries(QPD_CH.map(ch => { const p = part(ch); return [ch, p && p.P ? { mw: at(T === null ? p.P : p.W), V: p.S && !p.S.refused ? at(p.S) : null, span: p.S && !p.S.refused ? spanV(p.S) : null } : p]; }));
   return out;
@@ -1927,10 +1928,11 @@ export const CHOP_HUB = 5;                                          // mm: the c
 export function elecExtra(el) {
   const k = 1 / V().scale;
   switch (el.type) {
-    case 'detector':                                         // at the back of its semicircle; a receiving horn's at its connector
+    case 'detector':  if (el.pairOf) return [];
+                                             // at the back of its semicircle; a receiving horn's at its connector
       if (el.mmw && !el.mmw.part) return [{ x: hornGeom(el).back, y: 0, dx: -1, dy: 0, elec: 'out', name: el.mmw.rx === 'mixer' ? 'IF' : 'out' }];
       // (an amplified one's BNC is on its housing's top, toward the back; a bare photodiode's on the back of its mount)
-      if (detHoused(el)) { const J = detJacks(el); return J.map(([x, y, , way], k) => ({ x, y, dx: way === 2 ? 0 : -1, dy: way === 2 ? -1 : 0, elec: 'out', name: el.qpd ? QPD_CH[k] : 'out' })); }
+      if (detHoused(el)) { const J = detJacks(el); return J.map(([x, y, , way], k) => ({ x, y, dx: way === 2 ? 0 : -1, dy: way === 2 ? -1 : 0, elec: 'out', name: el.qpd ? QPD_CH[k] : isPair(el) ? ['mon +', 'mon \u2212', 'out'][k] : 'out' })); }
       if (el.diode) return [{ x: -30, y: 0, dx: -1, dy: 0, elec: 'out', name: 'out' }];
       return [{ x: -detR(el), y: 0, dx: -1, dy: 0, elec: 'out', name: 'out' }];
     case 'source': {                                         // power and frequency modulation, on its back, when under external control
@@ -1973,7 +1975,7 @@ export function elecExtra(el) {
 }
 /* the settings an optical part keeps for the electronics, saved only when set */
 function elecNormExtra(e, o) {
-  if ((o.type === 'detector' || ((o.type === 'fcomp' || o.type === 'pic') && o.kind === 'pd')) && e.diode === true && !o.qpd) o.diode = true;   // no amplifier: a current out (a QPD always has its amplifiers)
+  if ((o.type === 'detector' || ((o.type === 'fcomp' || o.type === 'pic') && o.kind === 'pd')) && e.diode === true && !o.qpd && !(o.type === 'detector' && o.balanced)) o.diode = true;   // no amplifier: a current out (a QPD always has its amplifiers)
   // (a detector once chose to read the diffracted field, fieldSample: the bench's light model decides now, and it is dropped)
   if (isLaser(o) && e.ext === true) o.ext = true;            // under external control: its mod and fm inputs
   for (const k of ['modk', 'fmk', 'vsat', 'vpi']) if (e[k] !== undefined && e[k] !== null && isFinite(e[k])) o[k] = +e[k];
@@ -2096,9 +2098,9 @@ export function readAhead() {
   return meanBench(() => {
     if (MEAN.traced !== n) return true;       // (that light had to be traced first: a turn's work of its own)
     let done = readOnes.get(lastTrace); if (!done) readOnes.set(lastTrace, done = new Set());
-    for (const el of project.elements) if (el.type === 'detector') for (const [n, read] of [['mW', detectorReading], ['tones', pdSignal]]) {
-      const k = n + readingKey(el); if (done.has(k)) continue;
-      done.add(k); read(el); return true;
+    for (const el of project.elements) for (const f of el.type === 'detector' ? facesOf(el) : []) for (const [n, read] of [['mW', detectorReading], ['tones', pdSignal]]) {
+      const k = n + readingKey(f); if (done.has(k)) continue;
+      done.add(k); read(f); return true;
     }
     return false;
   }, true);
@@ -2195,6 +2197,12 @@ const levelCavs = () => FL.at;
 const pendingSig = unit => Object.assign(refusedSig(unit, 'being worked out'), { pending: true });
 export const isDet = el => el.type === 'detector' || ((el.type === 'fcomp' || el.type === 'pic') && el.kind === 'pd');
 /* the light on a photodiode, mW, as the bench is traced now (D: { el, ch }, a QPD's output ch: what its quarters add to) */
+/* the part a reading's output is on, and which of its ports: a QPD's three, a balanced detector's two monitors (its diodes', each a
+   reading of its own) and then its difference; anything else's one, its last */
+function detPort(D) {
+  const E = D.el.pairOf ? getEl(D.el.pairOf) : D.el, n = portsOf(E).length;
+  return [E, D.el.pairOf ? n - (D.el.id === diodesOf(E)[0].id ? 3 : 2) : D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1];
+}
 const detKey = D => D.el.id + (D.ch ? '|' + D.ch : '');
 /* (readLate: the detectors read from a field that is not yet this bench's; their light is still being worked out too) */
 const readLate = new Set();
@@ -2203,6 +2211,13 @@ const readLate = new Set();
 const bareOf = (v, all) => (Math.abs(v) <= 1e-12 * Math.abs(all) ? 0 : v);
 function readDet(D) {
   const el = D.el;
+  if (isPair(el) && levelSets && lightMode() === 'field' && !hooks.fieldHeld() && !notRead(el)) {
+    // (each diode's own field at this level, and what each brought with it: its beat notes, its photocurrent, its cavities)
+    const k = pairK(el), R = diodesOf(el).map(d => ({ mw: fieldLevelMw(d), tones: FL.tones, mA: FL.mA, at: FL.at })), [a, b] = R;
+    FL.tones = a.tones.concat(b.tones.map(t => Object.assign({}, t, { k }, t.incoh ? {} : { ph: t.ph + Math.PI })));
+    FL.mA = bareOf(a.mA - k * b.mA, a.mA + b.mA); FL.at = a.at.concat(b.at);
+    return bareOf(a.mw - b.mw, a.mw + b.mw);
+  }
   // in the diffracted field, a drive's levels from the field worker, off the page (all asked for at once; see fieldLevelMw)
   if (el.type === 'detector' && levelSets && lightMode() === 'field' && !hooks.fieldHeld() && !notRead(el)) return fieldLevelMw(el, D.ch === 'all' ? undefined : D.ch);
   if (el.type === 'detector' && detectorReading(el).pending || el.type !== 'detector' && lastTrace.net && lastTrace.net.pending) readLate.add(el.id);
@@ -3042,7 +3057,8 @@ function detOutput(el, P, note, ch) {
   // (its light of one colour: the photocurrent is that many times it; of several: worked out beside it)
   const B = (P.beat || PS.tones).filter(t => !t.incoh), I = currentOf(P, R, B, lit('', el)), q = 1.602176634e-19;
   let n2 = 2 * q * (Math.max(0, I.dc) + (el.dark || 0) * 1e-9);
-  if (!diode) n2 += (el.gain > 0 ? 4 * KT / el.gain : 0) + ((el.ampNoise || 0) * 1e-12) ** 2;
+  if (isPair(el)) n2 = rd.noiseI ** 2 / (Math.PI / 2 * el.bandwidth);          // (all the light on both, and one amplifier's)
+  else if (!diode) n2 += (el.gain > 0 ? 4 * KT / el.gain : 0) + ((el.ampNoise || 0) * 1e-12) ** 2;
   if (fibre && PS.noise && PS.Bn > 0) n2 += (PS.noise.parts.sigAse + PS.noise.parts.aseAse) / PS.Bn;   // the beat noise's density (pdSignal's parts are over the noise bandwidth)
   let S = throughPole(I, diode ? 1 : pdGain(el), el.bandwidth, diode ? 'A' : 'V', () => n2);
   if (!diode) S = clipSig(S, -pdLimit(el), pdLimit(el), 'Its output', note, true);

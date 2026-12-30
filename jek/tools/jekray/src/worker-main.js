@@ -11,6 +11,7 @@ import './../../shared/core/bench-place.js';
 import './core/study.js';
 import './core/boxes.js';
 import './core/pd-model.js';
+import './core/det-pair.js';
 import './core/det-housing.js';
 import './core/laser-housing.js';
 import './core/rotator-housing.js';

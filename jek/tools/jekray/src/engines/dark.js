@@ -1,3 +1,4 @@
+import { facesOf } from '../core/det-pair.js';
 import { pdArea } from '../core/pd-model.js';
 import { detBox, detHoused } from '../core/det-housing.js';
 import { allParts, project } from '../state/project.js';
@@ -62,7 +63,7 @@ const FLOOR_ASKED = new WeakMap();
 /* the light a part reads, mW: in the diffracted field, 1 where a beam reaches it, 0 where none does */
 function mwOn(el) {
   if (isNetPd(el)) return netPdReading(el).mw;
-  if (el.type === 'detector' || el.type === 'ccd') return lightMode() === 'field' ? +(lastTrace.beams || []).some(b => b.endEl === el.id) : el.type === 'detector' ? detectorReading(el).mw : ccdRead(el).mW;
+  if (el.type === 'detector' || el.type === 'ccd') return lightMode() === 'field' ? +facesOf(el).some(f => (lastTrace.beams || []).some(b => b.endEl === f.id)) : el.type === 'detector' ? facesOf(el).reduce((a, f) => a + detectorReading(f).mw, 0) : ccdRead(el).mW;
   const st = screenStats(el);
   return st && !st.empty ? st.mw : 0;
 }
@@ -106,7 +107,7 @@ function endsNow(bench, t) {
 /* where a bench's light ends, for a part or a tab it does not reach: the parts that take most of it, as the trace told them (its
    tally's ends), up to three of them by name and the rest that take a hundredth of it or more by their number; '' where some of it does end on that part (its reading may still be on its way), or where half of it or more leaves the bench without ending on any */
 export function lightEnds(bench, el) {
-  const t = lastTrace && lastTrace.tally && lastTrace.tally[bench]; if (!t || !t.ends || (el && t.ends[el.id] > 1e-20)) return '';
+  const t = lastTrace && lastTrace.tally && lastTrace.tally[bench]; if (!t || !t.ends || (el && facesOf(el).some(f => t.ends[f.id] > 1e-20))) return '';
   const name = id => (getEl(id) || (project.boxes || []).find(b => b.id === id) || {}).name;
   const E = endsNow(bench, t), L = E.L.filter(([id]) => name(id)).sort((a, b) => b[1] - a[1]), all = L.reduce((a, [, mw]) => a + mw, 0);
   if (!(all > E.gone)) return '';
@@ -117,13 +118,13 @@ export function lightEnds(bench, el) {
   return 'The light ends at ' + (at.length > 1 ? at.slice(0, -1).join(', ') + ' and ' : '') + at[at.length - 1];
 }
 /* does a part that reads light on its face get none? */
-export const unlit = el => !((lastTrace.screens || {})[el.id] || []).length && !(lastTrace.beams || []).some(b => b.endEl === el.id && b.w > 1e-14);
+export const unlit = el => facesOf(el).every(f => !((lastTrace.screens || {})[f.id] || []).length && !(lastTrace.beams || []).some(b => b.endEl === f.id && b.w > 1e-14));
 /* does any light come to a part, now or, while the drives play, at any moment of their cycle: by its mean (a photodiode's), or
    one seen since the bench was last changed? */
 export function everLit(el) {
   const t = lastTrace && lastTrace.tally && lastTrace.tally[el.bench];
   // (asked first: what is lit now is kept for when it is dark)
-  const seen = !!(t && t.ends) && endsNow(el.bench, t).L.some(([id, mw]) => id === el.id && mw > 1e-20);
+  const seen = !!(t && t.ends) && endsNow(el.bench, t).L.some(([id, mw]) => facesOf(el).some(f => f.id === id) && mw > 1e-20);
   return !unlit(el) || seen || viewTime() !== null && ELEC_IN.meanMw(el) > 1e-20;
 }
 /* (a photodiode's: where all the other beams on the bench end is no help with one that is dark) */

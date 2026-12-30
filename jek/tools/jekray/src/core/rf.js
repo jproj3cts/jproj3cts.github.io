@@ -1,3 +1,4 @@
+import { isPair } from './det-pair.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { fanFromGauss } from './beams-hom.js';
 import { hornComps } from './horns.js';
@@ -250,6 +251,8 @@ export const pdResp = el => el.type === 'fcomp' ? responsivity(el, fibrePdNm(el)
    moves the light */
 const nmsOf = new WeakMap();
 export function manyColours(el) {
+  // (a balanced detector's photocurrent is no one number times the difference of its light: its diodes are not quite alike)
+  if (isPair(el)) return true;
   const M = DETECTOR_MATERIALS[el.material];
   if (!M || !M.wl || el.mmw || el.type === 'pic') return false;
   const from = el.type === 'fcomp' ? lastTrace.net : lastTrace;

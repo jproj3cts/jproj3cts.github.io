@@ -1,3 +1,4 @@
+import { diodesOf, facesOf, isPair, pairK } from '../core/det-pair.js';
 import { viewTime } from '../state/clock.js';
 import { atMoment } from './travel.js';
 import { pdArea, pdGain, pdLimit } from '../core/pd-model.js';
@@ -1356,7 +1357,7 @@ export function rfCoupling(el) {
   }, 'rf');
 }
 /* whether a beam reaches a face twisted: a higher-order one whose axes parts at odd angles to each other turned apart */
-export const facesTwisted = el => deviceMemo(el, () => faceArrivals(el).some(A => A.QM && A.QM.twisted), 'twisted');
+export const facesTwisted = el => deviceMemo(el, () => facesOf(el).flatMap(faceArrivals).some(A => A.QM && A.QM.twisted), 'twisted');
 /* A photodiode's reading as a worker gives it, for the trace the page has (page/workers.js figWaits): what it is kept
    under, whether it is there, and putting it there */
 export const readingKey = el => el.id + JSON.stringify(el);
@@ -1423,9 +1424,22 @@ function launchesByFeet(lists, AR, g, qpd) {
     return n > 1 && pw < 1e-9 * most ? null : { G: lists[i], pw, q4 };
   });
 }
+/* A balanced detector (core/det-pair.js): each of its two photodiodes read as any is, and what its one amplifier makes of the
+   first's photocurrent less the second's. The shot noise is of all the light on both, whatever the difference comes to; of the
+   difference, nothing is left where the two are alike but for the arithmetic's rounding, which is no light. pair: the two's own */
+function pairReading(el) {
+  const [a, b] = diodesOf(el).map(detectorReading), refused = a.refused || b.refused, pending = a.pending || b.pending, k = pairK(el);
+  const less = (p, q) => (Math.abs(p - q) <= 1e-12 * (Math.abs(p) + Math.abs(q)) ? 0 : p - q), P = less(a.mw, b.mw), I = less(a.mA, k * b.mA);
+  if (refused) return { mw: 0, mA: 0, V: 0, sat: false, noiseV: 0, noiseI: 0, pending: false, field: false, refused, pair: [a, b], snr: null };
+  const q = 1.602176634e-19, kT = 1.380649e-23 * 295, B = Math.PI / 2 * el.bandwidth;
+  const i2 = 2 * q * (a.mA + b.mA + 2e-6 * el.dark) * 1e-3 * B + (el.gain > 0 ? 4 * kT * B / el.gain : 0) + (el.ampNoise * 1e-12) ** 2 * B;
+  const noiseI = Math.sqrt(i2), V = I * 1e-3 * el.gain, sat = Math.abs(V) > el.vmax;
+  return { mw: P, mA: I, V: Math.max(-el.vmax, Math.min(el.vmax, V)), sat, noiseV: noiseI * el.gain, noiseI, pending, field: a.field, pair: [a, b], snr: I && !sat ? 20 * Math.log10(Math.abs(I) * 1e-3 / noiseI) : null };
+}
 /* What a photodiode sees, and what its amplifier makes of it */
 export function detectorReading(el) {
   return deviceMemo(el, () => {
+    if (isPair(el)) return pairReading(el);
     if (el.mmw) {
       // a receiving horn: what its mode takes in, read by its front end (see elec.js for the two)
       const C = rfCoupling(el), P = C ? C.mw : 0, rf = el.mmw, kB = 1.380649e-23;

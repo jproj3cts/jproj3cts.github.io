@@ -1,3 +1,4 @@
+import { diodesOf, isPair, pairK } from '../core/det-pair.js';
 import { pdArea, pdGain, pdLimit } from '../core/pd-model.js';
 import { cdotc, deg } from '../core/maths.js';
 import { C_MM } from '../core/modulators.js';
@@ -25,7 +26,7 @@ const wide = r => !!(r.ase || r.slice);
 export function toneSum(list, el) {
   const by = new Map(), one = el.type === 'pic' ? el.resp : 0;
   for (const t of list) {
-    const k = (t.incoh ? 'x' : '') + Math.round(t.f), r = one || responsivity(el, t.nm), c = t.amp * Math.cos(t.ph), s = t.amp * Math.sin(t.ph), q = by.get(k);
+    const k = (t.incoh ? 'x' : '') + Math.round(t.f), r = (one || responsivity(el, t.nm)) * (t.k || 1), c = t.amp * Math.cos(t.ph), s = t.amp * Math.sin(t.ph), q = by.get(k);
     if (q) { q.re += c; q.im += s; q.ra += r * c; q.ia += r * s; q.one = null; } else by.set(k, { f: t.f, incoh: t.incoh, re: c, im: s, ra: r * c, ia: r * s, one: { amp: t.amp, ph: t.ph, mA: r * t.amp, phA: t.ph } });
   }
   return [...by.values()].map(q => Object.assign({ f: q.f, incoh: q.incoh }, q.one || { amp: Math.hypot(q.re, q.im), ph: Math.atan2(q.im, q.re), mA: Math.hypot(q.ra, q.ia), phA: Math.atan2(q.ia, q.ra) }));
@@ -296,9 +297,10 @@ export function pdSignal(el) {
   const fibre = el.type === 'fcomp' || el.type === 'pic';                                     // PIC hook: an on-chip photodiode reads as a fibre one
   const dc = fibre ? (el.type === 'fcomp' ? pdNetMw(el) : lastTrace.net ? netPower(lastTrace.net.pd.get(el.id), lastTrace.net.keys) : 0) : detectorReading(el).mw;
   // (in the diffracted field, its tones are the field's on its disc; in Rays a beam's beat notes are none)
-  const Ff = !fibre && lightMode() === 'field' ? detectorFieldResult(el) : null;
+  const Ff = !fibre && !isPair(el) && lightMode() === 'field' ? detectorFieldResult(el) : null;
   // (each at the responsivity of its own light: toneSum)
-  const tones = fibre ? (el.balanced ? balancedTones(toneSum(beatTones(fibrePdParts(el)), el), toneSum(beatTones(fibrePdParts(el, true)), el)) : toneSum(beatTones(fibrePdParts(el)), el)) : Ff ? toneSum(Ff.tones, el) : lightMode() === 'field' ? [] : toneSum(deviceMemo(Object.assign({}, el, { id: el.id + (viaCavity(el) ? '#tones~' : '#tones') }), () => freePdTones(el, viaCavity(el))), el);
+  const lessK = L => L.map(t => Object.assign({}, t, { mA: t.mA * pairK(el) }));      // (a balanced detector's second diode)
+  const tones = isPair(el) ? balancedTones(pdSignal(diodesOf(el)[0]).tones, lessK(pdSignal(diodesOf(el)[1]).tones)) : fibre ? (el.balanced ? balancedTones(toneSum(beatTones(fibrePdParts(el)), el), toneSum(beatTones(fibrePdParts(el, true)), el)) : toneSum(beatTones(fibrePdParts(el)), el)) : Ff ? toneSum(Ff.tones, el) : lightMode() === 'field' ? [] : toneSum(deviceMemo(Object.assign({}, el, { id: el.id + (viaCavity(el) ? '#tones~' : '#tones') }), () => freePdTones(el, viaCavity(el))), el);
   const rd = fibre ? null : detectorReading(el);
   // B, the amplifier's 3 dB corner, a single pole (as elec.js filters it): tones roll off by it; white
   // noise through it integrates to its equivalent noise bandwidth, Bn = (pi/2) B

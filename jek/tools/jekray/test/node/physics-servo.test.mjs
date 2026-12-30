@@ -16,6 +16,7 @@ const { solve, ELEC_IN } = await import('../../src/engines/elec.js');
 const { loopOf, loopRun } = await import('../../src/engines/loop.js');
 const { setLightMode } = await import('../../src/state/elements.js');
 const PROJ = await import('../../src/state/project.js');
+const { detectorReading } = await import('../../src/engines/fibre-face.js');
 const { readFileSync } = await import('node:fs');
 
 const W = f => 2 * Math.PI * f;
@@ -308,4 +309,24 @@ test('an interferometer locked on a fringe ends on its set point, wherever the o
   assert.ok(Math.max(...off.map(Math.abs)) < 0.02, 'off its set point, mV: ' + off.map(v => v.toFixed(4)));
   // (and the piezo, at 20 nm a volt, has gone the 7 nm the far mirror did, each time)
   for (let i = 1; i < u.length; i++) assert.ok(Math.abs(Math.abs(u[i] - u[i - 1]) * 20 - 7) < 0.002, i + ': ' + (u[i] - u[i - 1]) * 20 + ' nm');
+});
+
+/* a power held by a liquid crystal: the laser through a retarder at 45 degrees between crossed polarisers, a servo on the
+   photodiode behind them driving the retarder's voltage */
+test('a servo holds a power steady with a waveplate set by its output', () => {
+  const pol = (id, x, axis) => ({ id, type: 'polariser', name: id, x, y: 0, angle: 0, length: 25, axis });
+  const at = (power, v) => {
+    loadProject({ format: 'jekray', version: 1, name: 'lc', ghosts: false, light: { rays: false, envelope: true, field: false }, elements: [
+      { id: 'L', type: 'source', name: 'L', x: -100, y: 0, angle: 0, wavelength: 633, power, pol: 'p', gauss: true, w0: 0.5, width: 2 }, pol('A', -60, 0),
+      { id: 'W', type: 'waveplate', name: 'W', x: -30, y: 0, angle: 0, length: 25, retard: 0.25, axis: 45, driven: true, retK: -0.02, retBw: 100 }, pol('B', 0, 90),
+      { id: 'pd', type: 'detector', name: 'PD', x: 60, y: 0, angle: 180, length: 10, gain: 10000 },
+      { id: 'servo', type: 'elec', kind: 'servo', name: 'Servo', x: 0, y: 200, angle: 0, kp: 0, ki: 200, tsim: 0.3 }, { id: 'dc', type: 'elec', kind: 'dc', name: 'DC', x: 0, y: 150, angle: 0, v }],
+      fibres: [['pd', 0, 'servo', 0], ['dc', 0, 'servo', 1], ['servo', 2, 'W', 0]].map(([a, i, b, j]) => ({ a: [a, i], b: [b, j], wire: true })) });
+    TRACE.setLastTraceKey(null); TRACE.traceScene(); solve();
+    return { L: loopOf(getEl('servo')), mw: detectorReading(getEl('pd')).mw };
+  };
+  const A = at(1, 1), B = at(1.3, 1);
+  assert.equal(A.L.hold.ok, true, JSON.stringify(A.L.hold)); assert.equal(B.L.hold.ok, true);
+  assert.ok(Math.abs(A.mw / B.mw - 1) < 1e-3, 'the same light out for 30% more in: ' + A.mw + ', ' + B.mw);
+  assert.ok(Math.abs(A.L.u - B.L.u) > 0.5, 'by another voltage: ' + A.L.u + ', ' + B.L.u);
 });

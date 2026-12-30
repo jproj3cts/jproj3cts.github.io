@@ -277,6 +277,7 @@ function featureWidth(a) {
     const lam = (project.elements.find(isLaser) || {}).wavelength || 1000;
     W0.push(lam * 1e-6 / 4 / Math.abs(K));                   // a fringe as the arm moves: lambda/2 of path a quarter wave of travel
   }
+  if (el.type === 'waveplate') W0.push(0.25 / Math.max(1e-9, Math.abs(num(el.retK, 0.1))));       // from half the light to all of it, between polarisers
   if (port === 'mod' && (el.type === 'eom' || el.kind === 'eom') || el.kind === 'ps') W0.push(Math.max(1e-6, num(el.vpi, 5)) / 2);
   return W0.length ? Math.min(...W0) : Infinity;
 }
@@ -681,6 +682,7 @@ export function actUnit(el, port) {
   if (isLaser(el) && port === 'mod') return { k: ELEC_IN.modk(el), unit: '%', what: 'power' };
   if (el.type === 'mirror' && port === 'piezo') return { k: ELEC_IN.piezoK(el), unit: 'nm', what: 'position' };
   if (el.type === 'mirror' && (port === 'turn' || port === 'tip')) return { k: num(el.steerK, 1), unit: '°', what: port === 'turn' ? 'turn' : 'tip' };
+  if (el.type === 'waveplate') return { k: num(el.retK, 0.1), unit: 'waves', what: 'retardance' };
   return { k: 1, unit: 'V', what: 'drive' };
 }
 

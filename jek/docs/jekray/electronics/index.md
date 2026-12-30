@@ -121,6 +121,7 @@ Optical parts carry electrical ports too:
 - a laser's modulation and frequency inputs;
 - an AOM's RF level input and an EOM's modulation input;
 - a [steering mirror](/jek/docs/jekray/free-space/mirror/#steering-mirrors)'s turn and tip inputs;
+- a [waveplate set by a signal](/jek/docs/jekray/free-space/waveplate/#set-by-a-signal)'s retardance input;
 - a fibre stretcher's and an on-chip phase shifter's drive inputs, and the fibre and on-chip photodiodes' outputs;
 - an optical chopper's reference output.
 
@@ -173,7 +174,7 @@ A [servo](/jek/docs/jekray/electronics/servo/) wired from a photodiode round to 
 
 ### On the bench
 
-A part wired to a signal stands on the bench where that signal puts it: a laser's power or frequency, an AOM, an EOM, a fibre stretcher, a chip's phase shifter, a steering mirror's turn and tip, a mirror's piezo. Its settings are where it rests, which is what the panel shows and the file keeps. A steady voltage sets it.
+A part wired to a signal stands on the bench where that signal puts it: a laser's power or frequency, an AOM, an EOM, a fibre stretcher, a chip's phase shifter, a steering mirror's turn and tip, a mirror's piezo, a waveplate's retardance. Its settings are where it rests, which is what the panel shows and the file keeps. A steady voltage sets it.
 
 A bench with something driven has a switch at its foot, beside the light's, for how it is seen in time. The bench, its photodiodes and screens, and the scope all show the same moment.
 

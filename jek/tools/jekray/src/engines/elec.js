@@ -1126,13 +1126,13 @@ function driveOn(one) {
    QUICK the tones are written on the light by the part instead, as sidebands (core/fastdrive.js), and the bench's own delays,
    cavities and dispersion act on each. Both follow from the part's one law and agree where they meet.
    What stays level by level, whatever its speed: the slower tones and the noise of the same drive, a chopper, a mirror's
-   drives, a horn's, and every drive on a bench with a servo's loop round the light. */
+   drives, a waveplate's, a horn's, and every drive on a bench with a servo's loop round the light. */
 const QUICK = 1e-3, QUICK_NEAR = 0.03, QUICK_LOST = 0.01;
 const tonesOf = new WeakMap();
 const tonesKey = S => { if (!tonesOf.has(S)) tonesOf.set(S, JSON.stringify(S.tones.filter(t => t.f > SLOW_HZ))); return tonesOf.get(S); };
 /* can what this input does be written on the light as sidebands, on this bench */
 function quickable(el, port) {
-  if (el.mmw || !port || port === 'if' || el.type === 'mirror' || isLaser(el) && el.tau > 0) return false;
+  if (el.mmw || !port || port === 'if' || el.type === 'mirror' || el.type === 'waveplate' || isLaser(el) && el.tau > 0) return false;
   const E = project.elements, free = el.type === 'source' || el.type === 'eom' || el.type === 'aom', rays = lightMode() === 'rays';
   // (rays carry no beat, so nothing could read sidebands in them)
   if (rays && (free || E.some(e => e.type === 'fibre') && E.some(e => e.type === 'detector'))) return false;
@@ -1953,6 +1953,8 @@ export function elecExtra(el) {
     }
     case 'aom': return [{ x: 0, y: el.length / 2 + 4 * k, dx: 0, dy: 1, elec: 'in', name: 'rf' }];
     case 'eom': return [{ x: 0, y: el.length / 2 + 2 * k, dx: 0, dy: 1, elec: 'in', name: 'mod' }];
+    // a waveplate set by a signal: on its edge, across from its axis's badge
+    case 'waveplate': return el.driven ? [{ x: 0, y: -(el.length / 2 + 2 * k), dx: 0, dy: -1, elec: 'in', name: 'retard' }] : [];
     case 'chopper': return [{ x: 0, y: -(el.length / 2 + CHOP_HUB), dx: 0, dy: -1, elec: 'out', name: 'ref' }];
     case 'fcomp': {
       // a part at its real size (core/net-size.js): on its front, its -y side, where they are seen; a symbol on its top side
@@ -1981,7 +1983,7 @@ function elecNormExtra(e, o) {
 /* A drive input's own response, the actuator's: a bandwidth (one pole, Hz), and for a mechanical one its resonance (Hz)
    and Q. Unset (0), it follows its drive at once. The settings each port's part keeps: */
 export const ACT_RESP = { fm: { bw: 'fmBw', f0: 'fmF0', q: 'fmQ' }, mod: { bw: 'modBw' }, rf: { bw: 'rfBw' }, turn: { f0: 'steerF0', q: 'steerQ' }, tip: { f0: 'steerF0', q: 'steerQ' },
-  piezo: { f0: 'piezoF0', q: 'piezoQ' } };
+  piezo: { f0: 'piezoF0', q: 'piezoQ' }, retard: { bw: 'retBw' } };
 /* the factors of a drive's response, each d + r / (s - lambda) (complex, rad/s): one pole, a resonance's two */
 export function actFactors(el, port) {
   const R = ACT_RESP[port], F = [];
@@ -2045,6 +2047,8 @@ function applyDrive(el, v, port, F) {
   // a mirror on a piezo: moved along its axis by piezoK nm a volt, toward the light its face meets (its normal)
   else if (el.type === 'mirror' && port === 'piezo') { const d = num(el.piezoK, 20) * 1e-6 * v, a = el.angle * Math.PI / 180; el.x += d * Math.cos(a); el.y += d * Math.sin(a); }
   else if (el.type === 'mirror') el.angle = el.angle + num(el.steerK, 1) * v;
+  // a waveplate set by a signal: retK waves a volt, on top of the retardance it rests at
+  else if (el.type === 'waveplate') el.retard += num(el.retK, 0.1) * v;
   else if (el.type === 'chopper') el._closed = !(v > 0.5);
 }
 /* trace the bench with something changed, read it, and put everything back as it was */

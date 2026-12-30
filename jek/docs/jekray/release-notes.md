@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>662 changes</small></summary>
+<summary>3D benches, STL models and data export <small>663 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.</li>
 <li>The <b>2D diffracted field uses your graphics card</b> where that is quicker, in a browser with WebGPU: a 512 grid comes about three times sooner, a 1024 grid about five. It was an experimental feature. The card is checked against the processor first, and a field it fails is worked out by the processor. Settings › Field rendering has the choice.</li>
 <li>A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.</li>
 <li><b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.</li>
 <li>A <b>laser in its holder stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. One in no holder, or with its Body set to None, still lets light past.</li>
 <li>The <b>diffracted field in 3D on a light table</b> runs from orange to deep purple, deeper where there is more light. Its brightest was a cream that the table hid.</li>
-<li>If <b>3D turns slowly</b> on your computer and you have not picked a setting, it changes to Fast (Display › Quality) and says so, with a button to go back. The light is the same.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>642</small></summary>
+<summary>Earlier changes <small>643</small></summary>
 <ul>
+<li>If <b>3D turns slowly</b> on your computer and you have not picked a setting, it changes to Fast (Display › Quality) and says so, with a button to go back. The light is the same.</li>
 <li>Seven examples with a tight focus or a faint beam, the dipole trap among them, open with the field on a <b>logarithmic scale</b>, so all of the beam shows.</li>
 <li><b>White light in 3D</b> is grey on a light table until something parts its colours, as it is in 2D. The dispersing prism example drew it cyan.</li>
 <li>The <b>Aberrations</b> plot leaves the laser’s mount where it is. Each time it was drawn the mount was left a little further from the laser, and the bench was saved so. In the lens aberrations example the laser stood beside its mount.</li>

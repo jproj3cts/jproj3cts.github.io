@@ -147,6 +147,16 @@ it are tapped too); the Thread feature notes a thread on faces by name. `threads
 mesh (where each starts, which way it runs, how far), which the measure readout and drawings read. A drawing's
 section views are cut by the kernel (`drawingViews`: the half of space on the eye's side taken away, the faces left on
 the plane returned to be hatched), details are drawn from their parent's lines (`withDetails`), and the sheet is
-written as a DXF as well as a PDF (`dxfOfSheet`, AutoCAD R12). A modelled helical thread was tried: the sweep is valid
-but booleans with it fail in this OpenCascade build.
+written as a DXF as well as a PDF (`dxfOfSheet`, AutoCAD R12). A helical thread swept along a helix is valid but
+booleans with it fail in this OpenCascade build; lofted through its profile at 72 places a turn
+(`BRepOffsetAPI_ThruSections`, `threadCutter` in the kernel) it cuts cleanly, within a few per cent of its depth, and
+that is how an optic bore's retaining-ring thread is modelled when asked (`modelThread`).
+
+The thread table also has inch screws (UNC/UNF, `family: 'inch'`) and the threads optics are held by (SM series,
+SM30, C-mount, RMS; `family: 'optics'`, no clearance hole, the bore at the minor diameter); `SCREWS` is the rest.
+A Hole of kind `optic` (`opticBore` in the kernel) revolves a profile of the optic's seat, the lip and the clear
+aperture; a retaining ring's thread or radial set screws (tapped holes through the wall) hold it. A Hole's `layout`
+(`holeLayout`) puts its holes round each point: a cage's square (`CAGE_SIZES`), a circle or a grid. Both sets of
+fields are a Hole's only when chosen (`HOLE_OPTIC`, `HOLE_LAYOUT`, `holeDefaults` in `core/doc.js`), so a Hole saved
+before them gains none. Tests `test/node/optics.test.mjs` and `test/browser-optics.mjs`.
 

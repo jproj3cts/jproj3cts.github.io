@@ -235,7 +235,8 @@ new sections with `propTable`. When adding to a panel:
   panel in two (`twoSided` in `ui/panel.js`: the screen, mirror and particle so far; the rest are to follow): **Setup**
   (`screenTab` 'params': name, place, settings, colours, holder, the foot, and the main reading in the line under the
   name) and **Readout** (any other `screenTab`: the main figures, then `readoutTabs`, greyed by `tabWhy` where the light
-  model has nothing for them). Nothing that changes the part goes on Readout, and no figure of the light on Setup but
+  model has nothing for them). Nothing that changes the part goes on Readout (the settings on the Trap
+  and Scattering tabs are still to move), and no figure of the light on Setup but
   that line; how a plot is drawn (Plot, Map scale, MTF, Focus model) stays beside the plot, in table rows. The figures
   come from the bench's own light model: in the diffracted field, the field's (`fieldSays` in `ui/readouts.js`).
 - **The foot**: the part's actions the same size in one row (`rt-actions-even`): Design… (light fill), Duplicate, Delete.

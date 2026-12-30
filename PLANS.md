@@ -116,8 +116,8 @@ How to keep it:
     Settled (owner, 30 Dec 2026): a tab the bench's light has nothing for stays, greyed; the main figures are always read from the bench's own light
     model (US-54: on Young's double slit the headline gives 252 µm RMS from the Gaussian beams where the field's 1/e² radius is 4.05 mm); it covers every part it should.
     The owner finds that a part's panel does double duty, settings and readouts in one. Agreed (owner, 30 Dec 2026): two tabs at its top, Setup and Readout.
-    In progress on `claude/intelligent-brahmagupta-h1s4f4` (the owner's QA session): built for the screen, mirror and particle, for the owner to try; then the
-    camera, spectrometer, detectors, lens, laser and the other parts with a readout (`twoSided` in `ui/panel.js`; CLAUDE.md, "Part panels").
+    In progress on `claude/intelligent-brahmagupta-h1s4f4` (the owner's QA session): built for the screen, mirror and particle, for the owner to try; then the settings still on
+    the Trap and Scattering tabs move to Setup, and the camera, spectrometer, detectors, lens, laser and the other parts with a readout (`twoSided` in `ui/panel.js`; CLAUDE.md, "Part panels").
   - 4: a source's kind chosen first (laser beam, ray fan, lamp or LED), its settings following.
   - 5: saving and keeping routes.
   Each needs its own plan agreed with the owner before building.
@@ -157,6 +157,8 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
+- The browser check 'A polarisation sweep of a Mie particle: two solves…' passes with its group and fails on its own (`kept` 5 of 8 steps): it leans on what the checks
+  before it left worked out (30 Dec 2026).
 - The levitated trap's sweep takes well over a minute to start on a four-core machine (29 Dec 2026): its field's 24 steps are done in 44 s, then its particles' scattering is
   solved a step at a time on one worker (`SCW` in `ui/scatter.js`), which builds a step's answer from the ones before it. More workers would each need a share of steps that lie together.
 - JEKray's browser check 'A field left before it is done is let go…' failed three times on GitHub, three ways (899f24e0: the box “This field will take about…” not up within its fifth look;

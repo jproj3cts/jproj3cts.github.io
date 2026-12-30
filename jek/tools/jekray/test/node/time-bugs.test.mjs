@@ -20,7 +20,7 @@ const withLens = (f, light) => { const p = file('modulated-beam'); p.elements.pu
 const seen = (t, rate, f) => { CLOCK.on = new Map(ELEC.driveAll().map(g => [g.id, null])); CLOCK.rate = rate; CLOCK.slow = rate !== 1; setClockT(t / rate); try { E.TRACE.traceScene(); return f(); } finally { CLOCK.on = null; CLOCK.rate = 1; CLOCK.slow = false; setClockT(0); E.TRACE.traceScene(); } };
 function readout(id) {
   // (a screen's and a mirror's are in two: the main figures above the Readout's tabs, the rest on the tab Figures)
-  const el = by(id), kinds = el.type === 'screen' || el.type === 'mirror' && !el.mmw ? ['main', 'screen'] : [el.type], rows = [], notes = [];
+  const el = by(id), kinds = !el ? ['bench'] : el.type === 'screen' || el.type === 'mirror' && !el.mmw ? ['main', 'screen'] : [el.type], rows = [], notes = [];
   for (const kind of kinds) {
     const box = { childNodes: [], style: {}, dataset: { readout: kind }, replaceChildren() {} };
     try { RO.updateReadoutsIn({ querySelectorAll: () => [box] }, el); } catch (err) { if (!box._sig) throw err; }

@@ -36,7 +36,7 @@ test('the f/number of a lamp that spreads is that of its own cone where it comes
 /* a part's Readout as its panel has it: [rows, the words under them] */
 function readout(id) {
   // (a screen's and a mirror's are in two: the main figures above the Readout's tabs, the rest on the tab Figures)
-  const el = by(id), kinds = el.type === 'screen' || el.type === 'mirror' && !el.mmw ? ['main', 'screen'] : [el.type], rows = [], notes = [];
+  const el = by(id), kinds = !el ? ['bench'] : el.type === 'screen' || el.type === 'mirror' && !el.mmw ? ['main', 'screen'] : [el.type], rows = [], notes = [];
   for (const kind of kinds) {
     const box = { childNodes: [], style: {}, dataset: { readout: kind }, replaceChildren() {} };
     try { RO.updateReadoutsIn({ querySelectorAll: () => [box] }, el); } catch (err) { if (!box._sig) throw err; }

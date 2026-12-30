@@ -54463,7 +54463,7 @@ function fillReadout(box, el) {
   let parts, lightNow = null;
   // (the light on show is of another light model: nothing is read from it, and none of its rows kept)
   const other = waitsLight(el);
-  if (other) parts = [[['Light', 'being traced\u2026']], ''];
+  if (other) parts = [lit && kind === 'screen' ? [] : [['Light', 'being traced\u2026']], ''];        // (said once, above the tabs)
   else if (!el) {
     parts = benchReadout();
   } else if (lit && hooks.figWaits(el)) {

@@ -17,7 +17,7 @@ A screen, detector or camera that no light reaches says why under its name: ther
 
 ### Setup and Readout
 
-The panel is in two. **Setup** has the screen's name, its place and its settings, with its main reading in a line under the name. **Readout** has what it reads: the main figures first, then a tab for each kind of reading. **Figures** lists the rest of the numbers, and the other tabs are Diffraction, Rays, Aberrations, Pulse and Trap. A tab the bench's [light model](/jek/docs/jekray/free-space/#the-light-model) has nothing for is grey, and says why when it is opened. Choose another screen, mirror or particle and the panel stays on the side you left it.
+The panel is in two. **Setup** has the screen's name, its place and its settings, with its main reading in a line under the name. **Readout** has what it reads: the main figures first, then a tab for each kind of reading. **Figures** lists the rest of the numbers, and the other tabs are Diffraction, Rays, Aberrations, Pulse and Trap. A tab the bench's [light model](/jek/docs/jekray/free-space/#the-light-model) has nothing for is grey, and says why when it is opened. Choose another part and the panel stays on the side you left it.
 
 ### Rays
 

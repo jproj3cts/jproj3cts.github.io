@@ -549,7 +549,7 @@ function fillReadout(box, el) {
   } else if (el.type === 'filter' || el.type === 'gain') {
     // (with no source, a gain medium's at the centre of its line)
     const none = el.type === 'gain' && !project.elements.some(e => e.type === 'source');
-    const rows = (none ? [el.centre] : benchNms()).map(nm => [el.mmw ? fmtGHz(C_NM_GHZ / nm) : nm + ' nm', el.type === 'filter' ? pctThrough(100 * filterT(el, nm)) + ' through'
+    const rows = (none ? [el.centre] : benchNms()).map(nm => [el.mmw ? fmtGHz(nm) : nm + ' nm', el.type === 'filter' ? pctThrough(100 * filterT(el, nm)) + ' through'
       : '×' + (+gainNow(el, nm).toPrecision(4)) + ' a pass']);
     parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : none ? 'Power gain at the centre of its line, as there is no source.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop' || el.type === 'block') {

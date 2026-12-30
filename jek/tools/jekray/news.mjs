@@ -7,7 +7,10 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
-    'The panel of a screen, a mirror or a particle is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part.',
+    '<b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.',
+    'In the <b>diffracted field</b>, Scan, Optimise and Tolerance open on the field’s own measures, so they agree with the part’s panel. They opened on the Gaussian beams’, which are still there and say so.',
+    'The panel of <b>every part that reads something</b> is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part. A scope, an analyser, a lock-in and a servo keep their screen beside their knobs.',
+    'A <b>mesh filter’s</b> readout gives its frequency in GHz. At 150 GHz it said 1999 THz.',
     'In the <b>diffracted field</b> a screen’s and a mirror’s main figures are now the field’s own. They were the Gaussian beams’: behind a double slit the panel gave a spot of 252 µm where the field is 4 mm across.',
     'The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.',
     'The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.',

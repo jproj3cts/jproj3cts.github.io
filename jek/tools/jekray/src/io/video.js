@@ -1,6 +1,6 @@
 import { project, history, future, setHistory, setFuture } from '../state/project.js';
 import { CLOCK, clockT, setClockT } from '../state/clock.js';
-import { getEl } from '../state/elements.js';
+import { getEl, selected } from '../state/elements.js';
 import { getPath, setParam } from '../state/params.js';
 import { benchName } from '../state/tabs.js';
 import { fmtNum } from '../core/format.js';
@@ -10,7 +10,8 @@ import { setExporting, traceScene } from '../engines/trace.js';
 import { traceLater } from '../page/workers.js';
 import { DPR, H, W, ctx, render, requestRender, setCtx, setDPR, benchBg } from '../ui/render.js';
 import { V3D } from '../ui/view3d.js';
-import { benchBox, mainPanel, syncPanel } from '../ui/panel.js';
+import { benchBox, mainPanel, panelInto, showSide, syncPanel, twoSided, vs } from '../ui/panel.js';
+import { updateReadoutsIn } from '../ui/readouts.js';
 import {
   allSweeps, playStepsOf, fieldRendered, isPlaying, pause, play, playAll, playing, renderedPeriod, setSweepT,
   sampleShown, stepValue, sweepHolding, sweepJob
@@ -136,11 +137,26 @@ function drawView(q, c, F) {
   try { render(); } finally { setCtx(keep); setDPR(dpr); setExporting(false); }
   c.drawImage(scratch, 0, 0);
 }
+/* the rows of the selected part's Readout with its panel open on its Setup: a Readout made once, out of sight, and kept up to
+   date */
+let outBox = null, outFor = '';
+function readOut() {
+  const el = selected();
+  if (!el || !twoSided(el)) return null;
+  if (outFor !== el.id) {
+    const t = vs(el).screenTab;
+    outBox = document.createElement('div'); outFor = el.id;
+    try { showSide(el, 'read'); panelInto(outBox, el); } finally { vs(el).screenTab = t; }
+  }
+  updateReadoutsIn(outBox, el);
+  return outBox.querySelector('[data-readout] dl');
+}
 /* the readout of the part whose panel is open (or the bench's), as its rows */
 function readoutRows() {
   for (const p of [mainPanel, benchBox]) {
     if (!p || p.style.display === 'none') continue;
-    const dl = p.querySelector('[data-readout] dl');
+    let dl = p.querySelector('[data-readout] dl');
+    if (!dl && p === mainPanel) dl = readOut();
     if (!dl) continue;
     const dt = [...dl.querySelectorAll('dt')], dd = [...dl.querySelectorAll('dd')];
     const rows = dt.map((d, i) => [d.textContent.trim(), (dd[i] ? dd[i].textContent : '').trim()]).filter(r => r[0]);

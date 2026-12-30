@@ -16786,7 +16786,7 @@ const SPECTROMETER = {
   zHalf: () => SPEC_W / 2,
   zSquare: true,
   guide: {
-    what: 'A free-space spectrometer: the light through its entrance (a slit, or a fibre core) is spread by wavelength over a detector array. Its Spectrum tab plots counts against wavelength, with the peak, its width, the resolution, the throughput and the signal-to-noise.',
+    what: 'A free-space spectrometer: the light through its entrance (a slit, or a fibre core) is spread by wavelength over a detector array. Its Readout plots counts against wavelength, with the peak, its width, the resolution, the throughput and the signal-to-noise.',
     how: '"preset" picks a kind of instrument and sets the rest; any field given as well overrides it (and makes it "custom", except the integration time, which is how it is run, not what it is).',
     angle: 'the direction its entrance faces: towards the light arriving (180 for light travelling +x).',
     fields: { length: 'mm: its face across the bench, fixed.', preset: '"compact" (200 to 1100 nm, silicon CCD), "hires" (550 to 650 nm), "fibrevis" (350 to 1000 nm, fibre entrance), "nir" (900 to 1700 nm, InGaAs), "swir" (1000 to 2500 nm, extended InGaAs) or "custom".',
@@ -50819,7 +50819,7 @@ function osaSection(el) {
 }
 /* the signal section of a photodiode's panel */
 function signalSection(el) {
-  panel.append(h('h3', null, 'Signal'));
+  panel.append(h('h3', { 'data-side': 'read' }, 'Signal'));
   if (el.type !== 'pic') panel.append(h('div', { class: 'rt-rows' }, param('Demod. at (MHz)', el, 'demodF'), param('Demod. phase (\u00b0)', el, 'demodPhase')));
   // the same scope and analyser as the electronics', on this photodiode's output; their settings are the view's
   const vsEl = vs(el);
@@ -51587,7 +51587,7 @@ function picPanelFor(el) {
 /* the chip's spectrum between two of its ports, and the lines in it */
 function spectrumSection(el) {
   const c = chipOf(el);
-  panel.append(h('h3', null, 'Spectrum'));
+  panel.append(h('h3', { 'data-side': 'read' }, 'Spectrum'));
   if (!c || !c.ext.length) { panel.append(h('p', null, 'Nothing to put light in by: leave a port open or add a grating coupler.')); return; }
   // the grating couplers' fibre sides and the photodiodes first, then the chip ports left open
   // (what is picked is kept with the part, by part and port: a chip's ports are numbered afresh as parts join it)
@@ -53056,7 +53056,7 @@ function grinPanel(el) {
     ['Weight', Math.round(D.grams) + ' g'],
     ['Manufacturable', mountedDia(el.length, el.mount) <= PRINTER.maxDia && D.tTot <= PRINTER.maxHeight ? 'yes' : 'no'],
   ] : [];
-  panel.append(h('div', { class: 'rt-readout' }, h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])),
+  panel.append(h('div', { class: 'rt-readout', 'data-side': 'setup' }, h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])),
     helpLine('Designed at ' + g.ghz + ' GHz; the plastic’s values are typical.' + (D.checks.length ? ' Check: ' + D.checks.join(' ') : ''), ['Designed at ' + g.ghz + ' GHz. The lens is solid at its centre and less dense towards its edge, which lowers its index there. ' +
       (D.raised ? 'At ' + g.ghz + ' GHz its density goes no lower than ' + pct(D.fillFreq) + ', so its structure stays fine against the wavelength. ' : '') +
       D.M.name + ': typical values; these plastics vary with brand, colour and moisture.' + (D.checks.length ? ' Check: ' + D.checks.join(' ') : '')], 'note')));
@@ -53227,16 +53227,21 @@ function drawDetector(el, sel) {
 
 const howRead = () => h('p', { style: 'margin-top:0.6rem' }, 'Integrates the light over the active area: Gaussian beams as fields, so beams of one launch interfere on it and a beam larger than the diode is clipped; ray fans ray by ray. Set each source’s power in its own panel. Noise is shot noise on the photocurrent and dark current, the gain resistor’s Johnson noise and the amplifier’s input current noise, over the noise bandwidth: the bandwidth is a single pole, so white noise counts over π/2 times it.');
 
+/* its Readout, in tabs: its figures; what its signal does (demodulation, a spectrum and a scope); and a pulse, when one reaches
+   the bench. (A QPD's outputs are read on the instruments they are wired to: it has no Signal tab of its own) */
+function detectorReads(el) {
+  const V = vs(el), tabs = [['figs', 'Figures'], ...(el.qpd ? [] : [['signal', 'Signal']]), ...(anyPulse() ? [['pulse', 'Pulse']] : [])];
+  if (!tabs.some(([k]) => k === V.screenTab)) V.screenTab = 'figs';
+  if (tabs.length > 1) panel.append(h('div', { class: 'rt-tabs' }, ...tabs.map(([k, l]) => h('button', { class: 'rt-tab' + (V.screenTab === k ? ' on' : ''), type: 'button', 'data-keep': '', onclick: () => { V.screenTab = k; renderPanel(); } }, l))));
+  if (V.screenTab === 'signal') { signalSection(el); return; }
+  if (V.screenTab === 'pulse') { pulseSection(el); return; }
+  panel.append(readoutBox('detector'));
+  if (modReadouts('detector').length) modReadoutSection(el);                     // the mods' readouts
+}
+
 function detectorPanel(el) {
-  // in tabs, as a mirror's or a screen's: the detector and its amplifier; what its signal does (demodulation, a spectrum
-  // and a scope); and a pulse, when one reaches the bench
   const what = el.qpd ? 'QPD' : el.diode ? 'Photodiode' : 'Photodetector';
-  // (a QPD's outputs are read on the instruments they are wired to: it has no Signal tab of its own)
-  const tabsOf = [['det', what], ...(el.qpd ? [] : [['signal', 'Signal']]), ...(anyPulse() ? [['pulse', 'Pulse']] : [])];
-  if (!tabsOf.some(([k]) => k === vs(el).detTab)) vs(el).detTab = 'det';
-  panel.append(h('div', { class: 'rt-tabs' }, ...tabsOf.map(([k, l]) => h('button', { class: 'rt-tab' + (vs(el).detTab === k ? ' on' : ''), type: 'button', onclick: () => { vs(el).detTab = k; renderPanel(); } }, l))));
-  if (vs(el).detTab === 'signal') { signalSection(el); return; }
-  if (vs(el).detTab === 'pulse') { pulseSection(el); return; }
+  if (vs(el).screenTab !== 'params') { detectorReads(el); return; }
   panel.append(h('h3', null, el.qpd ? 'Quadrant photodiode' : what));
   const pdva = isPdva(el), sig = v => String(+v.toPrecision(3));
   if (pdva || !el.qpd && !el.diode) panel.append(h('div', { class: 'rt-rows' }, selectField('Model', [['pdva-si', 'PDVA-Si'], ['', 'General']], () => el.model || '', v => {
@@ -53256,8 +53261,6 @@ function detectorPanel(el) {
         readRow({ name: 'Output limit', read: () => el.load ? '1.65' : '3.3', unit: 'V', title: 'Into 50 Ω the output, and its limit, are half' }),
         ...[param('Bandwidth (Hz)', el, 'bandwidth'), param('Dark (nA)', el, 'dark'), param('Noise (pA/√Hz)', el, 'ampNoise')].map(f => { f.title = 'Yours to set: not a figure of the PDVA-Si’s'; return f; })),
       h('p', { style: 'margin-top:0.6rem' }, 'A JEK Systems PDVA-Si: its chip, gains, output limit and housing are its own. Bandwidth, dark current and noise are yours to set, not its figures.'));
-    panel.append(readoutBox('detector'));
-    if (modReadouts('detector').length) modReadoutSection(el);
     panel.append(howRead());
     return;
   }
@@ -53276,8 +53279,6 @@ function detectorPanel(el) {
       param('Dark (nA)', el, 'dark'), param('Noise (pA/√Hz)', el, 'ampNoise'),
       param('Output limit (V)', el, 'vmax', { wide: true })));
   }
-  panel.append(readoutBox('detector'));
-  if (modReadouts('detector').length) modReadoutSection(el);                     // the mods' readouts
   if (el.qpd) panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Four photodiodes, the quarters of the disc, the gap between them insensitive. Each quarter has its own amplifier; their outputs are added and taken from each other into its three outputs: X, the right half less the left (as you look at its face from the light), Y, the top less the bottom, and the sum. A cell of a beam’s field across the gap counts for each side by how much of it lies there. Each output’s noise is all four quarters’.'));
   panel.append(howRead());
 }
@@ -53370,13 +53371,7 @@ function specSpectrumSection(el) {
 }
 
 function spectrometerPanel(el) {
-  const st = vs(el);
-  const tabs = h('div', { class: 'rt-tabs' });
-  for (const [k, label] of [['params', 'Spectrometer'], ['spectrum', 'Spectrum']]) {
-    tabs.append(h('button', { class: 'rt-tab' + ((st.specTab || 'spectrum') === k ? ' on' : ''), type: 'button', onclick: () => { st.specTab = k; renderPanel(); } }, label));
-  }
-  panel.append(tabs);
-  if ((st.specTab || 'spectrum') === 'spectrum') { specSpectrumSection(el); return; }
+  if (vs(el).screenTab !== 'params') { specSpectrumSection(el); return; }
   el.preset = specPresetOf(el);
   panel.append(h('div', { class: 'rt-rows' }, selectField('Kind', [...Object.entries(SPEC_PRESETS).map(([k, P]) => [k, P.name]), ['custom', 'Custom']], () => el.preset, v => {
     if (SPEC_PRESETS[v]) { const P = Object.assign({}, SPEC_PRESETS[v]); delete P.name; Object.assign(el, P); }
@@ -53508,11 +53503,7 @@ function ccdFrameSection(el) {
 }
 
 function ccdPanel(el) {
-  const st = vs(el), tabs = h('div', { class: 'rt-tabs' });
-  if (st.screenTab !== 'frame') st.screenTab = 'params';
-  for (const [k, label] of [['params', el.line ? 'Line sensor' : 'Sensor'], ['frame', 'Frame']]) tabs.append(h('button', { class: 'rt-tab' + (st.screenTab === k ? ' on' : ''), type: 'button', onclick: () => { st.screenTab = k; renderPanel(); } }, label));
-  panel.append(tabs);
-  if (st.screenTab === 'frame') { ccdFrameSection(el); return; }
+  if (vs(el).screenTab !== 'params') { ccdFrameSection(el); return; }
   const S = () => ccdSensorOf(el), colour = CCD_BAYER.includes(el.bayer);
   panel.append(h('h3', null, 'Pixels'), propTable(el, [
     { name: 'Pixels across', path: 'nx', opts: { noSweep: true, commit: true } },
@@ -53811,7 +53802,7 @@ function cellPanel(el) {
   panel.append(readoutBox('cell'));
   const vsEl = vs(el);
   vsEl.cellSpan = vsEl.cellSpan || 'all';
-  const tabs = h('div', { class: 'rt-tabs', style: 'margin-top:0.6rem' });
+  const tabs = h('div', { class: 'rt-tabs', 'data-side': 'read', style: 'margin-top:0.6rem' });
   const cv = h('canvas', { height: '170', style: 'width:100%;display:block' });
   const draw = () => drawCellSpectrum(cv, el, vsEl.cellSpan);
   for (const [k, label] of [['all', 'Whole line'], ['laser', 'Round the laser']]) {
@@ -53947,9 +53938,10 @@ function particleParams(el) {
   if (!sph) rows.append(param('Length (nm)', el, 'trapLen'), param('Axis tilt up (°)', el, 'trapTilt'));
   rows.append(selectField('Medium', [['bench', 'As on the bench'], ['vacuum', 'Vacuum'], ['air', 'Air, at a pressure'], ['water', 'Water']], () => el.trapMed, v => { el.trapMed = v; }));
   if (el.trapMed === 'air') rows.append(param('Pressure (mbar)', el, 'trapP'));
-  panel.append(h('h3', null, 'Particle'), rows);
-  panel.append(helpLine('A point of the bench: the light passes it untouched, and what it scatters goes to the parts that can see it.', ['The particle is ' + (METAL_NAMES[el.trapMat] || el.trapMat) + ', in whatever light reaches where it is put. The part’s angle is the direction of a rod’s or spheroid’s axis in the bench plane. Its Scattering tab gives its cross-sections, the power it scatters and where that goes; its Trap tab the optical trap the light makes for it. ',
-    'With its scattered light sent to the parts (its Scattering tab, On the bench), each part with a clear line to the particle is sent a cone of rays that carry the scattered field along them: its power in that solid angle, its polarisation and its phase, as light of the laser that drives the particle. A lens collimates the cone, a photodetector reads it and adds it to the unscattered beam as a field, a fibre takes its overlap with its mode. The faint fan in every direction is a picture only: it is as bright as the pattern is along each ray and is never part of a reading. ',
+  rows.append(param('Density (kg/m³)', el, 'trapRho'), param('Temperature (K)', el, 'trapT'));
+  panel.append(h('h3', null, 'Particle'), rows, h('h3', null, 'Scattering'), ...particleRows(el));
+  panel.append(helpLine('A point of the bench: the light passes it untouched, and what it scatters goes to the parts that can see it.', ['The particle is ' + (METAL_NAMES[el.trapMat] || el.trapMat) + ', in whatever light reaches where it is put. The part’s angle is the direction of a rod’s or spheroid’s axis in the bench plane. Its Readout gives its cross-sections, the power it scatters and where that goes; its Trap tab the optical trap the light makes for it. ',
+    'With its scattered light sent to the parts (Scattered light on the bench, below), each part with a clear line to the particle is sent a cone of rays that carry the scattered field along them: its power in that solid angle, its polarisation and its phase, as light of the laser that drives the particle. A lens collimates the cone, a photodetector reads it and adds it to the unscattered beam as a field, a fibre takes its overlap with its mode. The faint fan in every direction is a picture only: it is as bright as the pattern is along each ray and is never part of a reading. ',
     'The particle and everything the light meets are in each other’s far field. Light that comes back to the particle is not scattered again, and two particles do not light each other.'], 'note', 'margin-top:0.5rem'));
 }
 function particlePanel(el) {
@@ -54694,7 +54686,7 @@ function fillReadout(box, el) {
   } else if (el.type === 'filter' || el.type === 'gain') {
     // (with no source, a gain medium's at the centre of its line)
     const none = el.type === 'gain' && !project.elements.some(e => e.type === 'source');
-    const rows = (none ? [el.centre] : benchNms()).map(nm => [el.mmw ? fmtGHz(C_NM_GHZ / nm) : nm + ' nm', el.type === 'filter' ? pctThrough(100 * filterT(el, nm)) + ' through'
+    const rows = (none ? [el.centre] : benchNms()).map(nm => [el.mmw ? fmtGHz(nm) : nm + ' nm', el.type === 'filter' ? pctThrough(100 * filterT(el, nm)) + ' through'
       : '×' + (+gainNow(el, nm).toPrecision(4)) + ' a pass']);
     parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : none ? 'Power gain at the centre of its line, as there is no source.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop' || el.type === 'block') {
@@ -55118,6 +55110,18 @@ function metricWhy(el, m) {
   if (m.fam === 'gauss' || el && (el.type === 'fibre' || el.mmw)) return mode === 'rays' ? choose('gauss') : '';
   return (m.key === 'wfRMS' || m.key === 'wfPV') && mode !== 'rays' ? choose('rays') : '';
 }
+/* the measure a part's own panel leads with, in the bench's light model: what Scan this on its Readout plots ('' with none) */
+function mainMeasure(el) {
+  const own = metricsOf(el).filter(m => !metricWhy(el, m)).map(m => m.key), lead = { field: ['fw', 'psca'], gauss: ['bw'], rays: ['rms'] }[lightMode()] || [];
+  return [...lead, 'dmw', 'cmw', 'nmw', 'couple', 'blocked', 'efl'].find(k => own.includes(k)) || own[0] || '';
+}
+/* the measures' families as this light model has them: in the diffracted field its own come first, and those of the beams
+   and rays under it say that they are */
+const metricFams = el => {
+  if (lightMode() !== 'field') return METRIC_FAMS;
+  const own = METRIC_FAMS.filter(([f]) => f === 'field');
+  return [...own, ...METRIC_FAMS.filter(([f]) => f !== 'field').map(([f, t]) => [f, f === 'rays' && metricKind(el) === 'screen' ? t + ', from the ' + (screenReadFrom(screenStats(el)).join(' and the ') || 'beams') : t])];
+};
 const metricByKey = key => METRICS.find(m => m.key === key);
 /* a measure's name as this part gives it: a screen's width is one thing from rays and another from beams (widthName) */
 const metricName = (key, el) => { const m = metricByKey(key); return !m ? '' : m.name && el ? m.name(el) : m.label; };
@@ -55172,8 +55176,8 @@ function partHeadline(el) {
   if (el.type === 'mirror' && !el.mmw) return spot();
   if (el.type === 'lens') { const f = v('efl'), b = v('bfl'); return f === null || !isFinite(f) ? '' : 'f ' + t('efl', f) + (b !== null && isFinite(b) ? ' \u00b7 BFL ' + t('bfl', b) : ''); }
   if (el.type === 'fibre') { const c = v('couple'), mw = v('fibremw'); return c === null ? 'No light on its end' : t('couple', c) + ' into the fibre' + whenSaid(readingWhen()) + (mw !== null ? ' \u00b7 ' + t('fibremw', mw) : ''); }
-  // (a fibre photodetector's is in its Readout; where drives move its light, here too, with which moment it is of)
-  if (el.type === 'fcomp' && el.kind === 'pd' && readingWhen()) { const r = shownNet(el); return r.pending || lastTrace.net && lastTrace.net.pending ? 'Its light is being worked out\u2026' : r.off && !isFinite(r.mw) ? 'Its light through the drives is not worked out: ' + r.off : fmtMw(r.mw) + ' on it' + whenSaid(readingWhenOf(r)) + (isFinite(r.V) && r.V !== null ? ' \u00b7 ' + (+r.V.toPrecision(4)) + ' V out' : ''); }
+  // (a fibre photodetector's, with which moment it is of where drives move its light)
+  if (el.type === 'fcomp' && el.kind === 'pd') { const r = shownNet(el); return !(r.mw > 0) && !r.pending && !r.off && !(lastTrace.net && lastTrace.net.pending) ? 'No light on it' : r.pending || lastTrace.net && lastTrace.net.pending ? 'Its light is being worked out\u2026' : r.off && !isFinite(r.mw) ? 'Its light through the drives is not worked out: ' + r.off : fmtMw(r.mw) + ' on it' + whenSaid(readingWhenOf(r)) + (isFinite(r.V) && r.V !== null ? ' \u00b7 ' + (+r.V.toPrecision(4)) + ' V out' : ''); }
   if (isServo(el)) return servoSays(el);
   if (el.type === 'stop') { const b = v('blocked'); return b === null ? 'No light reaches it' : 'Stops ' + t('blocked', b) + ' of what its sources emit' + countedFrom(blockedRays(el)) + (lightMode() === 'field' ? ' \u00b7 from the ' + blockedFrom(el).join(' and the ') : ''); }
   return '';
@@ -57483,7 +57487,12 @@ function forgetTabsLeft() { for (const v of viewState.values()) v.tabLeft = null
    part to part; until one is, each part opens as it was left, or as its bench was saved. */
 let panelSide = null, freshPick = false;
 function sideForgotten() { panelSide = null; }
-const twoSided = el => el.type === 'screen' || el.type === 'mirror' || el.type === 'particle';
+/* the parts whose Readout is in tabs of their own making; every other part's own panel is written whole and split here
+   (splitSides). An instrument (a scope, an analyser, a lock-in, a servo) keeps its screen beside the knobs it is turned by, and
+   a component written by hand what it says of its code beside the code */
+const ownTabs = el => !(el.mmw && !el.mmw.part && el.type !== 'mirror') && ['screen', 'mirror', 'particle', 'ccd', 'spectrometer', 'detector'].includes(el.type);
+const INSTRUMENTS = ['scope', 'spec', 'lockin', 'servo', 'osa', 'custom'];
+const twoSided = el => tablePart(el) && !((el.type === 'elec' || el.type === 'fcomp') && INSTRUMENTS.includes(el.kind));
 function showSide(el, side) {
   const V = vs(el), on = V.screenTab !== 'params';
   if (side === 'read' && !on) V.screenTab = hooks.readTab(el, V.readTab);
@@ -58421,29 +58430,50 @@ function makeSection(h3, body, key, dflt) {
 /* a section of the selection's panel by its heading, opened and scrolled to (a menu item for what is in it) */
 function showSection(name) {
   if (panelsAsked()) renderPanel();
-  const h3 = [...mainPanel.querySelectorAll('.rt-sech')].find(q => q.textContent.trim() === name);
+  const look = () => [...mainPanel.querySelectorAll('.rt-sech')].find(q => q.textContent.trim() === name), sel = selected();
+  let h3 = look();
+  if (!h3 && sel && twoSided(sel) && vs(sel).screenTab !== 'params') { panelSide = 'setup'; showSide(sel, 'setup'); renderPanel(); h3 = look(); }      // (on its Setup, with its Readout open)
   if (!h3) return false;
   if (h3.parentElement.classList.contains('shut')) h3.click();
   h3.scrollIntoView({ block: 'start' });
   return true;
 }
-function sectionise(box, kind) {
+/* a long explanation, plain or a note, which goes to About; a short one whose text is kept up to date (a status, a
+   warning) stays where it is */
+const longText = (k, live) => k.tagName === 'P' && (!k.className || k.className === 'note') && k.textContent.length > 90 &&
+  (k.textContent.length > 240 || (!live.has(k) && ![...k.querySelectorAll('*')].some(n => live.has(n))));
+/* A part's own panel, from its child number from to the one numbered to, left with one side of it: its settings on Setup, what
+   it reads on Readout (its figures and plots, and any node or whole section marked data-side="read"; marked "setup", a figure
+   that follows from its settings alone). Its long explanations stay on both, for Help › About. How many readings it has */
+function splitSides(from, to, reading) {
+  const live = new Set(refs.map(r => r.node)), gone = [];
+  let sec = false, n = 0;
+  for (const k of [...panel.children].slice(from, to)) {
+    if (k.tagName === 'H3') { sec = k.dataset.side === 'read'; if (sec !== reading) gone.push(k); continue; }
+    const plot = k.tagName === 'CANVAS' ? k : k.querySelector('input, select') ? null : k.querySelector('canvas:not(.rt-poldiag, .rt-lensdiag)');
+    const read = k.dataset.side ? k.dataset.side === 'read' : sec || k.matches('.rt-readout, .rt-saverow, .rt-plotleg') || !!plot;
+    if (read) n++;
+    if (read !== reading && !(reading && longText(k, live))) gone.push(k);
+  }
+  if (n || !reading) {
+    refs = refs.filter(r => !gone.some(k => k.contains(r.node)));
+    for (const k of gone) k.remove();
+  }
+  return n;
+}
+function sectionise(box, kind, reading) {
   const kids = [...box.children];
   const order = [], secs = [], about = [], reads = [];
   let cur = null;
-  // a long explanation, plain or a note, goes to About; a short one whose text is kept up to
-  // date (a status, a warning) stays where it is
   const live = new Set(refs.map(r => r.node));
-  const longText = k => k.tagName === 'P' && (!k.className || k.className === 'note') && k.textContent.length > 90 &&
-    (k.textContent.length > 240 || (!live.has(k) && ![...k.querySelectorAll('*')].some(n => live.has(n))));
   for (const k of kids) {
     k.remove();
     if (k.tagName === 'H3') { cur = { h3: k, body: h('div', { class: 'rt-secbody' }) }; secs.push(cur); order.push(cur); continue; }
     // a part's tabs stand between sections, not in one
     if (k.classList.contains('rt-tabs')) { cur = null; order.push(k); continue; }
-    if (longText(k)) { about.push([cur && cur.h3.textContent.trim(), k]); continue; }
+    if (longText(k, live)) { about.push([cur && cur.h3.textContent.trim(), k]); continue; }
     if (!cur) { order.push(k); continue; }
-    if (k.classList.contains('rt-readout')) reads.push([cur, k]);
+    if (k.classList.contains('rt-readout') && !reading) reads.push([cur, k]);      // (on its Readout they stay with the plots they go with)
     else cur.body.append(k);
   }
   // a section of readouts alone keeps them; the rest go to a Readout section after the settings
@@ -58599,7 +58629,7 @@ function renderPanelBody(el) {
   if (sided && freshPick && panelSide && panel === mainPanel) showSide(el, panelSide);
   const reading = sided && vs(el).screenTab !== 'params';
   // (a readout tab, Rays, Diffraction, Pulse…, starts with its own view: no Name row there)
-  const onSub = asTable && (el.type === 'spectrometer' ? (vs(el).specTab || 'spectrum') === 'spectrum' : !!vs(el).screenTab && vs(el).screenTab !== 'params');
+  const onSub = reading;
   const type = typeLabel(el);
   // the part's name and its type on every tab: a pinned panel, and a phone's short sheet, are told apart by it
   const title = h('h2', { class: 'rt-part-title' }, h('span', null, el.name), h('span', { class: 'kind' }, type));
@@ -58616,7 +58646,8 @@ function renderPanelBody(el) {
   pinTitle(title, el.id, () => selectEl(el));
   panel.append(title);
   if (locked) panel.append(h('div', { class: 'rt-locknote' }, 'Locked as designed in ' + des.name + '. Open the padlock to edit here, or open its lens design.'));
-  if (sided) panel.append(sideSwitch(el));
+  const sides = sided ? sideSwitch(el) : null;
+  if (sides) panel.append(sides);
   const asm = assumedBox(el);
   if (asm) panel.append(asm);
   if (!onSub) {
@@ -58691,11 +58722,22 @@ function renderPanelBody(el) {
     v => { el.bench = v; if (panel === mainPanel) switchTab(v); }, { wide: true }));
   if (!onSub && rows.children.length) panel.append(rows);
 
-  const horn = el.mmw && !el.mmw.part, U = PART_UI[el.type];
+  const horn = el.mmw && !el.mmw.part, U = PART_UI[el.type], from = panel.children.length;
+  let mid;                                       // (where the part's own sections begin, after a horn's or a mod's)
   if (horn) rfHornPanel(el);
   if (el.mod) modPanel(el);                                                                   // a mod's part
   // the part's own sections (a horn's stand in for a source's or a detector's; a mod's for its part's)
-  if (U && !(horn && (el.type === 'source' || el.type === 'detector')) && !(el.mod && U.noModPanel)) U.panel(el);
+  if (U && !(horn && (el.type === 'source' || el.type === 'detector')) && !(el.mod && U.noModPanel)) { mid = panel.children.length; U.panel(el); }
+  if (sided) {
+    const own = ownTabs(el), n = splitSides(from, own && reading ? mid : undefined, reading);
+    // (nothing of the light is read off it: its panel is its settings alone)
+    if (!own && !n) {
+      if (reading) { vs(el).screenTab = 'params'; freshPick = false; refs = []; renderPanelBody(el); return; }
+      sides.remove();
+    }
+    if (reading && (el.type !== 'detector' || horn || vs(el).screenTab === 'figs') && (el.type !== 'particle' || vs(el).screenTab === 'scatter')) { const box = panel.querySelector('.rt-readout'), scan = scanRow(el);      // (with the figures it scans)
+      if (box && scan) box.after(scan); }
+  }
   if (!reading && matesOf(el).length) matesPanel(el);                                                    // its mates (ui/mate3d.js)
   if (!reading && el.type !== 'elec' && el.type !== 'draw') ELEC_UI.opticPanel(el);                                 // ELEC hook
   // its own line and fill colour on the bench and in exported pictures, folded until wanted (a drawing has its own)
@@ -58713,7 +58755,7 @@ function renderPanelBody(el) {
 
   if (!reading) { const H = held || (el.group && panel === mainPanel ? holderOf(el) : null); if (H ? H.optic === el : panel === mainPanel && !el.group) holderSection(el, H && H.optic === el ? H : null); }
   if (asTable) tabulate(panel, el);
-  sectionise(panel, el.type);
+  sectionise(panel, el.type, reading);
   // (a table panel's: the three the same size, a third of the row each; the design's button keeps its words for a screen
   // reader and its tooltip, and shows the short of them)
   if (dz && asTable) { dz.dataset.short = /^Open/.test(dz.textContent) ? 'Open design\u2026' : 'Design\u2026'; }
@@ -58868,13 +58910,6 @@ function trapSection(el) {
     () => el.trap, v => { el.trap = v; }, { wide: true }), helpLine('A particle is a part of its own: add a Particle where the light is.'));
   if (el.trap in TRAP_ATOMS) rows0.append(selectField('Ground state', [['avg', 'Hyperfine levels averaged'], ['lo', trapFLabel(el.trap, 'lo')], ['hi', trapFLabel(el.trap, 'hi')]],
     () => el.trapF, v => { el.trapF = v; }, { wide: true }));
-  if (el.trap === 'sphere') {
-    rows0.append(
-      param('Density (kg/m³)', el, 'trapRho'),
-      param('Temperature (K)', el, 'trapT'),
-      selectField('Medium', [['bench', 'As on the bench'], ['vacuum', 'Vacuum'], ['air', 'Air, at a pressure'], ['water', 'Water']], () => el.trapMed, v => { el.trapMed = v; }, { wide: el.trapMed !== 'air' }));
-    if (el.trapMed === 'air') rows0.append(param('Pressure (mbar)', el, 'trapP'));
-  }
   panel.append(rows0);
   if (el.trap === 'none') {
     panel.append(helpLine('Choose atoms to read the trap the light makes here.', ['Choose atoms to read the optical trap the light here makes: where they sit, how deep the trap is, its trap frequencies each way and how much light it scatters. Put the screen at (or near) the focus and untick “Stop the rays it records” on the Screen tab so the light carries on. Every beam through the screen’s region counts, whichever way it goes: beams from one laser add as fields, so two counter-propagating beams make a standing wave.'], 'note', 'margin-top:0.5rem'));
@@ -58989,6 +59024,9 @@ function tabWhy(el) {
    its own settings first, then the readouts. Draws the open readout and returns true, or
    false to leave the settings to the caller. */
 function readTab(el, was) {
+  if (el.type === 'ccd') return 'frame';
+  if (el.type === 'spectrometer') return 'spectrum';
+  if (!['screen', 'mirror', 'particle'].includes(el.type)) return was || 'figs';
   const why = tabWhy(el);
   if (was && !why[was]) return was;
   return el.type === 'particle' ? (why.trap && !why.scatter ? 'scatter' : 'trap') : why.plots ? 'figs' : 'plots';
@@ -59029,7 +59067,7 @@ function readoutTabs(el, stabs) {
   });
   panel.append(tabs);
   const tab = vs(el).screenTab;
-  if (tab === 'figs') { panel.append(readoutBox('screen'), h('div', { class: 'rt-actions' }, acctMark(h('button', { class: 'rt-btn', onclick: () => exportScreen(el) }, 'Export data (CSV)'), 'export a ' + el.type + '\u2019s data'))); return true; }
+  if (tab === 'figs') { panel.append(readoutBox('screen'), el.type === 'mirror' && el.mmw && el.R ? readoutBox('mirror') : '', h('div', { class: 'rt-actions' }, acctMark(h('button', { class: 'rt-btn', onclick: () => exportScreen(el) }, 'Export data (CSV)'), 'export a ' + el.type + '\u2019s data'))); return true; }
   if (tab === 'plots') { screenPlots(el); return true; }
   if (tab === 'rays') { rayPlots(el); return true; }
   if (tab === 'aber') { aberSection(el); return true; }
@@ -59560,7 +59598,7 @@ const readoutBox = kind => h('div', { class: 'rt-readout', 'data-readout': kind 
 /* a receiving horn's frequency sweep (S21 against frequency, the bench traced at each step) and
    its link budget down the strongest beam that reaches it */
 function rfReceiverSections(el) {
-  panel.append(h('h3', null, 'Frequency sweep'));
+  panel.append(h('h3', { 'data-side': 'read' }, 'Frequency sweep'));
   panel.append(h('div', { class: 'rt-rows' }, param('Span (% of the frequency)', el, 'mmw.span'), param('Points', el, 'mmw.points')));
   const cv = h('canvas', { height: '190', style: 'width:100%;display:block' });
   const info = h('p', { class: 'note' });
@@ -59588,7 +59626,7 @@ function rfReceiverSections(el) {
     const at = S.ghz.reduce((m, x, i) => (Math.abs(x - S.f0) < Math.abs(S.ghz[m] - S.f0) ? i : m), 0);
     sayText(info, 'The power into this horn\u2019s mode over the power the feed horns are set to (the share their modes carry counted), every feed horn swept together; ' + S.ghz.length + ' points, the bench traced at each (' + Math.round(S.ms) + ' ms). At ' + (+S.f0.toPrecision(4)) + ' GHz: ' + S.s21[at].toFixed(2) + ' dB.' + (busy ? ' From before the last change: being worked out again.' : ''));
   });
-  panel.append(h('h3', null, 'Link budget'));
+  panel.append(h('h3', { 'data-side': 'read' }, 'Link budget'));
   const box = h('div', { class: 'rt-readout' });
   panel.append(box);
   bindSync(box, () => {
@@ -59609,7 +59647,7 @@ function matchLayer(nGlass, nm) {
 /* a horn's far-field pattern: cuts through it along and across the polarisation and the
    cross-polar field between, in dB against the angle, from the aperture field itself */
 function rfPatternSection(el) {
-  panel.append(h('h3', null, 'Far-field pattern'));
+  panel.append(h('h3', { 'data-side': 'read' }, 'Far-field pattern'));
   const cv = h('canvas', { height: '200', style: 'width:100%;display:block' });
   const box = h('div', { class: 'rt-readout' });
   panel.append(cv, plotSaveRow(cv), box);
@@ -59661,7 +59699,7 @@ function mountSection(el) {
 /* An RF lens as an antenna: its far-field pattern with the horn that feeds it, the horn's own
    (H-plane) dashed beside it, both against their own peak (core/antenna.js) */
 function rfLensPatternSection(el) {
-  const head = h('h3', null, 'As an antenna'), cv = h('canvas', { height: '200', style: 'width:100%;display:block' }), leg = h('div', { class: 'rt-plotleg' });
+  const head = h('h3', { 'data-side': 'read' }, 'As an antenna'), cv = h('canvas', { height: '200', style: 'width:100%;display:block' }), leg = h('div', { class: 'rt-plotleg' });
   panel.append(head, cv, leg, plotSaveRow(cv));                    // a section of its own (panel.js sectionise)
   bindSync(cv, () => {
     const { A } = antennaLater(el, 'ant'), sec = cv.closest('section');
@@ -59701,7 +59739,7 @@ function rfLensPatternSection(el) {
 /* steering: the horn moved round the lens, as far away and aimed at its centre, the bench traced
    again at each place (on asking: it takes a few seconds); the scan loss against the beam's direction */
 function rfLensSteerSection(el) {
-  const head = h('h3', null, 'Steering'), cv = h('canvas', { height: '200', style: 'width:100%;display:block' });
+  const head = h('h3', { 'data-side': 'read' }, 'Steering'), cv = h('canvas', { height: '200', style: 'width:100%;display:block' });
   const btn = h('button', { type: 'button', class: 'rt-btn' }, 'Work out the scan'), note = h('p', { class: 'note' }), lobes = h('p', { class: 'note' });
   btn.addEventListener('click', () => { antennaLater(el, 'scan'); syncPanel(); });
   panel.append(head, h('div', { class: 'rt-row' }, btn), cv, plotSaveRow(cv), note, lobes);
@@ -66630,20 +66668,26 @@ const particleMats = cur => {
   return [...(I ? [[cur, cur + ' (' + I.maker + ')']] : []), ...Object.keys(GLASS).filter(g => g !== 'Water').map(g => [g, g]),
     ...Object.entries(METAL_NAMES).map(([k, n]) => [k, n + ' (absorbing)']), ['search', 'Search the glass catalogues\u2026']];
 };
-/* the Scattering tab's own rows for a Particle part (the Trap tab has the sphere's) */
+/* how a Particle part's scattering is worked out, and what of it is sent and drawn on the bench: settings, on its Setup (what
+   it is made of is above them; the collection lens is set under the figure, on its Readout) */
 function particleRows(el) {
-  const rows = h('div', { class: 'rt-rows' });
-  if (el.type === 'particle') {
-    // a Particle part: what it is made of is on its own tab; here the model and where it is (the collection lens is set under the figure)
-    const sph = el.trapShape === 'sphere';
-    rows.append(selectField('Model', [['auto', 'Auto'], ['rayleigh', 'Rayleigh (one dipole)'], ['mie', 'Mie (a sphere, exact)'], ['dda', 'Dipole array']], () => el.scatModel, v => { el.scatModel = v; }));
-    if (el.scatModel === 'dda' || (el.scatModel === 'auto' && !sph)) rows.append(param('Dipoles across (0: automatic)', el, 'scatDip', { noSweep: true }),
-      helpLine('Automatic: at least 10 across its narrowest width, fine enough that the light\u2019s phase changes by under 0.5 rad across one dipole in the material, up to ' + SCAT_NMAX.toLocaleString('en-GB') + ' dipoles. A number sets how many across: fewer is faster and coarser, more is finer and slower (up to ' + SCAT_NHARD.toLocaleString('en-GB') + ').'));
-    rows.append(selectField('Where it is', [['part', 'Where the part is'], ['trap', 'Where the trap holds it']], () => el.scatAt, v => { el.scatAt = v; }, { wide: true }),
-      param('Moved across (µm)', el, 'scatDx'), param('Moved up (µm)', el, 'scatDy'), param('Moved along the beam (µm)', el, 'scatDz'));
-    return rows;
-  }
-  return rows;
+  const rows = h('div', { class: 'rt-rows' }), sph = el.trapShape === 'sphere';
+  rows.append(selectField('Model', [['auto', 'Auto'], ['rayleigh', 'Rayleigh (one dipole)'], ['mie', 'Mie (a sphere, exact)'], ['dda', 'Dipole array']], () => el.scatModel, v => { el.scatModel = v; }));
+  if (el.scatModel === 'dda' || (el.scatModel === 'auto' && !sph)) rows.append(param('Dipoles across (0: automatic)', el, 'scatDip', { noSweep: true }),
+    helpLine('Automatic: at least 10 across its narrowest width, fine enough that the light\u2019s phase changes by under 0.5 rad across one dipole in the material, up to ' + SCAT_NMAX.toLocaleString('en-GB') + ' dipoles. A number sets how many across: fewer is faster and coarser, more is finer and slower (up to ' + SCAT_NHARD.toLocaleString('en-GB') + ').'));
+  rows.append(selectField('Where it is', [['part', 'Where the part is'], ['trap', 'Where the trap holds it']], () => el.scatAt, v => { el.scatAt = v; }, { wide: true }),
+    param('Moved across (µm)', el, 'scatDx'), param('Moved up (µm)', el, 'scatDy'), param('Moved along the beam (µm)', el, 'scatDz'));
+  // on the bench: what is sent to the parts, then how it is drawn (the fan; the field's picture, engines/scatter-field.js,
+  // off unless asked for, on the Scale beside the figure)
+  const check = (key, text, on) => { const c = h('input', { type: 'checkbox' }); c.checked = on(); c.onchange = () => { checkpoint(); el[key] = c.checked; changed(true); }; return h('label', { class: 'rt-check wide' }, c, text); };
+  return [rows, h('h3', null, 'Scattered light on the bench'), h('div', { class: 'rt-rows' },
+      check('scatLight', 'Send its scattered light to the parts', () => el.scatLight !== false),
+      check('scatFan', 'Draw the scattered light in every direction', () => el.scatFan !== false),
+      check('scatField', 'Draw an estimate of its scattered field', () => !!el.scatField),
+      helpLine('The far-field pattern falling off as 1/r², and past the parts the light the cones carry on, drawn as the diffracted field is, in cool colours on the Scale beside its figure.', ['Drawn on the bench and in 3D as the diffracted field is, in a ramp of its own (navy to cyan to white on the dark bench, pale cyan to navy on paper) so it is told from the beam, from the pattern the plots show: the irradiance along each direction is the power scattered into a unit solid angle over the distance squared, as far as the first part that direction meets. Past a part that passes it on (a lens, a window) it is the light the cones\u2019 rays carry, each ray\u2019s power over the tube it and its neighbours bound, joining the 1/r\u00b2 picture where it enters the part. ',
+        'It is the intensity alone, with no fringes against the beam (they are a wavelength apart), the far field alone, which holds from a few micrometres out, and past the parts the rays\u2019 geometry alone, with no diffraction. The scattered light is a millionth of the beam or less, so it has a scale of its own, the Scale above: logarithmic over its dB on the bench (and half of them in 3D, where the light is added along each line of sight and so falls as 1/r, not 1/r\u00b2: the light reaches as far), or linear. A deeper scale draws it further out. It changes nothing of how the beam is drawn. A picture: no reading takes it.'], 'note'),
+      check('scatShape3d', 'Draw its radiation pattern in 3D', () => !!el.scatShape3d),
+      helpLine('A see-through surface about the particle in the 3D view, as far out each way as it scatters that way: linear, whatever the Scale.', ['Its distance from the particle in each direction is the scattered intensity that way against the strongest, so a lobe twice as long scatters twice as much (a small sphere\u2019s doughnut, with its hole along the polarisation). It is always linear, whatever the Scale above, and it turns with the particle. Its largest radius is five times the particle\u2019s sign: about 180 pixels close in, never more than 5 mm on the bench. Nothing is drawn on the 2D bench, and nothing while the scattered light is not sent to the parts. A picture: no reading takes it.'], 'note'))];
 }
 const scatSig = (v, p = 3) => (v === 0 ? '0' : Math.abs(v) >= 1e4 || Math.abs(v) < 1e-3 ? v.toExponential(p - 1).replace('e', ' × 10^').replace('^+', '^') : String(+v.toPrecision(p)));
 const scatArea = m2 => { const a = Math.abs(m2); return a >= 1e-14 ? scatSig(m2 * 1e12, 4) + ' µm²' : a >= 1e-19 ? scatSig(m2 * 1e18, 4) + ' nm²' : scatSig(m2 * 1e18, 3) + ' nm²'; };
@@ -66865,7 +66909,6 @@ function drawScatMap(cv, el, S) {
 function scatterSection(el) {
   const isPart = el.type === 'particle';
   panel.append(h('h3', null, 'Scattering'));
-  panel.append(particleRows(el));
   if (!isPart) {
     panel.append(helpLine('Choose a particle to read the light it scatters here.', ['Choose a sphere, a rod or a spheroid to read the light it scatters from the beams through this screen: its cross-sections, where the scattered light goes, and how much a lens of a given numerical aperture would collect. Put the screen at (or near) the focus and untick “Stop the rays it records” on the Screen tab so the light carries on. The same particle is the one the Trap tab reads.'], 'note', 'margin-top:0.5rem'));
     return;
@@ -66887,18 +66930,9 @@ function scatterSection(el) {
   if (el.scatDir === 'angle') scale.append(param('Direction (°)', el, 'scatAng'));
   scale.append(helpLine('The Collected figure is for this lens alone: the particle is lit by every beam through it whatever is set here.'));
   if (isPart) {
-    // on the bench: what is sent to the parts, then how it is drawn (the fan; the field's picture, engines/scatter-field.js,
-    // off unless asked for, on the Scale above)
-    const check = (key, text, on) => { const c = h('input', { type: 'checkbox' }); c.checked = on(); c.onchange = () => { checkpoint(); el[key] = c.checked; changed(true); }; return h('label', { class: 'rt-check wide' }, c, text); };
+    // the scale the estimate of its field is drawn on, where that is on
     const sfLine = h('div', { class: 'rt-note', style: 'font-size:0.75rem;color:var(--jek-ink-soft);margin-top:0.15rem' });
-    scale.append(h('h4', { style: 'margin:0.6rem 0 0.1rem;font-size:0.8125rem' }, 'On the bench'),
-      check('scatLight', 'Send its scattered light to the parts', () => el.scatLight !== false),
-      check('scatFan', 'Draw the scattered light in every direction', () => el.scatFan !== false),
-      check('scatField', 'Draw an estimate of its scattered field', () => !!el.scatField), sfLine,
-      helpLine('The far-field pattern falling off as 1/r², and past the parts the light the cones carry on, drawn as the diffracted field is, in cool colours on the Scale above.', ['Drawn on the bench and in 3D as the diffracted field is, in a ramp of its own (navy to cyan to white on the dark bench, pale cyan to navy on paper) so it is told from the beam, from the pattern the plots show: the irradiance along each direction is the power scattered into a unit solid angle over the distance squared, as far as the first part that direction meets. Past a part that passes it on (a lens, a window) it is the light the cones\u2019 rays carry, each ray\u2019s power over the tube it and its neighbours bound, joining the 1/r\u00b2 picture where it enters the part. ',
-        'It is the intensity alone, with no fringes against the beam (they are a wavelength apart), the far field alone, which holds from a few micrometres out, and past the parts the rays\u2019 geometry alone, with no diffraction. The scattered light is a millionth of the beam or less, so it has a scale of its own, the Scale above: logarithmic over its dB on the bench (and half of them in 3D, where the light is added along each line of sight and so falls as 1/r, not 1/r\u00b2: the light reaches as far), or linear. A deeper scale draws it further out. It changes nothing of how the beam is drawn. A picture: no reading takes it.'], 'note'),
-      check('scatShape3d', 'Draw its radiation pattern in 3D', () => !!el.scatShape3d),
-      helpLine('A see-through surface about the particle in the 3D view, as far out each way as it scatters that way: linear, whatever the Scale.', ['Its distance from the particle in each direction is the scattered intensity that way against the strongest, so a lobe twice as long scatters twice as much (a small sphere\u2019s doughnut, with its hole along the polarisation). It is always linear, whatever the Scale above, and it turns with the particle. Its largest radius is five times the particle\u2019s sign: about 180 pixels close in, never more than 5 mm on the bench. Nothing is drawn on the 2D bench, and nothing while the scattered light is not sent to the parts. A picture: no reading takes it.'], 'note'));
+    scale.append(sfLine);
     bindSync(sfLine, () => {
       const G = el.scatField && lastTrace.scat && ((lastTrace.scat.fans || []).find(F => F.part === el.id) || {}).field;
       const db = scatDbOf(el.scatScale), t = G ? 'Its scale: ' + (db ? '' : 'linear, 0 to ') + scatSig(G.top, 3) + ' W/mm² at the top (' + fmtLen(G.rTop) + ' out along the brightest direction)' + (db ? ', to ' + db + ' dB below (' + db / 2 + ' dB along a line of sight in 3D)' : '') + ', out to ' + fmtLen(scatReach(G, db)) + '.' : '';
@@ -89925,7 +89959,9 @@ function dataMeta(extra) {
 /* ---- the plots: the curves each part's panel draws, read from the panels (those open, and each other part's made
    out of sight for a moment: its plots draw as its panel would, then it goes) ---- */
 const PLOTS = { key: '', out: null, busy: null };
-const PLOT_TABS = ['params', 'plots', 'rays', 'pulse'];          // a screen's tabs with plots (Aberrations, worked out across the field, left to its panel)
+// the sides and tabs of a part's panel with plots, for those whose Readout is in tabs (a screen's Aberrations, worked out across the
+// field, left to its panel); any other part's Readout is one
+const PLOT_TABS = { screen: ['params', 'plots', 'rays', 'pulse'], mirror: ['params', 'plots', 'rays', 'pulse'], particle: ['scatter'], ccd: ['frame'], spectrometer: ['spectrum'], detector: ['signal', 'pulse'] };
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 const plotRows = D => (typeof D.rows === 'function' ? D.rows() : D.rows) || [];
 function plotItem(D, el) {
@@ -89961,8 +89997,7 @@ async function plotsData() {
     try {
       for (const el of project.elements) {
         if (el.type === 'draw') continue;
-        const tabbed = el.type === 'screen' || el.type === 'mirror';
-        for (const tab of tabbed ? PLOT_TABS : [null]) {
+        for (const tab of PLOT_TABS[el.type] || (twoSided(el) ? ['figs'] : [null])) {
           if (tab) { if (!tabsWas.has(el.id)) tabsWas.set(el.id, vs(el).screenTab); vs(el).screenTab = tab; if (tab === 'plots') { try { diffraction(el); } catch (err) { /* its plots show what they can */ } } }
           const box = document.createElement('div');
           probe.append(box);
@@ -90742,11 +90777,26 @@ function drawView(q, c, F) {
   try { render(); } finally { setCtx(keep); setDPR(dpr); setExporting(false); }
   c.drawImage(scratch, 0, 0);
 }
+/* the rows of the selected part's Readout with its panel open on its Setup: a Readout made once, out of sight, and kept up to
+   date */
+let outBox = null, outFor = '';
+function readOut() {
+  const el = selected();
+  if (!el || !twoSided(el)) return null;
+  if (outFor !== el.id) {
+    const t = vs(el).screenTab;
+    outBox = document.createElement('div'); outFor = el.id;
+    try { showSide(el, 'read'); panelInto(outBox, el); } finally { vs(el).screenTab = t; }
+  }
+  updateReadoutsIn(outBox, el);
+  return outBox.querySelector('[data-readout] dl');
+}
 /* the readout of the part whose panel is open (or the bench's), as its rows */
 function readoutRows() {
   for (const p of [mainPanel, benchBox]) {
     if (!p || p.style.display === 'none') continue;
-    const dl = p.querySelector('[data-readout] dl');
+    let dl = p.querySelector('[data-readout] dl');
+    if (!dl && p === mainPanel) dl = readOut();
     if (!dl) continue;
     const dt = [...dl.querySelectorAll('dt')], dd = [...dl.querySelectorAll('dd')];
     const rows = dt.map((d, i) => [d.textContent.trim(), (dd[i] ? dd[i].textContent : '').trim()]).filter(r => r[0]);
@@ -97847,7 +97897,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["The panel of a screen, a mirror or a particle is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part.","In the <b>diffracted field</b> a screen’s and a mirror’s main figures are now the field’s own. They were the Gaussian beams’: behind a double slit the panel gave a spot of 252 µm where the field is 4 mm across.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….","A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.","<b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again.","JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder.","A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.","The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.","A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.","A <b>laser in its holder stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. One in no holder, or with its Body set to None, still lets light past.","The <b>diffracted field in 3D on a light table</b> runs from orange to deep purple, deeper where there is more light. Its brightest was a cream that the table hid.","If <b>3D turns slowly</b> on your computer and you have not picked a setting, it changes to Fast (View › 3D graphics) and says so, with a button to go back. The light is the same.","Seven examples with a tight focus or a faint beam, the dipole trap among them, open with the field on a <b>logarithmic scale</b>, so all of the beam shows."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],661],
+  ["1.1","12 October 2026",["<b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.","In the <b>diffracted field</b>, Scan, Optimise and Tolerance open on the field’s own measures, so they agree with the part’s panel. They opened on the Gaussian beams’, which are still there and say so.","The panel of <b>every part that reads something</b> is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part. A scope, an analyser, a lock-in and a servo keep their screen beside their knobs.","A <b>mesh filter’s</b> readout gives its frequency in GHz. At 150 GHz it said 1999 THz.","In the <b>diffracted field</b> a screen’s and a mirror’s main figures are now the field’s own. They were the Gaussian beams’: behind a double slit the panel gave a spot of 252 µm where the field is 4 mm across.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….","A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.","<b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again.","JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder.","A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.","The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.","A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.","A <b>laser in its holder stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. One in no holder, or with its Body set to None, still lets light past."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],664],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -99197,6 +99247,7 @@ const swNone = path => (/(^|\.)R$/.test(path) ? 'flat' : 'not set');
 const SW_FILL = {};                 // tab → (keep) => void: fills the tab's lists afresh; its last result kept if keep
 let swStale = new Set();                   // the tabs whose last result is for another list of swept settings
 const SW_GATE = {};                 // tab → () => bool: may it be shown (a plan's check, which asks)
+const SW_AIM = {};                  // tab → (id, key) => void: the part measured and its measure, chosen for it
 const SW_SYNC = {};                 // tab → () => void: what it shows of the bench brought up to date, as the bench changes
 function sweepsSync() { const d = swDock(), f = d && !d.hidden && SW_SYNC[d.dataset.tab]; if (f && swFilled.has(d.dataset.tab)) f(); }
 let swFilled = new Set();
@@ -99321,6 +99372,13 @@ function openSweeps(tab, focus, still) {      // (still: the bench stays as it i
       const first = row.querySelector('input'); if (first) first.focus({ preventScroll: true });
     }
   }
+}
+/* under the main figures of a part's Readout: Scan opened with this part measured, by the measure its panel leads with */
+function scanRow(el) {
+  const key = measurable().includes(el) ? mainMeasure(el) : '';
+  if (!key) return null;
+  return h('div', { class: 'rt-actions rt-scanthis' }, h('button', { class: 'rt-btn', type: 'button', title: 'Opens Sweeps \u203a Scan, to plot its ' + metricName(key, el).replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase()) + ' against a setting',
+    onclick: () => { openSweeps('scan'); SW_AIM.scan(el.id, key); } }, 'Scan this\u2026'));
 }
 /* a setting's ∿ pressed: its row on Play, or, with the dock open on Scan, the setting to scan there */
 const sweepPressed = key => { const dock = swDock(); openSweeps(!dock.hidden && dock.dataset.tab === 'scan' ? 'scan' : 'play', key); };
@@ -99876,10 +99934,18 @@ function fillMetrics(targetSel, metricSel, famSel) {
   famSel.replaceChildren();
   famSel.onchange = () => { famSel.dataset.fam = famSel.value; fillMetrics(targetSel, metricSel, famSel); metricSel.dispatchEvent(new Event('change')); };
   // the light model changed while this is shown: the lists again, and what follows the metric with them if it had to change
-  famSel._again = () => { if (lightMode() === mode) return; const k = metricSel.value; fillMetrics(targetSel, metricSel, famSel); if (metricSel.value !== k) metricSel.dispatchEvent(new Event('change')); };
+  famSel._again = () => {
+    if (lightMode() === mode) return;
+    const k = metricSel.value, was = famSel.dataset.picked; fillMetrics(targetSel, metricSel, famSel);
+    if (metricSel.value !== k) { metricSel.dispatchEvent(new Event('change')); if (was) famSel.dataset.picked = was; else delete famSel.dataset.picked; }
+  };
+  metricSel.onchange = () => { famSel.dataset.picked = '1'; };
   if (!el) { for (const s of [famSel, metricSel]) s.append(h('option', { value: '', disabled: '', selected: '' }, 'none')); return; }
   const all = metricsOf(el);
-  const fams = METRIC_FAMS.filter(([f]) => all.some(m => m.fam === f));
+  // (opened on another light model than it was last filled in, with nothing picked by hand: that model's own)
+  if (famSel.dataset.light && famSel.dataset.light !== mode && !famSel.dataset.picked) famSel.dataset.fam = '';
+  famSel.dataset.light = mode;
+  const fams = metricFams(el).filter(([f]) => all.some(m => m.fam === f));
   const option = (value, label, no) => h('option', { value, disabled: no ? '' : undefined, title: no || undefined }, label + (no ? ' (' + no.replace(/^.*: choose /, 'choose ') + ')' : ''));
   const why = new Map(fams.map(([f]) => { const w = all.filter(m => m.fam === f).map(m => metricWhy(el, m)); return [f, w.every(x => x) ? w[0] : '']; }));
   if (!fams.some(([f]) => f === famSel.dataset.fam && !why.get(f))) famSel.dataset.fam = (fams.find(([f]) => !why.get(f)) || fams[0] || [''])[0];
@@ -100204,7 +100270,7 @@ function wireTours() {
       const opts = s => [...s.options].filter(o => !o.disabled).map(o => o.value);
       if (was) {
         // a goal set up already, the list filled again
-        if (opts(targetSel).includes(was.target)) { targetSel.value = was.target; famBox.dataset.fam = was.fam; }
+        if (opts(targetSel).includes(was.target)) { targetSel.value = was.target; famBox.dataset.fam = was.fam; famBox.dataset.light = was.light; if (was.picked) famBox.dataset.picked = was.picked; }
         fillMetrics(targetSel, metricSel, famBox);
         if (opts(metricSel).includes(was.key)) { metricSel.value = was.key; fillGoals(); goalSel.value = was.goal; tVal.value = was.tVal; wVal.value = was.wVal; showTarget(); } else fillGoals();
       } else {
@@ -100220,7 +100286,7 @@ function wireTours() {
         }
         fillGoals();
       }
-      row._keep = () => ({ target: targetSel.value, fam: famBox.dataset.fam, key: metricSel.value, goal: goalSel.value, tVal: tVal.value, wVal: wVal.value });
+      row._keep = () => ({ target: targetSel.value, fam: famBox.dataset.fam, light: famBox.dataset.light, picked: famBox.dataset.picked, key: metricSel.value, goal: goalSel.value, tVal: tVal.value, wVal: wVal.value });
       row._read = () => ({ target: getEl(targetSel.value), key: metricSel.value, goal: goalSel.value, targetVal: Number(tVal.value), weight: Number(wVal.value) });
       return row;
     };
@@ -100304,10 +100370,15 @@ function wireTours() {
       onclick: () => document.getElementById('btnExportData').click() }, 'More formats…')));
     // what it measures (the tab of measures and the one picked in it), kept in the browser as its Steps are: found again
     // wherever the part measured offers it
+    const inField = () => (lightMode() === 'field' ? 'Field' : '');
     const measure = () => {
-      if (sweepsPref('scanFam')) famBox.dataset.fam = sweepsPref('scanFam');
+      // (the diffracted field's own apart from the beams': a choice made in one light model is not brought into the other)
+      famBox.dataset.fam = sweepsPref('scanFam' + inField()) || '';
+      delete famBox.dataset.light;
       fillMetrics(targetSel, metricSel, famBox);
-      const key = sweepsPref('scanMetric'); if ([...metricSel.options].some(o => o.value === key)) metricSel.value = key;
+      const mode = lightMode();
+      famBox._again = () => { if (lightMode() === mode) return; const k = metricSel.value; measure(); if (metricSel.value !== k) metricSel.dispatchEvent(new Event('change')); };
+      const key = sweepsPref('scanMetric' + inField()); if ([...metricSel.options].some(o => o.value === key)) metricSel.value = key;
       fitWords();
     };
     // a choice too long for its box's line on two (a closed box cuts what does not fit): asked again as it changes, and as
@@ -100322,7 +100393,7 @@ function wireTours() {
     };
     for (const s of lists) s.addEventListener('change', fitWords);
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fitWords)).observe(varSel.closest('.rt-rows'));
-    metricSel.addEventListener('change', () => { sweepsPref('scanFam', famBox.dataset.fam); sweepsPref('scanMetric', metricSel.value); });
+    metricSel.addEventListener('change', () => { sweepsPref('scanFam' + inField(), famBox.dataset.fam); sweepsPref('scanMetric' + inField(), metricSel.value); });
     targetSel.addEventListener('change', measure);
     // its steps, 2 to 1001, kept in the browser: the box shows the count used
     const nBox = document.getElementById('scanN');
@@ -100340,6 +100411,14 @@ function wireTours() {
     nBox.addEventListener('change', scanSteps);
     nBox.addEventListener('input', () => boxNote(nBox, ''));
     nBox.addEventListener('dblclick', () => nBox.select());
+    // Scan this on a part's Readout: that part, and the measure its panel leads with
+    SW_AIM.scan = (id, key) => {
+      if (![...targetSel.options].some(o => o.value === id)) return;
+      targetSel.value = id; famBox.dataset.fam = metricByKey(key).fam;
+      fillMetrics(targetSel, metricSel, famBox); metricSel.value = key;
+      metricSel.dispatchEvent(new Event('change'));
+      measure(); SW_SYNC.scan();
+    };
     SW_FILL.scan = keep => {
       const was = varSel.value, had = varTab; varTab = project.tab;
       varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, settingName(el, path) + ' of ' + sweptPart(el))));      // (the setting first: a closed box too narrow for both cuts the part's name)

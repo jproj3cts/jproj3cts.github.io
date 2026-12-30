@@ -55,7 +55,7 @@ export const SPECTROMETER = {
   zHalf: () => SPEC_W / 2,
   zSquare: true,
   guide: {
-    what: 'A free-space spectrometer: the light through its entrance (a slit, or a fibre core) is spread by wavelength over a detector array. Its Spectrum tab plots counts against wavelength, with the peak, its width, the resolution, the throughput and the signal-to-noise.',
+    what: 'A free-space spectrometer: the light through its entrance (a slit, or a fibre core) is spread by wavelength over a detector array. Its Readout plots counts against wavelength, with the peak, its width, the resolution, the throughput and the signal-to-noise.',
     how: '"preset" picks a kind of instrument and sets the rest; any field given as well overrides it (and makes it "custom", except the integration time, which is how it is run, not what it is).',
     angle: 'the direction its entrance faces: towards the light arriving (180 for light travelling +x).',
     fields: { length: 'mm: its face across the bench, fixed.', preset: '"compact" (200 to 1100 nm, silicon CCD), "hires" (550 to 650 nm), "fibrevis" (350 to 1000 nm, fibre entrance), "nir" (900 to 1700 nm, InGaAs), "swir" (1000 to 2500 nm, extended InGaAs) or "custom".',

@@ -643,7 +643,7 @@ export function osaSection(el) {
 }
 /* the signal section of a photodiode's panel */
 export function signalSection(el) {
-  panel.append(h('h3', null, 'Signal'));
+  panel.append(h('h3', { 'data-side': 'read' }, 'Signal'));
   if (el.type !== 'pic') panel.append(h('div', { class: 'rt-rows' }, param('Demod. at (MHz)', el, 'demodF'), param('Demod. phase (\u00b0)', el, 'demodPhase')));
   // the same scope and analyser as the electronics', on this photodiode's output; their settings are the view's
   const vsEl = vs(el);

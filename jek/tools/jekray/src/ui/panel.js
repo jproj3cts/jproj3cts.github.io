@@ -1,3 +1,4 @@
+import { scanRow } from './sweeps-window.js';
 import { hooks } from '../core/hooks.js';
 import { tourSweep } from './tours.js';
 import { BEAM_Z } from '../core/constants.js';
@@ -64,7 +65,12 @@ export function forgetTabsLeft() { for (const v of viewState.values()) v.tabLeft
    part to part; until one is, each part opens as it was left, or as its bench was saved. */
 let panelSide = null, freshPick = false;
 export function sideForgotten() { panelSide = null; }
-export const twoSided = el => el.type === 'screen' || el.type === 'mirror' || el.type === 'particle';
+/* the parts whose Readout is in tabs of their own making; every other part's own panel is written whole and split here
+   (splitSides). An instrument (a scope, an analyser, a lock-in, a servo) keeps its screen beside the knobs it is turned by, and
+   a component written by hand what it says of its code beside the code */
+const ownTabs = el => !(el.mmw && !el.mmw.part && el.type !== 'mirror') && ['screen', 'mirror', 'particle', 'ccd', 'spectrometer', 'detector'].includes(el.type);
+const INSTRUMENTS = ['scope', 'spec', 'lockin', 'servo', 'osa', 'custom'];
+export const twoSided = el => tablePart(el) && !((el.type === 'elec' || el.type === 'fcomp') && INSTRUMENTS.includes(el.kind));
 export function showSide(el, side) {
   const V = vs(el), on = V.screenTab !== 'params';
   if (side === 'read' && !on) V.screenTab = hooks.readTab(el, V.readTab);
@@ -1002,29 +1008,50 @@ function makeSection(h3, body, key, dflt) {
 /* a section of the selection's panel by its heading, opened and scrolled to (a menu item for what is in it) */
 export function showSection(name) {
   if (panelsAsked()) renderPanel();
-  const h3 = [...mainPanel.querySelectorAll('.rt-sech')].find(q => q.textContent.trim() === name);
+  const look = () => [...mainPanel.querySelectorAll('.rt-sech')].find(q => q.textContent.trim() === name), sel = selected();
+  let h3 = look();
+  if (!h3 && sel && twoSided(sel) && vs(sel).screenTab !== 'params') { panelSide = 'setup'; showSide(sel, 'setup'); renderPanel(); h3 = look(); }      // (on its Setup, with its Readout open)
   if (!h3) return false;
   if (h3.parentElement.classList.contains('shut')) h3.click();
   h3.scrollIntoView({ block: 'start' });
   return true;
 }
-function sectionise(box, kind) {
+/* a long explanation, plain or a note, which goes to About; a short one whose text is kept up to date (a status, a
+   warning) stays where it is */
+const longText = (k, live) => k.tagName === 'P' && (!k.className || k.className === 'note') && k.textContent.length > 90 &&
+  (k.textContent.length > 240 || (!live.has(k) && ![...k.querySelectorAll('*')].some(n => live.has(n))));
+/* A part's own panel, from its child number from to the one numbered to, left with one side of it: its settings on Setup, what
+   it reads on Readout (its figures and plots, and any node or whole section marked data-side="read"; marked "setup", a figure
+   that follows from its settings alone). Its long explanations stay on both, for Help › About. How many readings it has */
+function splitSides(from, to, reading) {
+  const live = new Set(refs.map(r => r.node)), gone = [];
+  let sec = false, n = 0;
+  for (const k of [...panel.children].slice(from, to)) {
+    if (k.tagName === 'H3') { sec = k.dataset.side === 'read'; if (sec !== reading) gone.push(k); continue; }
+    const plot = k.tagName === 'CANVAS' ? k : k.querySelector('input, select') ? null : k.querySelector('canvas:not(.rt-poldiag, .rt-lensdiag)');
+    const read = k.dataset.side ? k.dataset.side === 'read' : sec || k.matches('.rt-readout, .rt-saverow, .rt-plotleg') || !!plot;
+    if (read) n++;
+    if (read !== reading && !(reading && longText(k, live))) gone.push(k);
+  }
+  if (n || !reading) {
+    refs = refs.filter(r => !gone.some(k => k.contains(r.node)));
+    for (const k of gone) k.remove();
+  }
+  return n;
+}
+function sectionise(box, kind, reading) {
   const kids = [...box.children];
   const order = [], secs = [], about = [], reads = [];
   let cur = null;
-  // a long explanation, plain or a note, goes to About; a short one whose text is kept up to
-  // date (a status, a warning) stays where it is
   const live = new Set(refs.map(r => r.node));
-  const longText = k => k.tagName === 'P' && (!k.className || k.className === 'note') && k.textContent.length > 90 &&
-    (k.textContent.length > 240 || (!live.has(k) && ![...k.querySelectorAll('*')].some(n => live.has(n))));
   for (const k of kids) {
     k.remove();
     if (k.tagName === 'H3') { cur = { h3: k, body: h('div', { class: 'rt-secbody' }) }; secs.push(cur); order.push(cur); continue; }
     // a part's tabs stand between sections, not in one
     if (k.classList.contains('rt-tabs')) { cur = null; order.push(k); continue; }
-    if (longText(k)) { about.push([cur && cur.h3.textContent.trim(), k]); continue; }
+    if (longText(k, live)) { about.push([cur && cur.h3.textContent.trim(), k]); continue; }
     if (!cur) { order.push(k); continue; }
-    if (k.classList.contains('rt-readout')) reads.push([cur, k]);
+    if (k.classList.contains('rt-readout') && !reading) reads.push([cur, k]);      // (on its Readout they stay with the plots they go with)
     else cur.body.append(k);
   }
   // a section of readouts alone keeps them; the rest go to a Readout section after the settings
@@ -1180,7 +1207,7 @@ function renderPanelBody(el) {
   if (sided && freshPick && panelSide && panel === mainPanel) showSide(el, panelSide);
   const reading = sided && vs(el).screenTab !== 'params';
   // (a readout tab, Rays, Diffraction, Pulse…, starts with its own view: no Name row there)
-  const onSub = asTable && (el.type === 'spectrometer' ? (vs(el).specTab || 'spectrum') === 'spectrum' : !!vs(el).screenTab && vs(el).screenTab !== 'params');
+  const onSub = reading;
   const type = typeLabel(el);
   // the part's name and its type on every tab: a pinned panel, and a phone's short sheet, are told apart by it
   const title = h('h2', { class: 'rt-part-title' }, h('span', null, el.name), h('span', { class: 'kind' }, type));
@@ -1197,7 +1224,8 @@ function renderPanelBody(el) {
   pinTitle(title, el.id, () => selectEl(el));
   panel.append(title);
   if (locked) panel.append(h('div', { class: 'rt-locknote' }, 'Locked as designed in ' + des.name + '. Open the padlock to edit here, or open its lens design.'));
-  if (sided) panel.append(sideSwitch(el));
+  const sides = sided ? sideSwitch(el) : null;
+  if (sides) panel.append(sides);
   const asm = assumedBox(el);
   if (asm) panel.append(asm);
   if (!onSub) {
@@ -1272,11 +1300,22 @@ function renderPanelBody(el) {
     v => { el.bench = v; if (panel === mainPanel) switchTab(v); }, { wide: true }));
   if (!onSub && rows.children.length) panel.append(rows);
 
-  const horn = el.mmw && !el.mmw.part, U = PART_UI[el.type];
+  const horn = el.mmw && !el.mmw.part, U = PART_UI[el.type], from = panel.children.length;
+  let mid;                                       // (where the part's own sections begin, after a horn's or a mod's)
   if (horn) rfHornPanel(el);
   if (el.mod) modPanel(el);                                                                   // a mod's part
   // the part's own sections (a horn's stand in for a source's or a detector's; a mod's for its part's)
-  if (U && !(horn && (el.type === 'source' || el.type === 'detector')) && !(el.mod && U.noModPanel)) U.panel(el);
+  if (U && !(horn && (el.type === 'source' || el.type === 'detector')) && !(el.mod && U.noModPanel)) { mid = panel.children.length; U.panel(el); }
+  if (sided) {
+    const own = ownTabs(el), n = splitSides(from, own && reading ? mid : undefined, reading);
+    // (nothing of the light is read off it: its panel is its settings alone)
+    if (!own && !n) {
+      if (reading) { vs(el).screenTab = 'params'; freshPick = false; refs = []; renderPanelBody(el); return; }
+      sides.remove();
+    }
+    if (reading && (el.type !== 'detector' || horn || vs(el).screenTab === 'figs') && (el.type !== 'particle' || vs(el).screenTab === 'scatter')) { const box = panel.querySelector('.rt-readout'), scan = scanRow(el);      // (with the figures it scans)
+      if (box && scan) box.after(scan); }
+  }
   if (!reading && matesOf(el).length) matesPanel(el);                                                    // its mates (ui/mate3d.js)
   if (!reading && el.type !== 'elec' && el.type !== 'draw') ELEC_UI.opticPanel(el);                                 // ELEC hook
   // its own line and fill colour on the bench and in exported pictures, folded until wanted (a drawing has its own)
@@ -1294,7 +1333,7 @@ function renderPanelBody(el) {
 
   if (!reading) { const H = held || (el.group && panel === mainPanel ? holderOf(el) : null); if (H ? H.optic === el : panel === mainPanel && !el.group) holderSection(el, H && H.optic === el ? H : null); }
   if (asTable) tabulate(panel, el);
-  sectionise(panel, el.type);
+  sectionise(panel, el.type, reading);
   // (a table panel's: the three the same size, a third of the row each; the design's button keeps its words for a screen
   // reader and its tooltip, and shows the short of them)
   if (dz && asTable) { dz.dataset.short = /^Open/.test(dz.textContent) ? 'Open design\u2026' : 'Design\u2026'; }

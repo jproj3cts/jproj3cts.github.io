@@ -160,13 +160,6 @@ function trapSection(el) {
     () => el.trap, v => { el.trap = v; }, { wide: true }), helpLine('A particle is a part of its own: add a Particle where the light is.'));
   if (el.trap in TRAP_ATOMS) rows0.append(selectField('Ground state', [['avg', 'Hyperfine levels averaged'], ['lo', trapFLabel(el.trap, 'lo')], ['hi', trapFLabel(el.trap, 'hi')]],
     () => el.trapF, v => { el.trapF = v; }, { wide: true }));
-  if (el.trap === 'sphere') {
-    rows0.append(
-      param('Density (kg/m³)', el, 'trapRho'),
-      param('Temperature (K)', el, 'trapT'),
-      selectField('Medium', [['bench', 'As on the bench'], ['vacuum', 'Vacuum'], ['air', 'Air, at a pressure'], ['water', 'Water']], () => el.trapMed, v => { el.trapMed = v; }, { wide: el.trapMed !== 'air' }));
-    if (el.trapMed === 'air') rows0.append(param('Pressure (mbar)', el, 'trapP'));
-  }
   panel.append(rows0);
   if (el.trap === 'none') {
     panel.append(helpLine('Choose atoms to read the trap the light makes here.', ['Choose atoms to read the optical trap the light here makes: where they sit, how deep the trap is, its trap frequencies each way and how much light it scatters. Put the screen at (or near) the focus and untick “Stop the rays it records” on the Screen tab so the light carries on. Every beam through the screen’s region counts, whichever way it goes: beams from one laser add as fields, so two counter-propagating beams make a standing wave.'], 'note', 'margin-top:0.5rem'));
@@ -281,6 +274,9 @@ function tabWhy(el) {
    its own settings first, then the readouts. Draws the open readout and returns true, or
    false to leave the settings to the caller. */
 export function readTab(el, was) {
+  if (el.type === 'ccd') return 'frame';
+  if (el.type === 'spectrometer') return 'spectrum';
+  if (!['screen', 'mirror', 'particle'].includes(el.type)) return was || 'figs';
   const why = tabWhy(el);
   if (was && !why[was]) return was;
   return el.type === 'particle' ? (why.trap && !why.scatter ? 'scatter' : 'trap') : why.plots ? 'figs' : 'plots';
@@ -321,7 +317,7 @@ export function readoutTabs(el, stabs) {
   });
   panel.append(tabs);
   const tab = vs(el).screenTab;
-  if (tab === 'figs') { panel.append(readoutBox('screen'), h('div', { class: 'rt-actions' }, acctMark(h('button', { class: 'rt-btn', onclick: () => exportScreen(el) }, 'Export data (CSV)'), 'export a ' + el.type + '\u2019s data'))); return true; }
+  if (tab === 'figs') { panel.append(readoutBox('screen'), el.type === 'mirror' && el.mmw && el.R ? readoutBox('mirror') : '', h('div', { class: 'rt-actions' }, acctMark(h('button', { class: 'rt-btn', onclick: () => exportScreen(el) }, 'Export data (CSV)'), 'export a ' + el.type + '\u2019s data'))); return true; }
   if (tab === 'plots') { screenPlots(el); return true; }
   if (tab === 'rays') { rayPlots(el); return true; }
   if (tab === 'aber') { aberSection(el); return true; }
@@ -852,7 +848,7 @@ export const readoutBox = kind => h('div', { class: 'rt-readout', 'data-readout'
 /* a receiving horn's frequency sweep (S21 against frequency, the bench traced at each step) and
    its link budget down the strongest beam that reaches it */
 function rfReceiverSections(el) {
-  panel.append(h('h3', null, 'Frequency sweep'));
+  panel.append(h('h3', { 'data-side': 'read' }, 'Frequency sweep'));
   panel.append(h('div', { class: 'rt-rows' }, param('Span (% of the frequency)', el, 'mmw.span'), param('Points', el, 'mmw.points')));
   const cv = h('canvas', { height: '190', style: 'width:100%;display:block' });
   const info = h('p', { class: 'note' });
@@ -880,7 +876,7 @@ function rfReceiverSections(el) {
     const at = S.ghz.reduce((m, x, i) => (Math.abs(x - S.f0) < Math.abs(S.ghz[m] - S.f0) ? i : m), 0);
     sayText(info, 'The power into this horn\u2019s mode over the power the feed horns are set to (the share their modes carry counted), every feed horn swept together; ' + S.ghz.length + ' points, the bench traced at each (' + Math.round(S.ms) + ' ms). At ' + (+S.f0.toPrecision(4)) + ' GHz: ' + S.s21[at].toFixed(2) + ' dB.' + (busy ? ' From before the last change: being worked out again.' : ''));
   });
-  panel.append(h('h3', null, 'Link budget'));
+  panel.append(h('h3', { 'data-side': 'read' }, 'Link budget'));
   const box = h('div', { class: 'rt-readout' });
   panel.append(box);
   bindSync(box, () => {
@@ -901,7 +897,7 @@ export function matchLayer(nGlass, nm) {
 /* a horn's far-field pattern: cuts through it along and across the polarisation and the
    cross-polar field between, in dB against the angle, from the aperture field itself */
 function rfPatternSection(el) {
-  panel.append(h('h3', null, 'Far-field pattern'));
+  panel.append(h('h3', { 'data-side': 'read' }, 'Far-field pattern'));
   const cv = h('canvas', { height: '200', style: 'width:100%;display:block' });
   const box = h('div', { class: 'rt-readout' });
   panel.append(cv, plotSaveRow(cv), box);
@@ -953,7 +949,7 @@ export function mountSection(el) {
 /* An RF lens as an antenna: its far-field pattern with the horn that feeds it, the horn's own
    (H-plane) dashed beside it, both against their own peak (core/antenna.js) */
 export function rfLensPatternSection(el) {
-  const head = h('h3', null, 'As an antenna'), cv = h('canvas', { height: '200', style: 'width:100%;display:block' }), leg = h('div', { class: 'rt-plotleg' });
+  const head = h('h3', { 'data-side': 'read' }, 'As an antenna'), cv = h('canvas', { height: '200', style: 'width:100%;display:block' }), leg = h('div', { class: 'rt-plotleg' });
   panel.append(head, cv, leg, plotSaveRow(cv));                    // a section of its own (panel.js sectionise)
   bindSync(cv, () => {
     const { A } = antennaLater(el, 'ant'), sec = cv.closest('section');
@@ -993,7 +989,7 @@ export function rfLensPatternSection(el) {
 /* steering: the horn moved round the lens, as far away and aimed at its centre, the bench traced
    again at each place (on asking: it takes a few seconds); the scan loss against the beam's direction */
 function rfLensSteerSection(el) {
-  const head = h('h3', null, 'Steering'), cv = h('canvas', { height: '200', style: 'width:100%;display:block' });
+  const head = h('h3', { 'data-side': 'read' }, 'Steering'), cv = h('canvas', { height: '200', style: 'width:100%;display:block' });
   const btn = h('button', { type: 'button', class: 'rt-btn' }, 'Work out the scan'), note = h('p', { class: 'note' }), lobes = h('p', { class: 'note' });
   btn.addEventListener('click', () => { antennaLater(el, 'scan'); syncPanel(); });
   panel.append(head, h('div', { class: 'rt-row' }, btn), cv, plotSaveRow(cv), note, lobes);

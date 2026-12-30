@@ -73,7 +73,7 @@ function grinPanel(el) {
     ['Weight', Math.round(D.grams) + ' g'],
     ['Manufacturable', mountedDia(el.length, el.mount) <= PRINTER.maxDia && D.tTot <= PRINTER.maxHeight ? 'yes' : 'no'],
   ] : [];
-  panel.append(h('div', { class: 'rt-readout' }, h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])),
+  panel.append(h('div', { class: 'rt-readout', 'data-side': 'setup' }, h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])),
     helpLine('Designed at ' + g.ghz + ' GHz; the plastic’s values are typical.' + (D.checks.length ? ' Check: ' + D.checks.join(' ') : ''), ['Designed at ' + g.ghz + ' GHz. The lens is solid at its centre and less dense towards its edge, which lowers its index there. ' +
       (D.raised ? 'At ' + g.ghz + ' GHz its density goes no lower than ' + pct(D.fillFreq) + ', so its structure stays fine against the wavelength. ' : '') +
       D.M.name + ': typical values; these plastics vary with brand, colour and moisture.' + (D.checks.length ? ' Check: ' + D.checks.join(' ') : '')], 'note')));

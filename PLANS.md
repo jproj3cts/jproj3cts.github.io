@@ -240,6 +240,8 @@ would open a new tab beside the bench they are meant for.
     CI's software-drawn orbit still had tasks of 211 to 225 ms.)
   - "Dragging a part, typing a value and playing a sweep keep the page free" (Smoothness): a drag's press did not land
     (`moved: false`), seen on `claude/accuracy` and `claude/servo-loop`, and on `qa-campaign` (run 51348986081; passed here, its longest task 53 ms).
+    And a second way: Michelson's sweep held the page for 220 ms against its 200 (30 Dec 2026, run 52807691259, first try; the re-run passed). Timed six times each on one
+    machine, the longest task was up to 195 ms on that build, 190 on main (37c0a6fb) and 180 on the branch before the merge: the first moment of play is always near the limit.
   - "3D turned on as the field arrives keeps the workers; a screen's face pattern…" (Sweep store) failed once on CI (branch run
     51678351941, 24 Dec 2026: `built:2`, 7 scene updates in 49 frames); the same commit passed on main's run. Likely, not proved: a
     slow runner has not drawn every step's light when the count starts, as `quiet()` waits for traces to stop, not for the light.

@@ -54,7 +54,7 @@ import {
   H, W, getCss, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, FIBRE_HANDLE_3D, cableFeet, cableFeetKey, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, mostShare, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
-  otherHalves, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM, whiteRuns
+  otherHalves, scatFadeOf, fanFade, scatLevel, FSYM, whiteRuns
 } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
@@ -3871,8 +3871,8 @@ export const V3D = (() => {
       for (let i = 0; i < F.n; i++) {
         const o = 5 * i, w = F.rays[o + 4];
         if (!(w > 1e-4)) continue;
-        const lvl = Math.min(4, 1 + Math.floor(3.999 * Math.sqrt(w))), key = F.colour + '|fan' + lvl + (F.field ? 'f' : ''), L = F.rays[o + 3];
-        if (!groups.has(key)) groups.set(key, { colour: F.colour, alpha: 0.06 * lvl * (F.field ? SC_FIELD_FADE : 1), pos: [], kind: 'fan' });
+        const lvl = Math.min(4, 1 + Math.floor(3.999 * Math.sqrt(w))), key = F.colour + '|fan' + lvl + '/' + fanFade(F).toFixed(3), L = F.rays[o + 3];
+        if (!groups.has(key)) groups.set(key, { colour: F.colour, alpha: 0.06 * lvl * fanFade(F), pos: [], kind: 'fan' });
         const c = cut(F.pos[0], F.pos[1], F.pos[0] + F.rays[o] * L, F.pos[1] + F.rays[o + 1] * L, rb);
         if (c) { groups.get(key).pos.push(F.pos[0] + F.rays[o] * L * c[0], F.pos[1] + F.rays[o + 1] * L * c[0], F.pos[2] + F.rays[o + 2] * L * c[0], F.pos[0] + F.rays[o] * L * c[1], F.pos[1] + F.rays[o + 1] * L * c[1], F.pos[2] + F.rays[o + 2] * L * c[1]); R.nFan++; }
       }

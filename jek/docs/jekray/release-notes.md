@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>664 changes</small></summary>
+<summary>3D benches, STL models and data export <small>666 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>A <b>laser below threshold</b> looks dark. Its seed’s light, a microwatt or so, was the strongest on the bench and drawn as brightly as a working laser’s. It is drawn faint now.</li>
+<li>A <b>particle’s scattered light</b> is drawn fainter in the colours it scatters less of. Red and blue were equally bright, though a small sphere scatters ten times as much at 400 nm as at 700 nm.</li>
 <li><b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.</li>
 <li>In the <b>diffracted field</b>, Scan, Optimise and Tolerance open on the field’s own measures, so they agree with the part’s panel. They opened on the Gaussian beams’, which are still there and say so.</li>
 <li>The panel of <b>every part that reads something</b> is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part. A scope, an analyser, a lock-in and a servo keep their screen beside their knobs.</li>
@@ -49,12 +51,12 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder.</li>
 <li>A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.</li>
 <li>The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.</li>
-<li>A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.</li>
-<li>A <b>laser in its holder stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. One in no holder, or with its Body set to None, still lets light past.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>644</small></summary>
+<summary>Earlier changes <small>646</small></summary>
 <ul>
+<li>A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.</li>
+<li>A <b>laser in its holder stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. One in no holder, or with its Body set to None, still lets light past.</li>
 <li>The <b>diffracted field in 3D on a light table</b> runs from orange to deep purple, deeper where there is more light. Its brightest was a cream that the table hid.</li>
 <li>If <b>3D turns slowly</b> on your computer and you have not picked a setting, it changes to Fast (View › 3D graphics) and says so, with a button to go back. The light is the same.</li>
 <li>Seven examples with a tight focus or a faint beam, the dipole trap among them, open with the field on a <b>logarithmic scale</b>, so all of the beam shows.</li>

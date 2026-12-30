@@ -1013,15 +1013,18 @@ function runColour(L, tops) {
 }
 /* a ray of a particle's scattered light, where its power would not show it: a step or two of the twelve, by its share of its cone's strongest */
 export const scatLevel = (r, tops) => (r.w / (tops.get(r.src) || 1) > 0.5 ? 2 : 1);
-/* a particle that draws its scattered field (scatField): its fan and its cones' rays faded to SC_FIELD_FADE of their
-   strength, so they do not clutter the glow, kept faintly as they still show where the light goes past a part */
+/* how faint a particle's fan and its cones' rays are drawn: by how strongly it scatters light of this colour (the fan's
+   tone, scatTone in engines/scatter.js), and, where it draws its scattered field (scatField), at SC_FIELD_FADE of that, so
+   they do not clutter the glow, kept faintly as they still show where the light goes past a part */
 export const SC_FIELD_FADE = 0.3;
 export function scatFadeOf(src) {
   const SC = lastTrace.scat;
   if (!SC || !SC.fans || !src) return 1;
   const id = String(src).split('~')[0];
-  return SC.fans.some(F => F.part === id && F.field) ? SC_FIELD_FADE : 1;
+  const F = SC.fans.find(q => q.part === id);
+  return F ? fanFade(F) : 1;
 }
+export const fanFade = F => (F.tone || 1) * (F.field ? SC_FIELD_FADE : 1);
 /* A particle's fan (lastTrace.scat.fans, engines/scatter-light.js): its rays in the bench plane, each as bright as the
    pattern is along it. A picture: nothing reads it. */
 function drawScatFans() {
@@ -1033,7 +1036,7 @@ function drawScatFans() {
   ctx.lineWidth = 1;
   for (const F of SC.fans) {
     if (!F.on || F.bench !== project.tab) continue;
-    const x0 = ox + F.pos[0] * k, y0 = oy - F.pos[1] * k, fade = F.field ? SC_FIELD_FADE : 1;
+    const x0 = ox + F.pos[0] * k, y0 = oy - F.pos[1] * k, fade = fanFade(F);
     for (let lvl = 1; lvl <= 4; lvl++) {
       ctx.beginPath();
       let any = false;
@@ -1155,6 +1158,7 @@ export function powerFade(p) {
   const q = Math.min(1, p), t = clamp(1 + Math.log10(q) / POWER_DECADES, 0, 1);
   return t * (0.55 + 0.45 * Math.pow(q, 0.3));
 }
+const COLD_MW = 1, COLD_MOST = 1000;
 /* the brightest launch (mW) of the sources whose light is on a tab, or 0 when the trace does not say */
 const powerTops = new WeakMap();
 export function powerTop(T, tab) {
@@ -1169,6 +1173,9 @@ export function powerTop(T, tab) {
   for (const id of ids) top = Math.max(top, T.srcMw[id] || 0);
   // (a laser whose power is driven, seen as it goes: against the most it comes to, so that it dims and comes up again)
   for (const [id, mw] of ELEC.lasersMost(tab)) top = Math.max(top, mw);
+  // (a laser under threshold has only its seed's light: against COLD_MW at the least, so a dead laser looks dead. It is
+  // still there to see, never fainter than a COLD_MOST-th of the scale)
+  if (top > 0 && T.cold && T.cold.includes(tab)) top = Math.max(top, Math.min(COLD_MW, COLD_MOST * top));
   m.set(tab, top);
   return top;
 }

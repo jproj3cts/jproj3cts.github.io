@@ -468,7 +468,7 @@ function fillReadout(box, el) {
         C ? 'Its mode at the frequency arriving' + (rf.pol === 'both' ? ', either polarisation.' : ', the ' + rf.pol + ' polarisation (the cross-polar field across it).') : 'Nothing arrives on its aperture. The beam figures show once something does.'];
     }
   } else if (el.type === 'detector') {
-    const r = shownReading(el), nm = benchNms()[0], of = r.steady || r.avg && !r.moves ? ', mean' : '';
+    const r = shownReading(el), isLit = r.pair ? r.pair.some(p => p.mw > 0) : r.mw > 0, nm = benchNms()[0], of = r.steady || r.avg && !r.moves ? ', mean' : '';
     const f = v => v === 0 ? '0' : Math.abs(v) >= 0.01 ? String(+v.toPrecision(4)) : v.toExponential(3);
     const twisted = facesTwisted(el), twistNote = ['Note', 'a higher-order beam arrives twisted (parts at odd angles to each other turned its axes apart): its modes are only roughly placed; read it from the diffracted field'];
     const model = lightMode() === 'field' ? 'the diffracted field' : lightMode() === 'gauss' ? 'the Gaussian beams' : 'the rays';
@@ -476,13 +476,14 @@ function fillReadout(box, el) {
     const L = loopReading(el), looped = L && L.pending ? [['Servo\u2019s loop', 'being worked out\u2026']] : [], late = r.pending || looped.length > 0;
     if (r.refused) parts = [[['Not read', r.refused]], 'What a detector reads follows the bench\u2019s light model (Settings \u203a Light).'];
     else parts = [[...(twisted && lightMode() === 'gauss' ? [twistNote] : []), ['Read from', model + (r.pending ? ', being worked out\u2026' : '')],
-      ...looped, ...lateRows(late, [...(r.apart ? [] : r.off && !isFinite(r.mw) ? [['Drives', 'the light through them is not worked out: ' + r.off]] : [['Optical power' + of, r.pending && !(r.mw > 0) ? '\u2014' : fmtMw(r.mw) + countedFrom(countedRays(el))], ...swingRow(r.span && r.span.mw, fmtMw)])]), ...cavityRow(el), ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
+      ...looped, ...lateRows(late, [...(r.apart ? [] : r.off && !isFinite(r.mw) ? [['Drives', 'the light through them is not worked out: ' + r.off]] : [[(r.pair ? 'Light, + less \u2212' : 'Optical power') + of, r.pending && !isLit ? '\u2014' : fmtMw(r.mw) + countedFrom(countedRays(el))], ...swingRow(r.span && r.span.mw, fmtMw)])]), ...cavityRow(el), ...(isLit || r.pending ? [] : floorRow(el)),
       ...(r.scat ? [['Scattered light', fmtMw(r.scat.mw - r.scat.cross) + ' from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + fmtMw(Math.abs(r.scat.cross)) : '')]] : []),
       ...lateRows(late, r.qpd ? qpdRows(r.qpd, f) : []),
-      r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
+      ...lateRows(late, r.pair && !(r.off && !isFinite(r.mw)) ? [['Light on +', fmtMw(r.pair[0].mw)], ['Light on \u2212', fmtMw(r.pair[1].mw)]] : []),
+      r.mw > 0 && !r.pair ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
       ...lateRows(late, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : r.off && !isFinite(r.mw) ? [] : [['Photocurrent' + of, f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + of, Number.isNaN(r.V) ? 'not worked out: ' + r.off : f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ...swingRow(r.span && r.span.V, v => f(v) + ' V'),
       ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', snrSaid(r)]])],
-      (r.mw > 0 || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each, as their drives have it. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (!L ? '' : L.unsure ? ' The servo\u2019s loop is not worked out to its end: read where its run stopped.' : L.no ? ' The servo\u2019s loop does not hold this light (' + L.no + '): read where it ends.' : ' The servo\u2019s loop is closed: read where it ends.')];
+      (isLit || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each, as their drives have it. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (!L ? '' : L.unsure ? ' The servo\u2019s loop is not worked out to its end: read where its run stopped.' : L.no ? ' The servo\u2019s loop does not hold this light (' + L.no + '): read where it ends.' : ' The servo\u2019s loop is closed: read where it ends.')];
   } else if (el.type === 'aom') {
     const nm = benchNms()[0], lam = nm * 1e-6, Lam = el.v * 1e3 / (el.rf * 1e6);
     parts = [[['Deflection at ' + nm + ' nm', (Math.asin(clamp(lam / Lam, -1, 1)) / deg * 1000).toPrecision(4) + ' mdeg (' + (lam / Lam * 1000).toPrecision(4) + ' mrad)'],

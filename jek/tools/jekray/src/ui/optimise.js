@@ -1,3 +1,4 @@
+import { diodesOf, isPair } from '../core/det-pair.js';
 import { fieldLine, fieldSays } from './readouts.js';
 import { runKept } from './drives.js';
 import { swBusyNow, sweepsListChanged, sweepsSync } from './sweeps-window.js';
@@ -246,8 +247,10 @@ export function partHeadline(el) {
   const v = k => metricRaw(el, k), t = (k, x) => (x !== null && isFinite(x) && metricByKey(k).per ? fmtMw(x) : metricText(k, x));      // (a power as the Readout has it)
   // (what a crossed polariser's rounding lets by is nothing)
   // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)
+  const v2 = d => metricRaw(d, 'dmw');
   const reads = { screen: ['power', x => x > 1e-12], detector: ['dmw', x => x > 1e-20], ccd: ['cmw', x => x > 1e-20], fibre: ['couple', x => x !== null] }[el.type];
-  if (reads && (noSource() || !reads[1](v(reads[0])))) { const why = darkLine(el); if (why) return why; if (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el) && !reads[1](v('dmw'))) return NO_BEAM; }
+  // (a balanced detector's light may be the same on both its diodes, and their difference nothing)
+  if (reads && (noSource() || !(isPair(el) ? diodesOf(el).some(d => reads[1](v2(d))) : reads[1](v(reads[0]))))) { const why = darkLine(el); if (why) return why; if (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el)) return NO_BEAM; }
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   const no = el.type === 'detector' || el.type === 'ccd' ? notRead(el) : '';
   if (no) return 'Not read in Rays: ' + no[0].toLowerCase() + no.slice(1).replace(/: (rays carry no phase|read it with).*$/, (m, a) => a[0] === 'r' && a[1] === 'a' ? ', and rays carry no phase' : '');
@@ -261,7 +264,7 @@ export function partHeadline(el) {
   if (el.type === 'fibre' && facePending(el)) return 'Its light is being worked out\u2026';
   // (held by a servo's loop: read where that leaves the bench)
   const loop = el.type === 'detector' ? loopReading(el) : null;
-  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
+  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + (isPair(el) ? ', + less \u2212' : ' on it') + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + whenSaid(readingWhen()) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
   const spot = () => {
     const r = v('rms'), p = v('power'); if (r === null) return '';

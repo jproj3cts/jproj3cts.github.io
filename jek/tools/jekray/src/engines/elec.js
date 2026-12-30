@@ -1595,7 +1595,7 @@ export function loopReading(el) {
   if (!L.R) { const d = L.old && L.old.dets && L.old.dets[el.id]; return Object.assign({ pending: true }, d ? { old: true, ...d } : {}); }
   if (L.R.dets && L.R.dets[el.id]) { const no = notHeld(L.R, el); return Object.assign(no ? { no: no.why, unsure: no.ok === null } : {}, L.R.dets[el.id]); }
   // (one the loop does not read, in the light its drives move)
-  const R = solve(), S = R.out.get(pkey(el.id, portsOf(el).length - 1)), mw = R.light.get(el.id);
+  const R = solve(), [E, k] = detPort({ el }), S = R.out.get(pkey(E.id, k)), mw = R.light.get(el.id);
   return S && S.pending ? { pending: true } : !S || S.refused || mw === undefined ? null : { V: S.dc, mw };
 }
 /* Is what a wire brings into a part's input (i; left out, any of them) made by a servo's loop, or by a photodetector in the light it
@@ -1648,7 +1648,7 @@ function lightReading(el, T) {
   // (a study's bench has the loop's drives at rest: its own reading stands)
   const L = loopStand();
   if (L && !L.refused && STUDY.step) return null;
-  const outOf = ch0 => { const ch = ch0 === 'all' ? 'sum' : ch0, n = portsOf(el).length; return R.out.get(pkey(el.id, ch ? n - QPD_CH.length + QPD_CH.indexOf(ch) : n - 1)); };
+  const outOf = ch0 => { const [E, k] = detPort({ el, ch: ch0 === 'all' ? 'sum' : ch0 }); return R.out.get(pkey(E.id, k)); };
   const part = ch => {
     const S = outOf(ch), P = R.thru.get(detKey(ch ? { el, ch } : { el }));
     if (!P) return S && S.pending ? { pending: true } : S && S.refused ? { refused: S.cause || S.refused } : null;
@@ -1668,7 +1668,9 @@ function lightReading(el, T) {
   const { P, S, W } = main, at = X => (T === null ? X.dc : signalAt(X, T)), mw = at(T === null ? P : W), mA = main.WI ? 1e3 * at(T === null ? scaled(P.I, 1e-3, 'A') : main.WI) : mw * Rw, no = !S || S.refused, vm = el.diode ? Infinity : pdLimit(el), g = el.diode ? 1e-3 : 1e-3 * pdGain(el);
   // (its output clipped past what can be followed: the light is known, the volts are not)
   const Vs = no ? null : spanV(S), q = 1.602176634e-19, n0 = fibre ? null : el.qpd ? rd.qpd.noiseI : rd.noiseI;
-  const Bn = Math.PI / 2 * el.bandwidth, noiseI = fibre ? null : Math.sqrt(Math.max(0, n0 ** 2 + (isPair(el) ? 0 : 2 * q * (mA - rd.mA) * 1e-3 * Bn)));
+  // (a balanced one's shot noise: of the light on both its diodes as the drives have it)
+  const more = fibre ? 0 : !isPair(el) ? mA - rd.mA : diodesOf(el).reduce((a, d, k) => { const r = lightReading(d, T); return a + (r && isFinite(r.mA) ? r.mA - rd.pair[k].mA : 0); }, 0);
+  const Bn = Math.PI / 2 * el.bandwidth, noiseI = fibre ? null : Math.sqrt(Math.max(0, n0 ** 2 + 2 * q * more * 1e-3 * Bn));
   const sat = !el.diode && Math.abs(mA * g) > vm, out = { ...(T === null ? {} : { now: true, avg: quickRest(W, T).some(t => Math.hypot(t.re, t.im) > 1e-6 * Math.abs(W.dc)), moves: W.tones.some(t => isSlow(t) && Math.hypot(t.re, t.im) > 1e-6 * Math.abs(W.dc)) }), mw, mA, V: no ? null : at(S), why: no && S ? S.cause || S.refused : '', sat, noiseI, noiseV: noiseI === null ? null : noiseI * pdGain(el), snr: noiseI && mA > 0 && !sat ? 20 * Math.log10(mA * 1e-3 / noiseI) : null, span: { mw: spanV(W), V: Vs } };
   if (el.qpd) out.ch = Object.fromEntries(QPD_CH.map(ch => { const p = part(ch); return [ch, p && p.P ? { mw: at(T === null ? p.P : p.W), V: p.S && !p.S.refused ? at(p.S) : null, span: p.S && !p.S.refused ? spanV(p.S) : null } : p]; }));
   return out;
@@ -1677,15 +1679,19 @@ function lightReading(el, T) {
    move its light (steady, or avg: a mean, over the drives' cycle or over what is too quick to be seen; moves: seen to move with a slow one all the same). off: why they are not worked out, where they are not */
 export const shownReading = el => look(el, () => shownReadingNow(el), sameSaid);
 function shownReadingNow(el) {
-  const r = detectorReading(el), m = drivenReading(el);
+  const r0 = detectorReading(el), m = drivenReading(el);
+  // (a balanced one's two diodes, each as it reads with the drives)
+  const r = isPair(el) && r0.pair ? Object.assign({}, r0, { pair: diodesOf(el).map(shownReadingNow) }) : r0;
+  // (its photocurrent at the loop's reading: by the volts, the difference of its light being no measure of it)
+  const held1 = L => (isPair(el) ? L.V / el.gain * 1e3 : r.mw > 0 ? r.mA * L.mw / r.mw : r.mA);
   // (while a servo's loop is worked out for the bench as it stands, its drives are where the last answer had them, and the
   // light with them there is of neither bench: the last answer's own reading stands till the next)
   const held = loopReading(el);
-  if (held && held.old) return Object.assign({}, r, { mw: held.mw, mA: r.mw > 0 ? r.mA * held.mw / r.mw : r.mA, V: el.diode ? r.V : held.V, pending: false });
+  if (held && held.old) return Object.assign({}, r, { mw: held.mw, mA: held1(held), V: el.diode ? r.V : held.V, pending: false });
   if (!m) return r;
   // (held by a servo's loop: where the loop ends as solved, or as the bench stands until it is, not nothing)
   const L = m.pending ? held : null;
-  if (L) return L.mw === undefined ? r : Object.assign({}, r, { mw: L.mw, mA: r.mw > 0 ? r.mA * L.mw / r.mw : r.mA, V: el.diode ? r.V : L.V, pending: false });
+  if (L) return L.mw === undefined ? r : Object.assign({}, r, { mw: L.mw, mA: held1(L), V: el.diode ? r.V : L.V, pending: false });
   if (m.mw === undefined) return m.pending ? Object.assign({}, r, { pending: true }) : Object.assign({}, r, { mw: NaN, mA: NaN, V: NaN, snr: null, sat: false, off: m.refused, apart: m.apart });
   const o = Object.assign({}, r, { mw: m.mw, mA: m.mA, V: m.V === null ? NaN : m.V, sat: m.sat, noiseI: m.noiseI, noiseV: m.noiseV, snr: m.snr, ...(m.now ? { avg: m.avg, moves: m.moves } : { span: m.span, steady: true }), off: m.why || '' });
   if (r.qpd) o.qpd = Object.assign({}, r.qpd, ...QPD_CH.map(ch => { const c = m.ch[ch]; return c && c.mw !== undefined ? { [ch]: Object.assign({}, r.qpd[ch], { mw: c.mw, V: c.V === null ? NaN : c.V, ...(m.now ? {} : { span: c.span }) }) } : {}; }), { noiseI: m.noiseI, noiseV: m.noiseI * el.gain });

@@ -6191,6 +6191,23 @@ const TESTS = [
     },
   },
   {
+    name: 'A balanced photodetector is added from the Detectors group, reads the difference of its two diodes',
+    why: 'Add › Balanced puts one on the bench with Spacing and Common-mode rejection rows; 3 mW on its + diode and 2 mW on its − one read 1 mW, each shown in its readout and in J.detector; the same light on both reads nothing, with no word of a dark detector (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), frame = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      const lit = (n, y, power) => src({ id: n, name: n, x: -60, y, power, width: 1, rays: 1, gauss: true, w0: 0.5 });
+      const put = async P => { J.load(bench('bal', [lit('A', -15, 3), lit('B', 15, P)], { minPower: 1e-6 })); const n = J.add('balanced'); Object.assign(J.byName(n), { x: 0, y: 0, angle: 180 }); await frame(); return n; };
+      const side = (n, t) => { J.select(n, t); return D.getElementById('panel').textContent; };
+      const n = await put(2), el = J.byName(n), set = side(n, 'params'), figs = side(n, 'figs'), r = J.detector(n);
+      const made = el.balanced === true && !el.model && /Spacing/.test(set) && /Common-mode rejection/.test(set) && /Light on \+/.test(figs);
+      const reads = Math.abs(r.plus - 3) < 0.01 && Math.abs(r.minus - 2) < 0.01 && Math.abs(r.mw - 1) < 0.01;
+      const m = await put(3), q = J.detector(m), none = Math.abs(q.mw) < 1e-9 && !/No beam|The light ends|meets its back/.test(side(m, 'params') + side(m, 'figs'));
+      if (!(made && reads && none)) console.log('balanced', JSON.stringify({ made, reads, none, r, q }));
+      return made && reads && none ? 1 : 0;
+    },
+  },
+  {
     name: 'A grating sends order +1 along the grating equation',
     why: '600 lines/mm at 633 nm, square on: sinθ = λ/d, so 22.321°',
     want: 22.321, tol: 0.002, unit: '°',

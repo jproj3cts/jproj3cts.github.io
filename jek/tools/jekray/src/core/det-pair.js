@@ -12,7 +12,7 @@ export function diodesOf(el) {
   if (kept && kept.was === was) return kept.two;
   if (pairsMade.size > 200) pairsMade.clear();
   const two = PAIR_ENDS.map((end, k) => {
-    const v = (k ? -1 : 1) * el.sep / 2, d = Object.assign({}, el, { id: el.id + end, pairOf: el.id, x: el.x - v * Math.sin(a), y: el.y + v * Math.cos(a) });
+    const v = (k ? -1 : 1) * el.sep / 2, d = Object.assign({}, el, { id: el.id + end, pairOf: el.id, name: el.name + (k ? ' (\u2212)' : ' (+)'), x: el.x - v * Math.sin(a), y: el.y + v * Math.cos(a) });
     for (const q of ['balanced', 'sep', 'cmrr', 'sweeps', 'roll', 'demodF', 'demodPhase']) delete d[q];
     return d;
   });

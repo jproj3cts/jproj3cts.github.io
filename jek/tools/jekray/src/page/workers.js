@@ -1,3 +1,4 @@
+import { facesOf, withDiodes } from '../core/det-pair.js';
 import { APP_SRC, DEV_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
 import { project } from '../state/project.js';
 import { CLOCK, clockShown } from '../state/clock.js';
@@ -346,14 +347,14 @@ const FIGS = { T: null, bad: null };
 export function figWaits(el) {
   const T = lastTrace;
   if (el && el.type === 'screen' && steadyWaits()) return true;
-  if (!el || el.type !== 'screen' && el.type !== 'detector' || STUDY.step || FIGS.bad === T || !(figWork(el) >= FIG_BEAMS)) return false;
+  if (!el || el.type !== 'screen' && el.type !== 'detector' || STUDY.step || FIGS.bad === T || !facesOf(el).some(f => figWork(f) >= FIG_BEAMS)) return false;
   if (FIGS.T === T || FIGS.T && playing.size) return true;
   if (!laneWorker(fwLane('figs'))) return false;
   // (the light on show is of a bench since changed: its own is on the way, and its figures with it)
   if (lastTraceKey !== traceKeyNow()) return true;
   FIGS.T = T;
   const over = () => { if (FIGS.T === T) FIGS.T = null; }, ids = figIds(), was = JSON.stringify(el);
-  const dets = project.elements.filter(e => e.type === 'detector' && onTab(e) && figWork(e) >= FIG_BEAMS).map(e => ({ id: e.id, key: readingKey(e) }));
+  const dets = withDiodes(project.elements).filter(e => e.type === 'detector' && onTab(e) && figWork(e) >= FIG_BEAMS).map(e => ({ id: e.id, key: readingKey(e) }));
   fwRequest('figs', 'figs', { ids, dets }).then(out => {
     over();
     if (out && out.beams === (T.beams || []).length) {
@@ -362,7 +363,7 @@ export function figWaits(el) {
     } else if (out) FIGS.bad = T;
     if (T !== lastTrace) return;
     // (not among what came, the bench being the same: read here, not asked for without end)
-    if (out && JSON.stringify(el) === was && figWork(el) >= FIG_BEAMS) FIGS.bad = T;
+    if (out && JSON.stringify(el) === was && facesOf(el).some(f => figWork(f) >= FIG_BEAMS)) FIGS.bad = T;
     requestRender(); syncPanel();
   }, () => { over(); FIGS.bad = T; requestRender(); syncPanel(); });
   showActivityNow();

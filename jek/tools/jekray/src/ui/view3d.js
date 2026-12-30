@@ -23,7 +23,8 @@ import { netAccent, netSize, netSwitched } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
 import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { laserHoused, laserJacks, laserLabels, laserPieces, laserStand, laserTop, letteringInk, paintLaserWarning } from '../core/laser-housing.js';
-import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
+import { DET_HOUSING, detHoused, detJacks, detPowerJack, detWidth, diodeBarrel, pairBore } from '../core/det-housing.js';
+import { isPair } from '../core/det-pair.js';
 import { BASE_SLOT, hBox, holderPieces, partHousing } from '../core/holders.js';
 import { PDVA_LABEL, PDVA_MESH } from './pdva-model.js';
 import { isPdva, pdvaPlace } from '../core/pd-model.js';
@@ -3220,38 +3221,41 @@ export const V3D = (() => {
         if (detHoused(el)) {
           // an amplified photodetector (core/det-housing.js, as the trace meets it): a black anodised box with its corners
           // rounded, the diode behind an SM1-threaded bore in its front; its outputs, power, gain switch and LED on it
-          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = Math.max(D.bore, Lr), xb = -3.4, rc = 5;
+          // (a balanced one's is wider, a bore in front of each of its two diodes)
+          const addAt = (y, m) => { m.position.y += y; add(m); };
+          const pair = isPair(el), W = detWidth(el), ats = pair ? [el.sep / 2, -el.sep / 2] : [0], D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = pair ? pairBore(el) : Math.max(D.bore, Lr), xb = -3.4, rc = 5;
           // the box's outline across it (y, z), corners rounded, drawn out along its depth (x): solid behind the diode's can,
           // and in front of it a plate with the bore through it, so the diode shows down the bore
-          const outline = (i = 0) => { const s = new T.Shape(), a = -D.w / 2 + i, b = D.w / 2 - i, lo = zbot + i, hi = zt - i;
+          const outline = (i = 0) => { const s = new T.Shape(), a = -W / 2 + i, b = W / 2 - i, lo = zbot + i, hi = zt - i;
             s.moveTo(a + rc, lo); s.lineTo(b - rc, lo); s.quadraticCurveTo(b, lo, b, lo + rc); s.lineTo(b, hi - rc); s.quadraticCurveTo(b, hi, b - rc, hi);
             s.lineTo(a + rc, hi); s.quadraticCurveTo(a, hi, a, hi - rc); s.lineTo(a, lo + rc); s.quadraticCurveTo(a, lo, a + rc, lo); return s; };
           // (each edge broken by e, so it catches the light)
           const e = 0.9, along = (q, xa, xz) => { const E = new T.ExtrudeGeometry(q, { depth: xz - xa - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelOffset: -e, bevelSegments: 4, curveSegments: 40 }); E.applyMatrix4(ACROSS()); E.translate(xa + e, 0, 0); return E; };
-          const plate = outline(), hole = new T.Path(); hole.absarc(0, 0, rb, 0, 2 * Math.PI, true); plate.holes.push(hole);
-          add(solidOf(along(outline(), x0, xb).getAttribute('position').array, black), solidOf(along(plate, x0 + 2, D.front).getAttribute('position').array, black), mesh(disc(0.05, rb + e, xb + 0.03), mat.matte(0x101214)));
+          const plate = outline(); for (const y of ats) { const hole = new T.Path(); hole.absarc(y, 0, rb, 0, 2 * Math.PI, true); plate.holes.push(hole); }
+          add(solidOf(along(outline(), x0, xb).getAttribute('position').array, black), solidOf(along(plate, x0 + 2, D.front).getAttribute('position').array, black), ...ats.map(y => mesh(disc(0.05, rb + e, xb + 0.03).translate(0, y, 0), mat.matte(0x101214))));
           // the bore's thread: fine rings down it
-          for (let k = 0; k < 6; k++) add(turned([[D.front - 0.5 - k * 0.55 - e, rb + 0.05], [D.front - 0.25 - k * 0.55 - e, rb - 0.35], [D.front - k * 0.55 - e, rb + 0.05]], black));
+          for (const y of ats) for (let k = 0; k < 6; k++) addAt(y, turned([[D.front - 0.5 - k * 0.55 - e, rb + 0.05], [D.front - 0.25 - k * 0.55 - e, rb - 0.35], [D.front - k * 0.55 - e, rb + 0.05]], black));
           // its front, printed in white: a line round it, what it is, and a mark at each side of the bore
-          const cv = document.createElement('canvas'), k = 16; cv.width = D.w * k; cv.height = D.h * k;
-          const c = cv.getContext('2d'), at = (y, z) => [(y + D.w / 2) * k, (zt - z) * k], ink = '#e8eaeb';
+          const cv = document.createElement('canvas'), k = 16; cv.width = W * k; cv.height = D.h * k;
+          const c = cv.getContext('2d'), at = (y, z) => [(y + W / 2) * k, (zt - z) * k], ink = '#e8eaeb';
           c.strokeStyle = c.fillStyle = ink; c.lineWidth = 0.35 * k; c.lineJoin = 'round';
-          { const [a, b] = at(-D.w / 2 + 3, zt - 3), w = (D.w - 6) * k, h = (D.h - 6) * k, q = 3 * k; c.beginPath(); c.moveTo(a + q, b); c.arcTo(a + w, b, a + w, b + h, q); c.arcTo(a + w, b + h, a, b + h, q); c.arcTo(a, b + h, a, b, q); c.arcTo(a, b, a + w, b, q); c.closePath(); c.stroke(); }
-          for (let m = 0; m < 4; m++) { const t = m * Math.PI / 2, u = [Math.cos(t), Math.sin(t)]; c.beginPath(); c.moveTo(...at(u[0] * (rb + 1.8), u[1] * (rb + 1.8))); c.lineTo(...at(u[0] * (rb + 3.4), u[1] * (rb + 3.4))); c.stroke(); }
+          { const [a, b] = at(-W / 2 + 3, zt - 3), w = (W - 6) * k, h = (D.h - 6) * k, q = 3 * k; c.beginPath(); c.moveTo(a + q, b); c.arcTo(a + w, b, a + w, b + h, q); c.arcTo(a + w, b + h, a, b + h, q); c.arcTo(a, b + h, a, b, q); c.arcTo(a, b, a + w, b, q); c.closePath(); c.stroke(); }
+          for (const y of ats) for (let m = 0; m < 4; m++) { const t = m * Math.PI / 2, u = [Math.cos(t), Math.sin(t)]; if (pair && m % 2 === 0) continue; c.beginPath(); c.moveTo(...at(y + u[0] * (rb + 1.8), u[1] * (rb + 1.8))); c.lineTo(...at(y + u[0] * (rb + 3.4), u[1] * (rb + 3.4))); c.stroke(); }
           c.textAlign = 'center'; c.textBaseline = 'middle';
-          const say = (t, z, mm, w) => { c.font = w + ' ' + mm * k + 'px Arial, sans-serif'; c.fillText(t, ...at(0, z), (D.w - 12) * k); };
-          say(el.qpd ? 'Quadrant detector' : 'Amplified detector', zbot + 16, 4, 600);
+          const say = (t, z, mm, w, y = 0) => { c.font = w + ' ' + mm * k + 'px Arial, sans-serif'; c.fillText(t, ...at(y, z), (W - 12) * k); };
+          if (pair) { say('+', -rb - 6, 5, 600, ats[0]); say('\u2212', -rb - 6, 5, 600, ats[1]); }
+          say(pair ? 'Balanced detector' : el.qpd ? 'Quadrant detector' : 'Amplified detector', zbot + 16, 4, 600);
           if (el.material !== 'custom') say((DETECTOR_MATERIALS[el.material] || {}).name || '', zbot + 10, 3, 400);
           const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8;
-          const face = new T.Mesh(new T.PlaneGeometry(D.w, D.h).translate(0, (zt + zbot) / 2, 0).applyMatrix4(ACROSS()).translate(D.front + 0.03, 0, 0), decal(new T.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
+          const face = new T.Mesh(new T.PlaneGeometry(W, D.h).translate(0, (zt + zbot) / 2, 0).applyMatrix4(ACROSS()).translate(D.front + 0.03, 0, 0), decal(new T.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
           face.receiveShadow = true; face.userData.texs = [tx]; add(face);
           // the diode in its can, set back in the bore
-          add(mesh(chipOf(), chip));
+          for (const y of ats) addAt(y, mesh(chipOf(), chip));
           // (a QPD's gap between its quarters: a dark cross on the chip, at least a line to see)
           if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }
-          add(mesh(lathe([[-3.2, Math.max(Lr + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(Lr + 1.6, 3)]]), mat.metal(0xd9b45a, 0.35)));
+          for (const y of ats) addAt(y, mesh(lathe([[-3.2, Math.max(Lr + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(Lr + 1.6, 3)]]), mat.metal(0xd9b45a, 0.35)));
           const bright = brightMetal();
-          for (const [jx, jy, jz, back] of detJacks(el)) add(bncJackAt(jx, jy, jz, back));   // (a QPD's three on its back: X, Y and the sum)
+          for (const [jx, jy, jz, back] of detJacks(el)) add(bncJackAt(jx, jy, jz, back));   // (a QPD's three on its back: X, Y and the sum; a balanced one's: its two monitors there, its output on top)
           // its power socket: a round three-pin connector, the pins in a dark insert
           const [px, py] = detPowerJack(el);
           add(mesh(new T.CylinderGeometry(5.2, 5.2, 1.6, 6).rotateX(Math.PI / 2).translate(px, py, zt + 0.8), nickel),
@@ -3259,7 +3263,7 @@ export const V3D = (() => {
             mesh(new T.CylinderGeometry(3.4, 3.4, 6.2, 32).rotateX(Math.PI / 2).translate(px, py, zt + 4.2), mat.matte(0x16181a)));
           for (let k = 0; k < 3; k++) { const a = Math.PI / 2 + k * 2 * Math.PI / 3; add(mesh(new T.CylinderGeometry(0.45, 0.45, 1.2, 10).rotateX(Math.PI / 2).translate(px + 1.6 * Math.cos(a), py + 1.6 * Math.sin(a), zt + 7.5), gold)); }
           // on its side: the gain switch, a fluted knob with a white line, its steps marked round it, and the power LED
-          const xs = x0 + D.d / 2, ys = -D.w / 2, zk = zbot + 18;
+          const xs = x0 + D.d / 2, ys = -W / 2, zk = zbot + 18;
           const knob = new T.CylinderGeometry(5.6, 6, 7.5, 24); knob.translate(xs, ys - 3.75, zk);   // (a cylinder's axis is its y: out of the side)
           const fl = new T.MeshStandardMaterial({ color: 0x1a1c1f, metalness: 0.2, roughness: 0.6, flatShading: true });
           add(mesh(knob, fl), mesh(new T.CylinderGeometry(7.2, 7.2, 1, 40).translate(xs, ys - 0.5, zk), nickel));

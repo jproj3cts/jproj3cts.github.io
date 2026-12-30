@@ -4250,7 +4250,7 @@ function diodesOf(el) {
   if (kept && kept.was === was) return kept.two;
   if (pairsMade.size > 200) pairsMade.clear();
   const two = PAIR_ENDS.map((end, k) => {
-    const v = (k ? -1 : 1) * el.sep / 2, d = Object.assign({}, el, { id: el.id + end, pairOf: el.id, x: el.x - v * Math.sin(a), y: el.y + v * Math.cos(a) });
+    const v = (k ? -1 : 1) * el.sep / 2, d = Object.assign({}, el, { id: el.id + end, pairOf: el.id, name: el.name + (k ? ' (\u2212)' : ' (+)'), x: el.x - v * Math.sin(a), y: el.y + v * Math.cos(a) });
     for (const q of ['balanced', 'sep', 'cmrr', 'sweeps', 'roll', 'demodF', 'demodPhase']) delete d[q];
     return d;
   });
@@ -17463,7 +17463,7 @@ const TYPE_LABEL = Object.fromEntries(PART_ORDER.map(t => [t, PARTS[t].label]));
 const FREE_PARTS = [SOURCE, MIRROR, LENS, CUBE, PRISM, WAVEPLATE, POLARISER, STOP, BLOCK, MASK, SCREEN, GRATING, CRYSTAL, FILTER, FARADAY, ISOLATOR, GAIN, CELL, NLC_PART, PARTICLE, FIBRE, DETECTOR, SPECTROMETER, CCD, CHOPPER, AOM, EOM, LINK];
 const FREE_GROUPS = [['Sources', ['source', 'lamp']],
   ['Screens', ['screen', 'phosphor']],
-  ['Detectors', ['detector', 'photodiode', 'qpd', 'spectrometer', 'ccd', 'ccdline']],
+  ['Detectors', ['detector', 'photodiode', 'balanced', 'qpd', 'spectrometer', 'ccd', 'ccdline']],
   ['Mirrors', ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'dichroic', 'retro']],
   ['Lenses', ['lens', 'diverging', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon']],
   ['Splitting and polarisation', ['cube', 'waveplate', 'halfwave', 'polariser', 'crystal', 'faraday', 'isolator']],
@@ -17498,7 +17498,7 @@ const uid = () => 'e' + Math.random().toString(36).slice(2, 9);
 
 const PRISM_SHAPES = { right: 'Right-angle prism', equilateral: 'Equilateral prism', window: 'Window', dove: 'Dove prism', penta: 'Pentaprism', amici: 'Amici roof prism', pellin: 'Pellin\u2013Broca prism', polygon: 'Polygon (its corners)' };
 const DOVE_RATIO = 4.224;              // a Dove prism's length over its height, for N-BK7 (as catalogue ones are)
-const typeLabel = el => el.mod ? modName(el) : el.type === 'source' && el.lamp ? 'Lamp' : el.type === 'mirror' && el.retro ? 'Retroreflector' : el.type === 'lens' && el.mmw ? 'RF lens' : el.grin ? 'GRIN lens' : el.mmw && !el.mmw.part ? (el.type === 'source' ? 'Feed horn' : 'Receiving horn') : el.type === 'draw' ? DRAW_SHAPES[el.shape] : el.type === 'chopper' ? 'Optical chopper' : el.type === 'fcomp' ? (el.kind === 'pd' && el.balanced ? 'Balanced photodetector' : el.kind === 'pd' && el.diode ? 'Fibre photodiode' : el.led ? 'Fibre-coupled LED' : el.kind === 'amp' && el.soa ? 'Semiconductor optical amplifier' : el.kind === 'split' ? (el.combine ? 'Combiner, ' + el.ways + '\u00d71' : 'Splitter, 1\u00d7' + el.ways) : FC[el.kind].label) : el.type === 'detector' && el.diode ? 'Photodiode' : el.type === 'pic' ? PIC.label(el) : el.type === 'elec' ? ELEC.label(el) : el.type === 'lens' ? lensKind(el) : el.type === 'prism' ? PRISM_SHAPES[el.shape]
+const typeLabel = el => el.mod ? modName(el) : el.type === 'source' && el.lamp ? 'Lamp' : el.type === 'mirror' && el.retro ? 'Retroreflector' : el.type === 'lens' && el.mmw ? 'RF lens' : el.grin ? 'GRIN lens' : el.mmw && !el.mmw.part ? (el.type === 'source' ? 'Feed horn' : 'Receiving horn') : el.type === 'draw' ? DRAW_SHAPES[el.shape] : el.type === 'chopper' ? 'Optical chopper' : el.type === 'fcomp' ? (el.kind === 'pd' && el.balanced ? 'Balanced photodetector' : el.kind === 'pd' && el.diode ? 'Fibre photodiode' : el.led ? 'Fibre-coupled LED' : el.kind === 'amp' && el.soa ? 'Semiconductor optical amplifier' : el.kind === 'split' ? (el.combine ? 'Combiner, ' + el.ways + '\u00d71' : 'Splitter, 1\u00d7' + el.ways) : FC[el.kind].label) : el.type === 'detector' && el.balanced ? 'Balanced photodetector' : el.type === 'detector' && el.diode ? 'Photodiode' : el.type === 'pic' ? PIC.label(el) : el.type === 'elec' ? ELEC.label(el) : el.type === 'lens' ? lensKind(el) : el.type === 'prism' ? PRISM_SHAPES[el.shape]
   : el.type === 'crystal' ? CRYSTAL_SHAPES[el.shape] : el.type === 'filter' ? (el.ftype === 'mesh' ? 'Metal mesh filter' : FILTER_TYPES[el.ftype] + ' filter') : TYPE_LABEL[el.type];
 
 /* ---------- Suppressed parts ----------
@@ -20902,7 +20902,7 @@ const DOC_FOLDER = { fcomp: 'fibre', elec: 'electronics', pic: 'chips' };
 function partDocs(el) {
   if (el.mod || el.type === 'draw') return '';
   const dir = DOC_FOLDER[el.type] || 'free-space';
-  const key = DOC_FOLDER[el.type] ? el.kind : el.type === 'source' && el.lamp ? 'lamp' : el.type === 'detector' && el.qpd ? 'qpd' : el.type;
+  const key = DOC_FOLDER[el.type] ? el.kind : el.type === 'source' && el.lamp ? 'lamp' : el.type === 'detector' && el.qpd ? 'qpd' : el.type === 'detector' && el.balanced ? 'balanced-detector' : el.type;
   return '/jek/docs/jekray/' + dir + '/' + (DOC_NAMES[dir][key] || key) + '/';
 }
 /* ---------- Optics as solid bodies ----------
@@ -21039,7 +21039,10 @@ function partSolids(el) {
           piece(put(knob), '#ffb347'), piece(put(sma), '#c9a859'), piece(boxTris(-0.4, 0, -el.length / 2, el.length / 2, -el.areaH / 2, el.areaH / 2), '#3f9a63')];
       }
       // an amplified one in its housing, the threaded ring of its mount on the front; a bare one in its small round mount
-      if (detHoused(el)) { const D = DET_HOUSING; return [piece(boxTris(D.front - D.d, D.front, -D.w / 2, D.w / 2, D.top - D.h, D.top), '#2b3338'), piece(discTris(3, 15, D.front + 1.5), '#2b3338'), piece(el.areaH > 0 ? boxTris(-0.4, 0, -L, L, -el.areaH / 2, el.areaH / 2) : discTris(0.4, Math.max(L, 0.5), -0.2), '#3f9a63')]; }
+      if (detHoused(el)) { const D = DET_HOUSING, W = detWidth(el);
+        // (a balanced one: a ring and a diode at each of its two bores)
+        if (isPair(el)) return [piece(boxTris(D.front - D.d, D.front, -W / 2, W / 2, D.top - D.h, D.top), '#2b3338'), ...[1, -1].flatMap(s => { const by = T => { for (let i = 1; i < T.length; i += 3) T[i] += s * el.sep / 2; return T; }; return [piece(by(discTris(3, pairBore(el) + 1.5, D.front + 1.5)), '#2b3338'), piece(by(discTris(0.4, Math.max(L, 0.5), -0.2)), '#3f9a63')]; })];
+        return [piece(boxTris(D.front - D.d, D.front, -D.w / 2, D.w / 2, D.top - D.h, D.top), '#2b3338'), piece(discTris(3, 15, D.front + 1.5), '#2b3338'), piece(el.areaH > 0 ? boxTris(-0.4, 0, -L, L, -el.areaH / 2, el.areaH / 2) : discTris(0.4, Math.max(L, 0.5), -0.2), '#3f9a63')]; }
       const R = Math.max(9, L + 5);
       return [piece(discTris(14, R, -11), '#2b3338'), piece(discTris(4.6, 4.7, -1.7), '#c4ccd2'), piece(el.areaH > 0 ? boxTris(0, 0.4, -L, L, -el.areaH / 2, el.areaH / 2) : discTris(0.4, Math.max(L, 0.5), 0.2), '#3f9a63')];
     }
@@ -39470,7 +39473,7 @@ function loopReading(el) {
   if (!L.R) { const d = L.old && L.old.dets && L.old.dets[el.id]; return Object.assign({ pending: true }, d ? { old: true, ...d } : {}); }
   if (L.R.dets && L.R.dets[el.id]) { const no = notHeld(L.R, el); return Object.assign(no ? { no: no.why, unsure: no.ok === null } : {}, L.R.dets[el.id]); }
   // (one the loop does not read, in the light its drives move)
-  const R = solve(), S = R.out.get(pkey(el.id, portsOf(el).length - 1)), mw = R.light.get(el.id);
+  const R = solve(), [E, k] = detPort({ el }), S = R.out.get(pkey(E.id, k)), mw = R.light.get(el.id);
   return S && S.pending ? { pending: true } : !S || S.refused || mw === undefined ? null : { V: S.dc, mw };
 }
 /* Is what a wire brings into a part's input (i; left out, any of them) made by a servo's loop, or by a photodetector in the light it
@@ -39523,7 +39526,7 @@ function lightReading(el, T) {
   // (a study's bench has the loop's drives at rest: its own reading stands)
   const L = loopStand();
   if (L && !L.refused && STUDY.step) return null;
-  const outOf = ch0 => { const ch = ch0 === 'all' ? 'sum' : ch0, n = portsOf(el).length; return R.out.get(pkey(el.id, ch ? n - QPD_CH.length + QPD_CH.indexOf(ch) : n - 1)); };
+  const outOf = ch0 => { const [E, k] = detPort({ el, ch: ch0 === 'all' ? 'sum' : ch0 }); return R.out.get(pkey(E.id, k)); };
   const part = ch => {
     const S = outOf(ch), P = R.thru.get(detKey(ch ? { el, ch } : { el }));
     if (!P) return S && S.pending ? { pending: true } : S && S.refused ? { refused: S.cause || S.refused } : null;
@@ -39543,7 +39546,9 @@ function lightReading(el, T) {
   const { P, S, W } = main, at = X => (T === null ? X.dc : signalAt(X, T)), mw = at(T === null ? P : W), mA = main.WI ? 1e3 * at(T === null ? scaled(P.I, 1e-3, 'A') : main.WI) : mw * Rw, no = !S || S.refused, vm = el.diode ? Infinity : pdLimit(el), g = el.diode ? 1e-3 : 1e-3 * pdGain(el);
   // (its output clipped past what can be followed: the light is known, the volts are not)
   const Vs = no ? null : spanV(S), q = 1.602176634e-19, n0 = fibre ? null : el.qpd ? rd.qpd.noiseI : rd.noiseI;
-  const Bn = Math.PI / 2 * el.bandwidth, noiseI = fibre ? null : Math.sqrt(Math.max(0, n0 ** 2 + (isPair(el) ? 0 : 2 * q * (mA - rd.mA) * 1e-3 * Bn)));
+  // (a balanced one's shot noise: of the light on both its diodes as the drives have it)
+  const more = fibre ? 0 : !isPair(el) ? mA - rd.mA : diodesOf(el).reduce((a, d, k) => { const r = lightReading(d, T); return a + (r && isFinite(r.mA) ? r.mA - rd.pair[k].mA : 0); }, 0);
+  const Bn = Math.PI / 2 * el.bandwidth, noiseI = fibre ? null : Math.sqrt(Math.max(0, n0 ** 2 + 2 * q * more * 1e-3 * Bn));
   const sat = !el.diode && Math.abs(mA * g) > vm, out = { ...(T === null ? {} : { now: true, avg: quickRest(W, T).some(t => Math.hypot(t.re, t.im) > 1e-6 * Math.abs(W.dc)), moves: W.tones.some(t => isSlow(t) && Math.hypot(t.re, t.im) > 1e-6 * Math.abs(W.dc)) }), mw, mA, V: no ? null : at(S), why: no && S ? S.cause || S.refused : '', sat, noiseI, noiseV: noiseI === null ? null : noiseI * pdGain(el), snr: noiseI && mA > 0 && !sat ? 20 * Math.log10(mA * 1e-3 / noiseI) : null, span: { mw: spanV(W), V: Vs } };
   if (el.qpd) out.ch = Object.fromEntries(QPD_CH.map(ch => { const p = part(ch); return [ch, p && p.P ? { mw: at(T === null ? p.P : p.W), V: p.S && !p.S.refused ? at(p.S) : null, span: p.S && !p.S.refused ? spanV(p.S) : null } : p]; }));
   return out;
@@ -39552,15 +39557,19 @@ function lightReading(el, T) {
    move its light (steady, or avg: a mean, over the drives' cycle or over what is too quick to be seen; moves: seen to move with a slow one all the same). off: why they are not worked out, where they are not */
 const shownReading = el => look(el, () => shownReadingNow(el), sameSaid);
 function shownReadingNow(el) {
-  const r = detectorReading(el), m = drivenReading(el);
+  const r0 = detectorReading(el), m = drivenReading(el);
+  // (a balanced one's two diodes, each as it reads with the drives)
+  const r = isPair(el) && r0.pair ? Object.assign({}, r0, { pair: diodesOf(el).map(shownReadingNow) }) : r0;
+  // (its photocurrent at the loop's reading: by the volts, the difference of its light being no measure of it)
+  const held1 = L => (isPair(el) ? L.V / el.gain * 1e3 : r.mw > 0 ? r.mA * L.mw / r.mw : r.mA);
   // (while a servo's loop is worked out for the bench as it stands, its drives are where the last answer had them, and the
   // light with them there is of neither bench: the last answer's own reading stands till the next)
   const held = loopReading(el);
-  if (held && held.old) return Object.assign({}, r, { mw: held.mw, mA: r.mw > 0 ? r.mA * held.mw / r.mw : r.mA, V: el.diode ? r.V : held.V, pending: false });
+  if (held && held.old) return Object.assign({}, r, { mw: held.mw, mA: held1(held), V: el.diode ? r.V : held.V, pending: false });
   if (!m) return r;
   // (held by a servo's loop: where the loop ends as solved, or as the bench stands until it is, not nothing)
   const L = m.pending ? held : null;
-  if (L) return L.mw === undefined ? r : Object.assign({}, r, { mw: L.mw, mA: r.mw > 0 ? r.mA * L.mw / r.mw : r.mA, V: el.diode ? r.V : L.V, pending: false });
+  if (L) return L.mw === undefined ? r : Object.assign({}, r, { mw: L.mw, mA: held1(L), V: el.diode ? r.V : L.V, pending: false });
   if (m.mw === undefined) return m.pending ? Object.assign({}, r, { pending: true }) : Object.assign({}, r, { mw: NaN, mA: NaN, V: NaN, snr: null, sat: false, off: m.refused, apart: m.apart });
   const o = Object.assign({}, r, { mw: m.mw, mA: m.mA, V: m.V === null ? NaN : m.V, sat: m.sat, noiseI: m.noiseI, noiseV: m.noiseV, snr: m.snr, ...(m.now ? { avg: m.avg, moves: m.moves } : { span: m.span, steady: true }), off: m.why || '' });
   if (r.qpd) o.qpd = Object.assign({}, r.qpd, ...QPD_CH.map(ch => { const c = m.ch[ch]; return c && c.mw !== undefined ? { [ch]: Object.assign({}, r.qpd[ch], { mw: c.mw, V: c.V === null ? NaN : c.V, ...(m.now ? {} : { span: c.span }) }) } : {}; }), { noiseI: m.noiseI, noiseV: m.noiseI * el.gain });
@@ -47655,38 +47664,41 @@ const V3D = (() => {
         if (detHoused(el)) {
           // an amplified photodetector (core/det-housing.js, as the trace meets it): a black anodised box with its corners
           // rounded, the diode behind an SM1-threaded bore in its front; its outputs, power, gain switch and LED on it
-          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = Math.max(D.bore, Lr), xb = -3.4, rc = 5;
+          // (a balanced one's is wider, a bore in front of each of its two diodes)
+          const addAt = (y, m) => { m.position.y += y; add(m); };
+          const pair = isPair(el), W = detWidth(el), ats = pair ? [el.sep / 2, -el.sep / 2] : [0], D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = pair ? pairBore(el) : Math.max(D.bore, Lr), xb = -3.4, rc = 5;
           // the box's outline across it (y, z), corners rounded, drawn out along its depth (x): solid behind the diode's can,
           // and in front of it a plate with the bore through it, so the diode shows down the bore
-          const outline = (i = 0) => { const s = new T.Shape(), a = -D.w / 2 + i, b = D.w / 2 - i, lo = zbot + i, hi = zt - i;
+          const outline = (i = 0) => { const s = new T.Shape(), a = -W / 2 + i, b = W / 2 - i, lo = zbot + i, hi = zt - i;
             s.moveTo(a + rc, lo); s.lineTo(b - rc, lo); s.quadraticCurveTo(b, lo, b, lo + rc); s.lineTo(b, hi - rc); s.quadraticCurveTo(b, hi, b - rc, hi);
             s.lineTo(a + rc, hi); s.quadraticCurveTo(a, hi, a, hi - rc); s.lineTo(a, lo + rc); s.quadraticCurveTo(a, lo, a + rc, lo); return s; };
           // (each edge broken by e, so it catches the light)
           const e = 0.9, along = (q, xa, xz) => { const E = new T.ExtrudeGeometry(q, { depth: xz - xa - 2 * e, bevelEnabled: true, bevelThickness: e, bevelSize: e, bevelOffset: -e, bevelSegments: 4, curveSegments: 40 }); E.applyMatrix4(ACROSS()); E.translate(xa + e, 0, 0); return E; };
-          const plate = outline(), hole = new T.Path(); hole.absarc(0, 0, rb, 0, 2 * Math.PI, true); plate.holes.push(hole);
-          add(solidOf(along(outline(), x0, xb).getAttribute('position').array, black), solidOf(along(plate, x0 + 2, D.front).getAttribute('position').array, black), mesh(disc(0.05, rb + e, xb + 0.03), mat.matte(0x101214)));
+          const plate = outline(); for (const y of ats) { const hole = new T.Path(); hole.absarc(y, 0, rb, 0, 2 * Math.PI, true); plate.holes.push(hole); }
+          add(solidOf(along(outline(), x0, xb).getAttribute('position').array, black), solidOf(along(plate, x0 + 2, D.front).getAttribute('position').array, black), ...ats.map(y => mesh(disc(0.05, rb + e, xb + 0.03).translate(0, y, 0), mat.matte(0x101214))));
           // the bore's thread: fine rings down it
-          for (let k = 0; k < 6; k++) add(turned([[D.front - 0.5 - k * 0.55 - e, rb + 0.05], [D.front - 0.25 - k * 0.55 - e, rb - 0.35], [D.front - k * 0.55 - e, rb + 0.05]], black));
+          for (const y of ats) for (let k = 0; k < 6; k++) addAt(y, turned([[D.front - 0.5 - k * 0.55 - e, rb + 0.05], [D.front - 0.25 - k * 0.55 - e, rb - 0.35], [D.front - k * 0.55 - e, rb + 0.05]], black));
           // its front, printed in white: a line round it, what it is, and a mark at each side of the bore
-          const cv = document.createElement('canvas'), k = 16; cv.width = D.w * k; cv.height = D.h * k;
-          const c = cv.getContext('2d'), at = (y, z) => [(y + D.w / 2) * k, (zt - z) * k], ink = '#e8eaeb';
+          const cv = document.createElement('canvas'), k = 16; cv.width = W * k; cv.height = D.h * k;
+          const c = cv.getContext('2d'), at = (y, z) => [(y + W / 2) * k, (zt - z) * k], ink = '#e8eaeb';
           c.strokeStyle = c.fillStyle = ink; c.lineWidth = 0.35 * k; c.lineJoin = 'round';
-          { const [a, b] = at(-D.w / 2 + 3, zt - 3), w = (D.w - 6) * k, h = (D.h - 6) * k, q = 3 * k; c.beginPath(); c.moveTo(a + q, b); c.arcTo(a + w, b, a + w, b + h, q); c.arcTo(a + w, b + h, a, b + h, q); c.arcTo(a, b + h, a, b, q); c.arcTo(a, b, a + w, b, q); c.closePath(); c.stroke(); }
-          for (let m = 0; m < 4; m++) { const t = m * Math.PI / 2, u = [Math.cos(t), Math.sin(t)]; c.beginPath(); c.moveTo(...at(u[0] * (rb + 1.8), u[1] * (rb + 1.8))); c.lineTo(...at(u[0] * (rb + 3.4), u[1] * (rb + 3.4))); c.stroke(); }
+          { const [a, b] = at(-W / 2 + 3, zt - 3), w = (W - 6) * k, h = (D.h - 6) * k, q = 3 * k; c.beginPath(); c.moveTo(a + q, b); c.arcTo(a + w, b, a + w, b + h, q); c.arcTo(a + w, b + h, a, b + h, q); c.arcTo(a, b + h, a, b, q); c.arcTo(a, b, a + w, b, q); c.closePath(); c.stroke(); }
+          for (const y of ats) for (let m = 0; m < 4; m++) { const t = m * Math.PI / 2, u = [Math.cos(t), Math.sin(t)]; if (pair && m % 2 === 0) continue; c.beginPath(); c.moveTo(...at(y + u[0] * (rb + 1.8), u[1] * (rb + 1.8))); c.lineTo(...at(y + u[0] * (rb + 3.4), u[1] * (rb + 3.4))); c.stroke(); }
           c.textAlign = 'center'; c.textBaseline = 'middle';
-          const say = (t, z, mm, w) => { c.font = w + ' ' + mm * k + 'px Arial, sans-serif'; c.fillText(t, ...at(0, z), (D.w - 12) * k); };
-          say(el.qpd ? 'Quadrant detector' : 'Amplified detector', zbot + 16, 4, 600);
+          const say = (t, z, mm, w, y = 0) => { c.font = w + ' ' + mm * k + 'px Arial, sans-serif'; c.fillText(t, ...at(y, z), (W - 12) * k); };
+          if (pair) { say('+', -rb - 6, 5, 600, ats[0]); say('\u2212', -rb - 6, 5, 600, ats[1]); }
+          say(pair ? 'Balanced detector' : el.qpd ? 'Quadrant detector' : 'Amplified detector', zbot + 16, 4, 600);
           if (el.material !== 'custom') say((DETECTOR_MATERIALS[el.material] || {}).name || '', zbot + 10, 3, 400);
           const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8;
-          const face = new T.Mesh(new T.PlaneGeometry(D.w, D.h).translate(0, (zt + zbot) / 2, 0).applyMatrix4(ACROSS()).translate(D.front + 0.03, 0, 0), decal(new T.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
+          const face = new T.Mesh(new T.PlaneGeometry(W, D.h).translate(0, (zt + zbot) / 2, 0).applyMatrix4(ACROSS()).translate(D.front + 0.03, 0, 0), decal(new T.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
           face.receiveShadow = true; face.userData.texs = [tx]; add(face);
           // the diode in its can, set back in the bore
-          add(mesh(chipOf(), chip));
+          for (const y of ats) addAt(y, mesh(chipOf(), chip));
           // (a QPD's gap between its quarters: a dark cross on the chip, at least a line to see)
           if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }
-          add(mesh(lathe([[-3.2, Math.max(Lr + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(Lr + 1.6, 3)]]), mat.metal(0xd9b45a, 0.35)));
+          for (const y of ats) addAt(y, mesh(lathe([[-3.2, Math.max(Lr + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(Lr + 1.6, 3)]]), mat.metal(0xd9b45a, 0.35)));
           const bright = brightMetal();
-          for (const [jx, jy, jz, back] of detJacks(el)) add(bncJackAt(jx, jy, jz, back));   // (a QPD's three on its back: X, Y and the sum)
+          for (const [jx, jy, jz, back] of detJacks(el)) add(bncJackAt(jx, jy, jz, back));   // (a QPD's three on its back: X, Y and the sum; a balanced one's: its two monitors there, its output on top)
           // its power socket: a round three-pin connector, the pins in a dark insert
           const [px, py] = detPowerJack(el);
           add(mesh(new T.CylinderGeometry(5.2, 5.2, 1.6, 6).rotateX(Math.PI / 2).translate(px, py, zt + 0.8), nickel),
@@ -47694,7 +47706,7 @@ const V3D = (() => {
             mesh(new T.CylinderGeometry(3.4, 3.4, 6.2, 32).rotateX(Math.PI / 2).translate(px, py, zt + 4.2), mat.matte(0x16181a)));
           for (let k = 0; k < 3; k++) { const a = Math.PI / 2 + k * 2 * Math.PI / 3; add(mesh(new T.CylinderGeometry(0.45, 0.45, 1.2, 10).rotateX(Math.PI / 2).translate(px + 1.6 * Math.cos(a), py + 1.6 * Math.sin(a), zt + 7.5), gold)); }
           // on its side: the gain switch, a fluted knob with a white line, its steps marked round it, and the power LED
-          const xs = x0 + D.d / 2, ys = -D.w / 2, zk = zbot + 18;
+          const xs = x0 + D.d / 2, ys = -W / 2, zk = zbot + 18;
           const knob = new T.CylinderGeometry(5.6, 6, 7.5, 24); knob.translate(xs, ys - 3.75, zk);   // (a cylinder's axis is its y: out of the side)
           const fl = new T.MeshStandardMaterial({ color: 0x1a1c1f, metalness: 0.2, roughness: 0.6, flatShading: true });
           add(mesh(knob, fl), mesh(new T.CylinderGeometry(7.2, 7.2, 1, 40).translate(xs, ys - 0.5, zk), nickel));
@@ -53834,6 +53846,8 @@ const FIBRE_UI = {
 
 function drawDetector(el, sel) {
   if (el.mmw && !el.mmw.part) return drawHorn(el, sel);
+  // (a balanced one's two diodes, each where it stands)
+  if (isPair(el)) { for (const d of diodesOf(el)) drawDetector(d, sel); return; }
   // (its housing is its body, drawn from above; here its active area, a strip inside the front face)
   const f = frame(el), L = el.length / 2, d = Math.min(detR(el) * 0.35, Math.max(1, 3 / V().scale));
   pathLocal(f, [[-d, -L], [0, -L], [0, L], [-d, L]], true);
@@ -53860,11 +53874,11 @@ function detectorReads(el) {
 }
 
 function detectorPanel(el) {
-  const what = el.qpd ? 'QPD' : el.diode ? 'Photodiode' : 'Photodetector';
+  const pair = isPair(el), what = el.qpd ? 'QPD' : pair ? 'Balanced photodetector' : el.diode ? 'Photodiode' : 'Photodetector';
   if (vs(el).screenTab !== 'params') { detectorReads(el); return; }
   panel.append(h('h3', null, el.qpd ? 'Quadrant photodiode' : what));
   const pdva = isPdva(el), sig = v => String(+v.toPrecision(3));
-  if (pdva || !el.qpd && !el.diode) panel.append(h('div', { class: 'rt-rows' }, selectField('Model', [['pdva-si', 'PDVA-Si'], ['', 'General']], () => el.model || '', v => {
+  if (pdva || !el.qpd && !el.diode && !pair) panel.append(h('div', { class: 'rt-rows' }, selectField('Model', [['pdva-si', 'PDVA-Si'], ['', 'General']], () => el.model || '', v => {
     // (a general one starts from the PDVA-Si's figures, each then its own setting)
     if (v) { el.model = v; pdvaSettle(el); } else { delete el.model; delete el.up; delete el.load; }
   })));
@@ -53887,8 +53901,9 @@ function detectorPanel(el) {
   const rows = h('div', { class: 'rt-rows' },
     selectField('Material', Object.entries(DETECTOR_MATERIALS).map(([k, v]) => [k, v.name]), () => el.material, v => { el.material = v; }));
   if (el.material === 'custom') rows.append(param('Responsivity (A/W)', el, 'resp', { wide: true }));
-  if (!el.qpd) rows.append(selectField('Active area', [['', 'Round'], ['rect', 'Rectangle']], () => el.areaH > 0 ? 'rect' : '', v => { if (v) el.areaH = el.length; else delete el.areaH; }));
-  if (el.areaH > 0) rows.append(param('Width (mm)', el, 'length'), param('Height (mm)', el, 'areaH')); else rows.append(param('Diameter (mm)', el, 'length'));
+  if (!el.qpd && !pair) rows.append(selectField('Active area', [['', 'Round'], ['rect', 'Rectangle']], () => el.areaH > 0 ? 'rect' : '', v => { if (v) el.areaH = el.length; else delete el.areaH; }));
+  if (el.areaH > 0) rows.append(param('Width (mm)', el, 'length'), param('Height (mm)', el, 'areaH')); else rows.append(param(pair ? 'Diameter, each (mm)' : 'Diameter (mm)', el, 'length'));
+  if (pair) { rows.append(param('Spacing (mm)', el, 'sep')); const f = param('Common-mode rejection (dB)', el, 'cmrr'); f.title = 'What is left of light that is the same on both diodes, below either one\u2019s photocurrent'; rows.append(f); }
   if (el.qpd) rows.append(param('Gap (mm)', el, 'gap'));                            // between its quarters
   panel.append(rows);
   if (el.diode) panel.append(h('div', { class: 'rt-rows' }, param('Bandwidth (Hz)', el, 'bandwidth'), param('Dark (nA)', el, 'dark')));   // a bare diode: no amplifier
@@ -53900,6 +53915,7 @@ function detectorPanel(el) {
       param('Output limit (V)', el, 'vmax', { wide: true })));
   }
   if (el.qpd) panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Four photodiodes, the quarters of the disc, the gap between them insensitive. Each quarter has its own amplifier; their outputs are added and taken from each other into its three outputs: X, the right half less the left (as you look at its face from the light), Y, the top less the bottom, and the sum. A cell of a beam’s field across the gap counts for each side by how much of it lies there. Each output’s noise is all four quarters’.'));
+  if (pair) panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Two photodiodes: the output is the photocurrent of the + one less that of the \u2212 one, amplified. + is on the left of the way it faces. Mon + and mon \u2212 give each on its own, at the same gain.'));
   panel.append(howRead());
 }
 
@@ -55225,7 +55241,7 @@ function fillReadout(box, el) {
         C ? 'Its mode at the frequency arriving' + (rf.pol === 'both' ? ', either polarisation.' : ', the ' + rf.pol + ' polarisation (the cross-polar field across it).') : 'Nothing arrives on its aperture. The beam figures show once something does.'];
     }
   } else if (el.type === 'detector') {
-    const r = shownReading(el), nm = benchNms()[0], of = r.steady || r.avg && !r.moves ? ', mean' : '';
+    const r = shownReading(el), isLit = r.pair ? r.pair.some(p => p.mw > 0) : r.mw > 0, nm = benchNms()[0], of = r.steady || r.avg && !r.moves ? ', mean' : '';
     const f = v => v === 0 ? '0' : Math.abs(v) >= 0.01 ? String(+v.toPrecision(4)) : v.toExponential(3);
     const twisted = facesTwisted(el), twistNote = ['Note', 'a higher-order beam arrives twisted (parts at odd angles to each other turned its axes apart): its modes are only roughly placed; read it from the diffracted field'];
     const model = lightMode() === 'field' ? 'the diffracted field' : lightMode() === 'gauss' ? 'the Gaussian beams' : 'the rays';
@@ -55233,13 +55249,14 @@ function fillReadout(box, el) {
     const L = loopReading(el), looped = L && L.pending ? [['Servo\u2019s loop', 'being worked out\u2026']] : [], late = r.pending || looped.length > 0;
     if (r.refused) parts = [[['Not read', r.refused]], 'What a detector reads follows the bench\u2019s light model (Settings \u203a Light).'];
     else parts = [[...(twisted && lightMode() === 'gauss' ? [twistNote] : []), ['Read from', model + (r.pending ? ', being worked out\u2026' : '')],
-      ...looped, ...lateRows(late, [...(r.apart ? [] : r.off && !isFinite(r.mw) ? [['Drives', 'the light through them is not worked out: ' + r.off]] : [['Optical power' + of, r.pending && !(r.mw > 0) ? '\u2014' : fmtMw(r.mw) + countedFrom(countedRays(el))], ...swingRow(r.span && r.span.mw, fmtMw)])]), ...cavityRow(el), ...(r.mw > 0 || r.pending ? [] : floorRow(el)),
+      ...looped, ...lateRows(late, [...(r.apart ? [] : r.off && !isFinite(r.mw) ? [['Drives', 'the light through them is not worked out: ' + r.off]] : [[(r.pair ? 'Light, + less \u2212' : 'Optical power') + of, r.pending && !isLit ? '\u2014' : fmtMw(r.mw) + countedFrom(countedRays(el))], ...swingRow(r.span && r.span.mw, fmtMw)])]), ...cavityRow(el), ...(isLit || r.pending ? [] : floorRow(el)),
       ...(r.scat ? [['Scattered light', fmtMw(r.scat.mw - r.scat.cross) + ' from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + fmtMw(Math.abs(r.scat.cross)) : '')]] : []),
       ...lateRows(late, r.qpd ? qpdRows(r.qpd, f) : []),
-      r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
+      ...lateRows(late, r.pair && !(r.off && !isFinite(r.mw)) ? [['Light on +', fmtMw(r.pair[0].mw)], ['Light on \u2212', fmtMw(r.pair[1].mw)]] : []),
+      r.mw > 0 && !r.pair ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
       ...lateRows(late, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : r.off && !isFinite(r.mw) ? [] : [['Photocurrent' + of, f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + of, Number.isNaN(r.V) ? 'not worked out: ' + r.off : f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ...swingRow(r.span && r.span.V, v => f(v) + ' V'),
       ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', snrSaid(r)]])],
-      (r.mw > 0 || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each, as their drives have it. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (!L ? '' : L.unsure ? ' The servo\u2019s loop is not worked out to its end: read where its run stopped.' : L.no ? ' The servo\u2019s loop does not hold this light (' + L.no + '): read where it ends.' : ' The servo\u2019s loop is closed: read where it ends.')];
+      (isLit || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each, as their drives have it. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (!L ? '' : L.unsure ? ' The servo\u2019s loop is not worked out to its end: read where its run stopped.' : L.no ? ' The servo\u2019s loop does not hold this light (' + L.no + '): read where it ends.' : ' The servo\u2019s loop is closed: read where it ends.')];
   } else if (el.type === 'aom') {
     const nm = benchNms()[0], lam = nm * 1e-6, Lam = el.v * 1e3 / (el.rf * 1e6);
     parts = [[['Deflection at ' + nm + ' nm', (Math.asin(clamp(lam / Lam, -1, 1)) / deg * 1000).toPrecision(4) + ' mdeg (' + (lam / Lam * 1000).toPrecision(4) + ' mrad)'],
@@ -55766,8 +55783,10 @@ function partHeadline(el) {
   const v = k => metricRaw(el, k), t = (k, x) => (x !== null && isFinite(x) && metricByKey(k).per ? fmtMw(x) : metricText(k, x));      // (a power as the Readout has it)
   // (what a crossed polariser's rounding lets by is nothing)
   // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)
+  const v2 = d => metricRaw(d, 'dmw');
   const reads = { screen: ['power', x => x > 1e-12], detector: ['dmw', x => x > 1e-20], ccd: ['cmw', x => x > 1e-20], fibre: ['couple', x => x !== null] }[el.type];
-  if (reads && (noSource() || !reads[1](v(reads[0])))) { const why = darkLine(el); if (why) return why; if (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el) && !reads[1](v('dmw'))) return NO_BEAM; }
+  // (a balanced detector's light may be the same on both its diodes, and their difference nothing)
+  if (reads && (noSource() || !(isPair(el) ? diodesOf(el).some(d => reads[1](v2(d))) : reads[1](v(reads[0]))))) { const why = darkLine(el); if (why) return why; if (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el)) return NO_BEAM; }
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   const no = el.type === 'detector' || el.type === 'ccd' ? notRead(el) : '';
   if (no) return 'Not read in Rays: ' + no[0].toLowerCase() + no.slice(1).replace(/: (rays carry no phase|read it with).*$/, (m, a) => a[0] === 'r' && a[1] === 'a' ? ', and rays carry no phase' : '');
@@ -55781,7 +55800,7 @@ function partHeadline(el) {
   if (el.type === 'fibre' && facePending(el)) return 'Its light is being worked out\u2026';
   // (held by a servo's loop: read where that leaves the bench)
   const loop = el.type === 'detector' ? loopReading(el) : null;
-  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
+  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + (isPair(el) ? ', + less \u2212' : ' on it') + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + whenSaid(readingWhen()) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
   const spot = () => {
     const r = v('rms'), p = v('power'); if (r === null) return '';
@@ -89018,7 +89037,8 @@ function readoutsData() {
         const L = linkBudget(el);
         if (L) add(el, 'Link budget, horn to receiver', L.total, 'dB');
       } else {
-        add(el, 'Power', r.mw, 'mW');
+        add(el, r.pair ? 'Power, + less \u2212' : 'Power', r.mw, 'mW');
+        if (r.pair) { add(el, 'Power on +', r.pair[0].mw, 'mW'); add(el, 'Power on \u2212', r.pair[1].mw, 'mW'); }
         // (a QPD: its three outputs, each in volts and in the light it adds, and the noise on each)
         if (r.qpd) { for (const [ch, name] of [['x', 'X'], ['y', 'Y'], ['sum', 'Sum']]) { add(el, name, r.qpd[ch].V, 'V'); add(el, name + ' light', r.qpd[ch].mw, 'mW'); add(el, name + ' saturated', !!r.qpd[ch].sat); } add(el, 'Noise on each output, rms', r.qpd.noiseV, 'V'); }
         else { add(el, 'Photocurrent', r.mA, 'mA'); add(el, 'Output', r.V, 'V'); add(el, 'Saturated', !!r.sat); add(el, 'Noise, rms', r.noiseV, 'V'); add(el, 'Signal to noise', r.snr, 'dB'); }
@@ -93917,6 +93937,7 @@ const PART_USES = {
   collimator: 'fibre fiber collimate launch couple out to free space connect',
   detector: USE_DETECT + ' amplified transimpedance voltage housing',
   photodiode: USE_DETECT + ' bare current no amplifier',
+  balanced: USE_DETECT + ' two diodes difference subtract homodyne heterodyne interferometer common mode rejection shot noise',
   qpd: USE_DETECT + ' quadrant position beam pointing optical lever tracking alignment X Y sum',
   ccd: 'camera image sensor pixels picture frame counts noise exposure cmos array detector photograph colour bayer',
   ccdline: 'linear line array sensor pixels row scan camera counts noise exposure profile',
@@ -95569,7 +95590,7 @@ const PART_WORDS = {
   "cell": {"temp":"Temperature|°C","bField":"Field|G","cellLen":"Length|mm","length":"Diameter|mm"},
   "crystal": {"length":"Length|mm","axisAngle":"Optic axis from the normal|°","wedge":"Wedge angle|°","size":"Diameter|mm"},
   "cube": {"reflectS":"s reflected|%","reflectP":"p reflected|%","reflect":"Reflected|%","size":"Size|mm"},
-  "detector": {"bandwidth":"Bandwidth|Hz","dark":"Dark|nA","ampNoise":"Noise|pA/√Hz","resp":"Responsivity|A/W","length":"Diameter|mm","areaH":"Height|mm","gap":"Gap|mm","gain":"Gain|V/A","vmax":"Output limit|V"},
+  "detector": {"bandwidth":"Bandwidth|Hz","dark":"Dark|nA","ampNoise":"Noise|pA/√Hz","resp":"Responsivity|A/W","length":"Width|mm","areaH":"Height|mm","sep":"Spacing|mm","cmrr":"Common-mode rejection|dB","gap":"Gap|mm","gain":"Gain|V/A","vmax":"Output limit|V"},
   "faraday": {"axis":"Input polariser from p|°","extinction":"Extinction|dB","rotation":"Rotation|°","length":"Aperture|mm","outer":"Outer diameter|mm","tube":"Housing length|mm"},
   "fcomp": {"resp":"Responsivity|A/W","cmrr":"Common-mode rejection|dB","bandwidth":"Bandwidth|Hz","dark":"Dark|nA","gain":"Gain|V/A","ampNoise":"Noise|pA/√Hz","vmax":"Output limit|V","pdg":"Polarisation-dependent gain|dB","polAngle":"Angle from s|°","tau":"Duration|fs","rep":"Repetition rate|MHz","gdd0":"Chirp at the laser, GDD|fs²"},
   "fibre": {"core":"Core|µm","na":"NA","coll":"Collimating lens f|mm","length":"Diameter|mm"},
@@ -98680,7 +98701,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.","The <b>2D diffracted field uses your graphics card</b> where that is quicker, in a browser with WebGPU: a 512 grid comes about three times sooner, a 1024 grid about five. It was an experimental feature. The card is checked against the processor first, and a field it fails is worked out by the processor. Settings › Field rendering has the choice.","A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.","<b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.","A <b>laser below threshold</b> looks dark. Its seed’s light, a microwatt or so, was the strongest on the bench and drawn as brightly as a working laser’s. It is drawn faint now.","A <b>particle’s scattered light</b> is drawn fainter in the colours it scatters less of. Red and blue were equally bright, though a small sphere scatters ten times as much at 400 nm as at 700 nm.","<b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.","In the <b>diffracted field</b>, Scan, Optimise and Tolerance open on the field’s own measures, so they agree with the part’s panel. They opened on the Gaussian beams’, which are still there and say so.","The panel of <b>every part that reads something</b> is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part. A scope, an analyser, a lock-in and a servo keep their screen beside their knobs.","A <b>mesh filter’s</b> readout gives its frequency in GHz. At 150 GHz it said 1999 THz.","In the <b>diffracted field</b> a screen’s and a mirror’s main figures are now the field’s own. They were the Gaussian beams’: behind a double slit the panel gave a spot of 252 µm where the field is 4 mm across.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….","A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],670],
+  ["1.1","12 October 2026",["A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.","A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.","The <b>2D diffracted field uses your graphics card</b> where that is quicker, in a browser with WebGPU: a 512 grid comes about three times sooner, a 1024 grid about five. It was an experimental feature. The card is checked against the processor first, and a field it fails is worked out by the processor. Settings › Field rendering has the choice.","A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.","<b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.","A <b>laser below threshold</b> looks dark. Its seed’s light, a microwatt or so, was the strongest on the bench and drawn as brightly as a working laser’s. It is drawn faint now.","A <b>particle’s scattered light</b> is drawn fainter in the colours it scatters less of. Red and blue were equally bright, though a small sphere scatters ten times as much at 400 nm as at 700 nm.","<b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.","In the <b>diffracted field</b>, Scan, Optimise and Tolerance open on the field’s own measures, so they agree with the part’s panel. They opened on the Gaussian beams’, which are still there and say so.","The panel of <b>every part that reads something</b> is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part. A scope, an analyser, a lock-in and a servo keep their screen beside their knobs.","A <b>mesh filter’s</b> readout gives its frequency in GHz. At 150 GHz it said 1999 THz.","In the <b>diffracted field</b> a screen’s and a mirror’s main figures are now the field’s own. They were the Gaussian beams’: behind a double slit the panel gave a spot of 252 µm where the field is 4 mm across.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom…."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],671],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -99468,7 +99489,7 @@ function scriptCalls() {
       return { nx: r.nx, ny: r.ny, mw: r.mW, max: r.max, last: r.last, mean: r.mean, gain: r.gain, peak: Math.min(r.S.well, r.peak), peakAt: r.peakAt, snr: r.snr, full: r.full, top: r.top,
         ...(opts && opts.frame ? { counts: Array.from(r.counts), electrons: Array.from(r.e) } : {}) };
     },
-    detector(name) { const el = this.byName(name); if (!el || el.type !== 'detector') return null; const r = shownReading(el); return { mw: r.mw, ...(r.span ? { swing: r.span } : {}), ...(r.qpd ? { qpd: { x: { V: r.qpd.x.V, mw: r.qpd.x.mw }, y: { V: r.qpd.y.V, mw: r.qpd.y.mw }, sum: { V: r.qpd.sum.V, mw: r.qpd.sum.mw }, quarters: r.qpd.q4, noiseV: r.qpd.noiseV } } : {}), scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
+    detector(name) { const el = this.byName(name); if (!el || el.type !== 'detector') return null; const r = shownReading(el); return { mw: r.mw, ...(r.span ? { swing: r.span } : {}), ...(r.qpd ? { qpd: { x: { V: r.qpd.x.V, mw: r.qpd.x.mw }, y: { V: r.qpd.y.V, mw: r.qpd.y.mw }, sum: { V: r.qpd.sum.V, mw: r.qpd.sum.mw }, quarters: r.qpd.q4, noiseV: r.qpd.noiseV } } : {}), ...(r.pair ? { plus: r.pair[0].mw, minus: r.pair[1].mw } : {}), scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
     // an RF lens as an antenna, from the bench's field: worked out now and kept for its panel
     lensAntenna(name) {
       traceScene(); const A = antennaNow(this.byName(name), 'ant');
@@ -102655,14 +102676,14 @@ const FIGS = { T: null, bad: null };
 function figWaits(el) {
   const T = lastTrace;
   if (el && el.type === 'screen' && steadyWaits()) return true;
-  if (!el || el.type !== 'screen' && el.type !== 'detector' || STUDY.step || FIGS.bad === T || !(figWork(el) >= FIG_BEAMS)) return false;
+  if (!el || el.type !== 'screen' && el.type !== 'detector' || STUDY.step || FIGS.bad === T || !facesOf(el).some(f => figWork(f) >= FIG_BEAMS)) return false;
   if (FIGS.T === T || FIGS.T && playing.size) return true;
   if (!laneWorker(fwLane('figs'))) return false;
   // (the light on show is of a bench since changed: its own is on the way, and its figures with it)
   if (lastTraceKey !== traceKeyNow()) return true;
   FIGS.T = T;
   const over = () => { if (FIGS.T === T) FIGS.T = null; }, ids = figIds(), was = JSON.stringify(el);
-  const dets = project.elements.filter(e => e.type === 'detector' && onTab(e) && figWork(e) >= FIG_BEAMS).map(e => ({ id: e.id, key: readingKey(e) }));
+  const dets = withDiodes(project.elements).filter(e => e.type === 'detector' && onTab(e) && figWork(e) >= FIG_BEAMS).map(e => ({ id: e.id, key: readingKey(e) }));
   fwRequest('figs', 'figs', { ids, dets }).then(out => {
     over();
     if (out && out.beams === (T.beams || []).length) {
@@ -102671,7 +102692,7 @@ function figWaits(el) {
     } else if (out) FIGS.bad = T;
     if (T !== lastTrace) return;
     // (not among what came, the bench being the same: read here, not asked for without end)
-    if (out && JSON.stringify(el) === was && figWork(el) >= FIG_BEAMS) FIGS.bad = T;
+    if (out && JSON.stringify(el) === was && facesOf(el).some(f => figWork(f) >= FIG_BEAMS)) FIGS.bad = T;
     requestRender(); syncPanel();
   }, () => { over(); FIGS.bad = T; requestRender(); syncPanel(); });
   showActivityNow();

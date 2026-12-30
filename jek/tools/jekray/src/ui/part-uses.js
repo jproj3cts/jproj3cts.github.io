@@ -49,6 +49,7 @@ export const PART_USES = {
   collimator: 'fibre fiber collimate launch couple out to free space connect',
   detector: USE_DETECT + ' amplified transimpedance voltage housing',
   photodiode: USE_DETECT + ' bare current no amplifier',
+  balanced: USE_DETECT + ' two diodes difference subtract homodyne heterodyne interferometer common mode rejection shot noise',
   qpd: USE_DETECT + ' quadrant position beam pointing optical lever tracking alignment X Y sum',
   ccd: 'camera image sensor pixels picture frame counts noise exposure cmos array detector photograph colour bayer',
   ccdline: 'linear line array sensor pixels row scan camera counts noise exposure profile',

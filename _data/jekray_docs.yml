@@ -23,6 +23,8 @@
       url: /jek/docs/jekray/free-space/lamp/
     - title: Photodetector
       url: /jek/docs/jekray/free-space/detector/
+    - title: Balanced photodetector
+      url: /jek/docs/jekray/free-space/balanced-detector/
     - title: QPD
       url: /jek/docs/jekray/free-space/qpd/
     - title: Screen

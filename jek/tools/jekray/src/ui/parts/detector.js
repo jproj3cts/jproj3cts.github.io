@@ -1,3 +1,4 @@
+import { diodesOf, isPair } from '../../core/det-pair.js';
 import { DETECTOR_MATERIALS } from '../../core/rf.js';
 import { PDVA, isPdva, pdvaSettle } from '../../core/pd-model.js';
 import { detR } from '../../state/elements.js';
@@ -17,6 +18,8 @@ import { modReadoutSection } from '../../io/mods.js';
 
 function drawDetector(el, sel) {
   if (el.mmw && !el.mmw.part) return drawHorn(el, sel);
+  // (a balanced one's two diodes, each where it stands)
+  if (isPair(el)) { for (const d of diodesOf(el)) drawDetector(d, sel); return; }
   // (its housing is its body, drawn from above; here its active area, a strip inside the front face)
   const f = frame(el), L = el.length / 2, d = Math.min(detR(el) * 0.35, Math.max(1, 3 / V().scale));
   pathLocal(f, [[-d, -L], [0, -L], [0, L], [-d, L]], true);
@@ -43,11 +46,11 @@ function detectorReads(el) {
 }
 
 function detectorPanel(el) {
-  const what = el.qpd ? 'QPD' : el.diode ? 'Photodiode' : 'Photodetector';
+  const pair = isPair(el), what = el.qpd ? 'QPD' : pair ? 'Balanced photodetector' : el.diode ? 'Photodiode' : 'Photodetector';
   if (vs(el).screenTab !== 'params') { detectorReads(el); return; }
   panel.append(h('h3', null, el.qpd ? 'Quadrant photodiode' : what));
   const pdva = isPdva(el), sig = v => String(+v.toPrecision(3));
-  if (pdva || !el.qpd && !el.diode) panel.append(h('div', { class: 'rt-rows' }, selectField('Model', [['pdva-si', 'PDVA-Si'], ['', 'General']], () => el.model || '', v => {
+  if (pdva || !el.qpd && !el.diode && !pair) panel.append(h('div', { class: 'rt-rows' }, selectField('Model', [['pdva-si', 'PDVA-Si'], ['', 'General']], () => el.model || '', v => {
     // (a general one starts from the PDVA-Si's figures, each then its own setting)
     if (v) { el.model = v; pdvaSettle(el); } else { delete el.model; delete el.up; delete el.load; }
   })));
@@ -70,8 +73,9 @@ function detectorPanel(el) {
   const rows = h('div', { class: 'rt-rows' },
     selectField('Material', Object.entries(DETECTOR_MATERIALS).map(([k, v]) => [k, v.name]), () => el.material, v => { el.material = v; }));
   if (el.material === 'custom') rows.append(param('Responsivity (A/W)', el, 'resp', { wide: true }));
-  if (!el.qpd) rows.append(selectField('Active area', [['', 'Round'], ['rect', 'Rectangle']], () => el.areaH > 0 ? 'rect' : '', v => { if (v) el.areaH = el.length; else delete el.areaH; }));
-  if (el.areaH > 0) rows.append(param('Width (mm)', el, 'length'), param('Height (mm)', el, 'areaH')); else rows.append(param('Diameter (mm)', el, 'length'));
+  if (!el.qpd && !pair) rows.append(selectField('Active area', [['', 'Round'], ['rect', 'Rectangle']], () => el.areaH > 0 ? 'rect' : '', v => { if (v) el.areaH = el.length; else delete el.areaH; }));
+  if (el.areaH > 0) rows.append(param('Width (mm)', el, 'length'), param('Height (mm)', el, 'areaH')); else rows.append(param(pair ? 'Diameter, each (mm)' : 'Diameter (mm)', el, 'length'));
+  if (pair) { rows.append(param('Spacing (mm)', el, 'sep')); const f = param('Common-mode rejection (dB)', el, 'cmrr'); f.title = 'What is left of light that is the same on both diodes, below either one\u2019s photocurrent'; rows.append(f); }
   if (el.qpd) rows.append(param('Gap (mm)', el, 'gap'));                            // between its quarters
   panel.append(rows);
   if (el.diode) panel.append(h('div', { class: 'rt-rows' }, param('Bandwidth (Hz)', el, 'bandwidth'), param('Dark (nA)', el, 'dark')));   // a bare diode: no amplifier
@@ -83,6 +87,7 @@ function detectorPanel(el) {
       param('Output limit (V)', el, 'vmax', { wide: true })));
   }
   if (el.qpd) panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Four photodiodes, the quarters of the disc, the gap between them insensitive. Each quarter has its own amplifier; their outputs are added and taken from each other into its three outputs: X, the right half less the left (as you look at its face from the light), Y, the top less the bottom, and the sum. A cell of a beam’s field across the gap counts for each side by how much of it lies there. Each output’s noise is all four quarters’.'));
+  if (pair) panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Two photodiodes: the output is the photocurrent of the + one less that of the \u2212 one, amplified. + is on the left of the way it faces. Mon + and mon \u2212 give each on its own, at the same gain.'));
   panel.append(howRead());
 }
 

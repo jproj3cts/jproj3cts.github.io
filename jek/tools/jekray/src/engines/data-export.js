@@ -139,7 +139,8 @@ export function readoutsData() {
         const L = linkBudget(el);
         if (L) add(el, 'Link budget, horn to receiver', L.total, 'dB');
       } else {
-        add(el, 'Power', r.mw, 'mW');
+        add(el, r.pair ? 'Power, + less \u2212' : 'Power', r.mw, 'mW');
+        if (r.pair) { add(el, 'Power on +', r.pair[0].mw, 'mW'); add(el, 'Power on \u2212', r.pair[1].mw, 'mW'); }
         // (a QPD: its three outputs, each in volts and in the light it adds, and the noise on each)
         if (r.qpd) { for (const [ch, name] of [['x', 'X'], ['y', 'Y'], ['sum', 'Sum']]) { add(el, name, r.qpd[ch].V, 'V'); add(el, name + ' light', r.qpd[ch].mw, 'mW'); add(el, name + ' saturated', !!r.qpd[ch].sat); } add(el, 'Noise on each output, rms', r.qpd.noiseV, 'V'); }
         else { add(el, 'Photocurrent', r.mA, 'mA'); add(el, 'Output', r.V, 'V'); add(el, 'Saturated', !!r.sat); add(el, 'Noise, rms', r.noiseV, 'V'); add(el, 'Signal to noise', r.snr, 'dB'); }

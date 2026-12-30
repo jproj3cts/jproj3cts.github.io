@@ -55,12 +55,14 @@ export function spotDiagram(A, deg, n) {
   const pts = pupilGrid(n || 21), ref = chiefAt(A.Sp, deg) || [0, 0], R = new Float64Array(8);
   let sx = 0, sy = 0, sw = 0;
   const at = new Map(), part = (S, i, px, py) => { if (!(S.shade && S.shade[i])) return ''; const r = rayAt(Object.assign({}, S, { shade: S.shade.map((q, k) => (k === i ? null : q)) }), deg * D2R, px, py, new Float64Array(8)); return r && r[7] === 1 + i ? '' : S.shade[i][0].id; };
+  // (lost to a surface's hole: with the hole filled the ray goes on)
+  const inHole = (S, i, px, py) => { if (!(S.obs && S.obs[i])) return false; const obs = S.obs.slice(); obs[i] = 0; const r = rayAt(Object.assign({}, S, { obs }), deg * D2R, px, py, new Float64Array(8)); return !!r && r[7] !== 1 + i; };
   const waves = A.S.map((S, wi) => {
     const out = [];
     let lost = 0;
     for (const [px, py] of pts) {
       const r = rayAt(S, deg * D2R, px, py, R);
-      if (!r || r[7] !== 0) { lost++; if (r) { const i = Math.abs(r[7]) - 1, q = r[7] < 0 ? 'miss ' + i : part(S, i, px, py) ? 'shade ' + i + ' ' + part(S, i, px, py) : 'clip ' + i; at.set(q, (at.get(q) || 0) + 1); } continue; }
+      if (!r || r[7] !== 0) { lost++; if (r) { const i = Math.abs(r[7]) - 1, q = r[7] < 0 ? 'miss ' + i : part(S, i, px, py) ? 'shade ' + i + ' ' + part(S, i, px, py) : inHole(S, i, px, py) ? 'hole ' + i : 'clip ' + i; at.set(q, (at.get(q) || 0) + 1); } continue; }
       out.push([r[0] - ref[0], r[1] - ref[1]]);
       const w = A.c.waves[wi].w; sx += w * (r[0] - ref[0]); sy += w * (r[1] - ref[1]); sw += w;
     }
@@ -72,7 +74,7 @@ export function spotDiagram(A, deg, n) {
   // the largest radius takes the pupil's very edge too, where the grid (its points each the middle of a cell) stops short of it
   A.S.forEach(S => { for (let q = 0; q < 32; q++) { const t = 2 * Math.PI * q / 32, r = rayAt(S, deg * D2R, Math.cos(t), Math.sin(t), R); if (r && r[7] === 0) geo = Math.max(geo, Math.hypot(r[0] - ref[0] - cx, r[1] - ref[1] - cy)); } });
   return { deg, waves, centroid: [cx, cy], rms: sw ? Math.sqrt(s2 / sw) : NaN, geo, airy: 1.22 * A.nm0 * 1e-6 * A.fw, chief: ref, rays: pts.length,
-    // the share of the rays that never reach the image, and what stops most of them: a surface's edge or hole ('clip'), a part
+    // the share of the rays that never reach the image, and what stops most of them: a surface's edge ('clip') or hole ('hole'), a part
     // standing in the way to it ('shade', shadeId), or its shape ('miss': the ray misses it or is totally reflected)
     blocked: blockedShare(A, deg, waves.reduce((a, w) => a + w.lost, 0) / (pts.length * waves.length)), ...(() => { const [k] = [...at].reduce((b, q) => (q[1] > b[1] ? q : b), ['', 0]), [how, i, id] = k.split(' '); return { blockedAt: k ? +i : -1, blockedHow: how, ...(id ? { shadeId: id } : {}) }; })() };
 }

@@ -536,14 +536,16 @@ export function foundApply(P, prob, f, D) {
   for (const g of f.glasses || []) if (at.has(g.k)) P.materials[at.get(g.k)] = JSON.parse(JSON.stringify(g.m));
   optApply(P, prob, f, D);
 }
-/* item ({ x, merit, …}) into the list, best first, at most n: in place of the same design if it is better */
+/* item ({ x, merit, …}) into the list, best first, at most n: in place of the same design if it is better; those kept by hand besides */
 export function keepFound(list, item, n) {
   if (!item || !isFinite(item.merit)) return list;
   const k = list.findIndex(f => sameDesign(f.x, item.x) && sameGlasses(f.glasses, item.glasses));
-  if (k >= 0) { if (item.merit < list[k].merit) list[k] = item; else return list; }
+  if (k >= 0) { if (item.merit < list[k].merit) list[k] = list[k].by === 'hand' ? Object.assign({}, item, { by: 'hand' }) : item; else return list; }
   else list.push(item);
   list.sort((a, b) => a.merit - b.merit);
-  list.length = Math.min(list.length, n || FOUND_MAX);
+  // (one kept by hand stays until it is taken off by hand: only the search's own give way)
+  let left = n || FOUND_MAX;
+  for (let j = 0; j < list.length; j++) if (list[j].by !== 'hand' && --left < 0) { list.splice(j, 1); j--; }
   return list;
 }
 

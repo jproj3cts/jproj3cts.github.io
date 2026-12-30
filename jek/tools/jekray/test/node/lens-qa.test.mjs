@@ -335,3 +335,19 @@ test('OD-68: a second singlet beside one called Singlet is Singlet 2', () => {
   D.insertSinglet(a, D.designPrescription(a), 2, 'singlet'); D.insertSinglet(a, D.designPrescription(a), 2, 'singlet');
   assert.deepEqual(names().sort(), ['Singlet', 'Singlet 2', 'Singlet 3']);
 });
+test('OD-72: a design kept by hand is not pushed out by the global search’s', () => {
+  const L = []; O.keepFound(L, { x: [99, 0], merit: 50, by: 'hand' });
+  for (let k = 0; k < 20; k++) O.keepFound(L, { x: [k, 0], merit: 10 - k / 4 });
+  assert.equal(L.filter(f => f.by !== 'hand').length, O.FOUND_MAX); assert.equal(L.filter(f => f.by === 'hand').length, 1);
+  O.keepFound(L, { x: [99, 0], merit: 1 }); assert.deepEqual([L[0].by, L[0].merit], ['hand', 1], 'found again, better: still kept');
+});
+test('OD-73: light lost through a mirror’s hole is said to be, not laid to its edge', () => {
+  const a = load([stopAt('S', 0, 20), { id: 'M', name: 'M', type: 'mirror', x: 40, y: 0, angle: 180, length: 30, R: 400, hole: 8 }], star(20), 'S');
+  const s = LA.spotDiagram(LA.anaSystems(a, D.designPrescription(a)), 0, 21);
+  assert.equal(s.blockedHow, 'hole'); close(s.blocked, 0.16, 0.003, 'its area');
+});
+test('OD-74: a mirror coating that hides a lens behind it is named as the cause', () => {
+  const a = load([stopAt('S', 0, 10), lensAt('L', 5, 50, -50), lensAt('B', 25, 80, -80)], star(10));
+  ST.project.elements[1].surfaces[0].coat = { mode: 'mirror', metal: 'ideal' };
+  const C = A.asmCheck(ST.project.elements, A.asmWay(a)); assert.equal(C.ok, false); assert.match(C.why, /mirror coating/);
+});

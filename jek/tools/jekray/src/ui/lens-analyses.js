@@ -181,6 +181,7 @@ const pair = parent => { const row = h('div', { class: 'rt-lpair' }); parent.app
 export function blockedSays(s, P) {
   const sp = surfaceParts(P)[s.blockedAt], of = id => (getEl(id) || { name: 'a part' }).name, n = Math.max(1, Math.round(100 * s.blocked)) + '% of the rays ';
   if (s.blockedHow === 'shade') return n + 'are in the shadow of ' + of(s.shadeId);
+  if (s.blockedHow === 'hole') return n + 'go through the hole in ' + of(sp.id) + ' and are lost';
   const at = sp.kind === 'stop' ? 'the stop' : 'surface ' + (s.blockedAt + 1) + ' (' + of(sp.id) + ')';
   return s.blockedHow === 'miss' ? n + 'are lost, most at ' + at + ': they miss it, or are totally reflected' : n + 'are blocked, most at ' + at;
 }

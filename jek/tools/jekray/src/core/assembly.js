@@ -460,7 +460,8 @@ function asmWalkAs(els, opts, seq, other) {
   { const lost = [...passB, ...passF].map(q => q.e).find(e => pool.has(e)); if (lost) return no(name(lost) + ' faces away from the light along the axis: it must face the light it reflects.'); }
   // (a lens lying across the axis that no fold brought the axis round to)
   { const t = turned.find(q => pool.has(q.e)); if (t) return no(name(t.e) + ' faces another way from the axis (by ' + (+t.tilt.toPrecision(3)) + '°): an assembly’s parts face along its axis, within ' + TILT_MAX + '°.'); }
-  if (pool.size) { const e = [...pool][0]; return no(name(e) + ' is off the axis of the assembly (more than its half-width from it, or behind a mirror the light leaves). Line it up first.'); }
+  if (pool.size) { const e = [...pool][0]; const turn = [ref, ...els].find(q => !pool.has(q) && lensFolds(q, D)); if (turn) return no(name(e) + ' is off the axis once the mirror coating on ' + name(turn) + ' sends the light back.');
+    return no(name(e) + ' is off the axis of the assembly (more than its half-width from it, or behind a mirror the light leaves). Line it up first.'); }
   // the light's direction at each part: for those met going back, the direction the light runs there
   const chain = [...back.map(c => ({ e: c.e, d: c.d })), { e: ref, d: D }, ...fwd.map(c => ({ e: c.e, d: c.d }))];
   for (let i = 0; i < chain.length; i++) {

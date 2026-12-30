@@ -675,10 +675,14 @@ function saidPut(el) {
   toast(el.name + (i ? ' is ' + wsFmt(P.gaps[i - 1], 5) + ' mm after ' + surfaceName(P, sps, i - 1) : ' is in front, ' + wsFmt(P.gaps[sps[i].n - 1], 5) + ' mm before ' + surfaceName(P, sps, sps[i].n)) + '. Type over the thickness to move it.' + (el.type === 'lens' && el.surfaces.every(s => !s.R && !(s.A || []).some(v => v) && !s.ph) && !el.graded ? ' Its faces are flat until you type their radii.' : ''));
 }
 
-/* after a part is taken out: the others have not moved, so the thickness before it is now all the way to the next */
-function saidGone(i) {
+/* how far each surface is from the first, by the part and face it is */
+const placesOf = P => { let z = 0; const m = new Map(); P.surfaces.forEach((s, j) => { if (s.from && !m.has(s.from.id + '#' + s.from.i)) m.set(s.from.id + '#' + s.from.i, z); z += P.gaps[j] || 0; }); return [...m.values()]; };
+/* after a part is taken out: the others have not moved, so the thickness before it is now all the way to the next; or a
+   solve on that thickness has moved them */
+function saidGone(i, was) {
   const P = WS && designPrescription(WS.asm); if (!P || !(i > 0 && i < P.surfaces.length)) return;
-  toast('Taken out. The parts either side have not moved: ' + surfaceName(P, surfaceParts(P), i - 1) + '’s thickness is now ' + wsFmt(P.gaps[i - 1], 5) + ' mm.');
+  const now = placesOf(P), stayed = !was || now.every(z => was.some(q => Math.abs(q - z) < 1e-6)), who = surfaceName(P, surfaceParts(P), i - 1) + '’s thickness is now ' + wsFmt(P.gaps[i - 1], 5) + ' mm';
+  toast(stayed ? 'Taken out. The parts either side have not moved: ' + who + '.' : 'Taken out. ' + who + ', where its solve or pickup puts it: what is after it has moved.');
 }
 
 /* a button that opens a small menu above itself (a drop-up) of the kinds to choose from: [key, label, title] each */
@@ -957,7 +961,7 @@ function dataCard(asm, P) {
         checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidPut(r);
       }),
     h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => {
-      checkpoint(); const r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel);
+      checkpoint(); const was = placesOf(designPrescription(asm)), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel, was);
     } }, 'Remove'),
     h('button', { class: 'rt-btn', type: 'button', 'aria-pressed': String(moved), disabled: P.surfaces.some(x => x.mirror || x.tilt || x.dec) ? '' : null,
       title: 'Each part’s tilt (degrees) and decentre (mm) about its first vertex: in the plane of the fields (across the bench) and out of it (up and down): to type, or to vary', onclick: () => { WS.poseOn = !WS.poseOn; renderWs(); } }, 'Tilts and decentres'),
@@ -993,7 +997,7 @@ function valueCell(P, D, q, i) {
     if (q === 't' || q === 'k') td.append(h('span', { class: 'mono ro', title: q === 'k' && !lk ? 'A sphere: a lens put in as an Asphere, and a mirror, have a conic' : null }, q === 'k' && !lk ? '–' : wsFmt(getV(P, { q, i, image: i === P.surfaces.length - 1 }))));
     else td.append(h('span', { class: 'mono ro', title: lk ? 'The face as first met, seen from this side' : null }, lk && q === 'R' ? fmtR(s.R) : 'Flat'));
     return td; }
-  const key = keyAt(P, q, i), at = posOf(P, key), v = getV(P, at), sv = D.solves[key], pk = D.pickups[key], fixed = !!(sv || pk);
+  const key = keyAt(P, q, i), at = posOf(P, key), v0 = getV(P, at), v = 'TDUX'.includes(q) && Math.abs(v0) < 1e-9 ? 0 : v0, sv = D.solves[key], pk = D.pickups[key], fixed = !!(sv || pk);
   // the image distance at the paraxial focus can still be typed: a distance typed places the image plane there instead
   const typable = !!(at.image && sv && (sv.kind === 'focus' || sv.kind === 'hold') && !pk);
   const label = (q === 'R' ? 'Radius' : q === 't' ? (at.image ? 'Image distance' : 'Thickness') : q[0] === 'a' ? 'A' + q.slice(1) : q[0] === 'f' ? 'Freeform ' + ffLabel(q.slice(1)) : q[0] === 'p' ? 'Phase ' + dpLabel(+q[1] / 2 - 1) : q[0] === 'n' ? 'Gradient ' + grLabel(+q[1] / 2 - 1) : q === 'T' ? 'Tilt' : q === 'D' ? 'Decentre' : q === 'U' ? 'Tilt out of the plane' : q === 'X' ? 'Decentre out of the plane' : 'Conic') + (q[0] === 'n' ? ' after surface ' : ' of surface ') + (i + 1);
@@ -1009,7 +1013,7 @@ function valueCell(P, D, q, i) {
   const isVar = D.vars.includes(key);
   const vb = h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(isVar), 'aria-label': (isVar ? 'Fix ' : 'Vary ') + label.toLowerCase(), title: isVar ? 'A variable: the optimiser may change it. Click to fix it.' : 'Click to let the optimiser change it', disabled: fixed ? '' : null,
     onclick: () => { checkpoint(); D.vars = isVar ? D.vars.filter(k => k !== key) : D.vars.concat([key]); changed(false); renderWs(); } }, 'V');
-  const sb = h('button', { type: 'button', class: 'rt-ls' + (fixed ? ' on' : ''), 'aria-label': 'Solve or pickup for ' + label.toLowerCase(), title: 'A solve or a pickup for this value', onclick: e => openPop(e.currentTarget, P, D, key, q, i) },
+  const sb = h('button', { type: 'button', class: 'rt-ls' + (fixed ? ' on' : ''), 'aria-label': 'Solve or pickup for ' + label.toLowerCase(), title: sv ? 'Solved: ' + solveText(sv) : pk ? 'Picked up: ' + pickText(pk) : 'A solve or a pickup for this value', onclick: e => openPop(e.currentTarget, P, D, key, q, i) },
     sv ? 'S ' + (sv.kind === 'focus' ? 'focus' : sv.kind === 'hold' ? 'held' : sv.kind === 'fno' ? 'f/' + wsFmt(sv.v, 4) : 'edge') : pk ? 'P' : '…');
   td.append(h('div', { class: 'rt-lcell' }, inp, vb, sb));
   return td;
@@ -1465,7 +1469,7 @@ function optCard(asm, P) {
   const rows = ran ? [['From', { dls: 'Damped least squares', global: 'Global search', subst: 'Substitute glasses' }[O.mode]], ['Merit at the start', wsFmt(O.start, 5)], ['Merit now', wsFmt(O.now, 5) + (O.start > 0 ? ' (' + (100 * (1 - O.now / O.start)).toFixed(1) + '% lower)' : '')],
     O.mode === 'subst' ? ['Glasses tried', String(O.sub.log.reduce((a, l) => a + l.tried.length, 0) + (O.sub.cands ? O.sub.tried.length : 0))] : [O.mode === 'global' ? 'Trials' : 'Cycles', O.mode === 'global' ? O.trials + ' (' + O.better + ' better)' : String(O.cycles)]] : [['Merit now', wsFmt(R.merit, 5) + (R.bounds.share > 0.5 ? ' (' + (100 * R.bounds.share).toFixed(0) + '% of it from ' + R.bounds.broken.length + ' broken boundar' + (R.bounds.broken.length === 1 ? 'y' : 'ies') + ')' : '')]];
   card.append(h('div', { class: 'rt-readout' }, h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', { class: 'mono' }, b)]))));
-  if (ran && (O.note || running) || O && /was changed/.test(O.note)) card.append(h('div', { class: 'rt-lnote', role: 'status' }, (running ? (O.mode === 'global' ? 'Searching… it carries on until you stop it.' : O.mode === 'subst' ? (O.trying || 'Substituting…') + '…' : 'Optimising…') : O.note)));
+  if (ran && (O.note || running) || O && /was changed/.test(O.note)) card.append(h('div', { class: 'rt-lnote', role: 'status' }, (running ? (O.mode === 'global' ? 'Searching… it ends after ' + O.maxTrials + ' trials, or when you stop it.' : O.mode === 'subst' ? (O.trying || 'Substituting…') + '…' : 'Optimising…') : O.note)));
   if (ran && O.mode === 'subst' && O.sub.log.length) {
     const tb = h('tbody');
     for (const L of O.sub.log) tb.append(h('tr', null, h('td', null, 'After surface ' + (L.gi + 1)), h('td', null, L.from), h('td', null, L.to || 'kept'), h('td', { class: 'mono' }, wsFmt(L.merit, 5)),

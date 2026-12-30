@@ -2858,11 +2858,11 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
             <button type="button" role="menuitemradio" id="btnLightRays" aria-checked="false" data-icon="check" title="The light as rays: each carries its power, with no phase, so two paths of one laser to a detector are not added. Every reading is the rays’">Rays</button>
             <button type="button" role="menuitemradio" id="btnLightEnv" aria-checked="true" data-icon="check" title="The light as Gaussian beams, drawn by their 1/e² edge; every reading is the beams’, added as fields where they come from one laser. A lamp or an LED is rays, added as power">Gaussian beams</button>
             <button type="button" role="menuitemradio" id="btnLightField" aria-checked="false" data-icon="check" title="The light as its diffracted field, worked out on a grid (slower). Every part reads the field; a screen’s Readout is still of the Gaussian beams, and its Diffraction tab has the field’s figures. A lamp or an LED is rays, added as power">Diffracted field (slower)</button>
-            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" id="fieldOnSep" hidden title="Where the 2D diffracted field is worked out (an experimental feature gives the choice)">Field rendering
+            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="fieldOnSep" title="Where the 2D diffracted field is worked out, for what is drawn and played. Yours, kept in this browser">Field rendering
               <div class="rt-menu rt-imenu" role="menu">
-                <button type="button" role="menuitemradio" id="btnFieldOnCpu" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the processor (an experimental feature gives the choice)">The processor</button>
-                <button type="button" role="menuitemradio" id="btnFieldOnCard" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the graphics card, for what is drawn and played">The graphics card</button>
-                <button type="button" role="menuitemradio" id="btnFieldOnAuto" aria-checked="false" data-icon="check" hidden title="The graphics card where it is likely quicker: not a software renderer, nor a sweep’s steps on a grid under 512, which the processor’s cores share already">Whichever is quicker</button>
+                <button type="button" role="menuitemradio" id="btnFieldOnAuto" aria-checked="false" data-icon="check" title="The graphics card where it is likely quicker: not a software renderer, nor a sweep’s steps on a grid under 512, which the processor’s cores share already">Whichever is quicker</button>
+                <button type="button" role="menuitemradio" id="btnFieldOnCard" aria-checked="false" data-icon="check">Graphics card</button>
+                <button type="button" role="menuitemradio" id="btnFieldOnCpu" aria-checked="false" data-icon="check" title="The 2D diffracted field on the processor">Processor</button>
               </div>
             </div>
             <div class="sep"></div>
@@ -3842,7 +3842,6 @@ const EXPERIMENTAL = [
   { key: 'boxes', name: 'Boxes', what: 'put parts in a box (right-click a selection): a group under a cover, with only its unconnected ports showing, turned and moved as one, on a floor of its own that can be raised above the table as a second breadboard, and kept in your cloud folders to put on other benches. Needs JEKrayPro. A bench that has boxes is drawn with them whether this is on or not.' },
   { key: 'customDC', name: 'Custom component', what: 'add a block under Circuits and write a function that converts a voltage or a current. Saved blocks keep working when this is off.' },
   { key: 'cavx', name: 'Particles in degenerate cavities', what: 'a Particle between the mirrors of a cavity whose transverse modes share resonances or nearly do (confocal, concentric and the like), or of an unstable one: its returned light followed through every round trip. Checked to 2\u20135% near the cavity that re-images its light and known to be 28% out further from it; the Scattering tab says where each answer stands. A stable cavity away from degeneracy is solved without this.' },
-  { key: 'gpu', name: 'Diffracted field on the graphics card', what: 'the 2D diffracted field worked out on the graphics card (WebGPU) for what the bench draws and a sweep plays: on a real card a 512 grid comes about three times sooner, a 1024 grid about five times. Settings \u203a Field rendering \u203a the processor, the graphics card, or whichever is quicker. The card works in 32 bits: flat faces agree with the processor to a few parts in a million, curved ones to about one in a hundred thousand on most benches, and a bench that sits on a threshold (a beam a rim just clips) can be drawn a little differently. Faces the card has no pass for yet (masks, stops, outlines) and benches with a cavity go to the processor. The optimiser, tolerancing, scripts and the data export always use the processor.' },
   { key: 'pic', name: 'Photonic circuits', what: 'a set of parts of its own (Add part, and the rail), in green: grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides, TE near 1550 nm, with a spectrum view. Checked against closed forms and SAX on the validation page.' },
 ];
 const EXP_KEY = 'jek-raytracer-experimental', EXP_PICKS = 'jek-raytracer-experimental-picks';
@@ -72801,6 +72800,7 @@ const turn = () => new Promise(r => {
   turnQ.push(r); turnCh.port2.postMessage(0);
 });
 
+const gpuInfoOf = info => ({ vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) });
 /* The card found and its passes compiled: true once it can be used. Asked once; a card lost is asked for again. */
 function fieldGpuStart() {
   if (gpuStarted) return gpuStarted;
@@ -72817,12 +72817,29 @@ function fieldGpuStart() {
       const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan, launch, at] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP, WGSL_PLAN, WGSL_FILLFFT, WGSL_MARG, WGSL_CUTPLAN, WGSL_LAUNCH, WGSL_AT].map(pipe));
       GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan, launch, at }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
         limit: want.maxStorageBufferBindingSize, ts: device.features.has('timestamp-query'),
-        info: { vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) } };
-      device.lost.then(() => { GPU = null; gpuStarted = null; });
+        info: gpuInfoOf(info) };
+      // (a refusal no call throws for, memory run out or a pass the driver will not do, leaves the numbers wrong: noted, see gpuFault)
+      const mine = GPU;
+      device.onuncapturederror = e => { mine.fault = (e.error && e.error.message) || 'refused'; };
+      device.lost.then(() => { if (GPU === mine) { GPU = null; gpuStarted = null; } });
       return true;
     } catch (err) { GPU = null; return false; }
   })();
   return gpuStarted;
+}
+/* what has gone wrong on the card since it was found, or '' */
+const gpuFault = () => (GPU ? GPU.fault || '' : 'lost');
+/* The card let go of, with whatever it had under way: the next to ask for it starts it afresh */
+function gpuDrop() { const G = GPU; GPU = null; gpuStarted = null; if (G) try { G.device.destroy(); } catch (err) { /* gone already */ } }
+/* Whether the browser has a card, and whether that is a software renderer, before anything is made for it: { soft } or null */
+let gpuPeek = null;
+function fieldGpuPeek() {
+  return gpuPeek || (gpuPeek = (async () => {
+    try {
+      const ad = typeof navigator !== 'undefined' && navigator.gpu ? await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }) : null;
+      return ad ? gpuInfoOf(ad.info || {}) : null;
+    } catch (err) { return null; }
+  })());
 }
 /* the card's engine, or null (not asked for yet, none here, or switched off) */
 const fieldGpu = () => (gpuOff ? null : GPU);
@@ -75134,6 +75151,7 @@ const POP_STEP_BUDGET = 128 * 2 ** 20;                       // bytes of field a
 let popCoarseN = 0, popCoarseWas = 0;
 function setPopCoarse(n) { popCoarseN = n > 0 ? n : 0; popCoarseWas = 0; }
 const popCoarseHit = () => popCoarseWas;
+const popCoarseNow = () => popCoarseN;
 function popGridOf(src, eng) {
   if (eng !== '2d' || !popCoarseN || !(src.popN > popCoarseN)) return src.popN;
   popCoarseWas = Math.max(popCoarseWas, src.popN);
@@ -75671,11 +75689,11 @@ function* popRunOne(beams, srcs, opts = {}) {
     for (const item of items) {
       // (slices kept from a run of the same light are drawn as they are: see popSliceCache)
       const sk = sliceKey(item, opts.per), kept = sk ? sliceGet(sk) : undefined;
-      if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice(), kept.Yi.slice());
+      if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice(), kept.Yi.slice(), kept.top);
       else {
         popSlices([item], opts.per);
         const D = item.lead.draw;
-        if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), Yi: D.Yi.slice(), lin: D.lin.slice(), gs: D.gs.slice() });
+        if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), Yi: D.Yi.slice(), lin: D.lin.slice(), gs: D.gs.slice(), top: D.top });
       }
       at.drawn++;
       busy += performance.now() - t0; yield; t0 = performance.now();
@@ -76035,6 +76053,128 @@ function groupCut(item, t, cuts) {
 }
 
 
+/* ---------- When the graphics card is used, and when it is believed ----------
+   A field run asked for on the card (engines/field-gpu.js) is the processor's where the card is not there, not quicker,
+   or not to be trusted. A card can fail aloud (its driver restarted, its device lost) or without a word (memory run
+   out, a pass its driver gets wrong), so:
+   - a run the card fails, or that leaves a number that is none, is worked out again on the processor;
+   - the first run a card does is checked: the same bench on a coarse grid, on the card and on the processor, must be
+     the same light, or the processor's is taken;
+   - a card that has failed CARD_FAILS times is left alone until the page is opened again. */
+const CARD_FAILS = 2, CARD_OFF = 0.05, CARD_DARK = 1e-9, CARD_CHECK_N = 128, CARD_WAIT_MS = 500;
+const TRUST = { fails: 0, proved: null, why: '' };           // (proved: the device that has been checked, by its info)
+/* (tests) a card that goes wrong: 'lost', its device gone part way; 'wrong', its light in the wrong places */
+let cardHurt = '';
+function setCardHurt(k) { cardHurt = k || ''; TRUST.fails = 0; TRUST.proved = null; TRUST.why = ''; }
+const cardTrust = () => ({ fails: TRUST.fails, proved: !!TRUST.proved, why: TRUST.why });
+
+/* Whether a run goes to the card. want: the page's choice, 'card', or 'auto', whichever is likely quicker; step: it is a
+   sweep's step. On 'auto' a software renderer is passed over (slower than the processor), and so is a sweep's step on a
+   grid under 512: the steps are spread over the processor's cores already, which a small grid's card does not beat. Nor
+   does the first field wait long for the card's passes to be made: past CARD_WAIT_MS it is the processor's, and the next
+   the card's. */
+async function cardFor(want, srcs, step) {
+  if ((want !== 'card' && want !== 'auto') || !srcs.length || TRUST.fails >= CARD_FAILS) return false;
+  if (want === 'card') return fieldGpuStart();
+  if (step && popGridMax(srcs) < 512) return false;
+  const p = await fieldGpuPeek();
+  if (!p || p.soft) return false;
+  return Promise.race([fieldGpuStart(), new Promise(r => setTimeout(() => r(false), CARD_WAIT_MS))]);
+}
+/* What the page is told of the card: null, there is none; undefined, not known yet; else { vendor, arch, name, soft },
+   with bad: why it is no longer used */
+async function cardSays() {
+  const p = await fieldGpuPeek();
+  return p && TRUST.fails >= CARD_FAILS ? { ...p, bad: TRUST.why } : p;
+}
+/* How far two runs' drawn slices differ at worst, as a share of each slice's brightest: { worst, dark }. dark: those both
+   runs draw at the floor, a dark port, left out. Infinity: they are not the same slices, or a number is none */
+function cardApart(A, C) {
+  const o = { worst: A.segs.length === C.segs.length ? 0 : Infinity, dark: 0 };
+  for (let i = 0; i < Math.min(A.segs.length, C.segs.length); i++) {
+    const a = A.segs[i].draw, c = C.segs[i].draw;
+    if (!a !== !c || (a && a.lin.length !== c.lin.length)) { o.worst = Infinity; break; }
+    if (!a) continue;
+    if (Math.max(...a.gs) <= 0.0301 && Math.max(...c.gs) <= 0.0301) { o.dark++; continue; }
+    let m = 0, pk = 0;
+    for (let k = 0; k < a.lin.length; k++) { pk = Math.max(pk, Math.abs(a.lin[k])); const d = Math.abs(a.lin[k] - c.lin[k]); m = d >= 0 ? Math.max(m, d) : Infinity; }
+    if (pk > 0) o.worst = Math.max(o.worst, m / pk);
+  }
+  return o;
+}
+/* The same light, whatever grid each run put it on: for each beam drawn, the rms difference of its two pictures at the same
+   places on the bench, as a share of the processor's. (After an edge a grid is as fine as the steepest of its fringes asks,
+   met down to a hundred-millionth of the light: 32 bits and 64 find another one there, and a grid a tenth finer with it,
+   so the samples themselves cannot be held against each other.) A beam with no light in the bench plane, a dark line of its
+   own, is left out: its picture is rounding. null: nothing to go by */
+function cardOff(A, C) {
+  if (A.segs.length !== C.segs.length) return [Infinity];
+  const off = [];
+  A.segs.forEach((sg, i) => {
+    const a = sg.draw, c = C.segs[i].draw;
+    if (!a || !(a.top > CARD_DARK * sg.root)) return;
+    if (!c) { off.push(Infinity); return; }
+    const R = a.lin.length / a.ts.length, n = c.ts.length;
+    let d2 = 0, p2 = 0, at = 0;
+    a.ts.forEach((t, k) => {
+      while (at < n - 2 && c.ts[at + 1] < t) at++;
+      const b = Math.min(at + 1, n - 1), f = c.ts[b] > c.ts[at] ? Math.min(1, Math.max(0, (t - c.ts[at]) / (c.ts[b] - c.ts[at]))) : 0;
+      // (row r of a column and where it is across the beam, both ways: popSlices)
+      const read = (q, s, y) => { const Y = c.Ys[q], Yi = c.Yi[q]; if (y > Y) return 0;
+        const p = Math.min(R - 1, Math.max(0, (s * (y <= Yi ? 0.5 * y / Yi : 0.5 + 0.5 * (y - Yi) / (Y - Yi)) + 1) / 2 * R - 0.5)), j = Math.min(R - 2, Math.floor(p)); return c.lin[q * R + j] + (c.lin[q * R + j + 1] - c.lin[q * R + j]) * (p - j); };
+      for (let r = 0; r < R; r++) {
+        const u = (r + 0.5) / R * 2 - 1, s = Math.sign(u), v = Math.abs(u); if (v > 0.6) continue;        // (the outer rows fade to nothing where each run ends its own picture)
+        const y = v <= 0.5 ? 2 * v * a.Yi[k] : a.Yi[k] + (2 * v - 1) * (a.Ys[k] - a.Yi[k]), l = a.lin[k * R + r], d = l - (read(at, s, y) * (1 - f) + read(b, s, y) * f);
+        d2 += d * d; p2 += l * l;
+      }
+    });
+    // (each picture is against its own brightest: how bright that is, apart)
+    const lit = c.top / a.top;
+    off.push(lit > 1 / 1.5 && lit < 1.5 ? (p2 > 0 ? Math.sqrt(d2 / p2) : 0) : Infinity);
+  });
+  return off.length ? off : null;
+}
+/* whether two such runs are the same light: a quarter of the beams at most further off than CARD_OFF (a clipped edge's
+   fringes on two grids, see cardOff). A pass a card gets wrong puts out every beam after it */
+const cardSame = off => !off || off.filter(v => !(v <= CARD_OFF)).length <= off.length / 4;
+const cardClear = () => { for (const c of [popStepCache, popSliceCache]) { c.map.clear(); c.bytes = 0; } };
+const sound = R => R.segs.every(sg => !sg.draw || sg.draw.lin.every(Number.isFinite));
+const hurt = R => { if (cardHurt === 'wrong') for (const sg of R.segs) if (sg.draw) sg.draw.lin = sg.draw.lin.map((v, i, L) => 0.5 * (v + L[L.length - 1 - (i * 7) % L.length])); return R; };
+/* the bench on a coarse grid on both: whether the card's is the processor's */
+async function cardProof(beams, srcs, opts) {
+  const n = popCoarseNow(), { said, done } = runTold;
+  runTold.said = runTold.done = () => {};
+  try {
+    setPopCoarse(CARD_CHECK_N);
+    cardClear(); const C = hurt(await popRunCard(beams, srcs, opts));
+    cardClear(); const A = popRun(beams, srcs, opts);
+    return cardOff(A, C);
+  } finally { cardClear(); setPopCoarse(n); runTold.said = said; runTold.done = done; }
+}
+/* A run on the card where it is to be used, else on the processor. go(card): the run itself, a promise of its result
+   (null: given up) */
+async function cardRun(want, srcs, step, beams, opts, go) {
+  if (!(await cardFor(want, srcs, step))) return go(false);
+  let why = '';
+  try {
+    if (cardHurt === 'lost') setTimeout(gpuDrop);
+    const R = await go(true);
+    if (!R || !R.card) return R;                    // (given up, or one the card has no way to take: the processor's already)
+    hurt(R);
+    why = gpuFault();
+    if (!why && !sound(R)) why = 'a number that is none';
+    if (!why && TRUST.proved !== fieldGpuInfo()) {
+      const same = cardSame(await cardProof(beams, srcs, opts));
+      why = gpuFault();
+      if (!why && !same) why = 'not the processor\u2019s field';
+      if (!why) TRUST.proved = fieldGpuInfo();
+    }
+    if (!why) return R;
+  } catch (err) { why = (err && err.message) || 'failed'; }
+  TRUST.fails++; TRUST.why = why; TRUST.proved = null;
+  gpuDrop(); cardClear();
+  return go(false);
+}
 /* ---------- The close-up: the field on each pixel ----------
    Zoomed in to a few tens of microns, every beam segment crossing the view is sampled at
    the pixels themselves. Over so short a stretch a beam's envelope, curvature and Gouy
@@ -76962,7 +77102,9 @@ function popSliceImage(lin, gs, rgb, dec) {
 /* A group's drawing from its slices (the columns lin, their gains gs, where along ts and how wide Ys): the image at the
    bench's intensity scale in the beam's colour, and how bright the whole is. Slices kept from an earlier run of the same
    light (popSliceCache in beam-tree.js) are drawn by this alone. */
-function popSliceDraw(item, ts, Ys, lin, gs, Yi) {
+/* (top: the most light on any slice, its irradiance by the square of how wide it is drawn: next to nothing where the bench
+   plane is a dark line of the beam, whose slices are rounding alone) */
+function popSliceDraw(item, ts, Ys, lin, gs, Yi, top) {
   const sg = item.lead, grouped = item.members.length > 1;
   const probe = mkCanvas(1, 1).getContext('2d');
   probe.fillStyle = sg.b.colour;
@@ -76973,7 +77115,7 @@ function popSliceDraw(item, ts, Ys, lin, gs, Yi) {
   // a lone branch as bright as the power it carries; a group column by column, from
   // the power its fields add up to, so a dark port is dark
   // as bright as the light it carries: one pass's share, times what a cavity built it up by
-  sg.draw = { ts, Ys, Yi: Yi || Ys.map(Y => 0.5 * Y), cv, lin, gs, rgb, dec: log, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
+  sg.draw = { ts, Ys, Yi: Yi || Ys.map(Y => 0.5 * Y), cv, lin, gs, rgb, dec: log, top, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
 }
 /* where a group (or a lone segment) is sliced along its lead */
 /* One segment's drawing from several moments': each column the sum of theirs, each with its own strength, over the widest of
@@ -77146,7 +77288,7 @@ function popSlices(items, perIn) {
     // a change of scale draws the same field again and every frame a sweep rendered still holds
     const lin = new Float32Array(dts.length * POP_ROWS), gs = new Float32Array(dts.length);
     dcols.forEach((col, c) => { gs[c] = clamp(dgs[c], 0.03, 1); lin.set(col, c * POP_ROWS); });
-    popSliceDraw(item, dts, dYs, lin, gs, dYi);
+    popSliceDraw(item, dts, dYs, lin, gs, dYi, cuts.reduce((a, c, k) => Math.max(a, c.Imax * Ys[k] * Ys[k]), 0));
   }
 }
 
@@ -93615,7 +93757,7 @@ let expGate = () => '';
 const expWhy = () => (TEST_MODE ? '' : expGate() || '');
 function setExpGate(fn) { expGate = fn; const dot = document.getElementById('expDot'); if (dot) dot.hidden = !(expOn && !expWhy()); expMenuShown(); }
 /* the menu items that belong to an experimental feature: shown with it */
-function expMenuShown() { const b = document.getElementById('btnRayLook'); if (b) b.hidden = !exp('raylook'); fieldCardShown(); }
+function expMenuShown() { const b = document.getElementById('btnRayLook'); if (b) b.hidden = !exp('raylook'); }
 const exp = key => expOn && !expWhy() && expPicked(key) && EXPERIMENTAL.some(f => f.key === key);
 function setExperimental(on, picks) {
   if (on !== undefined && on !== null && !!on !== expOn) track('experimental', on ? 'on' : 'off');
@@ -93829,15 +93971,15 @@ function partTile(p, onAdd, where) {
 }
 /* ---------- Where the 2D diffracted field is worked out ----------
    On the processor (the compiled kernels, in the field workers), on the graphics card (WebGPU, engines/field-gpu.js),
-   or on whichever is likely quicker for the bench: the Settings menu's three items, shown while the experimental feature
-   'gpu' is on. The card's fields are for what the page draws and plays; the optimiser, tolerancing, scripts and the
-   data export keep to the processor, whose numbers are the ones checked. The choice goes with each request to a field
-   worker (args.card), which falls back to the processor where the card cannot take the run (engines/beam-tree.js). */
+   or on whichever is likely quicker for the bench, as it starts: Settings \u203a Field rendering. The card's fields are for
+   what the page draws and plays; the optimiser, tolerancing, scripts and the data export keep to the processor, whose
+   numbers are the ones checked. The choice goes with each request to a field worker (args.card), which falls back to the
+   processor where the card cannot take the run, or gets it wrong (engines/field-card.js). */
 const FIELD_ON_KEY = appStoreKey('jek-raytracer-field-on'), FIELD_ON = ['cpu', 'card', 'auto'];
 let fieldOn = (() => { try { const v = localStorage.getItem(FIELD_ON_KEY); return FIELD_ON.includes(v) ? v : 'auto'; } catch (err) { return 'auto'; } })();
-/* (tests) the choice whatever the experimental switch says */
+/* (tests) a choice for a test: the suite's own fields are the processor's */
 let fieldOnTest = null;
-const fieldCardMode = () => fieldOnTest || (!TEST_MODE && exp('gpu') ? fieldOn : 'cpu');
+const fieldCardMode = () => fieldOnTest || (TEST_MODE ? 'cpu' : fieldOn);
 /* what a field worker is told: 'card', 'auto', or nothing (the processor) */
 const fieldCardArg = () => { const m = fieldCardMode(); return m === 'cpu' ? undefined : m; };
 /* what the last field shown was worked out on: null (the processor), or { reads, name, soft } */
@@ -93852,16 +93994,16 @@ function setFieldOn(v, test) {
   fieldCardShown(); requestRender();
 }
 function fieldCardShown() {
-  const on = !TEST_MODE && exp('gpu'), m = fieldCardMode(), G = fieldCardLast.gpu;
+  const m = fieldCardMode(), G = typeof navigator !== 'undefined' && !navigator.gpu ? null : fieldCardLast.gpu;
   for (const k of FIELD_ON) {
     const b = document.getElementById('btnFieldOn' + k[0].toUpperCase() + k.slice(1));
     if (!b) continue;
-    b.hidden = !on && !fieldOnTest;
     b.setAttribute('aria-checked', String(m === k));
-    if (k === 'card') b.title = G === null ? 'This browser has no graphics card it can use (WebGPU): the field stays on the processor' : 'The 2D diffracted field on the graphics card, for what is drawn and played' + (G ? ' (' + [G.vendor, G.arch].filter(Boolean).join(' ') + (G.soft ? ', a software renderer: slower than the processor' : '') + ')' : '');
+    if (k !== 'card') continue;
+    b.disabled = G === null || !!(G && G.bad);
+    b.title = G === null ? 'This browser has no graphics card it can use (WebGPU): the field is worked out on the processor' : G && G.bad ? 'The graphics card got a field wrong, so the processor works them out until the page is opened again (' + G.bad + ')'
+      : 'The 2D diffracted field on the graphics card, for what is drawn and played' + (G ? ' (' + [G.vendor, G.arch].filter(Boolean).join(' ') + (G.soft ? ', a software renderer: slower than the processor' : '') + ')' : '');
   }
-  const sep = document.getElementById('fieldOnSep');
-  if (sep) sep.hidden = !on && !fieldOnTest;
 }
 function wireFieldCard() {
   for (const k of FIELD_ON) {
@@ -98262,7 +98404,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.","<b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….","A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.","<b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again.","JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder.","A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.","The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.","A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.","A <b>laser in its holder stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. One in no holder, or with its Body set to None, still lets light past.","The <b>diffracted field in 3D on a light table</b> runs from orange to deep purple, deeper where there is more light. Its brightest was a cream that the table hid.","If <b>3D turns slowly</b> on your computer and you have not picked a setting, it changes to Fast (Display › Quality) and says so, with a button to go back. The light is the same.","Seven examples with a tight focus or a faint beam, the dipole trap among them, open with the field on a <b>logarithmic scale</b>, so all of the beam shows."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],661],
+  ["1.1","12 October 2026",["The <b>2D diffracted field uses your graphics card</b> where that is quicker, in a browser with WebGPU: a 512 grid comes about three times sooner, a 1024 grid about five. It was an experimental feature. The card is checked against the processor first, and a field it fails is worked out by the processor. Settings › Field rendering has the choice.","A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.","<b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….","A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.","<b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again.","JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder.","A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.","The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.","A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.","A <b>laser in its holder stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. One in no holder, or with its Body set to None, still lets light past.","The <b>diffracted field in 3D on a light table</b> runs from orange to deep purple, deeper where there is more light. Its brightest was a cream that the table hid.","If <b>3D turns slowly</b> on your computer and you have not picked a setting, it changes to Fast (Display › Quality) and says so, with a button to go back. The light is the same."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],662],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -102454,17 +102596,6 @@ function stepTrace(ids) {
   const T = keep ? surfsNoted(lastTrace) : null;
   return T ? structuredClone({ rest: traceKeyRestNow(), T, ms: lastTraceMs, V: [...VSRC.values()], loop: loopGive() }) : null;
 }
-/* Whether this job's fields go to the graphics card (args.card, the page's choice: 'card', or 'auto', whichever is
-   likely quicker): a promise. Never for a job that wants the fields themselves (the 3D view's volume). On 'auto' a
-   software renderer is passed over (slower than the processor), and so is a sweep's step on a grid under 512: the
-   steps are spread over the processor's cores already, which a small grid's card does not beat. */
-async function cardFor(args, srcs, step) {
-  const m = args && args.card;
-  if ((m !== 'card' && m !== 'auto') || args.vol || !srcs.length) return false;
-  if (!(await fieldGpuStart())) return false;
-  if (m === 'card') return true;
-  return !fieldGpuInfo().soft && !(step && popGridMax(srcs) < 512);
-}
 const TOLD = new Set(['bench', 'step', 'screen']);
 function workerMain() {
   let bench = { key: null, R: null }, wLoad = null, untraced = false;      // (untraced: the bench loaded for a share of the 3D field alone)
@@ -102524,13 +102655,14 @@ function workerMain() {
         nRun = 0;
         // (a slice at a time, a cancel heard between them: a place a drag has passed is let go of as the hand lets go, and
         // this worker, with the steps it keeps, goes straight on to the place where it did)
-        const R = await popRunStop(shownBeams(), srcs, { card: !!(args && args.card) && await cardFor(args, srcs, false), draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) },
-          async () => { await tick(); return cancelled.delete(id); });
+        const opts = { draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) };
+        // (the 3D view's volume wants the fields themselves, which the card's runs do not keep)
+        const R = await cardRun(args && !args.vol ? args.card : '', srcs, false, shownBeams(), opts, card => popRunStop(shownBeams(), srcs, { ...opts, card }, async () => { await tick(); return cancelled.delete(id); }));
         if (!R) { self.postMessage({ id, ok: true, out: null, cav: fwPackCavities(before) }); return; }
         const took = performance.now() - tRun;           // (the run alone, not the wait, the trace or a fibre tip's: what the page learns its speed from)
         // (a run on the card, or of many sources a lot at a time, has no fields to give a close-up or the 3D view: those ask for a run of their own)
         if (!R.slim) bench = { key, R };
-        out = { key, took, R: fwPackRun(R, transfer, false, !!(args && args.slim) || !!R.card), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null, card: R.card || null, gpu: args && args.card ? fieldGpuInfo() : undefined };
+        out = { key, took, R: fwPackRun(R, transfer, false, !!(args && args.slim) || !!R.card), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null, card: R.card || null, gpu: args && args.card ? await cardSays() : undefined };
       } else if (kind === 'screen') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(J.beams, J.srcs, { keep: J.keep }), { noStrehl: !!(args && args.noStrehl) })) } : { key: null, D: null };
@@ -102592,8 +102724,10 @@ function workerMain() {
         let had = !!have && (!key || haveB);
         const sameB = !!key && !args.force && (haveB || (sent.bench === key && sent.vol === vk));
         let R = null;
-        if (key && !sameB && args.card) R = (await cardFor(args, srcs, true)) ? await popRunCard(shownBeams(), srcs, { draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) }) : popRun(shownBeams(), srcs, { draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) });
-        else if (key && !sameB) R = popRun(shownBeams(), srcs, { draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) });
+        if (key && !sameB) {
+          const opts = { draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) };
+          R = args.card && !args.vol ? await cardRun(args.card, srcs, true, shownBeams(), opts, card => (card ? popRunCard : popRun)(shownBeams(), srcs, opts)) : popRun(shownBeams(), srcs, opts);
+        }
         if (key && !sameB) { sent.bench = key; sent.vol = vk; }
         // (args.close: the page zoomed in to the close-up, its picture for this step; made before the run is packed)
         const cq = key && !haveB && !coarse ? args.close : null, close = cq ? closeupImage((R && !R.slim && !args.vol ? R : popRun(shownBeams(), srcs, {})).segs, cq.view, cq.step, cq.log) : null;
@@ -105288,20 +105422,33 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       try { clear(); C = await popRunCard(beams, srcs, { draw: true, per }); } finally { setGpuLinePasses(false); }
       clear(); L.field = was;
       const o = { segs: [A.segs.length, C.segs.length], reads: C.card ? C.card.reads : 0, legs: C.segs.filter(sg => sg.leg).length, worst: 0, dark: 0, soft: fieldGpuInfo().soft };
-      for (let i = 0; i < Math.min(A.segs.length, C.segs.length); i++) {
-        const a = A.segs[i].draw, c = C.segs[i].draw;
-        if (!a !== !c || (a && a.lin.length !== c.lin.length)) { o.worst = Infinity; break; }
-        if (!a) continue;
-        if (Math.max(...a.gs) <= 0.0301 && Math.max(...c.gs) <= 0.0301) { o.dark++; continue; }
-        let m = 0, pk = 0;
-        for (let k = 0; k < a.lin.length; k++) { pk = Math.max(pk, Math.abs(a.lin[k])); m = Math.max(m, Math.abs(a.lin[k] - c.lin[k])); }
-        if (pk > 0) o.worst = Math.max(o.worst, m / pk);
-      }
+      Object.assign(o, cardApart(A, C));
       const ids = S => [...S].map(e => (e && e.id) || e).sort().join(',');
       o.notes = ['clipped', 'coarse', 'full', 'steep'].every(k => ids(A.notes[k]) === ids(C.notes[k]));
       o.full = A.notes.full.size; o.steep = A.notes.steep.size;
       o.lin = C.segs.flatMap(sg => sg.draw ? Array.from(sg.draw.lin) : []);
       return o;
+    },
+    /* (tests) a run the card is to do, as a field worker has it (engines/field-card.js), with a card that goes wrong (hurt:
+       'lost' or 'wrong') n times over: for each, whether the card's field was taken, how far it is from the processor's, and what is thought of the card since */
+    async fieldCardTrust(hurt, n = 1) {
+      if (!(await fieldGpuStart())) return { none: true };
+      const L = lightOf(), was = L.field, out = [];
+      L.field = true; traceScene();
+      const beams = lastTrace.beams, srcs = popSources(), opts = { draw: true, per: popPerFor(beams, srcs) }, clear = () => { for (const c of [popStepCache, popSliceCache]) { c.map.clear(); c.bytes = 0; } };
+      try {
+        clear(); const A = popRun(beams, srcs, opts);
+        setCardHurt(hurt);
+        for (let k = 0; k < n; k++) { clear(); const R = await cardRun('card', srcs, false, beams, opts, async card => (card ? popRunCard(beams, srcs, opts) : popRun(beams, srcs, opts))); out.push({ card: !!R.card, worst: cardApart(A, R).worst, ...cardTrust() }); }
+        return { out, says: await cardSays() };
+      } finally { setCardHurt(''); clear(); L.field = was; }
+    },
+    /* (tests) how far the card's field of the bench is from the processor's on the coarse grid a card is checked on */
+    async fieldCardProof() {
+      if (!(await fieldGpuStart())) return null;
+      const L = lightOf(), was = L.field; L.field = true; traceScene();
+      const beams = lastTrace.beams, srcs = popSources();
+      try { return srcs.length ? await cardProof(beams, srcs, { draw: true, per: popPerFor(beams, srcs) }) : null; } finally { L.field = was; }
     },
     /* (tests) a launched beam made on the card from its axes (gpuLaunch) against the processor's, for a plain Gaussian, an
        astigmatic Hermite-Gauss mode and a Laguerre-Gauss sum far from its waist, each with its own polarisation: the

@@ -253,6 +253,7 @@
   "engines/field-gpu.js",
   "engines/field2d.js",
   "engines/beam-tree.js",
+  "engines/field-card.js",
   "engines/closeup.js",
   "engines/volume.js",
   "ui/heavy.js",

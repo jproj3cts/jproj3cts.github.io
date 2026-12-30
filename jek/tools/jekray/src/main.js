@@ -253,6 +253,7 @@ import './engines/field-gpu-wgsl.js';
 import './engines/field-gpu.js';
 import './engines/field2d.js';
 import './engines/beam-tree.js';
+import './engines/field-card.js';
 import './engines/closeup.js';
 import './engines/volume.js';
 import './ui/heavy.js';

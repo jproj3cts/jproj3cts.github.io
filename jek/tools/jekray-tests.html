@@ -2567,16 +2567,34 @@ const TESTS = [
     },
   },
   {
-    name: 'View offers where the field is worked out',
-    why: 'with the choice set, View shows the processor, the graphics card and whichever is quicker, the one chosen ticked; without it none of the three',
+    name: 'Settings \u203a Field rendering has whichever is quicker, the graphics card and the processor, the one in use ticked, the card greyed where there is none',
+    why: 'it was an experimental feature, out of sight until switched on. The three are there with no feature on, none hidden, and the experimental list no longer has it. The choice made is ticked. A browser with a card can pick it (1 when all hold)',
     want: 1, tol: 0, unit: '',
-    run: J => {
-      const doc = rigDoc(), st = () => ['Cpu', 'Card', 'Auto'].map(k => doc.getElementById('btnFieldOn' + k));
-      const hid = st().every(b => b.hidden) ? 'hidden' : 'shown';
+    run: async J => {
+      const doc = rigDoc(), st = () => ['Auto', 'Card', 'Cpu'].map(k => doc.getElementById('btnFieldOn' + k)), sub = doc.getElementById('fieldOnSep');
+      const there = !!sub.closest('#settingsMenu') && !sub.hidden && st().every(b => b && !b.hidden) && !J.experimental().list.includes('gpu');
       J.fieldOn('card');
-      const s = st().some(b => b.hidden) ? 'some hidden' : st().map(b => b.id.slice(10).toLowerCase() + ':' + b.getAttribute('aria-checked')).join(' ');
+      const s = st().map(b => b.getAttribute('aria-checked')).join(), can = st()[1].disabled === !rigWin().navigator.gpu;
       J.fieldOn(null);
-      return s + ' | ' + hid === 'cpu:false card:true auto:false | hidden' ? 1 : 0;
+      const ok = there && s === 'false,true,false' && can; if (!ok) console.warn(JSON.stringify([there, s, can]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A graphics card that fails, or is wrong without a word, has its field worked out by the processor instead, and is left alone after a second time',
+    why: 'the Michelson on 128 points, asked for on the card. A sound card: checked against the processor once, and its field taken. One whose device goes part way through, and one whose light comes back in the wrong places: the field is the processor\u2019s to the last bit each time, the third is not tried on the card at all, and the page is told why. The card is used again after (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = offMounts(JSON.parse(getDemo('michelson')));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const good = await J.fieldCardTrust('', 2);
+      if (good.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite\u2019s browser'); return 1; }
+      const lost = await J.fieldCardTrust('lost', 3), wrong = await J.fieldCardTrust('wrong', 3), again = await J.fieldCardTrust('', 1);
+      const took = r => r.out.every(o => o.card && o.proved && o.worst < 2e-5 && o.fails === 0) && !r.says.bad, gave = r => r.out.every(o => !o.card && o.worst === 0) && r.out.map(o => o.fails).join() === '1,2,2' && !!r.says.bad;
+      const ok = took(good) && gave(lost) && gave(wrong) && /processor/.test(wrong.says.bad) && took(again);
+      if (!ok) console.warn(JSON.stringify({ good, lost, wrong, again }));
+      return ok ? 1 : 0;
     },
   },
   { group: 'Diffraction and MTF', light: 'field' },

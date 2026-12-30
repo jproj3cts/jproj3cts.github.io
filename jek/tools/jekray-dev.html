@@ -190,11 +190,11 @@
             <button type="button" role="menuitemradio" id="btnLightRays" aria-checked="false" data-icon="check" title="The light as rays: each carries its power, with no phase, so two paths of one laser to a detector are not added. Every reading is the rays’">Rays</button>
             <button type="button" role="menuitemradio" id="btnLightEnv" aria-checked="true" data-icon="check" title="The light as Gaussian beams, drawn by their 1/e² edge; every reading is the beams’, added as fields where they come from one laser. A lamp or an LED is rays, added as power">Gaussian beams</button>
             <button type="button" role="menuitemradio" id="btnLightField" aria-checked="false" data-icon="check" title="The light as its diffracted field, worked out on a grid (slower). Every part reads the field; a screen’s Readout is still of the Gaussian beams, and its Diffraction tab has the field’s figures. A lamp or an LED is rays, added as power">Diffracted field (slower)</button>
-            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" id="fieldOnSep" hidden title="Where the 2D diffracted field is worked out (an experimental feature gives the choice)">Field rendering
+            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="fieldOnSep" title="Where the 2D diffracted field is worked out, for what is drawn and played. Yours, kept in this browser">Field rendering
               <div class="rt-menu rt-imenu" role="menu">
-                <button type="button" role="menuitemradio" id="btnFieldOnCpu" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the processor (an experimental feature gives the choice)">The processor</button>
-                <button type="button" role="menuitemradio" id="btnFieldOnCard" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the graphics card, for what is drawn and played">The graphics card</button>
-                <button type="button" role="menuitemradio" id="btnFieldOnAuto" aria-checked="false" data-icon="check" hidden title="The graphics card where it is likely quicker: not a software renderer, nor a sweep’s steps on a grid under 512, which the processor’s cores share already">Whichever is quicker</button>
+                <button type="button" role="menuitemradio" id="btnFieldOnAuto" aria-checked="false" data-icon="check" title="The graphics card where it is likely quicker: not a software renderer, nor a sweep’s steps on a grid under 512, which the processor’s cores share already">Whichever is quicker</button>
+                <button type="button" role="menuitemradio" id="btnFieldOnCard" aria-checked="false" data-icon="check">Graphics card</button>
+                <button type="button" role="menuitemradio" id="btnFieldOnCpu" aria-checked="false" data-icon="check" title="The 2D diffracted field on the processor">Processor</button>
               </div>
             </div>
             <div class="sep"></div>

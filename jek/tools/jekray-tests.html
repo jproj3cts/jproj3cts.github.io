@@ -20938,6 +20938,22 @@ const TESTS = [
     },
   },
   {
+    name: 'An imported body deleted, or changed for another, and undone comes back whole when that is the only step there is to undo',
+    why: 'an undo step keeps a body’s mark and its text is held once beside the steps; that store was emptied whenever there was nothing to go back to, which Undo of the only step had just made so: the body came back with the mark for its triangles, no shape, and was saved so. A bench opened with a body on it, the body taken off as the first step and undone, twice, with a Redo between; and, opened again, given another body’s triangles as the first step and undone, with a Redo that gives it them again. 1 when its triangles are exactly as they were each time.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const body = k => { const f = new Float32Array(900); for (let i = 0; i < 900; i++) f[i] = 10 * Math.sin(k * i * i + i); let b = ''; for (const c of new Uint8Array(f.buffer)) b += String.fromCharCode(c); return { data: btoa(b), n: 100 }; };
+      const open = () => J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: 0, y: 0, angle: 0 }, { type: 'stl', id: 'B', name: 'Body', x: 60, y: 30, angle: 0, mesh: body(1) }] }), held = () => (J.byName('Body') || { mesh: {} }).mesh.data;
+      open(); const was = held(), got = [];
+      J.checkpoint(); J.project().elements = J.project().elements.filter(e => e.id !== 'B'); got.push(J.historyInfo().steps === 1, !J.byName('Body'));
+      J.undo(); got.push(held() === was); J.redo(); got.push(!J.byName('Body')); J.undo(); got.push(held() === was);
+      open(); J.checkpoint(); J.byName('Body').mesh = body(2); const other = held();
+      J.undo(); got.push(held() === was, other !== was); J.redo(); got.push(held() === other);
+      if (!got.every(Boolean)) console.log('a body undone', JSON.stringify(got));
+      return was.length > 512 && got.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'RB-18: settled() resolves once the readouts show the bench as it is',
     why: 'whoever drives the page (a recording, a script on the page) changes a setting and then reads or photographs it; settled() is a promise that the trace is the bench’s own, nothing is being worked out behind it, and the bench and the readouts have been drawn since. A source’s power is doubled and settled() awaited: it answers true, and the photodiode’s readout in the panel shows the new power, 2.00 mW. 1 when both hold.',
     want: 1, tol: 0, unit: '',

@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>627 changes</small></summary>
+<summary>3D benches, STL models and data export <small>629 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.</li>
+<li>Undo brings an <b>imported part</b> back whole. When it was the only step there was to undo, an STL or STEP part deleted and undone came back without its shape.</li>
 <li><b>View › 3D graphics</b> sets how finely the 3D view is drawn, to suit your computer: Fast, Fine or Finest. It starts at Fast on a computer with no graphics card. The light and every reading are the same in all three.</li>
 <li><b>View › In 3D › Background</b> puts a room behind the bench, out of focus: a laboratory, an office, a white room or a workshop. It starts plain.</li>
 <li>The <b>examples</b> stand on real mounts, posts and bases, each opening at its own view in 3D.</li>
@@ -49,12 +51,12 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A tab on the bench’s bottom edge brings the <b>Sweeps</b> out and puts them away, as the one on its left does the Bench panel. The bench keeps its zoom.</li>
 <li>A cable or fibre you have not routed by hand <b>goes round the parts</b>, mounts and bases in its way, in 2D and 3D.</li>
 <li>A laser drawn as a <b>module</b> is 60 mm long and 11 mm across, the size of a common one. It was 20 mm long.</li>
-<li>Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.</li>
-<li>A number <b>typed and not yet taken</b> is on the bench before it is saved, shared, exported, undone or closed. “300 mV” saved with Ctrl+S while the cursor was still in the box was kept as 300 V, and a servo’s setting saved or closed within 0.7 s of the last key was lost.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>607</small></summary>
+<summary>Earlier changes <small>609</small></summary>
 <ul>
+<li>Benchtop instruments are <b>150 mm deep</b>, half what they were, so a row of them leaves more of the bench to the optics.</li>
+<li>A number <b>typed and not yet taken</b> is on the bench before it is saved, shared, exported, undone or closed. “300 mV” saved with Ctrl+S while the cursor was still in the box was kept as 300 V, and a servo’s setting saved or closed within 0.7 s of the last key was lost.</li>
 <li>The <b>Sweeps panel</b> keeps its columns in place whatever is typed in them, and says when a sweep waits for a servo’s loop to be solved at each step.</li>
 <li>A photodiode that a slow drive moves says <b>now</b>, and its tooltip names the quick drives it is averaged over. In the dark part of a chop it reads 0 mW, now, where it said that no beam reached it. <b>Paused</b> is said only when nothing moves, a sweep included.</li>
 <li>A <b>scope’s two channels</b> drawn in halves each have their ticks beside their own half. A <b>math trace</b> is drawn on the scale of a channel in its unit, or says what the foot and the top of the screen are for it.</li>

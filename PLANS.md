@@ -28,6 +28,8 @@ How to keep it:
   for the visit or an account made in it; partners see totals only; 30% of each
   subscriber's first 12 months; payouts by the owner's own bank transfer, since Stripe Connect charges for each partner each
   month (it is built, as a setting, for when there are many). No discount for followers; the link opens the plans (owner, 27 Dec 2026).
+  Each partner posts about JEKray and tags @jeksystems at least once a calendar month, or may be given 30 days' notice (owner, 29 Dec
+  2026; Partner Terms 1.1, branch `claude/partner-monthly-post`; the API needs a deploy for the version and the approval email).
   Still the owner's: deploying that
   branch once the pages are published, then one real purchase through a partner's link, refunded.
 - **JEKsuite's QA campaign: files and saving** (branch `claude/qa-jeksuite`; the owner's session, 25 Dec 2026). Syllabus agreed
@@ -142,6 +144,9 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
+- **The green cavity lock example is not on mounts** (28–29 Dec 2026). With stock holders on every part its lock solves in 335 s
+  headless against 31 s bare (minutes in the browser), so `demos/green-pdh-lock.jekray` ships bare and its gallery picture is the
+  2D one. A mounted copy that locks was made; it waits on the loop's traces being quicker with bodies on the bench.
   changed nothing of JEKray's own. Why was not seen: the log cuts the reason off.
 - Opening the Pound-Drever-Hall example in 3D logs an error from the 3D field workers while the servo's loop is worked out (`legAlong`, `len3` of
   undefined: `worker/main.js` looks a segment up in its own shown beams by the page's number). Also before the 3D look work (28 Dec 2026).

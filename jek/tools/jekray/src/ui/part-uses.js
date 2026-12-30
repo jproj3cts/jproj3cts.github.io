@@ -2,7 +2,7 @@
    ("focus", "split", "measure power") as well as by its name. Not shown, only searched. Every part in
    every palette has an entry (test/node/part-uses.test.mjs checks). */
 const USE_LASER = 'light source laser emit beam illuminate pump';
-const USE_DETECT = 'detector measure power intensity signal sensor photodiode photocurrent readout';
+const USE_DETECT = 'detector measure power meter intensity signal sensor photodiode photocurrent readout';
 const USE_SPLIT = 'split divide combine merge tap interferometer beamsplitter';
 const USE_POL = 'polarisation polarization linear analyser analyzer extinction';
 const USE_AMP = 'amplify amplifier gain boost';
@@ -25,8 +25,10 @@ export const PART_USES = {
   grinrod: 'focus collimate gradient index graded grin lens fibre coupling',
   cylinder: 'focus line one axis astigmatic anamorphic correct elliptical beam',
   axicon: 'bessel beam ring cone line focus long focus',
+  window: 'window flat glass plate slide optical flat protect vacuum port sampler pick off displace shift',
+  platesplit: USE_SPLIT + ' plate dichroic partial reflector 45 degrees 50:50 half mirror sampler',
   cube: USE_SPLIT + ' cube plate pbs polarising',
-  prism: 'disperse refract bend deviate spectrum rainbow wavelength separate',
+  prism: 'window flat glass plate disperse refract bend deviate spectrum rainbow wavelength separate',
   halfwave: 'rotate polarisation retarder half wave hwp lambda/2 power control',
   waveplate: 'rotate polarisation retarder half wave quarter wave circular',
   polariser: USE_POL + ' polarizer polariser block',

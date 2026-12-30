@@ -44,6 +44,7 @@ import { setProp } from './say.js';
 
 export function changed(rebuildPanel) {
   hooks.boxChanged();
+  hooks.facesChanged();
   sweepsHandDone();
   if (rebuildPanel) renderPanel(); else syncPanel();
   sweepBenchEdited();                                    // a field sweep's frames kept unless the light changed

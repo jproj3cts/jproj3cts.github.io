@@ -88,6 +88,23 @@ $$
 
 the sawtooth of a moulded Fresnel lens. Since each ring bends light by its slope, as the solid surface does there, a Fresnel lens focuses as the lens it is cut from, but its glass need be no thicker than the tallest ring: a plano-convex N-BK7 lens of R 40 mm, 70 mm across, collimates a point lamp 87 mm away as well 3 mm thick with 4 mm rings as 8 mm thick solid. Light meeting a riser is lost to the beam, as it is scattered on a real one (a fraction of a percent here; more with fine rings or steep ones). Either surface or both can be Fresnel; a flat surface stays flat. The bench draws the rings, and the 3D view shows them.
 
+## Windows and plate beam splitters
+
+**Window** and **Plate beam splitter** in the parts list are both a flat plate of N-BK7: two flat faces, traced like any lens's, with a coating of its own on each. There is no focal length to set or read.
+
+- The **Window** is 25.4 mm across and 5 mm thick, with bare faces. Give each face its coating under **Faces**.
+- The **Plate beam splitter** is 3 mm thick and stands at 45° to level light, which it sends up the bench. Its first face has four layers of TiO₂ and SiO₂ that reflect half of unpolarised light, its second a layer of MgF₂ against reflection. Both are worked out when you add it, for the bench's first source wavelength between 300 and 3000 nm (633 nm if there is none).
+
+The plate does what its layers do. It reflects more s than p, 66% against 34% at 633 nm, so polarised light does not split in half. Its back face still returns a faint second reflection, more of s than of p. If you change the laser's wavelength afterwards, the coatings stay as they were: choose **Design a coating…** in the face's Coating list to design them again. For a set share of each polarisation, use the [beam splitter](/jek/docs/jekray/free-space/cube/) cube.
+
+The light that goes through comes out parallel to itself and moved across by
+
+$$
+s = t \sin\theta \left(1 - \frac{\cos\theta}{\sqrt{n^2 - \sin^2\theta}}\right),
+$$
+
+about 1 mm for this plate at 45°.
+
 ## Holes, stacked surfaces and mirror coatings
 
 Each surface has a **clear radius** (how far out from the axis it reaches: the lens's own radius unless set smaller) and a **hole radius** (inside it the surface is not there; set in the [Optics designer](/jek/docs/jekray/lens-design/), and shown on the bench panel when there is one, a hole being smaller than the surface's clear radius), and its **coating** can be a **mirror**: ideal (everything back), or protected silver, aluminium or gold: the same layers as a [mirror](/jek/docs/jekray/free-space/mirror/)'s coating, met from the side the light is on (from inside the glass, the metal itself, as on a back-silvered face), so what it reflects goes with the wavelength, the angle and the polarisation, the rest absorbed; a dielectric high reflector is a band coating of 99.9 %. Light meeting a mirror coating reflects wholly and stays in the glass it came from; a surface in a lens's middle with a mirror coat is a secondary ground into it.

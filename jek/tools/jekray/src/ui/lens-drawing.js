@@ -46,7 +46,7 @@ export function coatNoteLine(f) {
 /* a face's JEKfilm coating as a coating document (normFilm), when the face keeps what it was designed to (coat.film) */
 export function coatFilmDoc(c) {
   if (!c || c.mode !== 'stack' || !c.film) return null;
-  return normFilm(Object.assign({}, c.film, { name: c.label || c.film.name, layers: c.layers }));
+  return normFilm(Object.assign({}, c.film, { name: c.label || c.film.name, layers: c.turned ? c.layers.slice().reverse() : c.layers }));
 }
 /* each drawn face of a part, in the order drawn: its index on the part (a part turned round is drawn as the light meets
    it) and its coating */

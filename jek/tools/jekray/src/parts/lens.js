@@ -1,15 +1,35 @@
 import { deg, num } from '../core/maths.js';
 import { nextName, normCoat, normMat } from '../state/project.js';
-import { normMirror, normSurface } from '../state/elements.js';
+import { benchNms, normMirror, normSurface } from '../state/elements.js';
 import { normMount, normZoned } from '../core/rf.js';
 import { normOrder } from '../core/diffractive.js';
+import { refIndex } from '../core/glass.js';
+import { layerN } from '../../../shared/core/coatings.js';
+import { coatOptimise, coatSpec } from '../../../shared/core/coatdesign.js';
 import { normPartMake } from '../core/part-make.js';
 
-/* Lens: A lens of any number of surfaces (singlet, doublet, asphere, diffractive, cylinder, axicon) in real glass. */
+/* A plate beam splitter's two coatings on N-BK7 at 45 degrees, for nm: four layers of titania and silica that reflect half of
+   unpolarised light (s more than p, as any plate of films does), their thicknesses found by the Coating designer's own search
+   for the films' indices at nm, from a start (in waves) that suits 632.8 nm; and a layer of MgF2, a quarter of a wave thick at
+   that slant. Kept by wavelength: the search takes up to a tenth of a second */
+const PLATE_COATS = new Map();
+export function plateCoat(kind, nm) {
+  const split = kind === 'split', key = kind + nm;
+  if (!PLATE_COATS.has(key)) {
+    const film = (mat, waves) => { const n = layerN({ mat }, nm); return { mat, n, d: waves ? waves * nm / n : nm / (4 * Math.sqrt(n * n - 0.5)) }; };
+    const spec = { target: split ? 'split' : 'ar', R: 50, sub: { glass: 'N-BK7' }, design: nm, lo: +(0.98 * nm).toFixed(1), hi: +(1.02 * nm).toFixed(1), angles: 'band', theta0: 45, theta: 45 };
+    let layers = split ? [film('TiO2', 0.1772), film('SiO2', 0.2578), film('TiO2', 0.3821), film('SiO2', 0.5239)] : [film('MgF2')];
+    if (split) layers = coatOptimise(layers, coatSpec({ ...spec, n0: 1, ns: refIndex({ glass: 'N-BK7' }, nm), pol: 'avg' })).layers;
+    PLATE_COATS.set(key, { mode: 'stack', design: nm, layers: layers.map(L => ({ ...L, d: +L.d.toFixed(3) })), label: split ? '50:50 at 45\u00b0' : 'AR at 45\u00b0', film: { spec } });
+  }
+  return normCoat(PLATE_COATS.get(key));
+}
+
+/* Lens: A lens of any number of surfaces (singlet, doublet, asphere, diffractive, cylinder, axicon) in real glass, a window or a plate. */
 export const LENS = {
   type: 'lens', label: 'Lens',
-  picker: [{ key: 'lens', short: 'Lens' }, { key: 'diverging', short: 'Diverging lens' }, { key: 'asphere', short: 'Asphere' }, { key: 'diffractive', short: 'Diffractive lens' }, { key: 'grinrod', short: 'GRIN rod lens' }, { key: 'cylinder', short: 'Cylindrical lens' }, { key: 'axicon', short: 'Axicon' }],
-  keys: ['lens', 'diverging', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon'],
+  picker: [{ key: 'lens', short: 'Lens' }, { key: 'diverging', short: 'Diverging lens' }, { key: 'asphere', short: 'Asphere' }, { key: 'diffractive', short: 'Diffractive lens' }, { key: 'grinrod', short: 'GRIN rod lens' }, { key: 'cylinder', short: 'Cylindrical lens' }, { key: 'axicon', short: 'Axicon' }, { key: 'window', short: 'Window', long: 'Window (a flat plate of glass)' }, { key: 'platesplit', short: 'Plate beam splitter', long: 'Plate beam splitter (50:50 at 45\u00b0)' }],
+  keys: ['lens', 'diverging', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon', 'window', 'platesplit'],
   make(x, y, kind) {
     switch (kind) {
       case 'lens':
@@ -37,6 +57,15 @@ export const LENS = {
       case 'axicon':
         return { type: 'lens', name: nextName('Axicon'), x, y, diameter: 25.4,
           surfaces: [{ R: null, odd: [Math.tan(10 * deg)] }, { R: null }], gaps: [5], materials: [{ glass: 'Fused silica' }] };
+      case 'window':
+        return { type: 'lens', name: nextName('Window'), x, y, diameter: 25.4, surfaces: [{ R: null }, { R: null }], gaps: [5], materials: [{ glass: 'N-BK7' }] };
+      case 'platesplit': {
+        // a flat plate at 45 degrees to the light, sending half of it up the bench from its first face: that face coated to
+        // split, its back against reflection, both for the bench's light and as designed coatings (Design a coating… goes on from them)
+        const nm = +(benchNms().find(v => v >= 300 && v <= 3000) || 633).toFixed(4);
+        return { type: 'lens', name: nextName('Plate beam splitter'), x, y, angle: -45, diameter: 25.4,
+          surfaces: [{ R: null, coat: plateCoat('split', nm) }, { R: null, coat: plateCoat('ar', nm) }], gaps: [3], materials: [{ glass: 'N-BK7' }] };
+      }
     }
   },
   norm(e, base) {

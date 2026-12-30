@@ -8,7 +8,7 @@ import { partNm } from './part-light.js';
    states a value the part has. */
 
 // the words the program's names are made of, the opening bench's and the examples'
-const OWN = new Set(('laser lens mirror prism window screen stop aperture iris slit source lamp fan collimated amplifier fibre er perfect probe pump ' +
+const OWN = new Set(('laser lens mirror prism window plate beam splitter screen stop aperture iris slit source lamp fan collimated amplifier fibre er perfect probe pump ' +
   'collimating focusing folding cylindrical spherical parabolic biconvex biconcave plano-convex plano-concave meniscus photodiode detector filter ' +
   'dichroic long-pass short-pass band-pass cell rb cs k rod sphere silica crystal mgo:ppln ppln ppktp cube grating particle hene nd:yag').split(' '));
 /* the lines of the lasers a name can give, nm: at another wavelength it is a laser, and no more is said */

@@ -625,25 +625,33 @@ function screenPlots(el) {
 
 /* a surface's coating, the list alone (the lens's face table) */
 export function coatingSelect(el, holder, label) {
-  return selectBox(coatingOptions(el, true, holder), () => coatingValue(el, holder), v => setCoating(el, holder, v), { aria: label || 'Coating' });
+  return selectBox(coatingOptions(el, true, holder), () => coatingValue(el, holder), v => setCoating(el, holder, v), { aria: label || 'Coating', asks: coatAsks });
 }
+/* what is chosen in another window, or fetched: nothing changes until it comes (ui/panel.js selectBox) */
+const coatAsks = v => v === 'design' || v === 'filmfile' || v.startsWith('film:');
 function coatingOptions(el, short, holder) {
   return [['bare', short ? 'Uncoated' : el.mmw ? 'Uncoated face (its own reflection)' : 'Uncoated (about 4% a face)'], ['ar', 'AR coated'], ['band', 'Coated over a band'],
-    ['custom', 'Custom reflectance'], ['stack', 'Thin-film stack'], ['mirror', 'Mirror coating'], ['hr', short ? 'Dielectric HR' : 'Dielectric HR (over a band)'], ...(el.mmw ? [['match', short ? 'Matching layer' : 'Matching layer (\u03bb/4 at the bench frequency)']] : []),
+    ['custom', 'Custom reflectance'], ...ownFilm(holder), ['stack', 'Thin-film stack'], ['mirror', 'Mirror coating'], ['hr', short ? 'Dielectric HR' : 'Dielectric HR (over a band)'], ...(el.mmw ? [['match', short ? 'Matching layer' : 'Matching layer (\u03bb/4 at the bench frequency)']] : []),
     ['design', el.mmw ? 'Design a matching layer\u2026' : 'Design a coating\u2026'], ...(hooks.keptCoatings ? hooks.keptCoatings().map(k => ['kept:' + k.id, '\u2605 ' + k.name]) : []),
     // JEKfilm's coatings: those in the bench's cloud folder, the one this face is linked to, and a .jekfilm file
     ...filmOptions(holder), ...(hooks.filmFileOn ? [['filmfile', 'A coating from a file (.coat)\u2026']] : [])];
 }
+/* a face's own copy of a designed coating, by its name (no link: put on from the designer, or from a file) */
+const filmCopy = c => !!(c && c.mode === 'stack' && !c.src && c.film && c.label);
+const ownFilm = holder => (filmCopy(holder && holder.coat) ? [['filmcopy', '\u25c6 ' + holder.coat.label + ' (a copy)']] : []);
 /* the ◆ entries: each JEKfilm coating in the cloud bench's folder, and the face's own linked one if it is elsewhere */
 function filmOptions(holder) {
   const list = hooks.filmFolder ? hooks.filmFolder() : [], src = holder && holder.coat && holder.coat.src;
   const out = list.map(f => ['film:' + f.id, '\u25c6 ' + f.name + ' (Coating designer)']);
+  // (one taken off a face here this visit is still to be had, where the bench has no folder to list it from)
+  for (const f of hooks.filmLeft ? hooks.filmLeft() : []) if (!list.some(x => x.id === f.id) && !(src && src.id === f.id)) out.push(['film:' + f.id, '\u25c6 ' + f.name + ' (Coating designer)']);
   if (src && !list.some(f => f.id === src.id)) out.push(['film:' + src.id, '\u25c6 ' + (holder.coat.label || 'Coating') + ' (Coating designer)']);
   return out;
 }
-const coatingValue = (el, holder) => (holder.coat.src ? 'film:' + holder.coat.src.id : holder.coat.label === 'Matching layer' && el.mmw ? 'match' : holder.coat.mode === 'band' && holder.coat.label === 'Dielectric HR' ? 'hr' : holder.coat.mode);
+const coatingValue = (el, holder) => (holder.coat.src ? 'film:' + holder.coat.src.id : filmCopy(holder.coat) ? 'filmcopy' : holder.coat.label === 'Matching layer' && el.mmw ? 'match' : holder.coat.mode === 'band' && holder.coat.label === 'Dielectric HR' ? 'hr' : holder.coat.mode);
 export function setCoating(el, holder, v) {
-  const keep = holder.coat;
+  const keep = holder.coat || {};
+  if (v === 'filmcopy') return;
   // the coating design workspace, on this face; a coating kept by name there, written here
   // RF's matching layer in JEKray's own coating workspace; an optical face's coating in JEKfilm, which sends it back to this face
   if (v === 'design') { const from = { el, holder, label: el.name + (el.type === 'lens' ? ', surface ' + (el.surfaces.indexOf(holder) + 1) : '') }; if (el.mmw) { if (hooks.openCoatDesign) hooks.openCoatDesign(from); } else if (hooks.designInFilm) hooks.designInFilm(from); return;
@@ -651,6 +659,7 @@ export function setCoating(el, holder, v) {
   // a JEKfilm coating: from the cloud folder (fetched, then put on), or from a file; the face linked to one already keeps it
   if (v.startsWith('film:')) { if (!(keep.src && 'film:' + keep.src.id === v) && hooks.useFilmOn) hooks.useFilmOn(holder, v.slice(5)); return; }
   if (v === 'filmfile') { if (hooks.filmFileOn) hooks.filmFileOn(holder); return; }
+  if (hooks.filmOff) hooks.filmOff(keep);
   if (v === 'match') { holder.coat = matchLayer(refIndex((el.materials || [])[0] || { glass: 'HDPE' }, benchNms()[0]), benchNms()[0]); return; }
   // a mirror coating (ideal, or a metal's reflectance), or a dielectric high reflector over a band (bare glass outside it)
   if (v === 'mirror') { holder.coat = normCoat({ mode: 'mirror', metal: keep.metal || 'ideal' }); return; }
@@ -666,25 +675,24 @@ export function setCoating(el, holder, v) {
 export function mirrorCoatRows(el) {
   const nm = benchNms()[0], hr = () => normCoat({ mode: 'stack', design: Math.round(nm), label: 'Dielectric mirror', layers: withFilms(coatPreset('hr', Math.round(nm)), Math.round(nm)) });
   const prot = () => { const c = el.coat; if (!c || c.src || c.mode !== 'stack') return null; const m = Object.keys(PROTECTED).find(k => PROTECTED[k] === c.label); return m ? 'prot:' + m : null; };
-  const opts = [['hand', 'Set by hand'], ...Object.entries(PROTECTED).map(([m, n]) => ['prot:' + m, n]), ['hr', 'Dielectric HR (over a band)'], ['stack', 'Thin-film stack'],
-    ['design', 'Design a coating\u2026'], ...filmOptions(el.coat ? el : null), ...(hooks.filmFileOn ? [['filmfile', 'A coating from a file (.coat)\u2026']] : [])];
+  const opts = [['hand', 'Set by hand'], ...Object.entries(PROTECTED).map(([m, n]) => ['prot:' + m, n]), ['hr', 'Dielectric HR (over a band)'], ...ownFilm(el), ['stack', 'Thin-film stack'],
+    ['design', 'Design a coating\u2026'], ...filmOptions(el), ...(hooks.filmFileOn ? [['filmfile', 'A coating from a file (.coat)\u2026']] : [])];
   const get = () => (!el.coat ? 'hand' : prot() || coatingValue(el, el));
   const set = v => {
+    if (!coatAsks(v) && hooks.filmOff) hooks.filmOff(el.coat);
     if (v === 'hand') { delete el.coat; return; }
     if (v.startsWith('prot:')) { el.coat = normCoat(protectedCoat(v.slice(5))); return; }
     if (v === 'stack') { el.coat = hr(); return; }
-    // (a coating to come from elsewhere starts from a dielectric mirror at the bench's wavelength, which it then replaces)
-    if (!el.coat) el.coat = hr();
     setCoating(el, el, v);
   };
   const pc = v => (100 * v >= 99.995 ? '100' : (100 * v).toFixed(100 * v >= 99 ? 2 : 1));
   const seen = benchNms()[0], at = c => { const F = mirrorCoatAmps(el.coat, c, seen, false); return [cabs2(F.rs), cabs2(F.rp), cabs2(F.ts), cabs2(F.tp)]; };
   return [
-    { name: 'Coating', choose: opts, get, set, title: 'What its face is coated with. Set by hand: a reflectance and what it passes, the same at every wavelength and angle. A protected metal or a dielectric mirror: traced from its layers on glass, so what it reflects changes with the wavelength, the angle and the polarisation.' },
+    { name: 'Coating', choose: opts, get, set, opts: { asks: coatAsks }, title: 'What its face is coated with. Set by hand: a reflectance and what it passes, the same at every wavelength and angle. A protected metal or a dielectric mirror: traced from its layers on glass, so what it reflects changes with the wavelength, the angle and the polarisation.' },
     ...(el.coat ? [
-      { name: 'Reflects, square on', unit: '%', read: () => pc(at(1)[0]), title: 'At the bench\u2019s first wavelength, ' + Math.round(seen) + ' nm, from its layers.' },
+      { name: 'Reflects at ' + fmtWl(seen), unit: '%', read: () => pc(at(1)[0]), title: 'Square on, at the bench\u2019s first wavelength, from its layers.' },
       { name: 'At 45\u00b0, s / p', unit: '%', read: () => { const r = at(Math.SQRT1_2); return pc(r[0]) + ' / ' + pc(r[1]); }, title: 'Light polarised across the plane of incidence (s) and in it (p), met at 45\u00b0, at ' + Math.round(seen) + ' nm.' },
-      { name: 'Passes, square on', unit: '%', read: () => { const r = at(1); return pc((r[2] + r[3]) / 2); }, title: 'What goes through into the glass; the rest of what is not reflected is absorbed in the coating.' },
+      { name: 'Passes at ' + fmtWl(seen), unit: '%', read: () => { const r = at(1); return pc((r[2] + r[3]) / 2); }, title: 'Square on. What goes through into its glass; the rest of what is not reflected is absorbed in the coating. The glass\u2019s back face is taken as anti-reflection coated, so nothing is lost there: a plain back would send about 4% back.' },
     ] : [
       { name: 'Reflectance', path: 'reflect', unit: '%', dflt: 100 },
       { name: 'Passes through', path: 'transmit', unit: '%', dflt: null, opts: { placeholder: 'the rest', blank: null }, title: 'What is neither reflected nor passed is absorbed. Blank: all that is not reflected passes.' },
@@ -697,7 +705,7 @@ export const mirrorCoatDetail = el => (el.coat ? coatingRows(el, el, null, { noS
 export function coatingRows(el, holder, label, opts = {}) {
   const box = h('div', null);
   const rows = h('div', { class: 'rt-rows', style: opts.noSelect ? '' : 'margin-top:0.6rem' });
-  if (!opts.noSelect) rows.append(selectField(label || 'Coating', coatingOptions(el, false, holder), () => coatingValue(el, holder), v => setCoating(el, holder, v), { wide: holder.coat.mode === 'bare' || !!holder.coat.src }));
+  if (!opts.noSelect) rows.append(selectField(label || 'Coating', coatingOptions(el, false, holder), () => coatingValue(el, holder), v => setCoating(el, holder, v), { wide: holder.coat.mode === 'bare' || !!holder.coat.src || filmCopy(holder.coat), asks: coatAsks }));
   if (holder.coat.mode === 'ar' || holder.coat.mode === 'custom') rows.append(param('Reflectance (%)', el, coatPath(el, holder) + '.R'));
   if (holder.coat.mode === 'mirror') {
     rows.append(selectField('Metal', Object.entries(MIRROR_METALS), () => holder.coat.metal, v => { holder.coat = normCoat(Object.assign({}, holder.coat, { metal: v })); }));
@@ -735,27 +743,35 @@ function indexNote(coat) {
   const nms = benchNms(), N = indexNotes(coat.layers, nms.length ? [{ word: 'the light on this bench', lo: Math.min(...nms), hi: Math.max(...nms) }] : []), say = (t, cls) => h('p', { class: 'note' + (cls || ''), style: 'margin-top:0.4rem' }, t);
   return [...N.beyond.map(t => say(t, ' rt-filmbeyond')), ...(N.fixed ? [say(N.fixed, ' rt-filmfixed')] : []), ...(N.sources.length ? [say('Published films. ' + N.sources.join(' ') + ' A coater\u2019s own films will differ.', ' rt-filmsource')] : [])];
 }
+/* the two glasses a cemented surface inside a lens stands between, in order; null for a face against air */
+function innerGlasses(el, holder) {
+  const i = el.type === 'lens' ? el.surfaces.indexOf(holder) : -1, m = el.materials || [], a = m[i - 1], b = m[i];
+  return i > 0 && a && b && a.glass !== 'AIR' && b.glass !== 'AIR' ? [a, b] : null;
+}
 function filmSubNote(el, holder) {
-  const c = holder.coat, g = faceGlass(el, holder);
+  const c = holder.coat, inner = innerGlasses(el, holder), at = m => refIndex(m, c.design);
+  const [thin, g] = inner ? (at(inner[0]) <= at(inner[1]) ? inner : [inner[1], inner[0]]) : [null, faceGlass(el, holder)];
   if (!c.sub || !g) return null;
-  const nFace = refIndex(g, c.design), cost = filmSubCost(c, nFace);
+  const nFace = at(g), nThin = thin ? at(thin) : 1, cost = filmSubCost(c, nFace, nThin), from = c.sub.from || 1;
   if (!cost) return null;
   const pc = v => (100 * v < 0.01 ? (100 * v).toExponential(1) : (+(100 * v).toPrecision(3)).toString()) + ' %';
   return h('p', { class: 'note rt-filmsub', style: 'margin-top:0.4rem' },
-    'Designed on ' + (c.sub.name || 'a substrate') + ' (n ' + c.sub.n.toFixed(4) + '); this face is ' + matLabel(g) + ' (n ' + nFace.toFixed(4) + '). ' +
+    'Designed on ' + (c.sub.name || 'a substrate') + ' (n ' + c.sub.n.toFixed(4) + ')' + (from > 1.005 ? ' in a medium of n ' + from.toFixed(4) : '') + '; this face is ' + matLabel(g) + ' (n ' + nFace.toFixed(4) + ')' + (thin ? ' against ' + matLabel(thin) + ' (n ' + nThin.toFixed(4) + ')' : '') + '. ' +
     'R at ' + c.design + ' nm, square on: ' + pc(cost.design) + ' as designed, ' + pc(cost.here) + ' on this glass.');
 }
 
 /* a face linked to a JEKfilm coating: where it came from, its version, and the ways on (its layers are edited in
    JEKfilm; Thin-film stack in the list makes them this face's own to edit here) */
 function filmNote(holder) {
-  const c = holder.coat, f = (hooks.filmFolder ? hooks.filmFolder() : []).find(x => x.id === c.src.id);
+  const c = holder.coat, f = hooks.filmHead ? hooks.filmHead(c.src.id) : null;
   const newer = f && f.version > c.src.v;
   return h('div', { class: 'note rt-filmnote', style: 'margin-top:0.4rem' },
     c.layers.length + (c.layers.length === 1 ? ' layer' : ' layers') + ' at ' + c.design + ' nm, from the coating “' + (c.label || 'coating') + '”, version ' + c.src.v + (newer ? ' (version ' + f.version + ' is saved)' : '') + '. ',
     newer ? h('button', { class: 'rt-link', type: 'button', onclick: () => { if (hooks.updateFilms) hooks.updateFilms([{ id: f.id, name: f.name, from: c.src.v, to: f.version, holders: [holder] }]); } }, 'Update this face') : null,
     newer ? ' ' : null,
-    h('button', { class: 'rt-link', type: 'button', onclick: () => { if (hooks.openFilm) hooks.openFilm(c.src.id); } }, 'Open in the Coating designer'));
+    h('button', { class: 'rt-link', type: 'button', onclick: () => { if (hooks.openFilm) hooks.openFilm(c.src.id); } }, newer ? 'Open version ' + f.version + ' in the Coating designer' : 'Open in the Coating designer'),
+    newer ? ' ' : null,
+    newer ? h('button', { class: 'rt-link', type: 'button', title: 'A copy of the version this face has', onclick: () => { if (hooks.openFilm) hooks.openFilm(c.src.id, c.src.v); } }, 'Open this face\u2019s version ' + c.src.v) : null);
 }
 function stackRows(el, holder) {
   const base = coatPath(el, holder);
@@ -789,7 +805,7 @@ function stackRows(el, holder) {
     });
     const row = h('div', { class: 'rt-rows rt-layer' },
       h('div', { class: 'rt-f' }, h('label', { for: sel.id }, 'Layer ' + (k + 1) + ' material'), sel),
-      param('Thickness (nm)', el, base + '.layers.' + k + '.d'),
+      param('Thickness (nm)', el, base + '.layers.' + k + '.d', { fmt: v => String(+(+v).toFixed(2)) }),
       h('div', { class: 'rt-inline wide' },
         L.metal ? null : h('button', { class: 'rt-link', type: 'button', onclick: () => { checkpoint(); L.d = qwot(layerN(L, coat.design), coat.design); changed(true); } }, 'Quarter wave'),
         h('button', { class: 'rt-link', type: 'button', onclick: () => { checkpoint(); coat.layers.splice(k, 1); changed(true); } }, 'Remove')));

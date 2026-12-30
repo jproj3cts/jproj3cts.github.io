@@ -220,7 +220,7 @@ function cwLayers(layers, spec) {
     if (!v) return;
     cwEdit(() => {
       const d = spec.design;
-      CW.layers = v === 'bb3' ? [{ n: 1.38, d: qwot(1.38, d) }, { n: 2.10, d: qwot(2.10, d) / 2 }, { n: 1.63, d: qwot(1.63, d) }]
+      CW.layers = v === 'bb3' ? [{ n: 1.38, d: qwot(1.38, d) }, { n: 2.10, d: 2 * qwot(2.10, d) }, { n: 1.63, d: qwot(1.63, d) }]
         : v === 'match' ? [{ n: Math.sqrt(spec.ns), d: qwot(Math.sqrt(spec.ns), d) }] : coatPreset(v, d);
     });
   }, 'A preset stack');

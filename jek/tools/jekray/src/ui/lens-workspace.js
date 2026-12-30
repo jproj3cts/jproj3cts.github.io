@@ -402,7 +402,7 @@ function conditionsCard(asm, F) {
   card.append(h('h3', null, 'Object'), h('div', { class: 'rt-lrow' }, ok, fin ? wsNumInput(c.object.d, v => condEdit(cc => { if (v > 0) cc.object.d = v; }), { label: 'Object distance' }) : ''));
   if (fin) card.append(h('p', { class: 'rt-lsub' }, 'Before the first surface. Magnification ' + wsFmt(F.mag, 4) + ', the image ' + wsFmt(F.imgDist, 6) + ' mm after the last surface (paraxial).'));
   // the aperture
-  const kind = h('select', { 'aria-label': 'Aperture given as' }, h('option', { value: 'epd' }, 'Entrance pupil diameter (mm)'), h('option', { value: 'fno' }, 'Working F-number'), ...(fin ? [h('option', { value: 'na' }, 'NA at the object')] : []));
+  const kind = h('select', { 'aria-label': 'Aperture given as' }, h('option', { value: 'epd' }, 'Entrance pupil diameter (mm)'), h('option', { value: 'fno' }, 'F-number (paraxial)'), ...(fin ? [h('option', { value: 'na' }, 'NA at the object')] : []));
   kind.value = c.aperture.kind;
   kind.addEventListener('change', fromField(kind, () => condEdit(cc => { const v = kind.value === 'fno' ? F.fno : kind.value === 'na' ? F.na : F.epd; cc.aperture = { kind: kind.value, v: isFinite(v) && v > 0 ? +v.toPrecision(6) : (kind.value === 'fno' ? 4 : kind.value === 'na' ? 0.1 : 10) }; })));
   card.append(h('h3', null, 'Aperture'), h('div', { class: 'rt-lrow' }, kind, wsNumInput(c.aperture.v, v => condEdit(cc => { cc.aperture.v = v; }), { label: 'Aperture' })));
@@ -449,7 +449,7 @@ function takeFromBench() {
 /* ---------- The layout: the meridional rays of each field, traced by the lens engine ---------- */
 function layoutCard(asm, P, F) {
   const card = h('div', { class: 'rt-lcard rt-llayout' });
-  const stats = h('span', { class: 'mono' }, F.object ? 'm ' + wsFmt(F.mag, 4) + ' · NA ' + wsFmt(Math.abs(F.na), 3) + ' at the object · f/' + wsFmt(Math.abs(F.fno), 4) + ' working · fields to ' + wsFmt(F.fmax, 4) + ' mm'
+  const stats = h('span', { class: 'mono' }, F.object ? 'm ' + wsFmt(F.mag, 4) + ' · NA ' + wsFmt(Math.abs(F.na), 3) + ' at the object · f/' + wsFmt(F.wfno, 4) + ' working · fields to ' + wsFmt(F.fmax, 4) + ' mm'
     : 'EFL ' + wsFmt(F.efl, 5) + ' mm · f/' + wsFmt(F.fno, 3) + ' · fields to ' + wsFmt(F.fmax, 3) + '°');
   card.append(h('div', { class: 'rt-lltop' }, h('span', null, 'Layout, in the plane of the fields'), stats));
   const cv = h('canvas', { role: 'img', 'aria-label': 'The design’s layout: its lenses, stop and image plane, with rays from each field' });
@@ -645,7 +645,8 @@ function figuresStrip(F, P) {
     row(cy ? 'BFL, in the plane drawn' : 'BFL', isFinite(F.bfl) ? wsFmt(F.bfl, 6) + ' mm' : '—', 'From the last surface to the paraxial focus (of an object at infinity)'),
     ...(F.object ? [row('Image distance', isFinite(F.imgDist) ? wsFmt(F.imgDist, 6) + ' mm' : '—', 'From the last surface to the paraxial image of the object'),
       row('Magnification', wsFmt(F.mag, 5), 'Paraxial: the image\u2019s height over the object\u2019s')] : []),
-    row('Working F-number', isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—'),
+    row('F-number', isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—', F.object ? 'Paraxial, at the image' : 'Paraxial: the focal length over the entrance pupil'),
+    row('Working F-number', isFinite(F.wfno) ? 'f/' + wsFmt(F.wfno, 4) : '—', 'From the angle the real edge rays come in at: it sets the Airy disc, the PSF and the MTF'),
     row('Entrance pupil', wsFmt(F.epd, 5) + ' mm, ' + (Math.abs(F.epz) < 5e-7 ? 'at the first surface' : wsFmt(Math.abs(F.epz), 5) + ' mm ' + (F.epz < 0 ? 'before' : 'after') + ' the first surface') + (P.surfaces[0].stop ? ', the stop' : '')),
     row('Image height', wsFmt(F.imgH, 5) + ' mm', 'Where the paraxial chief ray of the largest field meets the image plane'),
     row('Total track', wsFmt(F.track, 6) + ' mm', 'First surface to the image')),
@@ -1196,7 +1197,8 @@ function configsCard(asm, P) {
   // what each one gives
   const ro = (label, fn) => row(label, figs.map(F => h('td', { class: 'mono ro' }, F ? fn(F) : '—')), { class: 'ro' });
   ro('Focal length (mm)', F => isFinite(F.efl) ? wsFmt(F.efl, 6) : 'afocal');
-  ro('Working F-number', F => isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—');
+  ro('F-number', F => isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—');
+  ro('Working F-number', F => isFinite(F.wfno) ? 'f/' + wsFmt(F.wfno, 4) : '—');
   if (fin) ro('Magnification', F => wsFmt(F.mag, 5));
   ro('Image height (mm)', F => wsFmt(Math.abs(F.imgH), 5));
   ro('Total track (mm)', F => wsFmt(F.track, 6));
@@ -1218,9 +1220,9 @@ function configsCard(asm, P) {
   return card;
 }
 
-const OP_LABEL = { EFL: 'Focal length (mm)', FNO: 'Working F-number', TTL: 'Total track (mm)', DIST: 'Distortion at the largest field (%)',
+const OP_LABEL = { EFL: 'Focal length (mm)', FNO: 'F-number (paraxial)', TTL: 'Total track (mm)', DIST: 'Distortion at the largest field (%)',
   SI: 'Spherical, SI (mm)', SII: 'Coma, SII (mm)', SIII: 'Astigmatism, SIII (mm)', SIV: 'Petzval, SIV (mm)', SV: 'Distortion, SV (mm)', CL: 'Axial colour, Seidel CL (mm)', CT: 'Lateral colour, CT (mm)',
-  BFL: 'Back focal length (mm)', IMD: 'Image distance, paraxial (mm)', MAG: 'Magnification, paraxial', NA: 'NA in image space', XPD: 'Exit pupil before the image (mm)',
+  BFL: 'Back focal length (mm)', IMD: 'Image distance, paraxial (mm)', MAG: 'Magnification, paraxial', NA: 'NA in image space (paraxial)', XPD: 'Exit pupil before the image (mm)',
   IMH: 'Chief ray’s height on the image (mm)', CRA: 'Chief ray’s angle at the image (°)', RAYY: 'A ray’s height on the image (mm)',
   MTFT: 'MTF, tangential', MTFS: 'MTF, sagittal', MTFA: 'MTF, mean of the two', THRU: 'Light reaching the image (share of the pupil)' };
 const CRIT = [['spot', 'RMS spot about the centroid'], ['chief', 'RMS spot about the chief ray'], ['wfe', 'RMS wavefront error']];

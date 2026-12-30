@@ -423,6 +423,12 @@ export const nameInput = document.getElementById('projName');
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireTours() {
   document.getElementById('btnOpen').addEventListener('click', () => document.getElementById('fileJekray').click());
+  // Ctrl+O is the menu's Open, wherever the focus is: left to the browser, the file chosen takes the page's place as raw text
+  window.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'o') return;
+    e.preventDefault(); e.stopPropagation();
+    if (!EMBED && !e.repeat && !document.querySelector('dialog[open]')) document.getElementById('btnOpen').click();
+  }, { capture: true });
 
   document.getElementById('fileJekray').addEventListener('change', e => { const f = e.target.files[0]; if (f) openJekray(f); e.target.value = ''; });
 

@@ -482,6 +482,17 @@ export function chiefRay(S, th, R) {
   if (C && C[7] === 0) return C;
   return rayAt(S, th, 0, 0, R, true);
 }
+/* the working aperture in image space: na, n sin of the real edge rays' angle (half the spread between the rays through
+   the pupil's two edges in the plane of the fields, so a section off its parent's axis reads its own cone), traced past
+   any blocking, as the whole pupil's; fw, the working F-number, 1/(2 na). Infinity where the light leaves parallel to
+   first order (the edge rays' angle is then aberration, not a cone); the paraxial cone where an edge ray has no way through */
+export function workingCone(S) {
+  const nI = Math.abs(S.n[S.N]), flat = nI * S.epr * Math.abs(S.par.uEp);
+  if (!(flat > 0)) return { na: 0, fw: Infinity };
+  const a = rayAt(S, 0, 0, 1, new Float64Array(8), true), b = rayAt(S, 0, 0, -1, new Float64Array(8), true);
+  const real = a && b && a[7] === 0 && b[7] === 0 ? nI * Math.abs(a[4] - b[4]) / 2 : 0, na = real > 0 ? real : flat;
+  return { na, fw: 1 / (2 * na) };
+}
 /* a ray's path through the system, for drawing: [y, z] where it starts (on the launch plane), at
    each surface and on the image plane, in the global frame (folds and all); lost: the surface it was
    stopped at, or -1 */

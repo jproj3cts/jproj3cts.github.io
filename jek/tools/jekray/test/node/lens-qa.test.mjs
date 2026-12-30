@@ -351,3 +351,24 @@ test('OD-74: a mirror coating that hides a lens behind it is named as the cause'
   ST.project.elements[1].surfaces[0].coat = { mode: 'mirror', metal: 'ideal' };
   const C = A.asmCheck(ST.project.elements, A.asmWay(a)); assert.equal(C.ok, false); assert.match(C.why, /mirror coating/);
 });
+test('OD-39: a fast mirror’s working F-number, Airy radius and FFT pixel are its real edge ray’s: a paraboloid at f/1, sin = t / (1 + t²/4) with t = 1/2, and the FFT PSF’s core as wide as Huygens’', () => {
+  const a = load([stopAt('S', 0, 100), { id: 'M', name: 'M', type: 'mirror', x: 150, y: 0, angle: 180, length: 130, R: 200, k: -1 }], star(100), 'S');
+  const { P, F } = look(a), L = LA.anaSystems(a, P), sin = 0.5 / (1 + 0.25 / 4);
+  close(Math.abs(F.fno), 1, 1e-6, 'paraxial'); close(F.wfno, 1 / (2 * sin), 1e-6, 'working'); close(L.na, sin, 1e-6, 'NA');
+  close(LA.spotDiagram(L, 0, 11).airy, 1.22 * 550e-6 / (2 * sin), 1e-9, 'Airy radius');
+  const T = LA.psfAnalysis(L, 0, 0, 64, 8), H = LA.huygensPsf(L, 0, 0);
+  // the half-width at half the peak, along the row through it, between pixels
+  const half = Q => {
+    let k = 0; for (let i = 0; i < Q.I.length; i++) if (Q.I[i] > Q.I[k]) k = i;
+    let x = 0; while (Q.I[k + x + 1] > Q.I[k] / 2) x++;
+    const p = Q.I[k + x], q = Q.I[k + x + 1];
+    return (x + (p - Q.I[k] / 2) / (p - q)) * Q.dx;
+  };
+  assert.ok(Math.abs(half(T) / half(H) - 1) < 0.025, half(T) + ' against ' + half(H));
+});
+test('OD-39: a slow lens’s two F-numbers agree, and light that leaves parallel has neither', () => {
+  const a = load([stopAt('S', 0, 5), lensAt('L', 5, 200, -200)], star(5)); const { F } = look(a);
+  close(F.wfno / Math.abs(F.fno), 1, 1e-3, 'f/40');
+  const b = load([stopAt('S', 0, 50), { id: 'A', name: 'A', type: 'mirror', x: 300, y: 0, angle: 180, length: 60, R: 400, k: -1 }, { id: 'B', name: 'B', type: 'mirror', x: 150, y: 0, angle: 0, length: 20, R: -100, k: -1 }], star(50), 'S');
+  const v = look(b).F; if (!isFinite(v.fno)) assert.equal(v.wfno, Infinity); else assert.ok(v.wfno > 1e3, 'f/' + v.wfno);
+});

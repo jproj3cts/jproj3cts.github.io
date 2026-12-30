@@ -139,5 +139,15 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   }
   say('9 an analysis already seen follows every change', Object.values(out).every(Boolean), out);
 }
+{
+  // Ctrl+O is the page's own Open, from a box of the table, with nothing in focus, and on the bench (the browser's own puts the file's text in the page's place)
+  const p = await page(), out = [], asks = async () => { const w = p.waitForEvent('filechooser', { timeout: 3000 }).then(() => true, () => false); await p.keyboard.press('Control+o'); return w; };
+  await p.locator('.rt-ldata input[aria-label*="adius"]').first().focus(); out.push(await asks());
+  await p.evaluate(() => document.activeElement.blur()); out.push(await asks());
+  out.push(await p.evaluate(() => { const e = new KeyboardEvent('keydown', { key: 'o', ctrlKey: true, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; }));
+  await p.goto(`http://localhost:${srv.address().port}/jek/tools/jekray.html`); await p.locator('#bench').waitFor(); await p.waitForTimeout(1500);
+  await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); out.push(await asks());
+  say('10 Ctrl+O is the page\u2019s own Open', out.every(Boolean), out);
+}
 await b.close(); srv.close();
 process.exit(failed ? 1 : 0);

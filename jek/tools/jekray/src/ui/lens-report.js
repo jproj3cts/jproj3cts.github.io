@@ -131,12 +131,12 @@ export function reportRecs(asm) {
   rpText(g, asm.name, RP_M, pg.y + 8, { size: 22, bold: true }); pg.y += 26;
   rpText(g, 'Optical design report · ' + benchName(asm.bench) + ' in ' + (project.name || 'Untitled bench'), RP_M, pg.y, { size: 9.5, ink: RP_SOFT }); pg.y += 22;
   rpHead(pg, 'Design conditions');
-  const ap = c.aperture.kind === 'epd' ? 'Entrance pupil diameter ' + rf(c.aperture.v) + ' mm' : c.aperture.kind === 'fno' ? 'Working F-number ' + rf(c.aperture.v) : 'Object-space NA ' + rf(c.aperture.v);
+  const ap = c.aperture.kind === 'epd' ? 'Entrance pupil diameter ' + rf(c.aperture.v) + ' mm' : c.aperture.kind === 'fno' ? 'F-number ' + rf(c.aperture.v) : 'Object-space NA ' + rf(c.aperture.v);
   rpPara(pg, (fin ? 'An object ' + rf(F.object, 6) + ' mm before the first surface. ' : 'Light from infinity. ') + 'Aperture: ' + ap + '. Fields' + (fin ? ' (object heights)' : '') + ': ' + c.fields.map(f => rf(f.deg, 4) + FU + (f.w !== 1 ? ' (weight ' + rf(f.w, 3) + ')' : '')).join(', ') + '. Wavelengths: ' +
     c.waves.map((w, i) => rf(w.nm, 6) + ' nm' + (i === c.primary ? ' (primary)' : '') + (w.w !== 1 ? ' weight ' + rf(w.w, 3) : '')).join(', ') + '.');
   rpHead(pg, 'First order, at ' + rf(primaryNm(c), 6) + ' nm');
   rpTable(pg, [{ label: 'Effective focal length', w: 125 }, { label: 'Back focal length', w: 105 }, { label: 'Working F-number', w: 100 }, { label: 'Image-space NA', w: 85 }, { label: 'Image height', w: 84 }],
-    [[rf(F.efl) + ' mm', rf(F.bfl) + ' mm', isFinite(F.fno) ? 'f/' + rf(Math.abs(A.fw), 4) : '—', rf(A.na, 4), rf(Math.abs(F.imgH), 5) + ' mm']]);
+    [[rf(F.efl) + ' mm', rf(F.bfl) + ' mm', isFinite(F.wfno) ? 'f/' + rf(F.wfno, 4) : '—', rf(A.na, 4), rf(Math.abs(F.imgH), 5) + ' mm']]);
   if (fin) rpTable(pg, [{ label: 'Object distance', w: 125 }, { label: 'Image distance', w: 125 }, { label: 'Magnification', w: 100 }, { label: 'NA at the object', w: 149 }],
     [[rf(F.object) + ' mm', rf(F.imgDist) + ' mm from the last surface', rf(F.mag, 5), rf(F.na, 4)]]);
   rpTable(pg, [{ label: 'Entrance pupil', w: 230 }, { label: 'Exit pupil', w: 185 }, { label: 'Total track', w: 84 }],
@@ -180,7 +180,7 @@ export function reportRecs(asm) {
     const crow = [['Weight', ...shown.map(cf => rf(cf.w, 4))]];
     if (fin) crow.push(['Object distance', ...shown.map((cf, ci) => rf(ci === MC.active ? F.object : cf.obj || F.object, 6))]);
     for (const k of MC.keys) crow.push([keyName(k), ...shown.map((cf, ci) => { const v = mcValue(asm, P, ci, k); return v === null ? 'Flat' : rf(v, 7); })]);
-    crow.push(['Focal length', ...figs.map(f => rf(f.efl, 6))], ['Working F-number', ...figs.map(f => isFinite(f.fno) ? 'f/' + rf(Math.abs(f.fno), 4) : '—')], ['Total track', ...figs.map(f => rf(f.track, 6))]);
+    crow.push(['Focal length', ...figs.map(f => rf(f.efl, 6))], ['Working F-number', ...figs.map(f => isFinite(f.wfno) ? 'f/' + rf(f.wfno, 4) : '—')], ['Total track', ...figs.map(f => rf(f.track, 6))]);
     rpTable(pg, [{ label: '', w: 160 }].concat(shown.map(cf => ({ label: cf.name, w: cw, mono: true, align: 'right' }))), crow, { size: 7.5 });
     if (MC.configs.length > shown.length) rpPara(pg, 'And ' + (MC.configs.length - shown.length) + ' more configurations, not shown.', { ink: RP_SOFT });
   }

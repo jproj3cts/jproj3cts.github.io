@@ -1,4 +1,4 @@
-import { lensSystem, pupilRings, rayAt, seidel, traceField } from './lens-engine.js';
+import { lensSystem, pupilRings, rayAt, seidel, traceField, workingCone } from './lens-engine.js';
 import { asphGet, asphSet, cfgApply, cfgCond, designEpd, designOf, objOpts, editable, getV, keyAt, mcOf, posOf, setV, primaryNm, solveDesign, surfSag, surfaceParts, conicMost, curvMost } from './lens-design.js';
 import { glassInfo, glassSearch } from '../core/glass.js';
 import { CATALOG_MAKERS } from '../../../shared/core/glass-cat.js';
@@ -238,7 +238,7 @@ function meritOne(c, M, mops, P, detail) {
     } else if (o.op === 'MTFT' || o.op === 'MTFS' || o.op === 'MTFA') {
       // the diffraction MTF at a frequency and field: tangential, sagittal, or their mean
       const f = c.fields[Math.min(o.f === undefined ? c.fields.length - 1 : o.f, c.fields.length - 1)];
-      const ws = c.waves.map(w => w.w), na = Math.abs(Sp.n[Sp.N] * Sp.epr * Sp.par.uEp), fw = na > 0 ? 1 / (2 * na) : Infinity;
+      const ws = c.waves.map(w => w.w), { fw } = workingCone(Sp);
       const t = o.op !== 'MTFS' ? mtfAt(Sw, ws, fw, f.deg, o.v, 'T', 32) : 0, sg = o.op !== 'MTFT' ? mtfAt(Sw, ws, fw, f.deg, o.v, 'S', 32) : 0;
       v = o.op === 'MTFT' ? t : o.op === 'MTFS' ? sg : (t + sg) / 2;
     } else {

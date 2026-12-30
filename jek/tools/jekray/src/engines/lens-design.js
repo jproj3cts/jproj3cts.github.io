@@ -4,7 +4,7 @@ import { deg } from '../core/maths.js';
 import { nextName, project, uid } from '../state/project.js';
 import { normElement } from '../state/elements.js';
 import { LENS } from '../parts/lens.js';
-import { lensSystem, seidel } from './lens-engine.js';
+import { lensSystem, seidel, workingCone } from './lens-engine.js';
 import { sagInPlane } from '../core/sag.js';
 
 /* ==========================================================================
@@ -773,9 +773,9 @@ export function designFigures(asm, P) {
   const Ss = hi > lo ? lensSystem(P, lo, o) : null, Sl = hi > lo ? lensSystem(P, hi, o) : null;
   const fmax = Math.max(...c.fields.map(f => Math.abs(f.deg)));
   const efl = S.par.efl, d = objectOf(c);
-  // the working F-number from the marginal ray's last angle (from infinity, the focal length over the pupil)
+  // the F-number, paraxial, from the marginal ray's last angle (from infinity, the focal length over the pupil); the working one, wfno, from the real edge rays'
   const fno = Math.abs(S.par.uEp) > 0 ? 1 / (2 * S.epr * Math.abs(S.par.uEp)) : Infinity;
-  return { S, epd: 2 * S.epr, efl, bfl: S.par.bfl, fno, track: P.gaps.reduce((a, b) => a + b, 0) + P.image,
+  return { S, epd: 2 * S.epr, efl, bfl: S.par.bfl, fno, wfno: workingCone(S).fw, track: P.gaps.reduce((a, b) => a + b, 0) + P.image,
     epz: S.par.epz, xpz: S.par.xpz - S.z[S.N - 1], imgH: imageHeight(S, fmax, d, P.image), fmax, seidel: seidel(S, fmax, Ss, Sl), lo, hi,
     object: d, mag: d ? S.par.mag : 0, imgDist: S.par.back, na: d ? Math.sin(Math.atan(S.epr / (d + S.par.epz))) : 0 };
 }

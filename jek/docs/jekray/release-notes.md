@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>701 changes</small></summary>
+<summary>3D benches, STL models and data export <small>703 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>The Optics designer’s <b>working F-number</b> is from the real rays at the pupil’s edge, and with it the Airy radius, the FFT PSF and the MTF’s cutoff. At f/1 they could be 23% out. The paraxial F-number is shown beside it.</li>
+<li><b>Ctrl+O</b> opens JEKray’s own Open. The browser’s put the chosen file’s text in place of the page.</li>
 <li>In the Optics designer an <b>analysis already open follows every change</b>. After a freeform term or a tilt alone was changed, the spot diagram, the MTF and the others went on showing the design as it was before.</li>
 <li>The Optics designer can be worked <b>from the keyboard</b>: Return, Undo, the V buttons and a solve’s panel keep your place, Escape gives an entry up, and the arrows go along the tabs.</li>
 <li>In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.</li>
@@ -49,12 +51,12 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>Two <b>mirrors edge to edge</b> in one plane each reflect their own share of a beam. Light that went past one was not looked for on the other.</li>
 <li>In the <b>diffracted field</b>, a tilted mirror’s rim cuts the ellipse it is seen as (it cut a circle), and a beam centred on a rim is divided in two (the half that misses was lost).</li>
 <li>A <b>beam that is not round</b>, after a cylindrical lens or a slanted face, is cut at a stop or a mirror’s edge by both its widths. A 1 mm mirror 70 mm behind a cylindrical lens now takes the right share; it was judged by the beam’s width across the bench alone.</li>
-<li>An <b>interferometer with different optics in its two arms</b> reads the right fringe in Gaussian beams. The Gouy phase between the arms was left out. So was that between the parts of a horn’s beam behind a lens: two horns through two lenses couple as the diffracted field has it.</li>
-<li>A beam sent into a <b>curved cavity off its axis</b> gives the right transmission in the diffracted field. In one case it read twice what it should.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>681</small></summary>
+<summary>Earlier changes <small>683</small></summary>
 <ul>
+<li>An <b>interferometer with different optics in its two arms</b> reads the right fringe in Gaussian beams. The Gouy phase between the arms was left out. So was that between the parts of a horn’s beam behind a lens: two horns through two lenses couple as the diffracted field has it.</li>
+<li>A beam sent into a <b>curved cavity off its axis</b> gives the right transmission in the diffracted field. In one case it read twice what it should.</li>
 <li>A <b>hair or a wire</b> made with a mask shows its dark gaps in the diffracted field whatever the width of the laser beam. With a wide beam the calculation stopped before the first gap.</li>
 <li>A <b>fibre behind an iris</b> gives its coupling as a share of the light that reaches it, in Gaussian beams too. It counted the light the iris had stopped.</li>
 <li>A <b>lens so thin that its faces cross</b> before its rim is traced as the smaller lens it is. Light outside it goes past, and is not absorbed as if in glass.</li>

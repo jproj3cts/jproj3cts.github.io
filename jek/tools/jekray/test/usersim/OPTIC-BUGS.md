@@ -120,33 +120,33 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 | FJ-3, FJ-4 | medium | Make the part's false 0% yield; the drawing's note left out what the light comes from | JEKfilm's QA | fixed |
 
 # For the owner to decide (kept here until the report)
-1. Best focus: a "smallest spot" choice beside "Paraxial focus" (asked for by S41S, M41N, S43E and others).
-2. A mirror or an empty table to start from.
-3. .zmx import and export in the designer's own File menu.
+1. (built: agreed by the owner, 30 Dec 2026) Best focus: a "smallest spot" choice beside "Paraxial focus" (asked for by S41S, M41N, S43E and others).
+2. (built: agreed by the owner, 30 Dec 2026) A mirror or an empty table to start from.
+3. (built: agreed by the owner, 30 Dec 2026) .zmx import and export in the designer's own File menu.
 4. New designs weight the middle wavelength 2; books give none, and the RMS spot moves by 2 to 13%.
-5. Clear radii that follow the beam until set by hand.
-6. A telescope's own figures when light leaves parallel: "afocal", angular magnification, exit pupil.
+5. (built: agreed by the owner, 30 Dec 2026) Clear radii that follow the beam until set by hand.
+6. (built: agreed by the owner, 30 Dec 2026) A telescope's own figures when light leaves parallel: "afocal", angular magnification, exit pupil.
 7. Cemented doublet, and a lens of a given focal length, under Insert an element.
 8. A cylinder's direction on its row, and a roll about the axis.
 9. A second light-order rule for three-mirror telescopes gathered from a bench without a source (OD-6).
 10. (built: yes, the owner, 30 Dec 2026) OD-39: what "working F-number" means (the paraxial ratio, or the marginal ray's own angle as other programs have it).
 11. "In this browser only" stays beside the name after the design is saved as a file (shared by all five apps; seen by seven visitors).
 12. The Insert menus still open on resting the pointer (a quarter of a second) and cover the table: keep that, or open them by a click alone.
-13. A right-click menu on a surface's row (insert before or after, remove): looked for by eight visitors.
+13. (built: agreed by the owner, 30 Dec 2026) A right-click menu on a surface's row (insert before or after, remove): looked for by eight visitors.
 14. Taking a mirror or the stop out by Remove; making a mirror the stop.
-15. The Optimise button says it is Pro only at the last step, after the variables and merit are set up.
+15. (built: agreed by the owner, 30 Dec 2026) The Optimise button says it is Pro only at the last step, after the variables and merit are set up.
 16. Names follow the order parts were put in, not the light's ("Singlet 5" first).
 17. A lens's diameter cannot be set in the designer, only in its panel on the bench (F47S, F48E): a Diameter box beside the drawing, under Make the part.
 18. Undoing a global search also throws away the designs it kept (F42E): keep the list.
 19. For all apps (shared code, not touched): a table's entry taken twice (OD-53's cause, `ui/panel.js`'s listener; the RF and coating tables too); earlier versions compared in raw data ("surfaces: [{"R":102.7,…", "gaps [3.6] (now [3.6000000000000005])"); the dot on Save gone after opening an earlier version of a design never saved.
-20. Use on a bench puts the design among the starter bench's laser and lens, whose focal length then heads the readout (F48E, F53N): an empty bench instead.
+20. (built: agreed by the owner, 30 Dec 2026) Use on a bench puts the design among the starter bench's laser and lens, whose focal length then heads the readout (F48E, F53N): an empty bench instead.
 21. The bench's own ways to the designer have three names: "Design as an assembly…", "Design…", "Optics designer…" (F50E).
 22. Kept designs of a search shown with a sketch and their figures (F42E); one press to make every radius a variable (F42E).
 23. Substituting glasses compares with the model glasses it started from, not the real ones before them (5.1% lower where it is 1.6%), and does not say how much is left to try (F43E).
 24. (Ctrl+O built for JEKray's page, the designers with it; the other apps' and Ctrl+S's second copies left) Ctrl+O opens the browser's own dialog, in every app, and the file chosen there replaces the page with its text; Ctrl+S on a file downloads another copy each time (F56E).
-25. File › Export in the designer offers a picture and a video of the bench behind it, which has no light on it: export the layout instead, and leave the video out. Its File menu has no Share, and no CAD (both are on the bench) (F48E, F60S).
-26. A design changed in its designer moves on the bench, but the screen "Image of …" and the sources put there with it stay where they were (F49E): move them with it while they have not been moved by hand?
+25. (built: agreed by the owner, 30 Dec 2026) File › Export in the designer offers a picture and a video of the bench behind it, which has no light on it: export the layout instead, and leave the video out. Its File menu has no Share, and no CAD (both are on the bench) (F48E, F60S).
+26. (built: agreed by the owner, 30 Dec 2026) A design changed in its designer moves on the bench, but the screen "Image of …" and the sources put there with it stay where they were (F49E): move them with it while they have not been moved by hand?
 27. (taken: said under the figures, OD-75)
 28. "Visible (F, d, C)" weighs the three alike where a new design weighs d twice (K44E): give the link the same weights?
-29. Damped least squares creeps for thousands of cycles without saying that it has all but stopped (F43E, F41E): end it when the merit has fallen by less than, say, 0.1% in 200 cycles, with that said?
+29. (built: agreed by the owner, 30 Dec 2026) Damped least squares creeps for thousands of cycles without saying that it has all but stopped (F43E, F41E): end it when the merit has fallen by less than, say, 0.1% in 200 cycles, with that said?
 30. The global search's ten best can all be one form (F41E): keep the best of each form apart?

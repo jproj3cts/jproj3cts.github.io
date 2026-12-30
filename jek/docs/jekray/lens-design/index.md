@@ -15,12 +15,14 @@ The Optics designer opens in a tab of its own, at [jekray.html?optic](/jek/tools
 
 A design is used on a bench as a copy of its parts, an assembly linked to the design:
 
-- **Use on a bench**, in the designer's bar, puts the design on the bench in JEKray's tab (opening one if none is open), with a source for each field and a screen at its image. Where parts or beams are in its way there, it goes to the nearest clear space instead, and the view widens to show all of it.
+- **Use on a bench**, in the designer's bar, puts the design on the bench in JEKray's tab (opening one if none is open), with a source for each field and a screen at its image. If the bench shown has parts on it, the design gets a new, empty bench tab named after it.
 - **Design…** on an assembly in JEKray (or a double-click on it) opens it in the Optics designer, linked to it. An assembly made on the bench becomes a design of its own the first time.
-- While both are open, each change in the designer reaches the bench at once, where it stands, as a step of Undo there.
+- While both are open, each change in the designer reaches the bench at once, where it stands, as a step of Undo there. The screen at its image moves with the image plane until you move it by hand. The sources stay where they were put.
 - A bench opened later whose design has moved on in the cloud offers the newer version. It never takes it by itself.
 - Unlocking a linked assembly's parts (the padlock in a part's panel) unlinks it: its parts are then the bench's own.
 - A .optic opened in JEKray with **File › Open** is put on the bench, linked, in the same way.
+
+**Lens files and pictures.** In the Optics designer, **File › Import** opens a .zmx or .zar as the design, with the conditions it was made for; dropping the file on the page does the same. **File › Export** saves the design as a .zmx, and the layout as a PNG, SVG or PDF. The exports need a free account.
 
 The RF designer still opens on the bench itself; it gets files of its own (.rfd) next.
 
@@ -39,7 +41,7 @@ A lens off the axis by less than its half-width is *decentred*, one turned from 
 
 An assembly is picked and moved as one, drawn with a dashed outline and its name. Its panel places it by its **X** and **Y** (its first vertex), **Angle** (the way its axis runs) and **Height z**: these move or turn every part together, leaving the design unchanged. Ctrl-click a part to edit it alone; a part moved off the axis turns the outline red. **Split into parts** gives back the separate lenses and stops where they are.
 
-**Starting from nothing.** **Tools › Optics designer…** in JEKray, **File › New design** in the Optics designer, or **New › Optical design** in JEKsuite starts a design in the Optics designer: a 10 mm stop and a lens of 50 mm focal length, for the F, d and C lines. **Start from**, above its element data, chooses the lens until something in it is changed: a **Singlet** (biconvex N-BK7) or a **Cemented doublet**. The doublet is an achromat of N-BK7 and N-SF5, radii 29.45, −19.67 and −62 mm, 9 and 2.5 mm thick: F and C light come to one focus, d about 0.03 mm short of it, where the singlet’s F and C are 0.77 mm apart. Its merit has the axial colour as a term, so optimising keeps it corrected. **Optics designer, of the selection** opens the selected lenses and stops as one design; if they are not an assembly already, they become one at the first change to it. The same menu opens the [RF designer](/jek/docs/jekray/rf/designer/) and the [Coating designer](/jek/docs/jekray/jekfilm/).
+**Starting from nothing.** **Tools › Optics designer…** in JEKray, **File › New design** in the Optics designer, or **New › Optical design** in JEKsuite starts a design in the Optics designer: a 10 mm stop and a lens of 50 mm focal length, for the F, d and C lines. **Start from**, above its element data, chooses what it starts from until something in it is changed: **Empty** (the stop alone, to put your own elements after), a **Singlet** (biconvex N-BK7), a **Cemented doublet** or a **Concave mirror** (a paraboloid of 100 mm focal length). The doublet is an achromat of N-BK7 and N-SF5, radii 29.45, −19.67 and −62 mm, 9 and 2.5 mm thick: F and C light come to one focus, d about 0.03 mm short of it, where the singlet’s F and C are 0.77 mm apart. Its merit has the axial colour as a term, so optimising keeps it corrected. **Optics designer, of the selection** opens the selected lenses and stops as one design; if they are not an assembly already, they become one at the first change to it. The same menu opens the [RF designer](/jek/docs/jekray/rf/designer/) and the [Coating designer](/jek/docs/jekray/jekfilm/).
 
 ## The prescription
 
@@ -120,6 +122,8 @@ The left column holds what the design is for: the object, the aperture, the fiel
 
 A section through the design in the plane of the fields: lenses, stop, image plane, and five rays from each field across the pupil, each in its field's colour. Under it are the first-order figures at the primary wavelength: focal length, back focal distance, the F-number (paraxial) and the **working F-number**, $$1/(2\,n'\sin\theta')$$ with $$\theta'$$ the angle at which the real rays of the pupil's edge come to the axial image point (it sets the Airy radius, the FFT PSF's scale and the MTF's cutoff; the two part at fast apertures: a paraboloid at f/1 works at f/1.063), the entrance pupil's size and place, the paraxial image height at the largest field, and the total track.
 
+Where the light leaves parallel, as from a telescope, two more figures are shown: the **angular magnification** (the angle a field leaves at over the angle it came in at, paraxial; negative when the view is upside down, and its size alone where there are mirrors) and the **exit pupil**, its width and its distance after the last surface. An eyepiece set by hand is seldom exactly in focus, so light slower than f/100 counts as parallel if the field's angle changes by more than 5%. **Checked against.** Two thick lenses of 96.8 and 24.4 mm focal length, the light between them left parallel: the magnification is the ratio of the two to 10⁻⁶, and a real chief ray leaves at that angle and crosses the axis at the exit pupil.
+
 ### Element data
 
 One row a surface, from the object to the image:
@@ -129,8 +133,10 @@ One row a surface, from the object to the image:
 | Radius | in mm; Flat (or empty) for a plane surface. One too tight for the surface to reach its clear radius (see [Lens](/jek/docs/jekray/free-space/lens/)) is refused |
 | Thickness | the gap to the next surface: a lens's centre thickness inside it, the air between parts (negative puts the next part behind this one; after a mirror the distance runs along the turned light, so it is positive); on the last surface, the image distance |
 | Glass | inside a lens, any catalogue glass by name, or a model glass as nd/Vd; air between parts |
-| Clear radius | a lens surface's own (set larger than its lens, the lens grows); the stop's is set by the aperture |
+| Clear radius | a lens surface's own (set larger than its lens, the lens grows); the stop's is set by the aperture. **A** beside it lets it follow the beam |
 | Conic | the conic constant k |
+
+**Clear radii that follow the beam.** With **A** pressed, a surface is as wide as the light needs there: as far out as the edge rays of any field meet it (at the primary wavelength, traced past every blocking), and 5% over. It is worked out again after every change, and with configurations it is wide enough for all of them. A lens is as wide as its widest face. New designs start so, and so do parts put in (but for a GRIN rod and a cylinder, which keep their own size). Typing a radius, or marking it **V**, holds it. A design made before this choice keeps the radii it has. Faces stacked on one another, and off-axis sections of a mirror, are always typed.
 
 A glass so thin that its two faces cross before the rim is named under the table, with the thickness its edge would come to. A round lens like that is traced as the smaller lens it is: its glass ends where the faces meet, and light further out goes past it.
 
@@ -147,7 +153,7 @@ Beside each radius, thickness and conic:
 
   Pickups are worked out, then solves, then pickups again, twice over so a chain settles, then the image distance.
 
-Click a row to select it. **Insert a surface** opens a list of kinds (flat, spherical, conic, freeform, diffractive, graded glass) and puts one after the selected surface: inside a lens it splits the glass (a cemented doublet); after a lens's back it adds 2 mm of the same glass. A lens still called Singlet is then called Cemented doublet, or triplet, by the glasses in it; a name you gave it stays. **Duplicate surface type** puts a surface of the selected one's kind after it. **Insert an element** offers a flat N-BK7 singlet 2 mm thick, or the bench's asphere, diffractive lens, GRIN rod lens or cylindrical lens, after the selected part (in front with the Object row selected, at the end with nothing selected), pushing the rest back only if there is no room. **Remove** takes out a surface, or a two-surface lens whole. Every other surface keeps its place, and marks, solves and pickups stay with their surfaces.
+Click a row to select it. A right-click on one has the same things to put after it, its **V** marks, **A**, and **Remove**. When the table is wider than the page, the surfaces' names stay in view as the rest is scrolled. **Insert a surface** opens a list of kinds (flat, spherical, conic, freeform, diffractive, graded glass) and puts one after the selected surface: inside a lens it splits the glass (a cemented doublet); after a lens's back it adds 2 mm of the same glass. A lens still called Singlet is then called Cemented doublet, or triplet, by the glasses in it; a name you gave it stays. **Duplicate surface type** puts a surface of the selected one's kind after it. **Insert an element** offers a flat N-BK7 singlet 2 mm thick, or the bench's asphere, diffractive lens, GRIN rod lens or cylindrical lens, after the selected part (in front with the Object row selected, at the end with nothing selected), pushing the rest back only if there is no room. **Remove** takes out a surface, or a two-surface lens whole. Every other surface keeps its place, and marks, solves and pickups stay with their surfaces.
 
 ### Merit
 

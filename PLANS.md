@@ -16,11 +16,9 @@ How to keep it:
 ## In progress
 
 - **The Optics designer after its QA campaign** (owner's session, branch `claude/cool-faraday-2ux2r8`; restore point `pre-qa-optics`, `4ec5558`: never push to it, merge into it or
-  delete it). The campaign's fixes land first; findings and the smaller questions are in `jek/tools/jekray/test/usersim/OPTIC-BUGS.md`. Then these ten, agreed by the owner on 30 Dec 2026, being built on the same branch (done: the working F-number from the real
-  edge rays, Ctrl+O; the paraxial F-number stays for the aperture, the solve and the merit term). Left: an empty table and a mirror to start from; .zmx import and export and the layout's export in the
-  designer's File menu; "smallest spot" beside "paraxial focus"; clear radii that follow the beam until set by hand; the table's names kept in view and a right-click menu on its rows;
-  angular magnification and exit pupil where light leaves parallel; Use on a bench on an empty bench, and its image screen moved with the design; the optimiser ending by itself when it has all but
-  stopped, and its need of Pro said before the setting up. Part panels and Sweeps are not touched.
+  delete it). The campaign's fixes are on main (`b0594bc`); findings and the smaller questions are in `jek/tools/jekray/test/usersim/OPTIC-BUGS.md`. The ten changes agreed by the owner on
+  30 Dec 2026 are built on the same branch, to be merged with main, tested in full and landed on the owner's word. Decided on the way: the aperture, the F-number solve and the merit's FNO and NA terms stay paraxial (old files are unchanged); old
+  designs keep their clear radii as typed; Use on a bench adds a bench tab and leaves the one there alone; the image screen follows its design, the sources do not. Part panels and Sweeps are not touched.
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
   then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main, and since 30 Dec 2026 (4ec5558c)
   so is what the QA session made of it: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving

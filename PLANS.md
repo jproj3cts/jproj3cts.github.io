@@ -113,6 +113,10 @@ How to keep it:
   tables over the beams' intensities, worked out in the worker.
 - **Overhauls 3 to 5** (owner, noted after overhauls 1 and 2):
   - 3: a screen's readout tabs follow the bench's light model.
+    Settled (owner, 30 Dec 2026): a tab the bench's light has nothing for stays, greyed; the main figures are always read from the bench's own light
+    model (US-54: on Young's double slit the headline gives 252 µm RMS from the Gaussian beams where the field's 1/e² radius is 4.05 mm); it covers every part it should.
+    The owner finds that a part's panel does double duty, settings and readouts in one. Proposed, not yet agreed: two tabs at its top, Setup (name, position, the part's settings,
+    colours, holder) and Readout (the main figures, then Diffraction, Rays, Aberrations, Pulse, Trap), with one line of the main reading kept in sight on Setup.
   - 4: a source's kind chosen first (laser beam, ray fan, lamp or LED), its settings following.
   - 5: saving and keeping routes.
   Each needs its own plan agreed with the owner before building.

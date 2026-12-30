@@ -23611,6 +23611,26 @@ const TESTS = [
     }),
   },
   {
+    name: 'In 3D the light is shared between two workers while a servo’s loop is being worked out, and among all of them after',
+    why: 'the laser lock example opened in 3D before its lock was found, on a computer of 8 threads: all six workers beside the loop left the page nothing on a laptop, 3D took 15 s to open against 10.5 and turned at half the pace, and their light was worked out again once the loop was found. The modulated beam, which has no servo, takes all six',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, W, until }) => {
+      Object.defineProperty(W.navigator, 'hardwareConcurrency', { get: () => 8, configurable: true });
+      const F = () => J.view3d.field(), took = async was => { await until(() => { const f = F(); return f && f.took && f.took !== was; }, 1200); return (F() || {}).took; };
+      J.load(await (await fetch('demos/pdh-lock.jekray')).json()); await J.view3d.set(true);
+      try {
+        const a = await took(null);
+        const q = await (await fetch('jekray/test/usersim/files/modulated-beam.jekray')).json();
+        for (const e of q.elements) if (e.type === 'source') e.popModel = '2d';
+        q.light = { rays: false, envelope: false, field: true };
+        J.load(q); await J.view3d.set(true);      // (another bench opens in 2D)
+        const b = await took(a), ok = !!a && a.loop && a.workers === 2 && !!b && !b.loop && b.workers === 6;
+        if (!ok) console.log('light beside a loop ' + JSON.stringify({ a, b }));
+        return ok ? 1 : 0;
+      } finally { await J.view3d.set(false); }
+    }),
+  },
+  {
     name: 'In 3D the diffracted field is drawn to one scale for the whole of a drive’s cycle, and to another once the bench is changed (TB-68)',
     why: 'a beam modulated at 1 Hz brought to a focus, Live, in 3D. The scale was fitted to each moment, its top going from 14.6 to 22.4 and back twice a second, so the steady beam before the modulator was seen to pulse and the modulated one was not. Once round, the top stands; another lens is another scale, not held to the brightest of the bench before; and in Steady state it is the one light’s own',
     want: 1, tol: 0, unit: '',

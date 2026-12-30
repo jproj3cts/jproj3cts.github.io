@@ -85,7 +85,7 @@ import { checkpoint, undo } from './tabs.js';
 import { qrLink } from '../io/share.js';
 import { exp, palette } from './experimental.js';
 import { fillRail, setPalette } from './rail.js';
-import { fieldWorker, fwGiveUp, fwProject, fwRequest, fwUnpackRun } from '../page/workers.js';
+import { fieldWorker, fwBusy, fwGiveUp, fwProject, fwRequest, fwUnpackRun } from '../page/workers.js';
 import { sayText, setMark, setProp } from './say.js';
 
 /* a computer drawing its 3D with no graphics card, its processor standing in for one (c: a WebGL context) */
@@ -5746,7 +5746,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       cubeRect: () => R ? cubeRect() : null,
       pointOnScreen(p) { if (!R) return null; sync(); const v = new T.Vector3(...p).project(R.camera); return { x: (v.x + 1) / 2 * R.w, y: (1 - v.y) / 2 * R.h }; },
       // the field as a volume: its segments and brightest irradiance (W/cm²), the key, and what a canvas point reads
-      field() { if (!R || !active()) return null; sync(); return { busy: !!R.volBusy, segs: R.vol ? R.vol.segs.length : 0, meshes: (R.volMeshes || []).length, peak: R.vol ? R.vol.peak * 100 : null, top: R.vol ? ((volShared() || {}).top || volDisp(R.vol)) * 100 : null, shared: !!volShared(), traced: VOL.traced, key: D.vkey.hidden ? null : D.vkey.textContent }; },
+      field() { if (!R || !active()) return null; sync(); return { busy: !!R.volBusy, segs: R.vol ? R.vol.segs.length : 0, meshes: (R.volMeshes || []).length, peak: R.vol ? R.vol.peak * 100 : null, top: R.vol ? ((volShared() || {}).top || volDisp(R.vol)) * 100 : null, shared: !!volShared(), traced: VOL.traced, took: VOL.took, key: D.vkey.hidden ? null : D.vkey.textContent }; },
       // each piece of the field volume: where it starts, its direction, and its extent along it
       fieldSegs() { if (!R || !R.vol) return null; return R.vol.segs.map(s => { const P = volPlanes(s); return { two: s.two, coh: s.coh, o: s.o, e: s.e, n0: s.n, ta: s.ta, tb: s.tb, ts: [...s.ts], rmax: [...s.rmax], pack: [...(s.pack || [])], peak: s.peak, pl: P.pl.map(v => v.toArray()), ext: P.ext }; }); },
       // how many times the view has been drawn, and the tubes the cables and fibres are drawn with (kept while their route is)
@@ -5892,6 +5892,7 @@ const volKey = (pk, tab, bb) => pk + '|' + tab + '|' + bb.map(v => Math.round(v)
 /* the volumes kept: every step of the longest sweep (SWEEP_STEPS_MAX) and a few more, within a memory budget (a sweep
    of 120 steps that kept only 64 lost its own first steps each cycle, and each was worked out again as it played) */
 const VOL_KEEP = SWEEP_STEPS_MAX + 16, VOL_BYTES = 200e6;
+const VOL_BESIDE = 2;
 const volBytes = d => (d && d.segs ? d.segs.reduce((n, s) => n + (s.I ? s.I.length * (s.I.BYTES_PER_ELEMENT || 8) : 0), 0) : 0) + 512;
 /* (a layer of the sweeps' one store, engines/sweep-store.js: a sweep's steps' volumes are kept with their steps, within its
    budget; the rest, a still bench's, to VOL_BYTES; step: the step it was worked out for, from a sweep's render) */
@@ -5920,10 +5921,12 @@ function volLater(bb) {
   if (VOL.job && VOL.t0 && performance.now() - VOL.t0 > 60000) VOL.job = null;
   // a heavy field (2D, or many segments) shared among the render workers, when no sweep is using them
   const heavyVol = srcs.some(e => e.popModel === '2d' || m2Of(e) > 1 || isHigherMode(e)) || lastTrace.beams.filter(b => srcs.some(e => e.id === b.src)).length > 8;
-  const pool = heavyVol && !sweepJob ? swPool() : null;
+  // (two of them while a servo's loop is being worked out: all of them beside it left nothing for the page on a small computer,
+  // where 3D took half as long again to open and turned at half the pace, and its light is worked out again once the loop is found)
+  const pool = heavyVol && !sweepJob ? swPool(VOL.job === key || fwBusy().includes('loop') ? VOL_BESIDE : Infinity) : null;
   if (pool && pool.length > 1 && fieldWorker()) {
     if (VOL.job !== key) {
-      VOL.job = key; VOL.t0 = performance.now();
+      VOL.job = key; VOL.t0 = performance.now(); VOL.took = { workers: pool.length, loop: fwBusy().includes('loop') };
       const proj = fwProject(), n = pool.length, tab = project.tab, beams = shownBeams(); 
       // the bench's field run once (the page may have it already), then each worker carries on its share
       const run = popState.key === pk && popState.result && !popState.result.slim ? Promise.resolve(popState.result)
@@ -5970,7 +5973,7 @@ function volLater(bb) {
 /* the 3D view's field for the bench as it is, cut to the board bb ([x0, y0, x1, y1]): { data, busy }.
    From the field worker, kept by the bench's field key (so a sweep's second cycle has them all);
    on the page (the tests) from the bench's field if it is there, else worked out there and then */
-export const VOL = { job: null, t0: 0, cache: stepMaps.vol, n: 0, rev: 0, claims: 0, shared: null, traced: 0 };      // (traced: how many workers traced the bench again for their share of the last)
+export const VOL = { job: null, t0: 0, cache: stepMaps.vol, n: 0, rev: 0, claims: 0, shared: null, traced: 0, took: null };      // (traced: how many workers traced the bench again for their share of the last; took: how many the last was shared among, and beside a loop or not)
 /* A field sweep's steps drawn to one scale: the brightest of its volumes (each normalised to its own would brighten the
    light before an absorber as the absorber darkened what follows it). Taken over the steps rendered, while the sweep
    plays its rendered field; else each volume to its own. */

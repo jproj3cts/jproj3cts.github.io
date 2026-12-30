@@ -1369,13 +1369,14 @@ function swNew() {
   W.w.onerror = e => { e.preventDefault(); for (const j of W.jobs.values()) j.reject(new Error(e.message || 'a render worker stopped')); W.jobs.clear(); };
   return W;
 }
-export function swPool() {
+/* (most: no more of them than that, and no more started) */
+export function swPool(most = Infinity) {
   if (SW.failed || TEST_MODE || IN_WORKER || !WORKERS_OK || typeof OffscreenCanvas === 'undefined') return null;
   clearTimeout(SW.idle);
   try {
-    while (SW.pool.length < swSize()) SW.pool.push(swNew());
+    while (SW.pool.length < Math.min(most, swSize())) SW.pool.push(swNew());
   } catch (err) { SW.failed = true; swDrop(); return null; }
-  return SW.pool;
+  return SW.pool.length > most ? SW.pool.slice(0, most) : SW.pool;
 }
 /* The worker a look at a sweep's first step is asked of (withRef): one that is at no step, or, all of them rendering, one
    of its own. Asked behind a step, an edit was not heard of until that step's field was done, ten seconds and more on a

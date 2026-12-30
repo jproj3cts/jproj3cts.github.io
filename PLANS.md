@@ -82,9 +82,10 @@ How to keep it:
   Proposed, not settled: a button that turns the bases so, part numbers for mounts and posts alone ("such as"), no prices, downloads for Pro.
 - **New parts** (owner, 30 Dec 2026), a part only where the bench cannot already be built from others: a delay stage and a beam expander were turned
   down for that. First: a balanced photodetector in free space (the fibre one's electronics), a pellicle and beam sampler (the RF film's two faces
-  for a thin plate of glass or nitrocellulose), an avalanche photodiode (gain, excess noise). Then a microlens array and wavefront sensor, then a
-  deformable mirror: a mirror's face with a shape of its own, pushed by actuators, met by the rays, the beam and the field alike, and closed in a
-  loop with the sensor. Could be: a liquid crystal retarder (a waveplate with a voltage). Not decided: an etalon.
+  for a thin plate of glass or nitrocellulose), an avalanche photodiode (gain, excess noise). A waveplate takes a voltage in (a liquid
+  crystal retarder; no part of its own). Then a microlens array and wavefront sensor. Then a deformable mirror, in parts, each to main by itself:
+  (a) a mirror's face with a shape of its own, met by the rays, the beam and the field alike (which gives any mirror a real one's surface errors);
+  (b) actuators that push it, each with an electrical input; (c) the loop, closed on the wavefront sensor. No etalon (owner, 30 Dec 2026).
 - **Noise budget** (owner, 30 Dec 2026; wanted). For a detector or a locked cavity, the shot, electronic, laser and
   vibration noise against frequency on one plot, and which of them sets the limit. Its plan to be agreed first.
 

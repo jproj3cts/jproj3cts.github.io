@@ -6,7 +6,7 @@ import { SPREAD_M2, popInside, popInvR, popPhiExact, popPhiPar, popW } from './f
 import { jonesOf, polCoeff, polMatrixTo, polUnitTo } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
 import { zOf } from './trace.js';
-import { popClear } from './beam-tree.js';
+import { popClear, popRimOff } from './beam-tree.js';
 import { fieldWasm } from './field-wasm.js';
 import { fieldGpu, gpuAt, gpuCutsAsk, gpuDown, gpuPropagate, gpuScale, gpuSlopes, gpuStats, gpuSums, gpuSurface, gpuUp } from './field-gpu.js';
 
@@ -1062,7 +1062,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     else if (maskFn) {
       ex = maskJumps(maskFn, ev.ly, 0, 3 * wix / ev.cth, 0, lam0);
       ey = maskJumps(maskFn, ev.ly, 0, 0, 3 * wiy, lam0);
-    } else if (ev.surf && ev.surf.onFace ? Math.abs(ev.surf.maskMargin(ev.ly, ev.hz !== undefined ? ev.hz - zOf(ev.surf.el) : 0)) * ev.cth < 2.5 * Math.min(wix, wiy) : isFinite(a) && a < 2.5 * Math.min(wix, wiy)) ex = ey = true;     // a rim that clips
+    } else if (ev.surf && ev.surf.onFace ? Math.abs(ev.surf.maskMargin(ev.ly, ev.hz !== undefined ? ev.hz - zOf(ev.surf.el) : 0)) * ev.cth < 2.5 * Math.min(wix, wiy) : popRimOff(ev) < 2.5 * Math.min(wix, wiy)) ex = ey = true;     // a rim that clips
     const fine = (st, w, c, has) => {
       if (!has) return;
       const C = Math.abs(c) + 3.5 * w;

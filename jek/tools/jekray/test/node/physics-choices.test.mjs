@@ -241,6 +241,18 @@ test('the s and p halves of an unpolarised source are one pulse and one ray each
   assert.deepEqual([mich('p', 0), mich('none', 0)], [[6, 2], [6, 2]]); assert.deepEqual([mich('p', 1), mich('none', 1)], [[6, 2], [6, 2]]);
 });
 
+test('an unpolarised pulse split by a crystal and sent one way by a polariser is its two halves\u2019 powers added, with no fringes in its spectrum', async () => {
+  const { pulseReport } = await import('../../src/engines/pulse.js');
+  const read = pol => { load([{ ...SRC, pol, tau: 1000, wavelength: 800, w0: 0.5, width: 1 }, { type: 'crystal', id: 'C', name: 'C', x: 100, y: 0, angle: 180, shape: 'displacer', crystal: 'calcite', size: 20, length: 3 },
+    { type: 'polariser', id: 'Q', name: 'Q', x: 200, y: 0, angle: 0, axis: 45 }, { type: 'screen', id: 'D', name: 'D', x: 300, y: 0, angle: 180, length: 60 }], 'rays'); return pulseReport(byId('D')); };
+  const u = read('none'), s = read('s'), p = read('p'), top = Math.max(...u.S), at = (R, t) => { const i = R.t.findIndex(v => v >= t); if (i < 1) return 0; const f = (t - R.t[i - 1]) / (R.t[i] - R.t[i - 1]); return R.I[i - 1] * (1 - f) + R.I[i] * f; };
+  assert.equal(u.branches.length, 2);
+  // (each half on its own starts its clock with its own first light)
+  u.S.forEach((v, i) => near(v, (s.S[Math.round(i * (s.S.length - 1) / (u.S.length - 1))] + p.S[Math.round(i * (p.S.length - 1) / (u.S.length - 1))]) / 2, 0.01 * top, 'the spectrum, sample ' + i));
+  u.t.forEach((t, i) => near(u.I[i], (at(s, t) + at(p, t)) / 2, 0.01 * u.peak, 'the pulse at ' + t.toFixed(0) + ' fs'));
+  near(u.parts[0].energy, (s.parts[0].energy + p.parts[0].energy) / 2, 1e-6 * u.parts[0].energy, 'its energy'); assert.equal(u.parts.length, 1);
+});
+
 // the isolator had no housing: a 4 mm beam through its 5 mm aperture passed whole, 4.4% of it round the polarisers, and back
 test('an isolator stops the light outside its aperture, both ways', () => {
   const cut = Math.exp(-2 * 2.5 ** 2 / 2 ** 2), D = { ...at(120), id: 'D' }, I = { type: 'isolator', id: 'I', name: 'I', x: 60, y: 0, angle: 0, length: 5, axis: 0, extinction: 80 };

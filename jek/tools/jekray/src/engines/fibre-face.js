@@ -210,6 +210,7 @@ function beamArrivals(el, B, i, b, out) {
       const W = cuts.box ? cuts.box : cutBox(A);
       if (!W) return;
       A.cutBox = W; A.cutPx = Math.min(W[1] - W[0], W[3] - W[2]) / 128;
+      A.kept = Math.min(1, cuts.kept);
       if (cuts.amp) A.amp = cuts.amp;
     }
     // a beam of M^2 above 1: its Hermite-Gauss modes, each a launch of its own; a higher-order
@@ -292,12 +293,12 @@ function beamCuts(el, B, chain, b, lam0, ups) {
       const [w, wUp] = wide(leg), h = Math.hypot(d[0], d[1]), amp = graded ? beamAmp(s, at[0], at[1], at[2], d[0], d[1], d[2], true, lam0) : null;
       if (L.some(q => q.of === of && sameLine(q.d, q.at, d, at, w))) break;
       // (where the light it let through lies: a stop's or a mask's, as the tracer's share of it found)
-      const bx = graded || ev.kind === 'iris' && !s.shadowOf ? throughShare(s, at[0], at[1], at[2], d[0], d[1], d[2], beamAt(seg.qr, seg.qi, seg.n, b.nm, m2Env(getEl(b.src))).w, true, lam0) : null;
+      const bx = graded || ev.kind === 'iris' && !s.shadowOf ? throughShare(s, at[0], at[1], at[2], d[0], d[1], d[2], beamAt(seg.qr, seg.qi, seg.n, b.nm, m2Env(getEl(b.src))).w, true, lam0, wUp / w) : null;
       // (a point of the beam at the face, in its radii there, as beamCut and beamAmp take a point where the cut was made: they
       // tell a beam that rises by its upright cross-section)
       const sg = g.map(v => (Math.cos(v) < 0 ? -1 : 1)), T = [M[0] * sg[0] * w / h, M[1] * sg[1] * w / h, M[2] * sg[0] * wUp / h, M[3] * sg[1] * wUp / h];
       const dark = amp ? (x, y) => amp(x, y) === 0 : beamCut(s, at[0], at[1], at[2], d[0], d[1], d[2], true, false), round = dark.round, on = f => (x, y) => f(T[0] * x + T[1] * y, T[2] * x + T[3] * y);
-      L.push({ amp: amp && on(amp), box: bx && bx.length > 1 ? bx.slice(1) : null, dark: on(dark), round, T, sh, of, d, at, solidOf: s.solidOf, turns });
+      L.push({ amp: amp && on(amp), box: bx && bx.length > 1 ? [bx[1], bx[2], bx[3] * wUp / w, bx[4] * wUp / w] : null, dark: on(dark), round, T, sh, of, d, at, solidOf: s.solidOf, turns });
     }
     g = gouy(leg).map((v, k) => v + g[k]);
   }
@@ -1215,6 +1216,9 @@ export function notRead(el) {
   if (tip && mode === 'rays') return (el.mmw ? 'A horn' : 'A fibre') + '\u2019s mode takes a beam\u2019s field, which rays do not carry: read it with Gaussian beams or the diffracted field';
   return '';
 }
+/* the light an arrival brings, of its laser's: a beam cut on its way (beamCuts) has the amplitude it had before its cuts, which
+   its shadows take out again where it lands, so what arrives is what they let through of it */
+const arrivedOf = A => (A.J[0] ** 2 + A.J[1] ** 2 + A.J[2] ** 2 + A.J[3] ** 2) * (A.kept ?? 1);
 export function fibreCoupling(el) {
   if (notRead(el)) return null;
   if (el.mm) return deviceMemo(el, () => {
@@ -1222,7 +1226,7 @@ export function fibreCoupling(el) {
     if (!arr.length && !scatFace(el).length) return null;
     let inMw = 0, coupledMw = 0, pinS = 0, gotS = 0;
     for (const A of arr) {
-      const pin = A.J[0] ** 2 + A.J[1] ** 2 + A.J[2] ** 2 + A.J[3] ** 2, got = pin * mmShare(el, A), P = A.b.lmw;
+      const pin = arrivedOf(A), got = (A.J[0] ** 2 + A.J[1] ** 2 + A.J[2] ** 2 + A.J[3] ** 2) * mmShare(el, A), P = A.b.lmw;
       pinS += pin; gotS += got; inMw += pin * P; coupledMw += got * P;
     }
     // a particle's scattered light: its rays that land on the core within the acceptance angle
@@ -1245,7 +1249,7 @@ export function fibreCoupling(el) {
       mode = fibreMode(el.core, el.na, nm); if (el.coll > 0) mode = Object.assign({}, mode, { w: tipModeW(el, nm) });
       const wf = mode.w, L = 3.5 * wf, d = 2 * L / N;
       let cs = [0, 0], cp = [0, 0], pin = 0;
-      for (const A of G) pin += A.J[0] ** 2 + A.J[1] ** 2 + A.J[2] ** 2 + A.J[3] ** 2;
+      for (const A of G) pin += arrivedOf(A);
       const mAmp = Math.sqrt(2 / (Math.PI * wf * wf));
       for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
         const u = -L + (i + 0.5) * d, v = -L + (j + 0.5) * d;
@@ -1322,7 +1326,7 @@ export function rfCoupling(el) {
       const mAmp = 1 / Math.sqrt(pm * d * d);
       let cr = 0, ci = 0, pin = 0;
       let c2r = 0, c2i = 0;                                 // the other polarisation, when the horn takes both
-      for (const A of G) pin += A.J[0] ** 2 + A.J[1] ** 2 + A.J[2] ** 2 + A.J[3] ** 2;
+      for (const A of G) pin += arrivedOf(A);
       for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
         const o = i * N + j;
         if (!mc[o] && !mx[o]) continue;

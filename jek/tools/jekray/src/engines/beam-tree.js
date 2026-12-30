@@ -123,22 +123,19 @@ export function popKeyOf(beams, srcs, all = beams, sub) {
   return popKeyMemo.key;
 }
 
-/* Clear radius a surface offers the beam: its semi-aperture less the decentre, seen
-   along the beam, so a tilted face offers its projection */
+/* How far from where the reference ray meets a surface the light it takes can reach, seen along the beam, so a tilted face
+   offers its projection: to the far side of its rim. (Not to the near side: a beam whose middle lands by the rim, a hair
+   inside it or out, has its light on the part all to one side, and a grid or a step sized by the hair would hold none of it.) */
 export const popClear = ev => {
   if (ev && ev.mask) {
     const M = ev.mask;
     if (M.shape === 'knife' || M.shape === 'disc') return Infinity;
     return M.a * ev.cth;                               // the opening's own size sets the sampling
   }
-  // a beam's part that meets an element its reference ray is carried past the rim of: the
-  // light is all to one side, and the grid is sized by the light itself
-  if (ev && ev.semi > 0 && Math.abs(ev.ly) >= ev.semi) return Infinity;
-  // the share of a beam on one face of a part of several: its light may all be to one side of where its reference ray
-  // meets the face, however near the face's edge that is, so what bounds it is the far side
-  if (ev && ev.semi > 0 && ev.surf && ev.surf.onFace) return (ev.semi + Math.abs(ev.ly)) * ev.cth;
-  return (ev && ev.semi > 0) ? Math.max(0, ev.semi - Math.abs(ev.ly)) * ev.cth : Infinity;
+  return (ev && ev.semi > 0) ? (ev.semi + (Math.abs(ev.ly) || 0)) * ev.cth : Infinity;
 };
+/* and how far off the rim itself passes: an edge nearer than the beam is wide cuts it */
+export const popRimOff = ev => ev && ev.semi > 0 ? Math.abs(ev.semi - (Math.abs(ev.ly) || 0)) * ev.cth : Infinity;
 
 /* ---------- The openings light has come through ----------
    The light on a screen that came through an opening is that opening's field carried on by one quadratic step, so the
@@ -194,12 +191,15 @@ export function openCutoff(sg) {
 
 /* Does the beam stay round through this surface? Centred on it, square to it where it is
    curved, no anamorphic stretch, and not an off-axis segment of a larger surface. */
+const slantOf = ev => ev.bypass && ev.surf && ev.surf.f && ev.dIn ? Math.abs(ev.dIn[0] * ev.surf.f.c + ev.dIn[1] * ev.surf.f.s) : ev.cth;
 export function popRoundEv(ev, nm) {
   if (!ev) return true;
   // off the plane: a part met above or below its centre, tipped or rolled, or a beam that rises
   if (ev.surf && ev.surf.tilt) return false;
   if (ev.surf && ev.surf.shadowOf) return false;            // an object's shadow is no round opening
   if (ev.surf && ev.surf.onFace && ev.cut < 1 - 1e-4) return false;            // nor is a face that takes a share of the beam
+  // a face at a slant offers the beam an ellipse, which a rim that cuts the light shows (and the light that goes on past it)
+  if (slantOf(ev) < 1 - 1e-9 && (ev.bypass || ev.cut < 1 - 1e-3)) return false;
   if (ev.hz !== undefined && ev.surf && ev.surf.el && Math.abs(ev.hz - zOf(ev.surf.el)) > 1e-9) return false;
   if ((ev.din3 && ev.din3[2]) || (ev.dout3 && ev.dout3[2])) return false;
   // a link plane is no surface: where on it the beam crosses changes nothing about the beam

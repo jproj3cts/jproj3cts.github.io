@@ -586,6 +586,26 @@ export function facesCross(el, surfs) {
   }
   return null;
 }
+/* A lens's faces as the light meets them: two that cross before the rim bound no glass past where they meet, so each ends
+   there, at a sharp edge, and light further out goes by (semi brought in to it; sharp where no other glass of the lens
+   reaches further). Not a cylinder's, which cross along a line. surfs, its surfaces as elementSurfaces gives them, are changed and given back. */
+export function endAtCrossing(el, surfs) {
+  if (el.type !== 'lens' || el.cyl || !facesCross(el, surfs)) return surfs;
+  for (let i = 0; i + 1 < surfs.length; i++) {
+    const a = surfs[i], b = surfs[i + 1], m = el.materials[Math.min(i, el.materials.length - 1)];
+    if (!m || m.glass === 'AIR' || !(el.gaps[i] > 0) || el.gaps[i - 1] === 0 || el.gaps[i + 1] === 0) continue;
+    const hi = Math.min(a.semi, b.semi), thick = y => Math.min(...[y, -y].map(v => b.z + sagFn(b, v) - a.z - sagFn(a, v)).filter(isFinite)), N = 256;
+    for (let k = 1; k <= N; k++) if (thick(hi * k / N) < -1e-9) {
+      let lo = hi * (k - 1) / N, up = hi * k / N;
+      for (let q = 0; q < 50; q++) { const v = 0.5 * (lo + up); if (thick(v) < 0) up = v; else lo = v; }
+      if (lo > 0) { a.semi = Math.min(a.semi, lo); b.semi = Math.min(b.semi, lo); a.ends = b.ends = lo; }
+      break;
+    }
+  }
+  const most = Math.max(...surfs.map(s => s.semi));
+  for (const s of surfs) if (s.ends === most) s.sharp = true;
+  return surfs;
+}
 export function frame(el) {
   const a = el.angle * deg;
   return { ox: el.x, oy: el.y, c: Math.cos(a), s: Math.sin(a) };

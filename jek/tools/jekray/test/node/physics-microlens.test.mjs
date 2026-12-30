@@ -81,6 +81,17 @@ test('the wavefront sensor read ray by ray: a tilt and a radius from one row, ea
   const e = wfsRay(A, 0.34, 0.15, 0, 0, 633); near(e[0], 0.3, 2e-4, 'one off its middle comes to the same spot');
 });
 
+test('the sensor\u2019s pixels get what a plate of lenslets and a camera standing apart get from the diffracted field', () => {
+  const beam = laser({ w0: 0.5, popN: 1024, ...tilted(2e-3) }), cam = { nx: 400, ny: 400, pitch: 5, exposure: 1e-6 };
+  open('field', [beam, wfs({ auto: false }, cam)]); const a = ccdRead(getEl('W')).mu, d = arrDistance(getEl('W').arr, 633);
+  assert.ok(d > 5);
+  open('field', [beam, { id: 'A', type: 'prism', name: 'A', x: 0.5, y: 0, angle: 180, shape: 'window', size: 12, thickness: 1, material: { glass: 'Fused silica' }, coat: { mode: 'ar', R: 0 }, lenslets: { pitch: 0.15, R: 2.3, k: 0 } },
+    { id: 'C', type: 'ccd', name: 'C', x: 1 + 4.346, y: 0, angle: 180, noise: false, ...cam }]);
+  const b = ccdRead(getEl('C')).mu;
+  let ab = 0, aa = 0, bb = 0, sa = 0, sb = 0; for (let i = 0; i < a.length; i++) { ab += a[i] * b[i]; aa += a[i] ** 2; bb += b[i] ** 2; sa += a[i]; sb += b[i]; }
+  assert.ok(ab / Math.sqrt(aa * bb) > 0.99, 'the same picture: ' + ab / Math.sqrt(aa * bb)); near(sb / sa, 1, 0.03, 'the same light');
+});
+
 test('noise leaves the reading near where it was, and one seed gives one frame', () => {
   const go = seed => read('gauss', [laser(tilted(2e-3)), wfs({}, { noise: true, seed })]).fit.tiltU, a = go(1);
   assert.equal(go(1), a); assert.notEqual(go(2), a); near(Math.abs(a), 2e-3, 3e-5, 'tilt');

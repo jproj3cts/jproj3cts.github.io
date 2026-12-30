@@ -405,7 +405,7 @@ export function lensToImage(S, R) { toPlane(S, R, S.imageZ); if (S.img) toImageF
    it starts before the first surface. Its path is counted from that plane. For an object at a finite
    distance the field is the object point's height (passed as the angles are, times π/180) and the ray
    starts there, aimed at (a, b) on the entrance pupil's plane; its path is counted from the point. */
-function launch(S, th, a, b, R) {
+export function launch(S, th, a, b, R) {
   if (S.obj) {
     // a finite object: from its point at height h (the field, th / (π/180) mm) toward (a, b) on the entrance pupil's plane
     const h = th * 180 / Math.PI, dz = S.par.epz + S.obj, dy = b - h, L = Math.hypot(a, dy, dz);

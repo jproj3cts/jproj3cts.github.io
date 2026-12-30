@@ -13,7 +13,7 @@ import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { exportCad } from '../io/cad-export.js';
 import { exportZmx } from '../io/zmx-export.js';
-import { condMismatch, startDesign, startPart } from '../engines/lens-design.js';
+import { condMismatch, followNew, startDesign, startPart } from '../engines/lens-design.js';
 import { asmBenchLight, openLensDesign } from './lens-workspace.js';
 import { acctMark, proMark } from '../../../shared/ui/pro.js';
 import { designParts, openDesign } from '../io/designs.js';
@@ -68,6 +68,7 @@ export function newLensDesign(kind = 'singlet') {
   project.elements.push(stop, lens);
   const asm = { id, name: 'Untitled design', bench: project.tab, ref: lens.id, rev: false, design: startDesign(kind), cond: normCond({ aperture: { kind: 'epd', v: 10 }, fields: [{ deg: 0, w: 1 }, { deg: 5, w: 1 }], waves: [{ nm: 486.13, w: 1 }, { nm: 587.56, w: 2 }, { nm: 656.27, w: 1 }], primary: 1 }) };
   project.assemblies = (project.assemblies || []).concat([asm]);
+  followNew(asm, lens.id);
   setSelection([stop, lens]);
   changed(true);
   openLensDesign(asm, { draft: true });

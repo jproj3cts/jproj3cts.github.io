@@ -86,8 +86,16 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
 {
   // clear radii made smaller leave the glass as wide as it was: still said to cross at its rim
   const p = await page(), put = async (l, n, v) => { const i = p.locator(`#lensWs input[aria-label*="${l}"]`).nth(n); await i.click(); await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.keyboard.press('Enter'); await p.waitForTimeout(400); }, bad = () => p.locator('#lensWs .rt-lnote.bad').allTextContents();
-  await put('Radius', 0, '20'); const a = await bad(); await put('Clear radius', 0, '6'); await put('Clear radius', 1, '6'); const c = await bad();
+  await put('Clear radius', 0, '12.7'); await put('Clear radius', 1, '12.7'); await put('Radius', 0, '20'); const a = await bad(); await put('Clear radius', 0, '6'); await put('Clear radius', 1, '6'); const c = await bad();
   say('7 a lens too wide for its faces is said, whatever its clear radii', a.some(t => /cross before its rim/.test(t)) && c.some(t => /diameter is 25.4 mm, wider/.test(t)), [a, c]);
+}
+{
+  // clear radii that follow the beam until one is typed, then the A that lets it follow again
+  const p = await page(), val = l => p.locator(`#lensWs input[aria-label^="${l}"]`).inputValue().then(Number), put = async (l, v) => { await p.locator(`#lensWs input[aria-label^="${l}"]`).click(); await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.keyboard.press('Enter'); await p.waitForTimeout(500); };
+  const epd = async v => { const i = p.locator('#lensWs .rt-lcond input').first(); await i.click(); await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.keyboard.press('Enter'); await p.waitForTimeout(500); };
+  const both = async () => [await val('Clear radius of surface 2'), await val('Clear radius of surface 3')], a = await both(); await epd('20'); const b1 = await both(); await put('Clear radius of surface 2', '14'); await epd('10'); const c = await both();
+  await p.getByRole('button', { name: 'Follow the beam with clear radius of surface 2' }).click(); await p.waitForTimeout(500); const d = await both();
+  say('12 clear radii follow the beam until typed, and again when asked', a[0] < 7 && b1[0] > 10 && b1[0] < 12 && c[0] === 14 && c[1] === a[1] && d[0] === a[0], [a, b1, c, d]);
 }
 {
   // the keyboard alone: Return keeps the box, the shortcuts work after one another, Escape gives an entry up, the arrows go along the tabs

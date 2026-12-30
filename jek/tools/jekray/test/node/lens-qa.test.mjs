@@ -401,3 +401,19 @@ test('decision 2: a design started empty (its stop alone) or from a concave mirr
   assert.equal(A.asmCheck([ST.project.elements.find(e => e.type === 'stop')], {}).ok, false);
   for (const k of Object.keys(D.LENS_STARTS)) { D.startAs(b, k); assert.equal(D.startOf(b), k); }
 });
+test('decision 5: a clear radius that follows the beam, in a lens and in a mirror, and one typed left alone', () => {
+  const a = load([stopAt('S', 0, 10), lensAt('L', 8, 51.5, -51.5)], star(10, [0, 5])), el = () => ST.project.elements.find(e => e.id === 'L'), again = () => D.commitDesign(a, D.designPrescription(a));
+  const was = el().diameter; again(); assert.equal(el().diameter, was, 'not unless it is asked');
+  D.followNew(a, 'L');
+  // the beam's own edge, traced here apart: the outermost of the two fields' edge rays on each face
+  const reach = () => { const { P, F } = look(a); let out = P.surfaces.map(() => 0); for (const f of [0, 5]) for (const y of [-1, 1]) E.rayPath(Object.assign({}, F.S, { semi: F.S.semi.map(() => Infinity) }), f * Math.PI / 180, 0, y).pts.slice(1, -1).forEach((q, i) => { out[i] = Math.max(out[i], Math.abs(q[0])); }); return { P, out }; };
+  let { P, out } = reach(); for (const i of [1, 2]) close(P.surfaces[i].semi, 1.05 * out[i], 1e-9, 'face ' + i); close(el().diameter, 2.1 * Math.max(out[1], out[2]), 1e-9, 'the lens');
+  a.cond = A.normCond(star(20, [0, 5])); again(); assert.ok(el().diameter > 20 && el().diameter < 24, 'wider with the beam');
+  const A0 = LA.anaSystems(a, D.designPrescription(a)); assert.equal(LA.spotDiagram(A0, 5, 21).vig || 0, 0, 'none of the light blocked');
+  // one face let go of and typed: it stays, the other follows on; and the file keeps which
+  P = D.designPrescription(a); D.setFollow(D.designOf(a), ['c:L.0'], false); P.surfaces[1].semi = 14; D.commitDesign(a, P); assert.equal(D.designPrescription(a).surfaces[1].semi, 14);
+  a.cond = A.normCond(star(8, [0, 5])); again(); P = D.designPrescription(a); assert.equal(P.surfaces[1].semi, 14); assert.ok(P.surfaces[2].semi < 6);
+  EL.loadProject(JSON.parse(JSON.stringify(EL.serialize()))); assert.deepEqual(ST.project.assemblies[0].design.follow, ['c:L.1']);
+  // a surface put in before it, and it is still that face that follows
+  const b = ST.project.assemblies[0]; D.insertSinglet(b, D.designPrescription(b), 'front', 'singlet'); assert.deepEqual(D.designOf(b).follow, ['c:L.1']);
+});

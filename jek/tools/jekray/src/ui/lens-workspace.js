@@ -20,7 +20,7 @@ import {
 } from '../engines/lens-opt.js';
 import {
   cfgSolved, mcAdd, mcKey, mcOf, mcRemove, mcSwitch, mcValue, startAs, startOf, designFaces, facesRefused, conicMost,
-  curvMost, ELEMENT_KINDS, LENS_STARTS, MIRROR_KINDS_NEW, SURFACE_KINDS, commitDesign, condFromBench, condFromRays,
+  curvMost, followNew, followsBeam, mayFollow, setFollow, ELEMENT_KINDS, LENS_STARTS, MIRROR_KINDS_NEW, SURFACE_KINDS, commitDesign, condFromBench, condFromRays,
   designFigures, designOf, designPrescription, editable, gapMayBeNegative, getV, insertMirror, insertSinglet,
   imageHeld, insertSurface, keyAt, posOf, primaryNm, removeSurface, setV, stackSurface, surfSag, surfaceParts,
   trackOf
@@ -872,16 +872,18 @@ function dataCard(asm, P) {
     if (sp.kind === 'lens' && s.from) {
       // the part's own clear radius and hole (a stacked surface's: before its stack cuts it to its ring), typed or varied
       const ownC = getV(P, { q: 'c', i }), ownH = getV(P, { q: 'h', i });
-      ctd.append(ownCell('c', i, ownC, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= ownH) return 'The clear radius reaches past the hole: more than ' + wsFmt(ownH, 4) + ' mm.'; const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; const own = PP.surfaces[i].own; if (own) own.max = Math.max(own.max || 0, v); setV(PP, { q: 'c', i }, v); }), 'Clear radius of surface ' + (i + 1), '4.2rem', P, D));
+      ctd.append(ownCell('c', i, ownC, v => edit((PP, A) => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= ownH) return 'The clear radius reaches past the hole: more than ' + wsFmt(ownH, 4) + ' mm.'; typedClear(A, PP, i); const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; const own = PP.surfaces[i].own; if (own) own.max = Math.max(own.max || 0, v); setV(PP, { q: 'c', i }, v); }), 'Clear radius of surface ' + (i + 1), '4.2rem', P, D));
       htd.append(ownCell('h', i, ownH, v => edit(PP => { if (!(v >= 0)) return 'A hole radius is 0 or more.'; if (v > 0 && sp.kind === 'lens' && !lensPathed(getEl(sp.id))) return 'A hole in one face of a solid lens changes nothing: it is for a mirror, a mirror-coated face, or a face with another stacked on it.'; if (v >= ownC) return 'The hole reaches the edge: less than ' + wsFmt(ownC, 4) + ' mm.'; setV(PP, { q: 'h', i }, v); }), 'Hole radius of surface ' + (i + 1), '3.6rem', P, D));
       // where the stack cuts it to less than its own, the ring it is met over
       if (s.own && (Math.abs(s.semi - ownC) > 1e-9 || Math.abs((s.obs || 0) - ownH) > 1e-9)) ctd.title = 'Met from ' + wsFmt(s.obs || 0, 4) + ' to ' + wsFmt(s.semi, 4) + ' mm: the rest of it is under another surface stacked on the face';
     } else if (sp.kind === 'lens') ctd.append(wsNumInput(s.semi, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) }));
     else if (sp.kind === 'mirror' && s.from && !s.sec) {
       // a mirror: half its width, and a hole through it (a Cassegrain's primary); a secondary's width is its shadow's too
-      ctd.append(wsNumInput(s.semi, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= (PP.surfaces[i].hole || 0)) return 'The clear radius reaches past the hole: more than ' + wsFmt(PP.surfaces[i].hole, 4) + ' mm.'; PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) }));
+      const cb = wsNumInput(s.semi, v => edit((PP, A) => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= (PP.surfaces[i].hole || 0)) return 'The clear radius reaches past the hole: more than ' + wsFmt(PP.surfaces[i].hole, 4) + ' mm.'; typedClear(A, PP, i); PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) });
+      if (followsBeam(D, P, i)) cb.classList.add('auto');
+      ctd.append(cb, ...(mayFollow(P, i) ? [followBtn(P, D, i)] : []));
       // its half-height out of the plane of the fields, where it is elliptical (the same as its clear radius: round)
-      { const hi = wsNumInput(s.semiX > 0 ? s.semiX : s.semi, v => edit(PP => { if (!(v > 0)) return 'A half-height is more than 0.'; if (Math.abs(v - PP.surfaces[i].semi) < 1e-9) delete PP.surfaces[i].semiX; else PP.surfaces[i].semiX = v; }), { label: 'Half-height of surface ' + (i + 1) });
+      { const hi = wsNumInput(s.semiX > 0 ? s.semiX : s.semi, v => edit((PP, A) => { if (!(v > 0)) return 'A half-height is more than 0.'; typedClear(A, PP, i); if (Math.abs(v - PP.surfaces[i].semi) < 1e-9) delete PP.surfaces[i].semiX; else PP.surfaces[i].semiX = v; }), { label: 'Half-height of surface ' + (i + 1) });
         hi.title = 'Its half-height out of the plane of the fields. The same as the clear radius: a round mirror; another: an ellipse (a Newtonian\u2019s diagonal is \u221a2 times as wide as it is high)';
         ctd.append(h('span', { class: 'rt-lsub', style: 'margin:0 0.2rem' }, '\u00d7'), hi); ctd.style.whiteSpace = 'nowrap'; }
       htd.title = COL_TIPS['Hole (mm)'];
@@ -944,13 +946,13 @@ function dataCard(asm, P) {
     dropUp('Insert a surface', 'A surface of the kind chosen, after the one selected: inside a lens it splits the glass (a cemented doublet); after its back, it adds glass behind',
       SURFACE_KINDS.filter(k => k[0] !== 'same'), kind => {
         if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
-        checkpoint(); const n0 = designPrescription(asm), last = sel >= 0 && (sp => sp && sp.kind === 'lens' && sp.j === sp.n - 1)(surfaceParts(n0)[sel]), r = insertSurface(asm, n0, sel, kind); if (r !== true) { toast(r, true); return; } WS.sel = sel + 1; changed(true); renderWs();
+        checkpoint(); const n0 = designPrescription(asm), last = sel >= 0 && (sp => sp && sp.kind === 'lens' && sp.j === sp.n - 1)(surfaceParts(n0)[sel]), r = insertSurface(asm, n0, sel, kind); if (r !== true) { toast(r, true); return; } newFollows(asm, sel); WS.sel = sel + 1; changed(true); renderWs();
         const P1 = designPrescription(asm), g = P1.materials[sel], t1 = P1.gaps[sel];
         if (g) toast(last ? 'The new surface is a further face of the lens: ' + wsFmt(t1, 4) + ' mm of ' + (g.glass || 'glass') + ' added behind it.' : 'The new surface splits the glass, ' + wsFmt(t1, 4) + ' mm in.');
       }),
     h('button', { class: 'rt-btn', type: 'button', title: SURFACE_KINDS.find(k => k[0] === 'same')[2] + ', after it', onclick: () => {
       if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
-      checkpoint(); const r = insertSurface(asm, designPrescription(asm), sel, 'same'); if (r !== true) { toast(r, true); return; } WS.sel = sel + 1; changed(true); renderWs();
+      checkpoint(); const r = insertSurface(asm, designPrescription(asm), sel, 'same'); if (r !== true) { toast(r, true); return; } newFollows(asm, sel); WS.sel = sel + 1; changed(true); renderWs();
     } }, 'Duplicate surface type'),
     h('button', { class: 'rt-btn', type: 'button', title: 'A flat, bare surface stacked on the one selected, at the same vertex: it takes the centre of the face, the one selected holed to where it reaches. Each applies between its hole and its clear radius', onclick: () => {
       if (sel < 0) { toast('Select a surface of a lens first: the new one shares its vertex.', true); return; }
@@ -959,18 +961,18 @@ function dataCard(asm, P) {
     } }, 'Stack a surface'),
     dropUp('Insert an element', 'An element of the kind chosen, after the part selected (in front of the first surface with the object selected; at the end with nothing selected)',
       ELEMENT_KINDS, kind => {
-        checkpoint(); const r = insertSinglet(asm, designPrescription(asm), WS.sel === -2 ? 'front' : sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidPut(r);
+        checkpoint(); const r = insertSinglet(asm, designPrescription(asm), WS.sel === -2 ? 'front' : sel, kind); if (typeof r === 'string') { toast(r, true); return; } followNew(asm, r.id); WS.sel = -1; changed(true); renderWs(); saidPut(r);
       }),
     dropUp('Insert a mirror', 'A mirror after the part selected (at the end with nothing selected): the axis folds at it',
       MIRROR_KINDS_NEW, kind => {
-        checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidPut(r);
+        checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } followNew(asm, r.id); WS.sel = -1; changed(true); renderWs(); saidPut(r);
       }),
     h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => {
       checkpoint(); const was = placesOf(designPrescription(asm)), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel, was);
     } }, 'Remove'),
     h('button', { class: 'rt-btn', type: 'button', 'aria-pressed': String(moved), disabled: P.surfaces.some(x => x.mirror || x.tilt || x.dec) ? '' : null,
       title: P.surfaces.some(x => x.mirror) ? 'A design with a mirror shows each part’s tilt already. A mirror is turned, not decentred: the axis is taken through its middle' : 'Each part’s tilt (degrees) and decentre (mm) about its first vertex: in the plane of the fields (across the bench) and out of it (up and down): to type, or to vary', onclick: () => { WS.poseOn = !WS.poseOn; renderWs(); } }, 'Tilts and decentres'),
-    h('span', { class: 'rt-lkey' }, h('b', null, 'V'), ' a variable for the optimiser (' + D.vars.length + ' now) · ', h('b', null, 'S'), ' a solve · ', h('b', null, 'P'), ' a pickup'));
+    h('span', { class: 'rt-lkey' }, h('b', null, 'V'), ' a variable for the optimiser (' + D.vars.length + ' now) · ', h('b', null, 'S'), ' a solve · ', h('b', null, 'P'), ' a pickup · ', h('b', null, 'A'), ' a clear radius that follows the beam'));
   card.append(bar);
   return card;
 }
@@ -984,12 +986,27 @@ const POSE_HEADS = [['Tilt (°)', 'In the plane of the fields: turned across the
   ['Tilt up (°)', 'Out of the plane of the fields: tipped up, about its first vertex'], ['Decentre up (mm)', 'Out of the plane of the fields: raised']];
 /* a lens surface's own clear radius or hole: typed, and its V (no solves; the optimiser varies it for the light it lets through,
    the merit's "Light reaching the image" term) */
+/* a surface put into a lens after row i follows the beam where that lens's other faces do */
+function newFollows(asm, i) {
+  const P = designPrescription(asm), s = P.surfaces[i + 1], D = designOf(asm);
+  if (s && s.from && P.surfaces.some((t, k) => t.from && t.from.id === s.from.id && followsBeam(D, P, k))) followNew(asm, s.from.id, i + 1, i + 1);
+}
+/* the A beside a clear radius: pressed, the radius is the beam's there and a twentieth over; typing one lets go of it */
+function followBtn(P, D, i) {
+  const on = followsBeam(D, P, i), key = keyAt(P, 'c', i);
+  return h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(on), 'aria-label': (on ? 'Hold ' : 'Follow the beam with ') + 'clear radius of surface ' + (i + 1),
+    title: on ? 'Follows the beam: as wide as the light needs here, and 5% over. Click, or type a value, to hold it' : 'Held at this value. Click to let it follow the beam: as wide as the light needs here, and 5% over',
+    onclick: () => edit((PP, A) => { setFollow(designOf(A), [key], !on); }) }, 'A');
+}
+const typedClear = (A, P, i) => setFollow(designOf(A), [keyAt(P, 'c', i)], false);
 function ownCell(q, i, v, set, label, width, P, D) {
   const key = keyAt(P, q, i), isVar = D.vars.includes(key), lk = P.surfaces[i] && P.surfaces[i].link;
   const vb = h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(isVar), 'aria-label': (isVar ? 'Fix ' : 'Vary ') + label.toLowerCase(), disabled: lk ? '' : null,
     title: isVar ? 'A variable: the optimiser may change it. Click to fix it.' : 'Click to let the optimiser change it: it changes how much light gets through, so give the merit a "Light reaching the image" term',
-    onclick: () => { checkpoint(); D.vars = isVar ? D.vars.filter(k => k !== key) : D.vars.concat([key]); changed(false); renderWs(); } }, 'V');
-  return h('div', { class: 'rt-lcell' }, wsNumInput(v, set, { label, width }), vb);
+    onclick: () => { checkpoint(); if (!isVar) setFollow(D, [key], false); D.vars = isVar ? D.vars.filter(k => k !== key) : D.vars.concat([key]); changed(false); renderWs(); } }, 'V');
+  const box = wsNumInput(v, set, { label, width }), fol = q === 'c' && mayFollow(P, i) ? followBtn(P, D, i) : null;
+  if (fol && followsBeam(D, P, i)) box.classList.add('auto');
+  return h('div', { class: 'rt-lcell' }, box, vb, fol);
 }
 /* a radius, thickness or conic: its value (fixed by a solve or pickup, or typed), its V and its S/P */
 // a radius given as flat

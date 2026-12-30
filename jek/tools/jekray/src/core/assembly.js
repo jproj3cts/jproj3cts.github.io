@@ -154,9 +154,11 @@ export function normDesign(d) {
     if (!okKey(k) || !p || !okKey(p.from) || p.from === k || p.from[0] !== k[0] || solves[k]) continue;
     pickups[k] = { from: p.from, scale: clamp(num(p.scale, 1), -1e3, 1e3), off: clamp(num(p.off, 0), -1e5, 1e5) };
   }
+  // the surfaces whose clear radius follows the beam (a design from before there was the choice has none)
+  const follow = Array.isArray(d.follow) ? [...new Set(d.follow.filter(k => okKey(k) && k[0] === 'c'))].slice(0, 500) : [];
   const mc = normMc(d.mc);
   const found = normFound(d.found), lims = normLims(d.lims);
-  return { image: clamp(num(d.image, 50), -1e5, 1e5), vars, solves, pickups, merit: normMerit(d.merit), tol: normTol(d.tol), ...(mc ? { mc } : {}), ...(found.length ? { found } : {}), ...(lims ? { lims } : {}) };
+  return { image: clamp(num(d.image, 50), -1e5, 1e5), vars, solves, pickups, merit: normMerit(d.merit), tol: normTol(d.tol), ...(follow.length ? { follow } : {}), ...(mc ? { mc } : {}), ...(found.length ? { found } : {}), ...(lims ? { lims } : {}) };
 }
 /* limits on values marked V: by key (and /nd or /vd for a model glass's), a least and a greatest, either or both */
 export function normLims(L) {

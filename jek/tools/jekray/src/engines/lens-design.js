@@ -4,7 +4,7 @@ import { deg } from '../core/maths.js';
 import { nextName, project, uid } from '../state/project.js';
 import { normElement } from '../state/elements.js';
 import { LENS } from '../parts/lens.js';
-import { lensSystem, pupilRings, rayAt, seidel, workingCone } from './lens-engine.js';
+import { aimRay, launch, lensSystem, pupilRings, rayAt, seidel, traceRay, workingCone } from './lens-engine.js';
 import { sagInPlane } from '../core/sag.js';
 
 /* ==========================================================================
@@ -16,7 +16,8 @@ import { sagInPlane } from '../core/sag.js';
      solves: values worked out from others: the image distance at the paraxial focus ("focus"), a
        radius that gives the system an F-number ("fno", v), a thickness that gives an edge
        thickness ("edge", v);
-     pickups: a value that follows another, times a scale plus an offset.
+     pickups: a value that follows another, times a scale plus an offset;
+     follow: the surfaces whose clear radius is as wide as the beam there, not typed.
    A key names one value of one surface by where it came from, so it survives surfaces inserted
    or taken out around it: "R:<part id>.<surface>", "k:..." (its conic), "t:..." (the gap after it),
    "g:..." (the glass after it), "a4:..." to "a16:..." (its even aspheric coefficients, A4 to A16),
@@ -235,6 +236,64 @@ function pickupAll(D, P) {
     setV(P, at, v === null ? (at.q === 'R' ? null : 0) : p.scale * v + p.off);
   }
 }
+/* ---------- Clear radii that follow the beam ----------
+   A surface's clear radius is typed, or (its key in the design's follow) worked out: as far from its vertex as the edge
+   rays of any field meet it, traced past every blocking, and a twentieth over. A lens is then as wide as the widest of its
+   faces. Not for a face the light meets more than once, one stacked on another, or a section of a mirror, whose widths are
+   more than the beam's */
+export const FOLLOW_OVER = 1.05;
+export function mayFollow(P, i) {
+  const s = P.surfaces[i], sp = surfaceParts(P)[i];
+  return !!s && !!sp && (sp.kind === 'lens' || sp.kind === 'mirror') && !!s.from && !s.from.v && !s.link && !s.own && !s.faceOwn && !s.sec;
+}
+export const followsBeam = (D, P, i) => !!(D.follow && D.follow.includes('c:' + sidOf(P.surfaces[i]))) && mayFollow(P, i);
+/* marks surfaces as following it, or typed (on false) */
+export function setFollow(D, keys, on = true) {
+  const F = (D.follow || []).filter(k => !keys.includes(k)).concat(on ? keys : []);
+  if (F.length) D.follow = F; else delete D.follow;
+  if (on) D.vars = D.vars.filter(k => !keys.includes(k));
+}
+/* a part just put in (or its surfaces, i to j alone), its clear radii following the beam until they are typed; a rod's or a
+   cylinder's own width is left as it is made */
+export function followNew(asm, id, i, j) {
+  const el = project.elements.find(e => e.id === id), P = designPrescription(asm), D = designOf(asm);
+  if (!el || el.graded || el.cyl) return;
+  const keys = P.surfaces.map((s, k) => (s.from && s.from.id === id && (i === undefined || (k >= i && k <= j)) && mayFollow(P, k) ? 'c:' + sidOf(s) : null)).filter(Boolean);
+  if (keys.length) { setFollow(D, keys); commitDesign(asm, P); }
+}
+/* how far from its vertex the beam meets each surface: 0 where no edge ray gets that far */
+export function edgeReach(P, c) {
+  const nm = primaryNm(c), S = lensSystem(P, nm, objOpts(c, { epd: designEpd(c, lensSystem(P, nm, objOpts(c))) })), out = new Array(P.surfaces.length).fill(0), R = new Float64Array(8);
+  for (const f of c.fields) for (const [px, py] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    const ab = aimRay(S, f.deg * deg, px, py);
+    if (!ab || !launch(S, f.deg * deg, ab[0], ab[1], R)) continue;
+    for (let i = 0; i < S.N; i++) {
+      traceRay(S, R, i, i, true);
+      if (R[7] !== 0) break;
+      const F = S.fr && S.fr[i], d = F ? [R[0] - F.o[0], R[1] - F.o[1], R[2] - F.o[2]] : null, Q = F && F.R;
+      const r = F ? Math.hypot(Q[0] * d[0] + Q[3] * d[1] + Q[6] * d[2], Q[1] * d[0] + Q[4] * d[1] + Q[7] * d[2]) : Math.hypot(R[0], R[1]);
+      if (r > out[i]) out[i] = r;
+    }
+  }
+  return out;
+}
+function followBeam(D, c, P) {
+  if (!D.follow || !P.surfaces.some((_, i) => followsBeam(D, P, i))) return;
+  const reach = edgeReach(P, c);
+  P.surfaces.forEach((s, i) => { if (reach[i] > 0 && isFinite(reach[i]) && followsBeam(D, P, i)) { s.semi = Math.max(0.05, (s.hole || 0) + 1e-3, FOLLOW_OVER * reach[i]); delete s.semiX; } });
+}
+/* a lens with a face that follows, as wide as its faces ask */
+function followWidths(asm, P) {
+  const D = designOf(asm);
+  if (!D.follow) return;
+  let i0 = 0;
+  for (const p of P.parts) {
+    const S = P.surfaces.slice(i0, i0 + p.n), on = S.map((_, j) => followsBeam(D, P, i0 + j)); i0 += p.n;
+    if (p.kind !== 'lens' || !on.some(Boolean)) continue;
+    const el = project.elements.find(e => e.id === p.id), w = 2 * Math.max(...S.map(s => s.semi));
+    if (el && isFinite(w)) el.diameter = on.every(Boolean) ? w : Math.max(w, el.diameter);
+  }
+}
 export function solveDesign(asm, P) {
   const D = designOf(asm), c = asm.cond, nm = primaryNm(c), notes = [];
   const efl = () => lensSystem(P, nm).par.efl;
@@ -264,6 +323,7 @@ export function solveDesign(asm, P) {
       }
     }
     pickupAll(D, P);
+    followBeam(D, c, P);
   }
   const si = D.solves['t:image'];
   if (si && si.kind === 'hold') P.image = imageHeld(P, si.v);
@@ -282,7 +342,10 @@ export function solveDesign(asm, P) {
 /* a change made: solved, written to the parts; with configurations, the active one's values kept as
    its own and every other configuration solved again round the change */
 export function commitDesign(asm, P) {
-  const notes = solveDesign(asm, P);
+  const notes = solveDesign(asm, P), M = mcOf(designOf(asm)), D = designOf(asm);
+  // (with configurations, wide enough for the beam in each of them)
+  if (M && D.follow) M.configs.forEach((_, ci) => { if (ci !== M.active) cfgSolved(asm, P, ci).surfaces.forEach((s, i) => { if (followsBeam(D, P, i) && s.semi > P.surfaces[i].semi) P.surfaces[i].semi = s.semi; }); });
+  followWidths(asm, P);
   asmApply(asm, P);
   mcStore(asm, P);
   mcRefresh(asm, P);
@@ -405,14 +468,14 @@ function reKey(asm, P, edit) {
   const pos = k => { const at = posOf(P, k); return at ? { q: at.q, i: at.image ? -1 : at.i } : null; };
   const vars = D.vars.map(k => [pos(k)]), solves = Object.entries(D.solves).map(([k, s]) => [pos(k), s]);
   const picks = Object.entries(D.pickups).map(([k, p]) => [pos(k), pos(p.from), p]);
-  const mcKeys = mcOf(D) ? D.mc.keys.map(k => [k, pos(k)]) : null;
+  const mcKeys = mcOf(D) ? D.mc.keys.map(k => [k, pos(k)]) : null, foll = (D.follow || []).map(pos);
   const map = edit();
   if (!map) return false;
   asmApply(asm, P);
   const P2 = asmPrescription(asm);
   P2.image = P.image;
   const back = a => { if (!a) return null; if (a.i === -1) return 't:image'; const j = map(a.i); return j < 0 || j >= P2.surfaces.length ? null : keyAt(P2, a.q, j); };
-  const nd = { image: P.image, vars: vars.map(([a]) => back(a)).filter(Boolean), solves: {}, pickups: {}, merit: D.merit, tol: D.tol };
+  const nd = { image: P.image, vars: vars.map(([a]) => back(a)).filter(Boolean), solves: {}, pickups: {}, merit: D.merit, tol: D.tol, follow: foll.map(back).filter(Boolean) };
   for (const [a, s] of solves) { const k = back(a); if (k) nd.solves[k] = s; }
   for (const [a, f, p] of picks) { const k = back(a), kf = back(f); if (k && kf) nd.pickups[k] = Object.assign({}, p, { from: kf }); }
   if (mcKeys) {
@@ -465,7 +528,9 @@ export function startOf(asm) {
   const M = asmMembers(asm), part = M.find(e => e.type !== 'stop'), stop = M.find(e => e.type === 'stop'), D = designOf(asm);
   if (M.length !== (part ? 2 : 1) || !stop || D.vars.length || Object.keys(D.pickups).length || Object.keys(D.solves).join() !== 't:image' || D.solves['t:image'].kind !== 'focus' || D.mc) return null;
   if (part && (part.asphere || part.diffractive || part.graded || part.coat || part.aspheric || part.hole || part.offset)) return null;
-  const bare = JSON.stringify(D.merit), one = e => (e ? JSON.stringify(e.type === 'lens' ? [e.diameter, e.surfaces, e.gaps, e.materials] : [e.type, e.length, e.R, e.k]) : '');
+  // (its width is the beam's while it follows it)
+  const wide = !(D.follow && D.follow.length === (part ? (part.surfaces || [0]).length : 0));
+  const bare = JSON.stringify(D.merit), one = e => (e ? JSON.stringify(e.type === 'lens' ? [wide && e.diameter, wide ? e.surfaces : e.surfaces.map(s => Object.assign({}, s, { semi: null })), e.gaps, e.materials] : [e.type, wide && e.length, e.R, e.k]) : '');
   return Object.keys(LENS_STARTS).find(kind => one(part) === one(startPart(kind, 0, 0, 0)) && bare === JSON.stringify(startDesign(kind).merit)) || null;
 }
 /* one that is still as it started, started from another instead: its stop where it stood, its conditions as set */
@@ -480,6 +545,7 @@ export function startAs(asm, kind) {
   }
   asm.ref = el ? el.id : stop.id; asm.rev = false; delete asm.seq; delete asm.turn; delete asm.off;
   asm.design = startDesign(kind);
+  if (el) followNew(asm, el.id);
 }
 const LINKED_MSG = 'That row is the light meeting a face again: the face is edited at its first row.';
 /* a lens still called what it was made as (Singlet, a number after it or not) called by the glasses in it now: a surface put
@@ -605,7 +671,7 @@ function partRenumber(asm, P, el, to) {
   const re = key => key.replace(rx, (m, q, k, v) => { const k2 = to(+k); return k2 < 0 ? '' : q + ':' + el.id + '.' + k2 + (v || ''); });
   const ok = key => !!re(key);
   const nd = { image: D.image, vars: D.vars.filter(ok).map(re), solves: Object.fromEntries(Object.entries(D.solves).filter(([k]) => ok(k)).map(([k, v]) => [re(k), v])),
-    pickups: Object.fromEntries(Object.entries(D.pickups).filter(([k, v]) => ok(k) && ok(v.from)).map(([k, v]) => [re(k), Object.assign({}, v, { from: re(v.from) })])), merit: D.merit, tol: D.tol };
+    pickups: Object.fromEntries(Object.entries(D.pickups).filter(([k, v]) => ok(k) && ok(v.from)).map(([k, v]) => [re(k), Object.assign({}, v, { from: re(v.from) })])), merit: D.merit, tol: D.tol, follow: (D.follow || []).filter(ok).map(re) };
   if (mcOf(D)) {
     const keys = D.mc.keys.filter(ok);
     nd.mc = { active: D.mc.active, keys: keys.map(re), configs: D.mc.configs.map(c => Object.assign({}, c, { v: Object.fromEntries(Object.entries(c.v).filter(([k]) => ok(k)).map(([k, v]) => [re(k), v])) })) };

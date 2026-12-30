@@ -16931,8 +16931,11 @@ const TESTS = [
       const said = () => (d.getElementById('lensToast') || {}).textContent || '', type = async (sel, t) => { const i = d.querySelector('#lensWs ' + sel); i.value = t; i.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(); return said(); };
       try {
         J.load({ format: 'jekray', version: 1, elements: [] }); J.newLensDesign(); await wait();
-        const was = JSON.stringify(lens()), all = [...d.querySelectorAll('#lensWs .rt-ltable input[aria-label]')].map(i => i.getAttribute('aria-label'));
+        const all = [...d.querySelectorAll('#lensWs .rt-ltable input[aria-label]')].map(i => i.getAttribute('aria-label'));
         const rs = all.filter(a => /^Radius/.test(a)), cs = all.filter(a => /^Clear radius/.test(a));
+        // (its width held: a clear radius that follows the beam goes no further than the light)
+        for (const c of cs) await type('input[aria-label="' + c + '"]', '12.7');
+        const was = JSON.stringify(lens());
         const a = await type('input[aria-label="' + rs[0] + '"]', '5'), kept = JSON.stringify(lens()) === was;
         await type('input[aria-label="' + rs[0] + '"]', '14'); const took = lens().surfaces[0].R === 14;
         const b = await type('input[aria-label="' + cs[0] + '"]', '20'), kept2 = lens().diameter === 25.4 && lens().surfaces[0].R === 14;

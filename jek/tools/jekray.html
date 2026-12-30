@@ -2274,6 +2274,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-lpol td:nth-child(2), .rt-lpol th:nth-child(2) { text-align: left; }
   .rt-lfootwrap canvas { display: block; max-width: 100%; }
   .rt-lcell { display: flex; align-items: center; gap: 0.2rem; }
+  .rt-lnum.auto { font-style: italic; }
   .rt-lmirrow { margin-top: 0.2rem; }
   .rt-lmir { font-size: 0.78rem; padding: 0.1rem 0.2rem; }
   .rt-lv, .rt-ls { flex: none; min-width: 1.6rem; height: 1.6rem; padding: 0 0.3rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); color: var(--jek-ink-soft); font: inherit; font-size: 0.72rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
@@ -14848,9 +14849,11 @@ function normDesign(d) {
     if (!okKey(k) || !p || !okKey(p.from) || p.from === k || p.from[0] !== k[0] || solves[k]) continue;
     pickups[k] = { from: p.from, scale: clamp(num(p.scale, 1), -1e3, 1e3), off: clamp(num(p.off, 0), -1e5, 1e5) };
   }
+  // the surfaces whose clear radius follows the beam (a design from before there was the choice has none)
+  const follow = Array.isArray(d.follow) ? [...new Set(d.follow.filter(k => okKey(k) && k[0] === 'c'))].slice(0, 500) : [];
   const mc = normMc(d.mc);
   const found = normFound(d.found), lims = normLims(d.lims);
-  return { image: clamp(num(d.image, 50), -1e5, 1e5), vars, solves, pickups, merit: normMerit(d.merit), tol: normTol(d.tol), ...(mc ? { mc } : {}), ...(found.length ? { found } : {}), ...(lims ? { lims } : {}) };
+  return { image: clamp(num(d.image, 50), -1e5, 1e5), vars, solves, pickups, merit: normMerit(d.merit), tol: normTol(d.tol), ...(follow.length ? { follow } : {}), ...(mc ? { mc } : {}), ...(found.length ? { found } : {}), ...(lims ? { lims } : {}) };
 }
 /* limits on values marked V: by key (and /nd or /vd for a model glass's), a least and a greatest, either or both */
 function normLims(L) {
@@ -61087,6 +61090,7 @@ function newLensDesign(kind = 'singlet') {
   project.elements.push(stop, lens);
   const asm = { id, name: 'Untitled design', bench: project.tab, ref: lens.id, rev: false, design: startDesign(kind), cond: normCond({ aperture: { kind: 'epd', v: 10 }, fields: [{ deg: 0, w: 1 }, { deg: 5, w: 1 }], waves: [{ nm: 486.13, w: 1 }, { nm: 587.56, w: 2 }, { nm: 656.27, w: 1 }], primary: 1 }) };
   project.assemblies = (project.assemblies || []).concat([asm]);
+  followNew(asm, lens.id);
   setSelection([stop, lens]);
   changed(true);
   openLensDesign(asm, { draft: true });
@@ -63309,8 +63313,10 @@ function stockCard({ asm, P, redraw, edit, toast }) {
   // the chosen stock lens into the design: its shape, thicknesses, glasses and diameter, and the air as optimised
   function use(run, r) {
     const q = r.prob.P, el = getEl(run.id), s = r.c.s;
-    edit(Pd => {
+    edit((Pd, A) => {
       const d = run.d;
+      // (a stock lens is as wide as it is sold)
+      setFollow(designOf(A), Pd.surfaces.slice(d.i0, d.i0 + d.n).map(t => 'c:' + sidOf(t)), false);
       for (let j = 0; j < d.n; j++) Object.assign(Pd.surfaces[d.i0 + j], { R: q.surfaces[d.i0 + j].R, k: q.surfaces[d.i0 + j].k, a2: q.surfaces[d.i0 + j].a2, A: q.surfaces[d.i0 + j].A.slice(), odd: q.surfaces[d.i0 + j].odd, semi: s.dia / 2 });
       for (let j = 0; j < d.n - 1; j++) { Pd.gaps[d.i0 + j] = q.gaps[d.i0 + j]; Pd.materials[d.i0 + j] = Object.assign({}, q.materials[d.i0 + j]); }
       if (d.i0 > 0) Pd.gaps[d.i0 - 1] = q.gaps[d.i0 - 1];
@@ -65711,16 +65717,18 @@ function dataCard(asm, P) {
     if (sp.kind === 'lens' && s.from) {
       // the part's own clear radius and hole (a stacked surface's: before its stack cuts it to its ring), typed or varied
       const ownC = getV(P, { q: 'c', i }), ownH = getV(P, { q: 'h', i });
-      ctd.append(ownCell('c', i, ownC, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= ownH) return 'The clear radius reaches past the hole: more than ' + wsFmt(ownH, 4) + ' mm.'; const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; const own = PP.surfaces[i].own; if (own) own.max = Math.max(own.max || 0, v); setV(PP, { q: 'c', i }, v); }), 'Clear radius of surface ' + (i + 1), '4.2rem', P, D));
+      ctd.append(ownCell('c', i, ownC, v => edit((PP, A) => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= ownH) return 'The clear radius reaches past the hole: more than ' + wsFmt(ownH, 4) + ' mm.'; typedClear(A, PP, i); const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; const own = PP.surfaces[i].own; if (own) own.max = Math.max(own.max || 0, v); setV(PP, { q: 'c', i }, v); }), 'Clear radius of surface ' + (i + 1), '4.2rem', P, D));
       htd.append(ownCell('h', i, ownH, v => edit(PP => { if (!(v >= 0)) return 'A hole radius is 0 or more.'; if (v > 0 && sp.kind === 'lens' && !lensPathed(getEl(sp.id))) return 'A hole in one face of a solid lens changes nothing: it is for a mirror, a mirror-coated face, or a face with another stacked on it.'; if (v >= ownC) return 'The hole reaches the edge: less than ' + wsFmt(ownC, 4) + ' mm.'; setV(PP, { q: 'h', i }, v); }), 'Hole radius of surface ' + (i + 1), '3.6rem', P, D));
       // where the stack cuts it to less than its own, the ring it is met over
       if (s.own && (Math.abs(s.semi - ownC) > 1e-9 || Math.abs((s.obs || 0) - ownH) > 1e-9)) ctd.title = 'Met from ' + wsFmt(s.obs || 0, 4) + ' to ' + wsFmt(s.semi, 4) + ' mm: the rest of it is under another surface stacked on the face';
     } else if (sp.kind === 'lens') ctd.append(wsNumInput(s.semi, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) }));
     else if (sp.kind === 'mirror' && s.from && !s.sec) {
       // a mirror: half its width, and a hole through it (a Cassegrain's primary); a secondary's width is its shadow's too
-      ctd.append(wsNumInput(s.semi, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= (PP.surfaces[i].hole || 0)) return 'The clear radius reaches past the hole: more than ' + wsFmt(PP.surfaces[i].hole, 4) + ' mm.'; PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) }));
+      const cb = wsNumInput(s.semi, v => edit((PP, A) => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= (PP.surfaces[i].hole || 0)) return 'The clear radius reaches past the hole: more than ' + wsFmt(PP.surfaces[i].hole, 4) + ' mm.'; typedClear(A, PP, i); PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) });
+      if (followsBeam(D, P, i)) cb.classList.add('auto');
+      ctd.append(cb, ...(mayFollow(P, i) ? [followBtn(P, D, i)] : []));
       // its half-height out of the plane of the fields, where it is elliptical (the same as its clear radius: round)
-      { const hi = wsNumInput(s.semiX > 0 ? s.semiX : s.semi, v => edit(PP => { if (!(v > 0)) return 'A half-height is more than 0.'; if (Math.abs(v - PP.surfaces[i].semi) < 1e-9) delete PP.surfaces[i].semiX; else PP.surfaces[i].semiX = v; }), { label: 'Half-height of surface ' + (i + 1) });
+      { const hi = wsNumInput(s.semiX > 0 ? s.semiX : s.semi, v => edit((PP, A) => { if (!(v > 0)) return 'A half-height is more than 0.'; typedClear(A, PP, i); if (Math.abs(v - PP.surfaces[i].semi) < 1e-9) delete PP.surfaces[i].semiX; else PP.surfaces[i].semiX = v; }), { label: 'Half-height of surface ' + (i + 1) });
         hi.title = 'Its half-height out of the plane of the fields. The same as the clear radius: a round mirror; another: an ellipse (a Newtonian\u2019s diagonal is \u221a2 times as wide as it is high)';
         ctd.append(h('span', { class: 'rt-lsub', style: 'margin:0 0.2rem' }, '\u00d7'), hi); ctd.style.whiteSpace = 'nowrap'; }
       htd.title = COL_TIPS['Hole (mm)'];
@@ -65783,13 +65791,13 @@ function dataCard(asm, P) {
     dropUp('Insert a surface', 'A surface of the kind chosen, after the one selected: inside a lens it splits the glass (a cemented doublet); after its back, it adds glass behind',
       SURFACE_KINDS.filter(k => k[0] !== 'same'), kind => {
         if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
-        checkpoint(); const n0 = designPrescription(asm), last = sel >= 0 && (sp => sp && sp.kind === 'lens' && sp.j === sp.n - 1)(surfaceParts(n0)[sel]), r = insertSurface(asm, n0, sel, kind); if (r !== true) { toast(r, true); return; } WS.sel = sel + 1; changed(true); renderWs();
+        checkpoint(); const n0 = designPrescription(asm), last = sel >= 0 && (sp => sp && sp.kind === 'lens' && sp.j === sp.n - 1)(surfaceParts(n0)[sel]), r = insertSurface(asm, n0, sel, kind); if (r !== true) { toast(r, true); return; } newFollows(asm, sel); WS.sel = sel + 1; changed(true); renderWs();
         const P1 = designPrescription(asm), g = P1.materials[sel], t1 = P1.gaps[sel];
         if (g) toast(last ? 'The new surface is a further face of the lens: ' + wsFmt(t1, 4) + ' mm of ' + (g.glass || 'glass') + ' added behind it.' : 'The new surface splits the glass, ' + wsFmt(t1, 4) + ' mm in.');
       }),
     h('button', { class: 'rt-btn', type: 'button', title: SURFACE_KINDS.find(k => k[0] === 'same')[2] + ', after it', onclick: () => {
       if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
-      checkpoint(); const r = insertSurface(asm, designPrescription(asm), sel, 'same'); if (r !== true) { toast(r, true); return; } WS.sel = sel + 1; changed(true); renderWs();
+      checkpoint(); const r = insertSurface(asm, designPrescription(asm), sel, 'same'); if (r !== true) { toast(r, true); return; } newFollows(asm, sel); WS.sel = sel + 1; changed(true); renderWs();
     } }, 'Duplicate surface type'),
     h('button', { class: 'rt-btn', type: 'button', title: 'A flat, bare surface stacked on the one selected, at the same vertex: it takes the centre of the face, the one selected holed to where it reaches. Each applies between its hole and its clear radius', onclick: () => {
       if (sel < 0) { toast('Select a surface of a lens first: the new one shares its vertex.', true); return; }
@@ -65798,18 +65806,18 @@ function dataCard(asm, P) {
     } }, 'Stack a surface'),
     dropUp('Insert an element', 'An element of the kind chosen, after the part selected (in front of the first surface with the object selected; at the end with nothing selected)',
       ELEMENT_KINDS, kind => {
-        checkpoint(); const r = insertSinglet(asm, designPrescription(asm), WS.sel === -2 ? 'front' : sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidPut(r);
+        checkpoint(); const r = insertSinglet(asm, designPrescription(asm), WS.sel === -2 ? 'front' : sel, kind); if (typeof r === 'string') { toast(r, true); return; } followNew(asm, r.id); WS.sel = -1; changed(true); renderWs(); saidPut(r);
       }),
     dropUp('Insert a mirror', 'A mirror after the part selected (at the end with nothing selected): the axis folds at it',
       MIRROR_KINDS_NEW, kind => {
-        checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidPut(r);
+        checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } followNew(asm, r.id); WS.sel = -1; changed(true); renderWs(); saidPut(r);
       }),
     h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => {
       checkpoint(); const was = placesOf(designPrescription(asm)), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel, was);
     } }, 'Remove'),
     h('button', { class: 'rt-btn', type: 'button', 'aria-pressed': String(moved), disabled: P.surfaces.some(x => x.mirror || x.tilt || x.dec) ? '' : null,
       title: P.surfaces.some(x => x.mirror) ? 'A design with a mirror shows each part’s tilt already. A mirror is turned, not decentred: the axis is taken through its middle' : 'Each part’s tilt (degrees) and decentre (mm) about its first vertex: in the plane of the fields (across the bench) and out of it (up and down): to type, or to vary', onclick: () => { WS.poseOn = !WS.poseOn; renderWs(); } }, 'Tilts and decentres'),
-    h('span', { class: 'rt-lkey' }, h('b', null, 'V'), ' a variable for the optimiser (' + D.vars.length + ' now) · ', h('b', null, 'S'), ' a solve · ', h('b', null, 'P'), ' a pickup'));
+    h('span', { class: 'rt-lkey' }, h('b', null, 'V'), ' a variable for the optimiser (' + D.vars.length + ' now) · ', h('b', null, 'S'), ' a solve · ', h('b', null, 'P'), ' a pickup · ', h('b', null, 'A'), ' a clear radius that follows the beam'));
   card.append(bar);
   return card;
 }
@@ -65823,12 +65831,27 @@ const POSE_HEADS = [['Tilt (°)', 'In the plane of the fields: turned across the
   ['Tilt up (°)', 'Out of the plane of the fields: tipped up, about its first vertex'], ['Decentre up (mm)', 'Out of the plane of the fields: raised']];
 /* a lens surface's own clear radius or hole: typed, and its V (no solves; the optimiser varies it for the light it lets through,
    the merit's "Light reaching the image" term) */
+/* a surface put into a lens after row i follows the beam where that lens's other faces do */
+function newFollows(asm, i) {
+  const P = designPrescription(asm), s = P.surfaces[i + 1], D = designOf(asm);
+  if (s && s.from && P.surfaces.some((t, k) => t.from && t.from.id === s.from.id && followsBeam(D, P, k))) followNew(asm, s.from.id, i + 1, i + 1);
+}
+/* the A beside a clear radius: pressed, the radius is the beam's there and a twentieth over; typing one lets go of it */
+function followBtn(P, D, i) {
+  const on = followsBeam(D, P, i), key = keyAt(P, 'c', i);
+  return h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(on), 'aria-label': (on ? 'Hold ' : 'Follow the beam with ') + 'clear radius of surface ' + (i + 1),
+    title: on ? 'Follows the beam: as wide as the light needs here, and 5% over. Click, or type a value, to hold it' : 'Held at this value. Click to let it follow the beam: as wide as the light needs here, and 5% over',
+    onclick: () => edit((PP, A) => { setFollow(designOf(A), [key], !on); }) }, 'A');
+}
+const typedClear = (A, P, i) => setFollow(designOf(A), [keyAt(P, 'c', i)], false);
 function ownCell(q, i, v, set, label, width, P, D) {
   const key = keyAt(P, q, i), isVar = D.vars.includes(key), lk = P.surfaces[i] && P.surfaces[i].link;
   const vb = h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(isVar), 'aria-label': (isVar ? 'Fix ' : 'Vary ') + label.toLowerCase(), disabled: lk ? '' : null,
     title: isVar ? 'A variable: the optimiser may change it. Click to fix it.' : 'Click to let the optimiser change it: it changes how much light gets through, so give the merit a "Light reaching the image" term',
-    onclick: () => { checkpoint(); D.vars = isVar ? D.vars.filter(k => k !== key) : D.vars.concat([key]); changed(false); renderWs(); } }, 'V');
-  return h('div', { class: 'rt-lcell' }, wsNumInput(v, set, { label, width }), vb);
+    onclick: () => { checkpoint(); if (!isVar) setFollow(D, [key], false); D.vars = isVar ? D.vars.filter(k => k !== key) : D.vars.concat([key]); changed(false); renderWs(); } }, 'V');
+  const box = wsNumInput(v, set, { label, width }), fol = q === 'c' && mayFollow(P, i) ? followBtn(P, D, i) : null;
+  if (fol && followsBeam(D, P, i)) box.classList.add('auto');
+  return h('div', { class: 'rt-lcell' }, box, vb, fol);
 }
 /* a radius, thickness or conic: its value (fixed by a solve or pickup, or typed), its V and its S/P */
 // a radius given as flat
@@ -83476,7 +83499,8 @@ function seidel(S, fieldDeg, Sshort, Slong) {
      solves: values worked out from others: the image distance at the paraxial focus ("focus"), a
        radius that gives the system an F-number ("fno", v), a thickness that gives an edge
        thickness ("edge", v);
-     pickups: a value that follows another, times a scale plus an offset.
+     pickups: a value that follows another, times a scale plus an offset;
+     follow: the surfaces whose clear radius is as wide as the beam there, not typed.
    A key names one value of one surface by where it came from, so it survives surfaces inserted
    or taken out around it: "R:<part id>.<surface>", "k:..." (its conic), "t:..." (the gap after it),
    "g:..." (the glass after it), "a4:..." to "a16:..." (its even aspheric coefficients, A4 to A16),
@@ -83695,6 +83719,64 @@ function pickupAll(D, P) {
     setV(P, at, v === null ? (at.q === 'R' ? null : 0) : p.scale * v + p.off);
   }
 }
+/* ---------- Clear radii that follow the beam ----------
+   A surface's clear radius is typed, or (its key in the design's follow) worked out: as far from its vertex as the edge
+   rays of any field meet it, traced past every blocking, and a twentieth over. A lens is then as wide as the widest of its
+   faces. Not for a face the light meets more than once, one stacked on another, or a section of a mirror, whose widths are
+   more than the beam's */
+const FOLLOW_OVER = 1.05;
+function mayFollow(P, i) {
+  const s = P.surfaces[i], sp = surfaceParts(P)[i];
+  return !!s && !!sp && (sp.kind === 'lens' || sp.kind === 'mirror') && !!s.from && !s.from.v && !s.link && !s.own && !s.faceOwn && !s.sec;
+}
+const followsBeam = (D, P, i) => !!(D.follow && D.follow.includes('c:' + sidOf(P.surfaces[i]))) && mayFollow(P, i);
+/* marks surfaces as following it, or typed (on false) */
+function setFollow(D, keys, on = true) {
+  const F = (D.follow || []).filter(k => !keys.includes(k)).concat(on ? keys : []);
+  if (F.length) D.follow = F; else delete D.follow;
+  if (on) D.vars = D.vars.filter(k => !keys.includes(k));
+}
+/* a part just put in (or its surfaces, i to j alone), its clear radii following the beam until they are typed; a rod's or a
+   cylinder's own width is left as it is made */
+function followNew(asm, id, i, j) {
+  const el = project.elements.find(e => e.id === id), P = designPrescription(asm), D = designOf(asm);
+  if (!el || el.graded || el.cyl) return;
+  const keys = P.surfaces.map((s, k) => (s.from && s.from.id === id && (i === undefined || (k >= i && k <= j)) && mayFollow(P, k) ? 'c:' + sidOf(s) : null)).filter(Boolean);
+  if (keys.length) { setFollow(D, keys); commitDesign(asm, P); }
+}
+/* how far from its vertex the beam meets each surface: 0 where no edge ray gets that far */
+function edgeReach(P, c) {
+  const nm = primaryNm(c), S = lensSystem(P, nm, objOpts(c, { epd: designEpd(c, lensSystem(P, nm, objOpts(c))) })), out = new Array(P.surfaces.length).fill(0), R = new Float64Array(8);
+  for (const f of c.fields) for (const [px, py] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    const ab = aimRay(S, f.deg * deg, px, py);
+    if (!ab || !launch(S, f.deg * deg, ab[0], ab[1], R)) continue;
+    for (let i = 0; i < S.N; i++) {
+      traceRay(S, R, i, i, true);
+      if (R[7] !== 0) break;
+      const F = S.fr && S.fr[i], d = F ? [R[0] - F.o[0], R[1] - F.o[1], R[2] - F.o[2]] : null, Q = F && F.R;
+      const r = F ? Math.hypot(Q[0] * d[0] + Q[3] * d[1] + Q[6] * d[2], Q[1] * d[0] + Q[4] * d[1] + Q[7] * d[2]) : Math.hypot(R[0], R[1]);
+      if (r > out[i]) out[i] = r;
+    }
+  }
+  return out;
+}
+function followBeam(D, c, P) {
+  if (!D.follow || !P.surfaces.some((_, i) => followsBeam(D, P, i))) return;
+  const reach = edgeReach(P, c);
+  P.surfaces.forEach((s, i) => { if (reach[i] > 0 && isFinite(reach[i]) && followsBeam(D, P, i)) { s.semi = Math.max(0.05, (s.hole || 0) + 1e-3, FOLLOW_OVER * reach[i]); delete s.semiX; } });
+}
+/* a lens with a face that follows, as wide as its faces ask */
+function followWidths(asm, P) {
+  const D = designOf(asm);
+  if (!D.follow) return;
+  let i0 = 0;
+  for (const p of P.parts) {
+    const S = P.surfaces.slice(i0, i0 + p.n), on = S.map((_, j) => followsBeam(D, P, i0 + j)); i0 += p.n;
+    if (p.kind !== 'lens' || !on.some(Boolean)) continue;
+    const el = project.elements.find(e => e.id === p.id), w = 2 * Math.max(...S.map(s => s.semi));
+    if (el && isFinite(w)) el.diameter = on.every(Boolean) ? w : Math.max(w, el.diameter);
+  }
+}
 function solveDesign(asm, P) {
   const D = designOf(asm), c = asm.cond, nm = primaryNm(c), notes = [];
   const efl = () => lensSystem(P, nm).par.efl;
@@ -83724,6 +83806,7 @@ function solveDesign(asm, P) {
       }
     }
     pickupAll(D, P);
+    followBeam(D, c, P);
   }
   const si = D.solves['t:image'];
   if (si && si.kind === 'hold') P.image = imageHeld(P, si.v);
@@ -83742,7 +83825,10 @@ function solveDesign(asm, P) {
 /* a change made: solved, written to the parts; with configurations, the active one's values kept as
    its own and every other configuration solved again round the change */
 function commitDesign(asm, P) {
-  const notes = solveDesign(asm, P);
+  const notes = solveDesign(asm, P), M = mcOf(designOf(asm)), D = designOf(asm);
+  // (with configurations, wide enough for the beam in each of them)
+  if (M && D.follow) M.configs.forEach((_, ci) => { if (ci !== M.active) cfgSolved(asm, P, ci).surfaces.forEach((s, i) => { if (followsBeam(D, P, i) && s.semi > P.surfaces[i].semi) P.surfaces[i].semi = s.semi; }); });
+  followWidths(asm, P);
   asmApply(asm, P);
   mcStore(asm, P);
   mcRefresh(asm, P);
@@ -83865,14 +83951,14 @@ function reKey(asm, P, edit) {
   const pos = k => { const at = posOf(P, k); return at ? { q: at.q, i: at.image ? -1 : at.i } : null; };
   const vars = D.vars.map(k => [pos(k)]), solves = Object.entries(D.solves).map(([k, s]) => [pos(k), s]);
   const picks = Object.entries(D.pickups).map(([k, p]) => [pos(k), pos(p.from), p]);
-  const mcKeys = mcOf(D) ? D.mc.keys.map(k => [k, pos(k)]) : null;
+  const mcKeys = mcOf(D) ? D.mc.keys.map(k => [k, pos(k)]) : null, foll = (D.follow || []).map(pos);
   const map = edit();
   if (!map) return false;
   asmApply(asm, P);
   const P2 = asmPrescription(asm);
   P2.image = P.image;
   const back = a => { if (!a) return null; if (a.i === -1) return 't:image'; const j = map(a.i); return j < 0 || j >= P2.surfaces.length ? null : keyAt(P2, a.q, j); };
-  const nd = { image: P.image, vars: vars.map(([a]) => back(a)).filter(Boolean), solves: {}, pickups: {}, merit: D.merit, tol: D.tol };
+  const nd = { image: P.image, vars: vars.map(([a]) => back(a)).filter(Boolean), solves: {}, pickups: {}, merit: D.merit, tol: D.tol, follow: foll.map(back).filter(Boolean) };
   for (const [a, s] of solves) { const k = back(a); if (k) nd.solves[k] = s; }
   for (const [a, f, p] of picks) { const k = back(a), kf = back(f); if (k && kf) nd.pickups[k] = Object.assign({}, p, { from: kf }); }
   if (mcKeys) {
@@ -83925,7 +84011,9 @@ function startOf(asm) {
   const M = asmMembers(asm), part = M.find(e => e.type !== 'stop'), stop = M.find(e => e.type === 'stop'), D = designOf(asm);
   if (M.length !== (part ? 2 : 1) || !stop || D.vars.length || Object.keys(D.pickups).length || Object.keys(D.solves).join() !== 't:image' || D.solves['t:image'].kind !== 'focus' || D.mc) return null;
   if (part && (part.asphere || part.diffractive || part.graded || part.coat || part.aspheric || part.hole || part.offset)) return null;
-  const bare = JSON.stringify(D.merit), one = e => (e ? JSON.stringify(e.type === 'lens' ? [e.diameter, e.surfaces, e.gaps, e.materials] : [e.type, e.length, e.R, e.k]) : '');
+  // (its width is the beam's while it follows it)
+  const wide = !(D.follow && D.follow.length === (part ? (part.surfaces || [0]).length : 0));
+  const bare = JSON.stringify(D.merit), one = e => (e ? JSON.stringify(e.type === 'lens' ? [wide && e.diameter, wide ? e.surfaces : e.surfaces.map(s => Object.assign({}, s, { semi: null })), e.gaps, e.materials] : [e.type, wide && e.length, e.R, e.k]) : '');
   return Object.keys(LENS_STARTS).find(kind => one(part) === one(startPart(kind, 0, 0, 0)) && bare === JSON.stringify(startDesign(kind).merit)) || null;
 }
 /* one that is still as it started, started from another instead: its stop where it stood, its conditions as set */
@@ -83940,6 +84028,7 @@ function startAs(asm, kind) {
   }
   asm.ref = el ? el.id : stop.id; asm.rev = false; delete asm.seq; delete asm.turn; delete asm.off;
   asm.design = startDesign(kind);
+  if (el) followNew(asm, el.id);
 }
 const LINKED_MSG = 'That row is the light meeting a face again: the face is edited at its first row.';
 /* a lens still called what it was made as (Singlet, a number after it or not) called by the glasses in it now: a surface put
@@ -84065,7 +84154,7 @@ function partRenumber(asm, P, el, to) {
   const re = key => key.replace(rx, (m, q, k, v) => { const k2 = to(+k); return k2 < 0 ? '' : q + ':' + el.id + '.' + k2 + (v || ''); });
   const ok = key => !!re(key);
   const nd = { image: D.image, vars: D.vars.filter(ok).map(re), solves: Object.fromEntries(Object.entries(D.solves).filter(([k]) => ok(k)).map(([k, v]) => [re(k), v])),
-    pickups: Object.fromEntries(Object.entries(D.pickups).filter(([k, v]) => ok(k) && ok(v.from)).map(([k, v]) => [re(k), Object.assign({}, v, { from: re(v.from) })])), merit: D.merit, tol: D.tol };
+    pickups: Object.fromEntries(Object.entries(D.pickups).filter(([k, v]) => ok(k) && ok(v.from)).map(([k, v]) => [re(k), Object.assign({}, v, { from: re(v.from) })])), merit: D.merit, tol: D.tol, follow: (D.follow || []).filter(ok).map(re) };
   if (mcOf(D)) {
     const keys = D.mc.keys.filter(ok);
     nd.mc = { active: D.mc.active, keys: keys.map(re), configs: D.mc.configs.map(c => Object.assign({}, c, { v: Object.fromEntries(Object.entries(c.v).filter(([k]) => ok(k)).map(([k, v]) => [re(k), v])) })) };

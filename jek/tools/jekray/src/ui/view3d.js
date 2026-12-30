@@ -23,7 +23,7 @@ import { netAccent, netSize, netSwitched } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
 import { rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { laserHoused, laserJacks, laserLabels, laserPieces, laserStand, laserTop, letteringInk, paintLaserWarning } from '../core/laser-housing.js';
-import { DET_HOUSING, detHoused, detJacks, detPowerJack, detWidth, diodeBarrel, pairBore } from '../core/det-housing.js';
+import { DET_HOUSING, detHeight, detHoused, detJacks, detPowerJack, detWidth, diodeBarrel, pairBore } from '../core/det-housing.js';
 import { isPair } from '../core/det-pair.js';
 import { BASE_SLOT, hBox, holderPieces, partHousing } from '../core/holders.js';
 import { PDVA_LABEL, PDVA_MESH } from './pdva-model.js';
@@ -3223,7 +3223,7 @@ export const V3D = (() => {
           // rounded, the diode behind an SM1-threaded bore in its front; its outputs, power, gain switch and LED on it
           // (a balanced one's is wider, a bore in front of each of its two diodes)
           const addAt = (y, m) => { m.position.y += y; add(m); };
-          const pair = isPair(el), W = detWidth(el), ats = pair ? [el.sep / 2, -el.sep / 2] : [0], D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = pair ? pairBore(el) : Math.max(D.bore, Lr), xb = -3.4, rc = 5;
+          const pair = isPair(el), W = detWidth(el), Hh = detHeight(el), ats = pair ? [el.sep / 2, -el.sep / 2] : [0], D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - Hh, rb = pair ? pairBore(el) : Math.max(D.bore, Lr), xb = -3.4, rc = 5;
           // the box's outline across it (y, z), corners rounded, drawn out along its depth (x): solid behind the diode's can,
           // and in front of it a plate with the bore through it, so the diode shows down the bore
           const outline = (i = 0) => { const s = new T.Shape(), a = -W / 2 + i, b = W / 2 - i, lo = zbot + i, hi = zt - i;
@@ -3236,18 +3236,18 @@ export const V3D = (() => {
           // the bore's thread: fine rings down it
           for (const y of ats) for (let k = 0; k < 6; k++) addAt(y, turned([[D.front - 0.5 - k * 0.55 - e, rb + 0.05], [D.front - 0.25 - k * 0.55 - e, rb - 0.35], [D.front - k * 0.55 - e, rb + 0.05]], black));
           // its front, printed in white: a line round it, what it is, and a mark at each side of the bore
-          const cv = document.createElement('canvas'), k = 16; cv.width = W * k; cv.height = D.h * k;
+          const cv = document.createElement('canvas'), k = 16; cv.width = W * k; cv.height = Hh * k;
           const c = cv.getContext('2d'), at = (y, z) => [(y + W / 2) * k, (zt - z) * k], ink = '#e8eaeb';
           c.strokeStyle = c.fillStyle = ink; c.lineWidth = 0.35 * k; c.lineJoin = 'round';
-          { const [a, b] = at(-W / 2 + 3, zt - 3), w = (W - 6) * k, h = (D.h - 6) * k, q = 3 * k; c.beginPath(); c.moveTo(a + q, b); c.arcTo(a + w, b, a + w, b + h, q); c.arcTo(a + w, b + h, a, b + h, q); c.arcTo(a, b + h, a, b, q); c.arcTo(a, b, a + w, b, q); c.closePath(); c.stroke(); }
-          for (const y of ats) for (let m = 0; m < 4; m++) { const t = m * Math.PI / 2, u = [Math.cos(t), Math.sin(t)]; if (pair && m % 2 === 0) continue; c.beginPath(); c.moveTo(...at(y + u[0] * (rb + 1.8), u[1] * (rb + 1.8))); c.lineTo(...at(y + u[0] * (rb + 3.4), u[1] * (rb + 3.4))); c.stroke(); }
+          { const [a, b] = at(-W / 2 + 3, zt - 3), w = (W - 6) * k, h = (Hh - 6) * k, q = 3 * k; c.beginPath(); c.moveTo(a + q, b); c.arcTo(a + w, b, a + w, b + h, q); c.arcTo(a + w, b + h, a, b + h, q); c.arcTo(a, b + h, a, b, q); c.arcTo(a, b, a + w, b, q); c.closePath(); c.stroke(); }
+          for (const y of ats) for (let m = 0; m < 4; m++) { const t = m * Math.PI / 2, u = [Math.cos(t), Math.sin(t)]; c.beginPath(); c.moveTo(...at(y + u[0] * (rb + 1.8), u[1] * (rb + 1.8))); c.lineTo(...at(y + u[0] * (rb + 3.4), u[1] * (rb + 3.4))); c.stroke(); }
           c.textAlign = 'center'; c.textBaseline = 'middle';
           const say = (t, z, mm, w, y = 0) => { c.font = w + ' ' + mm * k + 'px Arial, sans-serif'; c.fillText(t, ...at(y, z), (W - 12) * k); };
-          if (pair) { say('+', -rb - 6, 5, 600, ats[0]); say('\u2212', -rb - 6, 5, 600, ats[1]); }
-          say(pair ? 'Balanced detector' : el.qpd ? 'Quadrant detector' : 'Amplified detector', zbot + 16, 4, 600);
-          if (el.material !== 'custom') say((DETECTOR_MATERIALS[el.material] || {}).name || '', zbot + 10, 3, 400);
+          if (pair) { say('+', 0, 6, 600, ats[0] + rb + 7); say('\u2212', 0, 6, 600, ats[1] - rb - 7); }
+          say(pair ? 'Balanced detector' : el.qpd ? 'Quadrant detector' : 'Amplified detector', zbot + (pair ? 10.5 : 16), 4, 600);
+          if (el.material !== 'custom') say((DETECTOR_MATERIALS[el.material] || {}).name || '', zbot + (pair ? 5.6 : 10), 3, 400);
           const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 8;
-          const face = new T.Mesh(new T.PlaneGeometry(W, D.h).translate(0, (zt + zbot) / 2, 0).applyMatrix4(ACROSS()).translate(D.front + 0.03, 0, 0), decal(new T.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
+          const face = new T.Mesh(new T.PlaneGeometry(W, Hh).translate(0, (zt + zbot) / 2, 0).applyMatrix4(ACROSS()).translate(D.front + 0.03, 0, 0), decal(new T.MeshStandardMaterial({ map: tx, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
           face.receiveShadow = true; face.userData.texs = [tx]; add(face);
           // the diode in its can, set back in the bore
           for (const y of ats) addAt(y, mesh(chipOf(), chip));
@@ -3255,7 +3255,15 @@ export const V3D = (() => {
           if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }
           for (const y of ats) addAt(y, mesh(lathe([[-3.2, Math.max(Lr + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(Lr + 1.6, 3)]]), mat.metal(0xd9b45a, 0.35)));
           const bright = brightMetal();
-          for (const [jx, jy, jz, back] of detJacks(el)) add(bncJackAt(jx, jy, jz, back));   // (a QPD's three on its back: X, Y and the sum; a balanced one's: its two monitors there, its output on top)
+          for (const [jx, jy, jz, back] of detJacks(el)) add(bncJackAt(jx, jy, jz, back));   // (a QPD's three on its back: X, Y and the sum; a balanced one's on its top, each with its name)
+          if (pair) {
+            const cl = document.createElement('canvas'), q = 16, wide = 86, deep = 5; cl.width = wide * q; cl.height = deep * q;
+            const l = cl.getContext('2d'); l.fillStyle = ink; l.textAlign = 'center'; l.textBaseline = 'middle'; l.font = '600 ' + 2.9 * q + 'px Arial, sans-serif';
+            [...detJacks(el).map(J => J[1]), detPowerJack(el)[1]].forEach((y, n) => l.fillText(['MON +', 'MON \u2212', 'OUTPUT', 'POWER'][n], (y + wide / 2) * q, deep / 2 * q));
+            const tl = new T.CanvasTexture(cl); tl.colorSpace = T.SRGBColorSpace; tl.anisotropy = 8;
+            const top = new T.Mesh(new T.PlaneGeometry(wide, deep).rotateZ(Math.PI / 2).translate(D.front - 3.6, 0, zt + 0.03), decal(new T.MeshStandardMaterial({ map: tl, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0 })));
+            top.receiveShadow = true; top.userData.texs = [tl]; add(top);
+          }
           // its power socket: a round three-pin connector, the pins in a dark insert
           const [px, py] = detPowerJack(el);
           add(mesh(new T.CylinderGeometry(5.2, 5.2, 1.6, 6).rotateX(Math.PI / 2).translate(px, py, zt + 0.8), nickel),

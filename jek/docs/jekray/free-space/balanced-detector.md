@@ -14,7 +14,7 @@ It is in the Detectors group beside the Photodetector. Its beams must arrive sid
 
 ### Its diodes
 
-The diode marked + is on the left of the way the detector faces, the one marked − on its right. Each is a photodiode in its own right, met by the light where it stands and read as a [Photodetector's](/jek/docs/jekray/free-space/detector/) is, in rays, Gaussian beams and the diffracted field alike. Light that lands between the bores stops on the housing.
+The diode marked + is on the left of the way the detector faces, the one marked − on its right. Each is a photodiode in its own right, met by the light where it stands and read as a [Photodetector's](/jek/docs/jekray/free-space/detector/) is, in rays, Gaussian beams and the diffracted field alike. Light that lands between the bores stops on the housing. The housing is wide and low, with the three outputs and the power socket in a row on its top.
 
 As with any detector, rays have no phase: in Rays two paths of one laser on a diode are not read. Use Gaussian beams or the diffracted field for an interferometer.
 

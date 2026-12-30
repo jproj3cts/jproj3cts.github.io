@@ -3,7 +3,7 @@ import { crystalGeom, elementSurfaces } from './stl.js';
 import { stopBlades } from './mask.js';
 import { srcBody } from '../state/elements.js';
 import { PDVA, isPdva, pdvaPlace } from './pd-model.js';
-import { DET_HOUSING, detBox, detHoused, detWidth, pairBore } from './det-housing.js';
+import { DET_HOUSING, detBox, detHoused, detHeight, detWidth, pairBore } from './det-housing.js';
 import { isPair } from './det-pair.js';
 import { laserHoused, laserPieces } from './laser-housing.js';
 import { rotatorTube } from './rotator-housing.js';
@@ -145,9 +145,9 @@ export function partSolids(el) {
           piece(put(knob), '#ffb347'), piece(put(sma), '#c9a859'), piece(boxTris(-0.4, 0, -el.length / 2, el.length / 2, -el.areaH / 2, el.areaH / 2), '#3f9a63')];
       }
       // an amplified one in its housing, the threaded ring of its mount on the front; a bare one in its small round mount
-      if (detHoused(el)) { const D = DET_HOUSING, W = detWidth(el);
+      if (detHoused(el)) { const D = DET_HOUSING, W = detWidth(el), lo = D.top - detHeight(el);
         // (a balanced one: a ring and a diode at each of its two bores)
-        if (isPair(el)) return [piece(boxTris(D.front - D.d, D.front, -W / 2, W / 2, D.top - D.h, D.top), '#2b3338'), ...[1, -1].flatMap(s => { const by = T => { for (let i = 1; i < T.length; i += 3) T[i] += s * el.sep / 2; return T; }; return [piece(by(discTris(3, pairBore(el) + 1.5, D.front + 1.5)), '#2b3338'), piece(by(discTris(0.4, Math.max(L, 0.5), -0.2)), '#3f9a63')]; })];
+        if (isPair(el)) return [piece(boxTris(D.front - D.d, D.front, -W / 2, W / 2, lo, D.top), '#2b3338'), ...[1, -1].flatMap(s => { const by = T => { for (let i = 1; i < T.length; i += 3) T[i] += s * el.sep / 2; return T; }; return [piece(by(discTris(3, pairBore(el) + 1.5, D.front + 1.5)), '#2b3338'), piece(by(discTris(0.4, Math.max(L, 0.5), -0.2)), '#3f9a63')]; })];
         return [piece(boxTris(D.front - D.d, D.front, -D.w / 2, D.w / 2, D.top - D.h, D.top), '#2b3338'), piece(discTris(3, 15, D.front + 1.5), '#2b3338'), piece(el.areaH > 0 ? boxTris(-0.4, 0, -L, L, -el.areaH / 2, el.areaH / 2) : discTris(0.4, Math.max(L, 0.5), -0.2), '#3f9a63')]; }
       const R = Math.max(9, L + 5);
       return [piece(discTris(14, R, -11), '#2b3338'), piece(discTris(4.6, 4.7, -1.7), '#c4ccd2'), piece(el.areaH > 0 ? boxTris(0, 0.4, -L, L, -el.areaH / 2, el.areaH / 2) : discTris(0.4, Math.max(L, 0.5), 0.2), '#3f9a63')];

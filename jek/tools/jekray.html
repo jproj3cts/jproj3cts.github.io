@@ -22664,6 +22664,18 @@ function maskOpenings(fn, u0, v0, du, dv, lam) {
   }
   return ext > 0 ? [feat * 2 * L / n, ext * L / n] : null;
 }
+/* The width of the one dark bar a mask has across the same line, a wire's or a hair's, with light at both its ends; null where
+   it has none, or more than one */
+function maskBar(fn, u0, v0, du, dv, lam) {
+  const L = Math.hypot(du, dv), n = 4096, A = i => { const f = i / n * 2 - 1; return Math.abs(fn.amp ? fn.amp(u0 + f * du, v0 + f * dv, lam) : fn(u0 + f * du, v0 + f * dv, lam)[0]); };
+  if (fn.constA != null || !(A(0) > 0) || !(A(n) > 0)) return null;
+  let from = -1, bar = null;
+  for (let i = 1; i <= n; i++) {
+    const on = A(i) > 0;
+    if (!on && from < 0) { if (bar !== null) return null; from = i; } else if (on && from >= 0) { bar = (i - from) * 2 * L / n; from = -1; }
+  }
+  return bar;
+}
 const MASK_PRESETS = [
   ['clear', 'Clear', '1', '0'],
   ['gauss', 'Gaussian apodiser', 'exp(-(r/2)^2)', '0'],
@@ -23867,7 +23879,7 @@ function facetSurf(s, R) {
 }
 function asideSurf(el, P, d3, R) {
   const ir = makeSurf(el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: el.id }), h = Math.hypot(d3[0], d3[1]);
-  ir.f = { ox: P[0], oy: P[1], c: d3[0] / h, s: d3[1] / h }; ir.maskMargin = (u, v) => regionAt(R, u, v);
+  ir.f = { ox: P[0], oy: P[1], c: d3[0] / h, s: d3[1] / h }; ir.maskMargin = (u, v) => regionAt(R, u, v); ir.aside = true;
   return surfMade(ir, null, 'aside', el.id, P, d3, R);
 }
 /* a surface carried on past its rim, for a reference ray that must meet it off the element */
@@ -34867,13 +34879,15 @@ function faceArrivalsOf(el) {
     if (b.endEl !== el.id || b.fan || b.dx * f.c + b.dy * f.s >= 0) return;
     const n = out.length;
     beamArrivals(el, B, i, b, out);
+    out.splice(n, Infinity, ...out.slice(n).map(gouyRun));
     heldArrivals(B, i, out, n);
   });
   return out;
 }
 /* an arrival with its Gouy phase as it built up along its way, what arg(q) jumped by at the parts it passed taken out (gj):
    a pass of a cavity has met the cavity's curved mirrors once more than the pass before, so passes do not share those
-   jumps, and it is the Gouy phase that puts a cavity's modes where they are */
+   jumps, and it is the Gouy phase that puts a cavity's modes where they are; nor do an interferometer's two arms, a lens
+   in one of them */
 function gouyRun(A) {
   if (!A.gj) return A;
   const turn = (v, p) => { const c = Math.cos(p), s = Math.sin(p); return v.flatMap((_, q) => (q % 2 ? [] : [v[q] * c + v[q + 1] * s, v[q + 1] * c - v[q] * s])); }, gy = A.gj - A.gx, o = Object.assign({}, A, { J: turn(A.J, A.gj / 2), gj: 0, gx: 0 });
@@ -34884,7 +34898,7 @@ function gouyRun(A) {
 /* Light that came by way of a cavity: each pass the tracer followed counts for what the steady state makes of it
    (engines/gauss-cavity.js), its amplitude weighted, for the arrivals of out from n on (beam i's, one a mode of its source) */
 function heldArrivals(B, i, out, n) {
-  const K = gaussCavities(B), got = K && out.length > n ? out.splice(n).map((A, k) => [gouyRun(A), K.held(i, k)]) : null;
+  const K = gaussCavities(B), got = K && out.length > n ? out.splice(n).map((A, k) => [A, K.held(i, k)]) : null;
   if (!got) return;
   const pass = K.cutPass(i);
   for (const [A, H] of got) {
@@ -34910,9 +34924,9 @@ function beamArrivals(el, B, i, b, out) {
     let qy = [r0.qr / r0.n, r0.qi / r0.n];
     // gj: what arg(q) jumps by at the parts the beam has passed, across and up, added up along its way. A beam's Gouy
     // phase builds up only as it travels; the field below writes it as arg(q) at the face, which holds these jumps too (a lens
-    // changes q at once and the phase not at all). Two branches of one beam through the same parts share them, so nothing
-    // else here needs them; light that leaves the beam part way (a particle's scattered light) is set against the beam
-    // with them taken out (scatOnDisc)
+    // changes q at once and the phase not at all). A face is given its light with them taken out (gouyRun), for what reaches
+    // it by two ways may not have passed the same parts; light that leaves the beam part way (a particle's scattered light)
+    // is set against the beam by its own (scatOnDisc)
     let gj = 0, gx = 0, qyOk = true;
     const arg = q => Math.atan2(q[1], q[0]), ups = [];
     for (let c = 0; c < chain.length; c++) {
@@ -34943,9 +34957,10 @@ function beamArrivals(el, B, i, b, out) {
     // cut's shape, and not also spread over the whole Gaussian (a detector behind an iris of its own size reading the
     // share through it twice). Not on a tipped face
     const cuts = split ? beamCuts(el, B, chain, b, lam0, ups) : null;
-    // a beam whose axes were turned on its way: its whole Q (see beamQ)
+    // a beam whose axes were turned on its way: its whole Q (see beamQ), and its own jumps; a higher-order one's Gouy phases
+    // are gathered as they build up already (beamQM)
     const QG = beamQ(B, i, lam0);
-    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj, gx, J: split ? b.J.map(v => v * Math.sqrt(share)) : b.J, ...(cuts ? { cut: cuts.open } : {}), coh: split ? b.coh + cutName(B, chain) : b.coh, ...(split ? { clip: true } : {}), opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
+    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj: QG ? QG.gj : gj, gx, J: split ? b.J.map(v => v * Math.sqrt(share)) : b.J, ...(cuts ? { cut: cuts.open } : {}), coh: split ? b.coh + cutName(B, chain) : b.coh, ...(split ? { clip: true } : {}), opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
     // cut to its shadows, its power is what it had before them (less what else it lost on the way): the cuts' shares put
     // back, the shadows taking them out again where it lands; and where it can land, the shadows' extent, so a face's
     // grid is spent on the light and not on the dark round a small hole's
@@ -34964,7 +34979,7 @@ function beamArrivals(el, B, i, b, out) {
     // each mode's Gouy phase is counted from the waist, so the launch plane's is put in first
     const g0 = Math.atan2(r0.qi, r0.qr), launch = c => c.map(([m, n, a2, b2]) => { const p = (m + n) * g0, cs = Math.cos(p), sn = Math.sin(p); return [m, n, a2 * cs - b2 * sn, a2 * sn + b2 * cs]; });
     // a higher-order beam through parts that turn or treat its axes apart: its modes along its way (see beamQM)
-    const withModes = (A2, c0) => { const c = launch(c0), QM = beamQM(B, i, lam0, c, (src.roll || 0) * deg); return QM ? Object.assign(A2, { comps: QM.comps, QM }) : Object.assign(A2, { comps: c }); };
+    const withModes = (A2, c0) => { const c = launch(c0), QM = beamQM(B, i, lam0, c, (src.roll || 0) * deg); return QM ? Object.assign(A2, { comps: QM.comps, QM, gj: 0, gx: 0 }) : Object.assign(A2, { comps: c, gj, gx }); };
     if (modes.length === 1) out.push(modes[0].c.length === 1 && !modes[0].c[0][0] && !modes[0].c[0][1] && !src.roll ? A : withModes(A, modes[0].c));
     else modes.forEach(({ w, c }, k) => out.push(withModes(Object.assign({}, A, { J: b.J.map(v => v * Math.sqrt(w)), coh: b.coh + '#m' + k }), c)));
   }
@@ -35126,7 +35141,7 @@ function arrivalWindow(arr, a, b = a) {
   for (const A of arr) {
     if (A.win) { u0 = Math.min(u0, A.win[0]); u1 = Math.max(u1, A.win[1]); v0 = Math.min(v0, A.win[2]); v1 = Math.max(v1, A.win[3]); continue; }
     let wx = qW(A.qx, A.lam0) / (Math.abs(A.ldx) || 1), wy = qW(A.qy, A.lam0), c = A.v0 || 0;
-    if (A.Q) { const P = ccInv(A.Q), m = Math.min(-P[0][1], -P[3][1]) - Math.abs(P[1][1]), w = Math.sqrt(A.lam0 / Math.PI / Math.max(1e-30, m)); wx = w / (Math.abs(A.ldx) || 1); wy = w; }
+    if (A.Q) { const P = ccInv(A.Q), a = -P[0][1], d = -P[3][1], D = a * d - P[1][1] * P[1][1]; if (D > 0) { wx = Math.sqrt(A.lam0 / Math.PI * d / D) / (Math.abs(A.ldx) || 1); wy = Math.sqrt(A.lam0 / Math.PI * a / D); } }      // (how far its ellipse, turned, reaches each way)
     const W = A.cutBox;                                            // (cut: only where its cuts let it land)
     u0 = Math.min(u0, W ? Math.max(W[0], A.u0 - 4 * wx) : A.u0 - 4 * wx); u1 = Math.max(u1, W ? Math.min(W[1], A.u0 + 4 * wx) : A.u0 + 4 * wx);
     v0 = Math.min(v0, W ? Math.max(W[2], c - 4 * wy) : c - 4 * wy); v1 = Math.max(v1, W ? Math.min(W[3], c + 4 * wy) : c + 4 * wy);
@@ -69129,24 +69144,28 @@ function QEig(Q) {
   return [cz.r(cz.a(tr, disc), 0.5), cz.r(cz.s(tr, disc), 0.5)];
 }
 /* A beam's Q at the end of segment i, from its source through every event on its way, when
-   one of them couples the axes; null when none does (the two q's then serve, as ever) */
+   one of them couples the axes; null when none does (the two q's then serve, as ever). Its gj: what the
+   args of its eigenvalues jump by at the events, added up (beamArrivals' gj, for a beam with axes turned) */
 function beamQ(B, i, lam0) {
   const chain = [];
   for (let j = i; j >= 0; j = B[j].parent) chain.push(j);
   chain.reverse();
   const r0 = B[chain[0]], q0 = [r0.qr / r0.n, r0.qi / r0.n];
-  let Q = [q0, [0, 0], [0, 0], q0], gen = false;
+  let Q = [q0, [0, 0], [0, 0], q0], gen = false, gj = 0;
+  const args = () => QEig(Q).reduce((a, l) => a + Math.atan2(l[1], l[0]), 0);
   for (let c = 0; c < chain.length; c++) {
     const bb = B[chain[c]];
     if (c > 0) {
       const m = cavEventABCD(bb.ev, lam0); if (!m) return null;
       // a part turned out of the plane, or the beam off it: the tracer's own q in the plane does not see it
       if (m.m4 || (bb.ev && bb.ev.surf && bb.ev.surf.tilt) || (bb.ev && bb.ev.dout3 && bb.ev.dout3[2])) gen = true;
+      const was = args();
       Q = QThroughEvent(m, Q);
+      gj += args() - was;
     }
     Q = QFree(Q, (bb.len3 || bb.len) / bb.n);
   }
-  return gen ? Q : null;
+  return gen ? Object.assign(Q, { gj }) : null;
 }
 /* A Hermite-Gauss sum [m, n, re, im] in one frame, written in a frame turned by alpha (its
    axes x1 = x cos a + y sin a, y1 = -x sin a + y cos a): modes of one order N = m + n only mix
@@ -69673,7 +69692,7 @@ function cavReref(G, F) {
 }
 /* How far a loop's pilot misses itself after one round trip: the start of its next pass (B1)
    against its first (B0), across and up the beam (the 2D field's own axes, see beamAxes) and
-   in slope, in mm. A misaligned loop's axis is not its pilot's: each round trip the light
+   in slope, in mm; and how far on along itself it starts (t). A misaligned loop's axis is not its pilot's: each round trip the light
    comes back that far off, which is how a tilted or tipped mirror walks the field. */
 function cavMiss(B0, B1) {
   if (!B0 || !B1) return null;
@@ -69681,8 +69700,8 @@ function cavMiss(B0, B1) {
   const d0 = dir(B0), d1 = dir(B1), [ex, ey] = beamAxes(d0);
   const D = [B1.x0 - B0.x0, B1.y0 - B0.y0, (B1.z0 || 0) - (B0.z0 || 0)];
   // back along the ray to the first pass's plane, square to it
-  const t = vdot3(D, d0), P = [D[0] - t * d1[0], D[1] - t * d1[1], D[2] - t * d1[2]];
-  const m = { dx: vdot3(P, ex), dy: vdot3(P, ey), tx: vdot3(d1, ex), ty: vdot3(d1, ey) };
+  const t = vdot3(D, d0) / vdot3(d0, d1), P = [D[0] - t * d1[0], D[1] - t * d1[1], D[2] - t * d1[2]];
+  const m = { dx: vdot3(P, ex), dy: vdot3(P, ey), tx: vdot3(d1, ex), ty: vdot3(d1, ey), t };
   m.size = Math.hypot(m.dx, m.dy) + 1e3 * Math.hypot(m.tx, m.ty);
   return m;
 }
@@ -69712,9 +69731,10 @@ function cavShift(G, m) {
       for (let i = 0; i < N; i++) {
         const o = j * N + i; if (R[o] === 0 && I[o] === 0) continue;
         // the stored field is the light less its reference curvature: moved, that is taken back
-        // off where it came from and put on where it lands; then the tilt about where it lands
+        // off where it came from and put on where it lands; then the tilt about where it lands, and the phase of the way back
+        // to the first pass's plane, without which every pass is late or early by it against the light that went straight through
         const x = (i - N / 2) * G.ax.d, xs = x - m.dx;
-        const ph = ref(G.ax, xs) - ref(G.ax, x) + ref(G.ay, ys) - ref(G.ay, y) - k * (m.tx * xs + m.ty * ys), c = Math.cos(ph), sn = Math.sin(ph), a = R[o];
+        const ph = ref(G.ax, xs) - ref(G.ax, x) + ref(G.ay, ys) - ref(G.ay, y) - k * (m.tx * xs + m.ty * ys) + k * m.t, c = Math.cos(ph), sn = Math.sin(ph), a = R[o];
         R[o] = a * c - I[o] * sn; I[o] = a * sn + I[o] * c;
       }
     }
@@ -74568,6 +74588,13 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     - popPhiExact(k2, iRxo, iRyo, r[1], r[2]) + popPhiPar(k2, iRxo, iRyo, Ax * x, Ay * y);
   // A grid fine enough for the aberration's steepest slope g needs L < N pi / 2g; the
   // same limit makes the far-field grid wide enough for the blur it causes
+  // (a face with a power of its own at an angle to the grid, a rolled cylinder's, bends the light by x y too, whose slope is
+  // nothing along either axis and grows off it)
+  let bxy = 0;
+  if (tr && traced && !maskFn) {
+    const c = [[hh, hh], [-hh, -hh], [hh, -hh], [-hh, hh]].map(([x, y]) => { const q = tr(x, y); return q[4] ? abAt(x, y, q) : NaN; }), m = Math.abs(c[0] + c[1] - c[2] - c[3]) / (4 * hh * hh);
+    if (m * wix * wiy > 0.1) bxy = m;
+  }
   const slope = (w, alongX) => {
     if (!traced) return 0;
     let g = 0, prev = null;
@@ -74580,7 +74607,7 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       if (prev !== null) g = Math.max(g, Math.abs(v - prev[1]) / Math.abs(u - prev[0]));
       prev = [u, v, r[6], r[7]];
     }
-    return g;
+    return g + bxy * 2.5 * (alongX ? wiy : wix);
   };
   // what the surface adds, and what the light already carries (a field leaving an aberrating
   // lens arrives at the next surface with its phase already steep, whatever that surface adds)
@@ -74693,7 +74720,15 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     const Sin = statsIn();
     for (const [st, w, c, du, dv, k] of [[ax, Sin.wx, Sin.cx, 1, 0, ev.cth * aAx], [ay, Sin.wy, Sin.cy, 0, 1, aAy]]) {
       const reach = (3 * w + Math.abs(c)) / (du ? ev.cth : 1), o = maskOpenings(maskFn, ev.ly, 0, du * reach, dv * reach, lam0);
-      if (!o) continue;
+      if (!o) {
+        // (a wire or a hair, the beam going by on both sides: its own light is a slit's of its width, out to far beyond the
+        // beam's, and is carried as a slit's is, on a grid no wider than the beam needs and read between its samples)
+        const f = maskBar(maskFn, ev.ly, 0, du * reach, dv * reach, lam0) * k, s = (6 * w + 2 * Math.abs(c)) * k / (du ? ev.cth : 1) / N;
+        const d = f > 0 ? Math.max(f / 32, Math.min(1.5 * s, Math.max(f / 8, 1.25 * s))) : Infinity;
+        if (d < st.d) { st.d = d; st.sub = SLIT_SUB; }
+        if (f > 0 && f < 3 * st.d) coarse = 1;
+        continue;
+      }
       st.d = Math.min(st.d, Math.max(o[0] * k / 64, 6 * o[1] * k / N));
       if (o[0] * k < 3 * st.d) coarse = 1;
     }
@@ -75040,10 +75075,12 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   };
   // The edges: each sample takes the step and so much of the ripple as brings the power to the open
   // area's, sum W (m + a q)^2 = sum W cov, W the light on the sample: a quadratic in a, of whose
-  // roots the smaller is taken (with no root, the nearest it can come). A cavity's later passes
+  // roots the smaller is taken (with no root, the nearest it can come). Two parts of one beam, what a part takes in and what
+  // goes by it, are one light where they meet again, and are to add to what it was: the one has the ripple up and the other
+  // down, which are the roots either side of nothing and all but the same size. A cavity's later passes
   // replay what the first worked out, sample by sample.
   if (EM) {
-    const disc = eB * eB - eA * eC, al = eA > 0 ? (disc > 0 ? (eB >= 0 ? -eB + Math.sqrt(disc) : -eB - Math.sqrt(disc)) : -eB) / eA : 0;
+    const disc = eB * eB - eA * eC, way = ev.bypass || ev.surf && ev.surf.aside ? -1 : ev.surf && !ev.mask && ev.surf.kind !== 'iris' && ev.surf.kind !== 'mask' ? 1 : eB >= 0 ? 1 : -1, al = eA > 0 ? (disc > 0 ? -eB + way * Math.sqrt(disc) : -eB) / eA : 0;
     for (const [kr, ki] of fieldComps(out)) { const R = out[kr], I = out[ki]; for (let o = 0; o < N * N; o++) { const f = EM[o] + al * EQ[o]; if (f !== 1) { R[o] *= f; I[o] *= f; } } }
     if (record) for (let o = 0; o < N * N; o++) { const f = EM[o] + al * EQ[o]; if (f !== 1) { record.c[2 * o] *= f; record.c[2 * o + 1] *= f; } }
   }
@@ -79205,7 +79242,14 @@ function popDiffraction(el, R, opts) {
   for (let i = 0; i < MN * MN; i++) if (inc[i] >= 0.05 * iMax) vMax = Math.max(vMax, Math.min(1, 2 * cross[i] / inc[i]));
   const dark = coherent && cancels(sC, sI);              // (beams that cancel all over it: no light, not the rounding of their sum)
   if (dark) { map.fill(0); if (bands) for (const b of bands.values()) b.fill(0); stokes.fill(0); sC = 0; }
-  const interference = coherent && sI > 0 ? sC / sI : null;
+  // (the parts of one beam, met on the same samples, from those: finer than the map's pixels, pairOnFace)
+  let made = coherent && ![...vLaunches.values()].some(L2 => L2.cs) ? 0 : null;
+  if (made !== null) for (const L2 of launches.values()) for (let i = 1; i < L2.length && made !== null; i++) for (let j = 0; j < i && made !== null; j++) {
+    const q = pairOnFace(L2[i], L2[j], sYx * L2[i].sg.b.dx + sYy * L2[i].sg.b.dy);
+    made = q === null ? null : made + 2 * q * L2[i].lw * L2[j].lw;
+  }
+  const allIn = made !== null ? hits.reduce((s, h2) => s + h2.st.power * segW(h2.sg) * h2.lw * h2.lw / h2.sg.repr, 0) : 0;
+  const interference = coherent && sI > 0 ? (dark ? 0 : allIn > 0 ? Math.max(0, 1 + made / allIn) : sC / sI) : null;
   const visibility = coherent && iMax > 0 ? vMax : null;
 
   const tilt = Math.acos(Math.min(1, Math.abs(dom.p))) / deg;
@@ -79418,6 +79462,26 @@ function pieceNear(h2, near) {
   const key = [xc, yc, hx, hy].join();
   if (!K || K.key !== key) pieces.set(G, K = { key, xc, yc, hx, hy, P: field2Piece(G, xc, yc, 4 * Math.ceil(m) + 12) });
   return K;
+}
+/* What two arrivals of one launch make with each other over a face, the real part of the sum of conj(E1) . E2, from the
+   fields' own samples where the two are on the same ones: the parts of a beam a rim or an edge has divided, gone the same
+   way, which come to the face together. Their edges are as fine as the samples, and a grid that reads the fields between them
+   finds light where the two cancel. weigh(u, v, half a cell across, half a cell up): how much of a cell counts (none given: all
+   of it). Null where they are not on the same samples */
+function pairOnFace(h1, h2, cz, weigh) {
+  const A = h1.G, B = h2.G, like = (a, b) => Math.abs((a || 0) - (b || 0)) <= 1e-9 * (Math.abs(a || 0) + Math.abs(b || 0)) + 1e-12;
+  if (h1.sg.eng !== '2d' || h2.sg.eng !== '2d' || !A.re2 || !B.re2 || A.N !== B.N || !like(A.ax.d, B.ax.d) || !like(A.ay.d, B.ay.d) || A.ax.sub || A.ay.sub || B.ax.sub || B.ay.sub) return null;
+  if (!['ly', 'lz', 'p', 'vs', 'ldy3'].every(k => like(h1[k], h2[k])) || !['dx', 'dy', 'par'].every(k => like(h1.sg.b[k], h2.sg.b[k]))) return null;
+  const N = A.N, dx = A.ax.d, dy = A.ay.d, k = 2 * Math.PI * A.n / A.lam0, ref = st => popInside(st.z, st.zR) ? 0 : -k / (2 * st.z);
+  const bx = ref(B.ax) - ref(A.ax), by = ref(B.ay) - ref(A.ay), vs = h1.vs || 0, hx = 1 / Math.sqrt(1 + vs * vs), ez = vs * hx, p = h1.p || 1, L = h1.ldy3 || cz, hu = Math.abs(dx / p) / 2, hv = dy / hx / 2;
+  let S = 0;
+  for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o++) {
+    const re = A.re[o] * B.re[o] + A.im[o] * B.im[o] + A.re2[o] * B.re2[o] + A.im2[o] * B.im2[o], im = A.re[o] * B.im[o] - A.im[o] * B.re[o] + A.re2[o] * B.im2[o] - A.im2[o] * B.re2[o];
+    if (!re && !im) continue;
+    const x = (i - N / 2) * dx, y = (j - N / 2) * dy, ph = bx * x * x + by * y * y, w = weigh ? weigh(h1.ly + x / p, (h1.lz || 0) + (y + ez * L * x / p) / hx, hu, hv) : 1;
+    if (w) S += w * (ph ? re * Math.cos(ph) - im * Math.sin(ph) : re);
+  }
+  return S * dx * dy / Math.sqrt(h1.sg.repr * h2.sg.repr);
 }
 /* One arrival's complex field at a point on a screen or diode (u along it, v out of the
    plane), as [s re, s im, p re, p im], p with its parity sign: from the field's own
@@ -87255,6 +87319,14 @@ function detectorField(el, R) {
     const w = Math.sqrt(Math.abs(hits[i].p * hits[j].p) * hxOf(hits[i]) * hxOf(hits[j])) / Math.sqrt(hits[i].sg.repr * hits[j].sg.repr) * own[i] * own[j];
     return [re * w, im * w];
   };
+  // (two parts of one beam that come to it on the same samples: from those. A cell its rim or a quarter's edge crosses by its share)
+  const onDisc = rect ? (u, v) => Math.abs(u) <= a && Math.abs(v) <= hb : (u, v) => u * u + v * v <= a * a, q1 = [0, 0, 0, 0];
+  const together = (i, j, wt) => pairOnFace(hits[i], hits[j], sYx * hits[i].sg.b.dx + sYy * hits[i].sg.b.dy, (u, v, hu, hv) => {
+    const rim = Math.hypot(hu, hv), r = rect ? Math.max(Math.abs(u) - a, Math.abs(v) - hb) + a : Math.hypot(u, v), c = r >= a + rim ? 0 : r < a - rim ? 1 : cellShare(onDisc, u, v, hu, hv);
+    if (!c || !wt) return c;
+    q1.fill(0); qpdAdd(q1, u, v, 1, el.gap, 2 * hu, 2 * hv);
+    return c * wt(q1);
+  });
   hits.forEach((h2, i) => {
     const g = ov(i, i)[0], P = g > 0 ? fieldOnDisc(h2, AR, sYx * h2.sg.b.dx + sYy * h2.sg.b.dy) * segW(h2.sg) / h2.sg.repr : 0;
     if (P > 0) own[i] = Math.sqrt(P / g);
@@ -87266,7 +87338,7 @@ function detectorField(el, R) {
     for (let i = 0; i < hits.length; i++) for (let j = i; j < hits.length; j++) {
       const A = hits[i], B = hits[j], rA = root(A), rB = root(B);
       if (A.sg.coh === B.sg.coh) {                      // one launch at one frequency: its DC
-        const c = ov(i, j, wt), g = cohGamma(rA), gam = i === j || !g ? 1 : g(L(A) - L(B));
+        const same = i === j ? null : together(i, j, wt), c = same === null ? ov(i, j, wt) : [same, 0], g = cohGamma(rA), gam = i === j || !g ? 1 : g(L(A) - L(B));
         const p = (i === j ? 1 : 2) * gam * c[0] * (A.sg.b.lmw || 0);
         mw += p; by.set(A.sg.b.nm, (by.get(A.sg.b.nm) || 0) + p);
       } else if (base(A) === base(B) && fo(A) !== fo(B)) {
@@ -98824,7 +98896,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["Two new parts: a <b>Window</b>, a flat plate of glass with a coating on each face, and a <b>Plate beam splitter</b>, which stands at 45° and splits light 50:50 at your laser’s wavelength.","A coating from the Coating designer goes back to <b>the face it was opened for</b>, even if the lens has been flipped or the bench closed since. After a flip it replaced the other face’s coating. If an Undo takes it off the face, the designer says so.","<b>Design a coating…</b> starts from the right place: a cemented face between its two glasses, a mirror as a high reflector at the angle its light meets it, and a face already coated with the target, band and limits it was designed to. The bench does not change until the coating comes back.","A coating <b>designed for light leaving glass</b> is put on a face the right way round. A 31% reflector came out at 4%. One already on a bench stays as it is until you put it on again.","A mirror with a <b>thin metal film</b>, 45 nm of gold for example, passes and reflects what its layers give, from both sides. It passed nothing, and stopped all the light from behind.","A face shows a <b>designed coating’s name</b>, and offers a newer version when the bench is not in the cloud too.","<b>Flip</b> keeps a lens face’s hole and its Fresnel rings. It dropped them.","The <b>2D diffracted field uses your graphics card</b> where that is quicker, in a browser with WebGPU: a 512 grid comes about three times sooner, a 1024 grid about five. It was an experimental feature. The card is checked against the processor first, and a field it fails is worked out by the processor. Settings › Field rendering has the choice.","A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.","<b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.","A <b>laser below threshold</b> looks dark. Its seed’s light, a microwatt or so, was the strongest on the bench and drawn as brightly as a working laser’s. It is drawn faint now.","A <b>particle’s scattered light</b> is drawn fainter in the colours it scatters less of. Red and blue were equally bright, though a small sphere scatters ten times as much at 400 nm as at 700 nm.","<b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.","In the <b>diffracted field</b>, Scan, Optimise and Tolerance open on the field’s own measures, so they agree with the part’s panel. They opened on the Gaussian beams’, which are still there and say so.","The panel of <b>every part that reads something</b> is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part. A scope, an analyser, a lock-in and a servo keep their screen beside their knobs.","A <b>mesh filter’s</b> readout gives its frequency in GHz. At 150 GHz it said 1999 THz.","In the <b>diffracted field</b> a screen’s and a mirror’s main figures are now the field’s own. They were the Gaussian beams’: behind a double slit the panel gave a spot of 252 µm where the field is 4 mm across.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],676],
+  ["1.1","12 October 2026",["Two <b>mirrors edge to edge</b> in one plane each reflect their own share of a beam. Light that went past one was not looked for on the other.","In the <b>diffracted field</b>, a tilted mirror’s rim cuts the ellipse it is seen as (it cut a circle), and a beam centred on a rim is divided in two (the half that misses was lost).","A <b>beam that is not round</b>, after a cylindrical lens or a slanted face, is cut at a stop or a mirror’s edge by both its widths. A 1 mm mirror 70 mm behind a cylindrical lens now takes the right share; it was judged by the beam’s width across the bench alone.","An <b>interferometer with different optics in its two arms</b> reads the right fringe in Gaussian beams. The Gouy phase between the arms was left out.","A beam sent into a <b>curved cavity off its axis</b> gives the right transmission in the diffracted field. In one case it read twice what it should.","A <b>hair or a wire</b> made with a mask shows its dark gaps in the diffracted field whatever the width of the laser beam. With a wide beam the calculation stopped before the first gap.","A <b>fibre behind an iris</b> gives its coupling as a share of the light that reaches it, in Gaussian beams too. It counted the light the iris had stopped.","A <b>lens so thin that its faces cross</b> before its rim is traced as the smaller lens it is. Light outside it goes past, and is not absorbed as if in glass.","A <b>detector behind a gain sheet’s edge</b> reads the light that arrives, in the diffracted field. It read up to 1.2% too much.","An <b>unpolarised pulse</b> no longer interferes with itself after a crystal and a polariser.","Two new parts: a <b>Window</b>, a flat plate of glass with a coating on each face, and a <b>Plate beam splitter</b>, which stands at 45° and splits light 50:50 at your laser’s wavelength.","A coating from the Coating designer goes back to <b>the face it was opened for</b>, even if the lens has been flipped or the bench closed since. After a flip it replaced the other face’s coating. If an Undo takes it off the face, the designer says so.","<b>Design a coating…</b> starts from the right place: a cemented face between its two glasses, a mirror as a high reflector at the angle its light meets it, and a face already coated with the target, band and limits it was designed to. The bench does not change until the coating comes back.","A coating <b>designed for light leaving glass</b> is put on a face the right way round. A 31% reflector came out at 4%. One already on a bench stays as it is until you put it on again.","A mirror with a <b>thin metal film</b>, 45 nm of gold for example, passes and reflects what its layers give, from both sides. It passed nothing, and stopped all the light from behind.","A face shows a <b>designed coating’s name</b>, and offers a newer version when the bench is not in the cloud too.","<b>Flip</b> keeps a lens face’s hole and its Fresnel rings. It dropped them.","The <b>2D diffracted field uses your graphics card</b> where that is quicker, in a browser with WebGPU: a 512 grid comes about three times sooner, a 1024 grid about five. It was an experimental feature. The card is checked against the processor first, and a field it fails is worked out by the processor. Settings › Field rendering has the choice.","A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.","<b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],686],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

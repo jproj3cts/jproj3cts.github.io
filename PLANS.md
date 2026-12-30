@@ -15,9 +15,6 @@ How to keep it:
 
 ## In progress
 
-- **Ten physics faults** (owner, 30 Dec 2026; the owner's QA session, `claude/intelligent-brahmagupta-h1s4f4`): the eight under Known problems (the field off a curved cavity's
-  axis, the Gouy phase between beams from different optics, an unpolarised pulse's halves, fibre coupling behind an aperture, a beam's edge past a slanted face, absorption where a
-  lens's faces cross, N-SF11 at 100 nm, the field's 1 to 2% on three benches), and the reel ledger's RB-78 and RB-80. Then other sessions' work is taken in, and the next QA campaign scoped.
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
   then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main, and since 30 Dec 2026 (4ec5558c)
   so is what the QA session made of it: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving
@@ -192,26 +189,16 @@ would open a new tab beside the bench they are meant for.
 - JEKsuite's Upload (`ui/home.js`) makes its file input held by nothing, as JEKcad's was (CB-246): now and then its window may not open.
 - A script that puts another bench in place of the one on the page leaves the old bench's name in the box at the top (`adoptBench`, `ui/tabs.js`), until an Undo and Redo.
 - A bench with cubes traces more slowly in Gaussian beams since the light is shared between faces (US-305): split-laser about 14 to 46 ms a trace, whole-experiment 14 to 56 ms. A mask behind another cut takes 25 to 40 ms (`litShare`'s lattice, `engines/beam-cut.js`).
-- An unpolarised pulse's s and p halves are added as fields (`engines/pulse.js`, from reading, not tested): a crystal and then a polariser may show interference that is not there.
 - Hikari J-LASF09's published table has 0.43 and 0.39 in 10 mm at 900 and 1000 nm between neighbours of 0.983 and 0.996, probably a misprint; kept as published.
-- N-SF11's extrapolated index at 100 nm is not a number.
-- Rays that leave a lens whose faces cross still count as in its glass, and so absorb along the air.
-- Where a Gaussian beam crosses a part's edge it is judged round, by its width across it in the bench plane, though past a slanted face its width up it is another.
 - The browser check “What a sweep keeps for its steps…” failed twice on GitHub (run 51302212392, and at fc13a9d3) and passed when run again. The second time its log showed no kept step wrong, only not every step kept yet; it now waits for them. If it fails again a step is never kept.
-- The diffracted field is wrong for a beam sent in off a curved cavity's axis (0.807 in one case where the exact answer, and Gaussian beams, give 0.386).
-- Gaussian beams that interfere after different curved optics, with no cavity, lack the Gouy phase between them.
 - A mirror's own light inside a lasing cavity takes about 13 s a reading: each of some 700 passes is evaluated at every point of the face.
 - “Fringe visibility” and “Interference vs incoherent” inside a cavity are not checked since its passes are weighted (US-251).
+- A cylindrical lens whose faces cross before its rim still counts light past the crossing as in its glass (a round one ends there since 30 Dec 2026).
+- In the diffracted field a cylindrical lens rolled by 10 to 45° loses up to 0.4% of the light, up to 2% of a higher-order mode: its steep phase read between samples.
+- A beam sent into a curved cavity off its axis takes about 12 s to read in the diffracted field (headless).
 - **The gallery check cannot fail in the suites' own runs**: "The examples gallery lists every example file" reads the
   demos folder's listing, which `test/run.mjs`'s server does not give. Served by one that does, it names
   `whole-experiment`, which has no card in the gallery (nor a picture). Either give it a card or say in the check why not.
-- **Gaussian mode's fibre coupling efficiency behind an aperture**: the light "arriving" is counted before the cut, so
-  a fibre behind an iris reads, for example, 54% where the diffracted field reads 75% of what actually arrives. The
-  power into the fibre agrees; only the percentage is off.
-- **The diffracted field against the Gaussian beams on two benches**: on the gain-sheet and solid-shadow benches a
-  detector read from the field is about 1% off the Gaussian figure (before the single light model too; those tests
-  run with Gaussian beams). A steering-mirror drive bench reads 1.7% below the ray trace in the field. Both look like
-  the field engine's own accuracy; not looked into further.
 - **JEKray's reel bug ledger** is `REEL-BUGS.md` on the branch `claude/reel-bug-ledger`: left alone until the owner
   says to work on it (CLAUDE.md).
 - **API tests over their 5 s on a slow CI machine** (28 Dec 2026): `links.test.js` twice, `isolation.test.js` once (main, 9150b2b9), each under 1 s as a rule; they pass

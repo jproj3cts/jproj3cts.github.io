@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>676 changes</small></summary>
+<summary>3D benches, STL models and data export <small>686 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,16 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>Two <b>mirrors edge to edge</b> in one plane each reflect their own share of a beam. Light that went past one was not looked for on the other.</li>
+<li>In the <b>diffracted field</b>, a tilted mirror’s rim cuts the ellipse it is seen as (it cut a circle), and a beam centred on a rim is divided in two (the half that misses was lost).</li>
+<li>A <b>beam that is not round</b>, after a cylindrical lens or a slanted face, is cut at a stop or a mirror’s edge by both its widths. A 1 mm mirror 70 mm behind a cylindrical lens now takes the right share; it was judged by the beam’s width across the bench alone.</li>
+<li>An <b>interferometer with different optics in its two arms</b> reads the right fringe in Gaussian beams. The Gouy phase between the arms was left out.</li>
+<li>A beam sent into a <b>curved cavity off its axis</b> gives the right transmission in the diffracted field. In one case it read twice what it should.</li>
+<li>A <b>hair or a wire</b> made with a mask shows its dark gaps in the diffracted field whatever the width of the laser beam. With a wide beam the calculation stopped before the first gap.</li>
+<li>A <b>fibre behind an iris</b> gives its coupling as a share of the light that reaches it, in Gaussian beams too. It counted the light the iris had stopped.</li>
+<li>A <b>lens so thin that its faces cross</b> before its rim is traced as the smaller lens it is. Light outside it goes past, and is not absorbed as if in glass.</li>
+<li>A <b>detector behind a gain sheet’s edge</b> reads the light that arrives, in the diffracted field. It read up to 1.2% too much.</li>
+<li>An <b>unpolarised pulse</b> no longer interferes with itself after a crystal and a polariser.</li>
 <li>Two new parts: a <b>Window</b>, a flat plate of glass with a coating on each face, and a <b>Plate beam splitter</b>, which stands at 45° and splits light 50:50 at your laser’s wavelength.</li>
 <li>A coating from the Coating designer goes back to <b>the face it was opened for</b>, even if the lens has been flipped or the bench closed since. After a flip it replaced the other face’s coating. If an Undo takes it off the face, the designer says so.</li>
 <li><b>Design a coating…</b> starts from the right place: a cemented face between its two glasses, a mirror as a high reflector at the angle its light meets it, and a face already coated with the target, band and limits it was designed to. The bench does not change until the coating comes back.</li>
@@ -41,6 +51,10 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The <b>2D diffracted field uses your graphics card</b> where that is quicker, in a browser with WebGPU: a 512 grid comes about three times sooner, a 1024 grid about five. It was an experimental feature. The card is checked against the processor first, and a field it fails is worked out by the processor. Settings › Field rendering has the choice.</li>
 <li>A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.</li>
 <li><b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>666</small></summary>
+<ul>
 <li>A <b>laser below threshold</b> looks dark. Its seed’s light, a microwatt or so, was the strongest on the bench and drawn as brightly as a working laser’s. It is drawn faint now.</li>
 <li>A <b>particle’s scattered light</b> is drawn fainter in the colours it scatters less of. Red and blue were equally bright, though a small sphere scatters ten times as much at 400 nm as at 700 nm.</li>
 <li><b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.</li>
@@ -51,10 +65,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.</li>
 <li>The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.</li>
 <li>The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>656</small></summary>
-<ul>
 <li>A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.</li>
 <li>Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.</li>
 <li>A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.</li>

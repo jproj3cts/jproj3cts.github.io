@@ -483,6 +483,18 @@ export function maskOpenings(fn, u0, v0, du, dv, lam) {
   }
   return ext > 0 ? [feat * 2 * L / n, ext * L / n] : null;
 }
+/* The width of the one dark bar a mask has across the same line, a wire's or a hair's, with light at both its ends; null where
+   it has none, or more than one */
+export function maskBar(fn, u0, v0, du, dv, lam) {
+  const L = Math.hypot(du, dv), n = 4096, A = i => { const f = i / n * 2 - 1; return Math.abs(fn.amp ? fn.amp(u0 + f * du, v0 + f * dv, lam) : fn(u0 + f * du, v0 + f * dv, lam)[0]); };
+  if (fn.constA != null || !(A(0) > 0) || !(A(n) > 0)) return null;
+  let from = -1, bar = null;
+  for (let i = 1; i <= n; i++) {
+    const on = A(i) > 0;
+    if (!on && from < 0) { if (bar !== null) return null; from = i; } else if (on && from >= 0) { bar = (i - from) * 2 * L / n; from = -1; }
+  }
+  return bar;
+}
 export const MASK_PRESETS = [
   ['clear', 'Clear', '1', '0'],
   ['gauss', 'Gaussian apodiser', 'exp(-(r/2)^2)', '0'],

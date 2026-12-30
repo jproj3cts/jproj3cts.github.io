@@ -132,7 +132,7 @@ One row a surface, from the object to the image:
 | Clear radius | a lens surface's own (set larger than its lens, the lens grows); the stop's is set by the aperture |
 | Conic | the conic constant k |
 
-A glass so thin that its two faces cross before the rim is named under the table, with the thickness its edge would come to. The design is still traced as typed.
+A glass so thin that its two faces cross before the rim is named under the table, with the thickness its edge would come to. A round lens like that is traced as the smaller lens it is: its glass ends where the faces meet, and light further out goes past it.
 
 Beside each radius, thickness and conic:
 

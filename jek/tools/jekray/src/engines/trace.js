@@ -385,7 +385,7 @@ function facetSurf(s, R) {
 }
 function asideSurf(el, P, d3, R) {
   const ir = makeSurf(el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: el.id }), h = Math.hypot(d3[0], d3[1]);
-  ir.f = { ox: P[0], oy: P[1], c: d3[0] / h, s: d3[1] / h }; ir.maskMargin = (u, v) => regionAt(R, u, v);
+  ir.f = { ox: P[0], oy: P[1], c: d3[0] / h, s: d3[1] / h }; ir.maskMargin = (u, v) => regionAt(R, u, v); ir.aside = true;
   return surfMade(ir, null, 'aside', el.id, P, d3, R);
 }
 /* a surface carried on past its rim, for a reference ray that must meet it off the element */

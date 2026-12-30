@@ -1,7 +1,7 @@
 import { JONES_TYPES, linesPerMm } from '../core/modulators.js';
 import { hermite } from '../core/pulses.js';
 import { sinCosTo } from '../core/special.js';
-import { MASK_EDGE_SHARE, maskFootprint, maskFootprintRow, maskJumps, maskOpenings, maskResets, maskRows, stopBlades } from '../core/mask.js';
+import { MASK_EDGE_SHARE, maskFootprint, maskFootprintRow, maskJumps, maskBar, maskOpenings, maskResets, maskRows, stopBlades } from '../core/mask.js';
 import { SPREAD_M2, popInside, popInvR, popPhiExact, popPhiPar, popW } from './field.js';
 import { jonesOf, polCoeff, polMatrixTo, polUnitTo } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
@@ -1122,7 +1122,15 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     const Sin = statsIn();
     for (const [st, w, c, du, dv, k] of [[ax, Sin.wx, Sin.cx, 1, 0, ev.cth * aAx], [ay, Sin.wy, Sin.cy, 0, 1, aAy]]) {
       const reach = (3 * w + Math.abs(c)) / (du ? ev.cth : 1), o = maskOpenings(maskFn, ev.ly, 0, du * reach, dv * reach, lam0);
-      if (!o) continue;
+      if (!o) {
+        // (a wire or a hair, the beam going by on both sides: its own light is a slit's of its width, out to far beyond the
+        // beam's, and is carried as a slit's is, on a grid no wider than the beam needs and read between its samples)
+        const f = maskBar(maskFn, ev.ly, 0, du * reach, dv * reach, lam0) * k, s = (6 * w + 2 * Math.abs(c)) * k / (du ? ev.cth : 1) / N;
+        const d = f > 0 ? Math.max(f / 32, Math.min(1.5 * s, Math.max(f / 8, 1.25 * s))) : Infinity;
+        if (d < st.d) { st.d = d; st.sub = SLIT_SUB; }
+        if (f > 0 && f < 3 * st.d) coarse = 1;
+        continue;
+      }
       st.d = Math.min(st.d, Math.max(o[0] * k / 64, 6 * o[1] * k / N));
       if (o[0] * k < 3 * st.d) coarse = 1;
     }
@@ -1469,10 +1477,12 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   };
   // The edges: each sample takes the step and so much of the ripple as brings the power to the open
   // area's, sum W (m + a q)^2 = sum W cov, W the light on the sample: a quadratic in a, of whose
-  // roots the smaller is taken (with no root, the nearest it can come). A cavity's later passes
+  // roots the smaller is taken (with no root, the nearest it can come). Two parts of one beam, what a part takes in and what
+  // goes by it, are one light where they meet again, and are to add to what it was: the one has the ripple up and the other
+  // down, which are the roots either side of nothing and all but the same size. A cavity's later passes
   // replay what the first worked out, sample by sample.
   if (EM) {
-    const disc = eB * eB - eA * eC, al = eA > 0 ? (disc > 0 ? (eB >= 0 ? -eB + Math.sqrt(disc) : -eB - Math.sqrt(disc)) : -eB) / eA : 0;
+    const disc = eB * eB - eA * eC, way = ev.bypass || ev.surf && ev.surf.aside ? -1 : ev.surf && !ev.mask && ev.surf.kind !== 'iris' && ev.surf.kind !== 'mask' ? 1 : eB >= 0 ? 1 : -1, al = eA > 0 ? (disc > 0 ? -eB + way * Math.sqrt(disc) : -eB) / eA : 0;
     for (const [kr, ki] of fieldComps(out)) { const R = out[kr], I = out[ki]; for (let o = 0; o < N * N; o++) { const f = EM[o] + al * EQ[o]; if (f !== 1) { R[o] *= f; I[o] *= f; } } }
     if (record) for (let o = 0; o < N * N; o++) { const f = EM[o] + al * EQ[o]; if (f !== 1) { record.c[2 * o] *= f; record.c[2 * o + 1] *= f; } }
   }

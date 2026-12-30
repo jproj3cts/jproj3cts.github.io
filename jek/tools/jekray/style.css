@@ -760,6 +760,8 @@
   .rt-app .rt-bar.rt-close .rt-switch .rt-switchword, .rt-app .rt-bar.rt-least #btn3dFly, .rt-app .rt-bar.rt-least #btn3dPng { display: none; }
   .rt-app .rt-toolbar .rt-bar.rt-close .rt-menubar .rt-btn.rt-mbar { padding-left: 0.32rem; padding-right: 0.32rem; }
   .rt-app .rt-bar.rt-close .rt-quick .rt-btn.rt-tbi { min-width: 1.8rem; }
+  /* (as tall whatever has given way: a bar a pixel shorter in 3D made the bench under it taller, and moved its 2D view) */
+  @media (min-width: 961px) { .rt-app .rt-toolbar .rt-bar { min-height: 1.9375rem; } }
   /* the Display menu's 3D settings, in 3D alone; and a submenu greyed, shut */
   .rt-app:not(.in3d) #displayMenu .rt-in3d { display: none; }
   .rt-imenu > .rt-sub[aria-disabled="true"], .rt-imenu > .rt-sub[aria-disabled="true"]:is(:hover, :focus-within) { color: var(--jek-ink); background: none; opacity: 0.4; cursor: default; }

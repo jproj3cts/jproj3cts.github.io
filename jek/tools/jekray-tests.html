@@ -19047,7 +19047,7 @@ const TESTS = [
   },
   {
     name: 'In 3D the Fit button stays in the bar at laptop widths, and the help until the view is first turned',
-    why: 'pages 961 to 1360 px wide: the whole bar is in the window, its name readable. From 1100, where the bar gives up icons for the bench\u2019s name: in 3D Fit went with them (SP-162); it is there, and Measure goes. The help stays through a click on a part and goes once the view is turned, for good; it went at the first press (1 when all hold)',
+    why: 'pages 961 to 1360 px wide: the whole bar is in the window, its name readable, and as tall at each (a pixel less moved the 2D view). From 1100, where the bar gives up icons for the bench\u2019s name: in 3D Fit went with them (SP-162); it is there, and Measure goes. The help stays through a click on a part and goes once the view is turned, for good; it went at the first press (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const V = J.view3d, P = V.pointer, D = rigDoc(), W = rigWin(), rig = document.getElementById('rig'), was = rig.style.width, wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
@@ -19055,7 +19055,7 @@ const TESTS = [
       try {
         W.localStorage.removeItem('jek-3d-turned');       // (as someone who has not turned a view yet)
         await V.set(true); const fit = D.querySelector('.rt-quick [data-click="btnFit"]'), ruler = D.querySelector('.rt-quick [data-click="btnMeasure"]'), bar = fit.closest('.rt-bar'); let short = 0;
-        for (const w of [961, 1040, 1100, 1200, 1280, 1360]) { rig.style.width = w + 'px'; await wait(250); out.push(bar.querySelector('.rt-right').getBoundingClientRect().right <= w && bar.scrollWidth <= bar.clientWidth + 1 && D.getElementById('projName').offsetWidth >= 50); if (w < 1100) continue; if (bar.classList.contains('rt-shorter')) { short++; out.push(ruler.offsetWidth === 0); } out.push(fit.offsetWidth > 0 && fit.getBoundingClientRect().right <= bar.querySelector('.rt-right').getBoundingClientRect().left); }
+        for (const w of [961, 1040, 1100, 1200, 1280, 1360]) { rig.style.width = w + 'px'; await wait(250); out.push(bar.querySelector('.rt-right').getBoundingClientRect().right <= w && bar.scrollWidth <= bar.clientWidth + 1 && D.getElementById('projName').offsetWidth >= 50, Math.abs(bar.getBoundingClientRect().height - 31) < 0.1); if (w < 1100) continue; if (bar.classList.contains('rt-shorter')) { short++; out.push(ruler.offsetWidth === 0); } out.push(fit.offsetWidth > 0 && fit.getBoundingClientRect().right <= bar.querySelector('.rt-right').getBoundingClientRect().left); }
         out.push(short > 0);
         const hint = D.querySelector('.rt-v3dhint'), up = () => !hint.classList.contains('faded'), s = V.screenOf('M');
         P('pointerdown', s.x, s.y); P('pointerup', s.x, s.y, { buttons: 0 }); await wait(60); out.push(up());

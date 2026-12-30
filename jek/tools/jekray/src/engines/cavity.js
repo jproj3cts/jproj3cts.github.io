@@ -125,24 +125,28 @@ export function QEig(Q) {
   return [cz.r(cz.a(tr, disc), 0.5), cz.r(cz.s(tr, disc), 0.5)];
 }
 /* A beam's Q at the end of segment i, from its source through every event on its way, when
-   one of them couples the axes; null when none does (the two q's then serve, as ever) */
+   one of them couples the axes; null when none does (the two q's then serve, as ever). Its gj: what the
+   args of its eigenvalues jump by at the events, added up (beamArrivals' gj, for a beam with axes turned) */
 export function beamQ(B, i, lam0) {
   const chain = [];
   for (let j = i; j >= 0; j = B[j].parent) chain.push(j);
   chain.reverse();
   const r0 = B[chain[0]], q0 = [r0.qr / r0.n, r0.qi / r0.n];
-  let Q = [q0, [0, 0], [0, 0], q0], gen = false;
+  let Q = [q0, [0, 0], [0, 0], q0], gen = false, gj = 0;
+  const args = () => QEig(Q).reduce((a, l) => a + Math.atan2(l[1], l[0]), 0);
   for (let c = 0; c < chain.length; c++) {
     const bb = B[chain[c]];
     if (c > 0) {
       const m = cavEventABCD(bb.ev, lam0); if (!m) return null;
       // a part turned out of the plane, or the beam off it: the tracer's own q in the plane does not see it
       if (m.m4 || (bb.ev && bb.ev.surf && bb.ev.surf.tilt) || (bb.ev && bb.ev.dout3 && bb.ev.dout3[2])) gen = true;
+      const was = args();
       Q = QThroughEvent(m, Q);
+      gj += args() - was;
     }
     Q = QFree(Q, (bb.len3 || bb.len) / bb.n);
   }
-  return gen ? Q : null;
+  return gen ? Object.assign(Q, { gj }) : null;
 }
 /* A Hermite-Gauss sum [m, n, re, im] in one frame, written in a frame turned by alpha (its
    axes x1 = x cos a + y sin a, y1 = -x sin a + y cos a): modes of one order N = m + n only mix
@@ -669,7 +673,7 @@ function cavReref(G, F) {
 }
 /* How far a loop's pilot misses itself after one round trip: the start of its next pass (B1)
    against its first (B0), across and up the beam (the 2D field's own axes, see beamAxes) and
-   in slope, in mm. A misaligned loop's axis is not its pilot's: each round trip the light
+   in slope, in mm; and how far on along itself it starts (t). A misaligned loop's axis is not its pilot's: each round trip the light
    comes back that far off, which is how a tilted or tipped mirror walks the field. */
 export function cavMiss(B0, B1) {
   if (!B0 || !B1) return null;
@@ -677,8 +681,8 @@ export function cavMiss(B0, B1) {
   const d0 = dir(B0), d1 = dir(B1), [ex, ey] = beamAxes(d0);
   const D = [B1.x0 - B0.x0, B1.y0 - B0.y0, (B1.z0 || 0) - (B0.z0 || 0)];
   // back along the ray to the first pass's plane, square to it
-  const t = vdot3(D, d0), P = [D[0] - t * d1[0], D[1] - t * d1[1], D[2] - t * d1[2]];
-  const m = { dx: vdot3(P, ex), dy: vdot3(P, ey), tx: vdot3(d1, ex), ty: vdot3(d1, ey) };
+  const t = vdot3(D, d0) / vdot3(d0, d1), P = [D[0] - t * d1[0], D[1] - t * d1[1], D[2] - t * d1[2]];
+  const m = { dx: vdot3(P, ex), dy: vdot3(P, ey), tx: vdot3(d1, ex), ty: vdot3(d1, ey), t };
   m.size = Math.hypot(m.dx, m.dy) + 1e3 * Math.hypot(m.tx, m.ty);
   return m;
 }
@@ -708,9 +712,10 @@ function cavShift(G, m) {
       for (let i = 0; i < N; i++) {
         const o = j * N + i; if (R[o] === 0 && I[o] === 0) continue;
         // the stored field is the light less its reference curvature: moved, that is taken back
-        // off where it came from and put on where it lands; then the tilt about where it lands
+        // off where it came from and put on where it lands; then the tilt about where it lands, and the phase of the way back
+        // to the first pass's plane, without which every pass is late or early by it against the light that went straight through
         const x = (i - N / 2) * G.ax.d, xs = x - m.dx;
-        const ph = ref(G.ax, xs) - ref(G.ax, x) + ref(G.ay, ys) - ref(G.ay, y) - k * (m.tx * xs + m.ty * ys), c = Math.cos(ph), sn = Math.sin(ph), a = R[o];
+        const ph = ref(G.ax, xs) - ref(G.ax, x) + ref(G.ay, ys) - ref(G.ay, y) - k * (m.tx * xs + m.ty * ys) + k * m.t, c = Math.cos(ph), sn = Math.sin(ph), a = R[o];
         R[o] = a * c - I[o] * sn; I[o] = a * sn + I[o] * c;
       }
     }

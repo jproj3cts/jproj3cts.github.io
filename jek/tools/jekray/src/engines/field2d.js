@@ -990,6 +990,13 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     - popPhiExact(k2, iRxo, iRyo, r[1], r[2]) + popPhiPar(k2, iRxo, iRyo, Ax * x, Ay * y);
   // A grid fine enough for the aberration's steepest slope g needs L < N pi / 2g; the
   // same limit makes the far-field grid wide enough for the blur it causes
+  // (a face with a power of its own at an angle to the grid, a rolled cylinder's, bends the light by x y too, whose slope is
+  // nothing along either axis and grows off it)
+  let bxy = 0;
+  if (tr && traced && !maskFn) {
+    const c = [[hh, hh], [-hh, -hh], [hh, -hh], [-hh, hh]].map(([x, y]) => { const q = tr(x, y); return q[4] ? abAt(x, y, q) : NaN; }), m = Math.abs(c[0] + c[1] - c[2] - c[3]) / (4 * hh * hh);
+    if (m * wix * wiy > 0.1) bxy = m;
+  }
   const slope = (w, alongX) => {
     if (!traced) return 0;
     let g = 0, prev = null;
@@ -1002,7 +1009,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       if (prev !== null) g = Math.max(g, Math.abs(v - prev[1]) / Math.abs(u - prev[0]));
       prev = [u, v, r[6], r[7]];
     }
-    return g;
+    return g + bxy * 2.5 * (alongX ? wiy : wix);
   };
   // what the surface adds, and what the light already carries (a field leaving an aberrating
   // lens arrives at the next surface with its phase already steep, whatever that surface adds)

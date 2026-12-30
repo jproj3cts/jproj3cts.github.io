@@ -123,13 +123,15 @@ function faceArrivalsOf(el) {
     if (b.endEl !== el.id || b.fan || b.dx * f.c + b.dy * f.s >= 0) return;
     const n = out.length;
     beamArrivals(el, B, i, b, out);
+    out.splice(n, Infinity, ...out.slice(n).map(gouyRun));
     heldArrivals(B, i, out, n);
   });
   return out;
 }
 /* an arrival with its Gouy phase as it built up along its way, what arg(q) jumped by at the parts it passed taken out (gj):
    a pass of a cavity has met the cavity's curved mirrors once more than the pass before, so passes do not share those
-   jumps, and it is the Gouy phase that puts a cavity's modes where they are */
+   jumps, and it is the Gouy phase that puts a cavity's modes where they are; nor do an interferometer's two arms, a lens
+   in one of them */
 export function gouyRun(A) {
   if (!A.gj) return A;
   const turn = (v, p) => { const c = Math.cos(p), s = Math.sin(p); return v.flatMap((_, q) => (q % 2 ? [] : [v[q] * c + v[q + 1] * s, v[q + 1] * c - v[q] * s])); }, gy = A.gj - A.gx, o = Object.assign({}, A, { J: turn(A.J, A.gj / 2), gj: 0, gx: 0 });
@@ -140,7 +142,7 @@ export function gouyRun(A) {
 /* Light that came by way of a cavity: each pass the tracer followed counts for what the steady state makes of it
    (engines/gauss-cavity.js), its amplitude weighted, for the arrivals of out from n on (beam i's, one a mode of its source) */
 function heldArrivals(B, i, out, n) {
-  const K = gaussCavities(B), got = K && out.length > n ? out.splice(n).map((A, k) => [gouyRun(A), K.held(i, k)]) : null;
+  const K = gaussCavities(B), got = K && out.length > n ? out.splice(n).map((A, k) => [A, K.held(i, k)]) : null;
   if (!got) return;
   const pass = K.cutPass(i);
   for (const [A, H] of got) {
@@ -166,9 +168,9 @@ function beamArrivals(el, B, i, b, out) {
     let qy = [r0.qr / r0.n, r0.qi / r0.n];
     // gj: what arg(q) jumps by at the parts the beam has passed, across and up, added up along its way. A beam's Gouy
     // phase builds up only as it travels; the field below writes it as arg(q) at the face, which holds these jumps too (a lens
-    // changes q at once and the phase not at all). Two branches of one beam through the same parts share them, so nothing
-    // else here needs them; light that leaves the beam part way (a particle's scattered light) is set against the beam
-    // with them taken out (scatOnDisc)
+    // changes q at once and the phase not at all). A face is given its light with them taken out (gouyRun), for what reaches
+    // it by two ways may not have passed the same parts; light that leaves the beam part way (a particle's scattered light)
+    // is set against the beam by its own (scatOnDisc)
     let gj = 0, gx = 0, qyOk = true;
     const arg = q => Math.atan2(q[1], q[0]), ups = [];
     for (let c = 0; c < chain.length; c++) {
@@ -199,9 +201,10 @@ function beamArrivals(el, B, i, b, out) {
     // cut's shape, and not also spread over the whole Gaussian (a detector behind an iris of its own size reading the
     // share through it twice). Not on a tipped face
     const cuts = split ? beamCuts(el, B, chain, b, lam0, ups) : null;
-    // a beam whose axes were turned on its way: its whole Q (see beamQ)
+    // a beam whose axes were turned on its way: its whole Q (see beamQ), and its own jumps; a higher-order one's Gouy phases
+    // are gathered as they build up already (beamQM)
     const QG = beamQ(B, i, lam0);
-    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj, gx, J: split ? b.J.map(v => v * Math.sqrt(share)) : b.J, ...(cuts ? { cut: cuts.open } : {}), coh: split ? b.coh + cutName(B, chain) : b.coh, ...(split ? { clip: true } : {}), opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
+    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj: QG ? QG.gj : gj, gx, J: split ? b.J.map(v => v * Math.sqrt(share)) : b.J, ...(cuts ? { cut: cuts.open } : {}), coh: split ? b.coh + cutName(B, chain) : b.coh, ...(split ? { clip: true } : {}), opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
     // cut to its shadows, its power is what it had before them (less what else it lost on the way): the cuts' shares put
     // back, the shadows taking them out again where it lands; and where it can land, the shadows' extent, so a face's
     // grid is spent on the light and not on the dark round a small hole's
@@ -220,7 +223,7 @@ function beamArrivals(el, B, i, b, out) {
     // each mode's Gouy phase is counted from the waist, so the launch plane's is put in first
     const g0 = Math.atan2(r0.qi, r0.qr), launch = c => c.map(([m, n, a2, b2]) => { const p = (m + n) * g0, cs = Math.cos(p), sn = Math.sin(p); return [m, n, a2 * cs - b2 * sn, a2 * sn + b2 * cs]; });
     // a higher-order beam through parts that turn or treat its axes apart: its modes along its way (see beamQM)
-    const withModes = (A2, c0) => { const c = launch(c0), QM = beamQM(B, i, lam0, c, (src.roll || 0) * deg); return QM ? Object.assign(A2, { comps: QM.comps, QM }) : Object.assign(A2, { comps: c }); };
+    const withModes = (A2, c0) => { const c = launch(c0), QM = beamQM(B, i, lam0, c, (src.roll || 0) * deg); return QM ? Object.assign(A2, { comps: QM.comps, QM, gj: 0, gx: 0 }) : Object.assign(A2, { comps: c, gj, gx }); };
     if (modes.length === 1) out.push(modes[0].c.length === 1 && !modes[0].c[0][0] && !modes[0].c[0][1] && !src.roll ? A : withModes(A, modes[0].c));
     else modes.forEach(({ w, c }, k) => out.push(withModes(Object.assign({}, A, { J: b.J.map(v => v * Math.sqrt(w)), coh: b.coh + '#m' + k }), c)));
   }
@@ -382,7 +385,7 @@ export function arrivalWindow(arr, a, b = a) {
   for (const A of arr) {
     if (A.win) { u0 = Math.min(u0, A.win[0]); u1 = Math.max(u1, A.win[1]); v0 = Math.min(v0, A.win[2]); v1 = Math.max(v1, A.win[3]); continue; }
     let wx = qW(A.qx, A.lam0) / (Math.abs(A.ldx) || 1), wy = qW(A.qy, A.lam0), c = A.v0 || 0;
-    if (A.Q) { const P = ccInv(A.Q), m = Math.min(-P[0][1], -P[3][1]) - Math.abs(P[1][1]), w = Math.sqrt(A.lam0 / Math.PI / Math.max(1e-30, m)); wx = w / (Math.abs(A.ldx) || 1); wy = w; }
+    if (A.Q) { const P = ccInv(A.Q), a = -P[0][1], d = -P[3][1], D = a * d - P[1][1] * P[1][1]; if (D > 0) { wx = Math.sqrt(A.lam0 / Math.PI * d / D) / (Math.abs(A.ldx) || 1); wy = Math.sqrt(A.lam0 / Math.PI * a / D); } }      // (how far its ellipse, turned, reaches each way)
     const W = A.cutBox;                                            // (cut: only where its cuts let it land)
     u0 = Math.min(u0, W ? Math.max(W[0], A.u0 - 4 * wx) : A.u0 - 4 * wx); u1 = Math.max(u1, W ? Math.min(W[1], A.u0 + 4 * wx) : A.u0 + 4 * wx);
     v0 = Math.min(v0, W ? Math.max(W[2], c - 4 * wy) : c - 4 * wy); v1 = Math.max(v1, W ? Math.min(W[3], c + 4 * wy) : c + 4 * wy);

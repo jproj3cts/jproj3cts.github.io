@@ -13691,7 +13691,7 @@ function filmCoef(film, nm, cth) {
   const lam = nm * 1e-6, n = film.n, ci = Math.max(1e-6, Math.min(1, Math.abs(cth) || 1)), si = Math.sqrt(1 - ci * ci);
   const ct = Math.sqrt(Math.max(0, 1 - (si / n) * (si / n)));
   const rs = (ci - n * ct) / (ci + n * ct), rp = (n * ci - ct) / (n * ci + ct);
-  const d = 2 * Math.PI * n * film.t * ct / lam, c2 = Math.cos(2 * d), s2 = Math.sin(2 * d);
+  const d = 2 * Math.PI * n * filmT(film) * ct / lam, c2 = Math.cos(2 * d), s2 = Math.sin(2 * d);
   const one = r => {
     // r (1 − e^{−2iδ}) / (1 − r² e^{−2iδ})
     const nr = r * (1 - c2), ni = r * s2, dr = 1 - r * r * c2, di = r * r * s2, den = dr * dr + di * di;
@@ -14738,7 +14738,7 @@ function grMatrix(g2, n0, L) {
    cond: its design conditions }. Its parts are found by their group, so a record whose group has
    lost them all is dropped. */
 const ASM_FIELDS_MAX = 12, ASM_WAVES_MAX = 12;
-const asmKind = e => e.type === 'lens' ? 'lens' : e.type === 'mask' && e.grin ? 'grin' : e.type === 'stop' ? 'stop' : e.type === 'prism' && e.shape === 'window' ? 'window' : e.type === 'mirror' ? 'mirror' : null;
+const asmKind = e => e.type === 'lens' ? 'lens' : e.type === 'mask' && e.grin ? 'grin' : e.type === 'stop' ? 'stop' : e.type === 'prism' && e.shape === 'window' && !e.wedge && !e.coatBack ? 'window' : e.type === 'mirror' ? 'mirror' : null;
 
 /* design conditions: the aperture (an entrance pupil diameter, mm, or an F-number), the fields
    (angles of the incoming light, degrees, each with a weight) and the wavelengths (nm, each with a
@@ -16273,6 +16273,7 @@ const MIRROR_KINDS = {
   parabolic: () => ({ name: nextName('Parabolic mirror'), angle: 180, R: 200, k: -1 }),
   chirped: () => ({ name: nextName('Chirped mirror'), angle: 135, gdd: -50 }),
   steering: () => ({ name: nextName('Steering mirror'), angle: 135, steer: true, steerK: 1 }),
+  pellicle: () => ({ name: nextName('Pellicle'), angle: 135, film: { n: 1.5, um: 2 } }),
   retro: () => ({ name: nextName('Retroreflector'), angle: 180, retro: true }),
 };
 /* Mirror: A mirror, flat or curved (spherical or conic), partly transmitting if reflect < 100. */
@@ -16282,12 +16283,13 @@ const MIRROR = {
     { key: 'parabolic', short: 'Parabolic mirror', long: 'Parabolic mirror (on its axis, or off it with an offset)' },
     { key: 'chirped', short: 'Chirped mirror', long: 'Chirped mirror (compresses a pulse)' },
     { key: 'steering', short: 'Steering mirror', long: 'Steering mirror (a galvo or piezo mirror, turned and tipped by signals)' },
+    { key: 'pellicle', short: 'Pellicle', long: 'Pellicle (a membrane a few microns thick: a beam splitter with no ghost and no beam shift)' },
     { key: 'retro', short: 'Retroreflector', long: 'Retroreflector (a corner cube: sends light back the way it came)' }],
-  keys: ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'retro'],
+  keys: ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'pellicle', 'retro'],
   // the general mirror, and the same mirror begun as the kinds most often wanted: each is only its settings, so any can
   // be made into any other in its panel. A curved one faces a beam along +x; a flat one folds it.
   // (a new one protected silver, the usual lab mirror; a chirped mirror is a dielectric stack, its reflectance set by hand)
-  make: (x, y, kind) => Object.assign({ type: 'mirror', x, y, length: 25.4 }, kind === 'chirped' ? {} : { coat: protectedCoat('Ag') }, MIRROR_KINDS[kind] ? MIRROR_KINDS[kind]() : { name: nextName('Mirror'), angle: 135 }),
+  make: (x, y, kind) => Object.assign({ type: 'mirror', x, y, length: 25.4 }, kind === 'chirped' || kind === 'pellicle' ? {} : { coat: protectedCoat('Ag') }, MIRROR_KINDS[kind] ? MIRROR_KINDS[kind]() : { name: nextName('Mirror'), angle: 135 }),
   norm(e, base) {
     return Object.assign(base, {
       length: Math.max(0.1, num(e.length, 25)),
@@ -16318,7 +16320,7 @@ const MIRROR = {
       // its coating (core/mirror-coat.js): a protected metal or a dielectric stack on glass, traced from its layers; left out,
       // the reflectance and transmittance above, set by hand
       ...(e.coat && typeof e.coat === 'object' && !Array.isArray(e.coat) ? { coat: normCoat(e.coat) } : {}),
-      ...(e.film && typeof e.film === 'object' ? { film: { n: clamp(num(e.film.n, 1.73), 1, 20), t: clamp(num(e.film.t, 0.1), 1e-4, 100) } } : {}),
+      ...(e.film && typeof e.film === 'object' && num(e.film.um, 0) > 0 ? { film: { n: clamp(num(e.film.n, 1.5), 1, 4), um: clamp(num(e.film.um, 2), 0.05, 1000) } } : e.film && typeof e.film === 'object' ? { film: { n: clamp(num(e.film.n, 1.73), 1, 20), t: clamp(num(e.film.t, 0.1), 1e-4, 100) } } : {}),
       // its readouts of the light arriving, as a screen's
       mapScale: e.mapScale === 'log' || e.mapScale === 'log60' ? e.mapScale : 'lin',
       vectorFocus: ['auto', 'on', 'off'].includes(e.vectorFocus) ? e.vectorFocus : 'auto',
@@ -16339,7 +16341,7 @@ const MIRROR = {
     steerF0: 'Hz: a steering mirror\u2019s resonance (0 or left out: it follows its drives at once).', steerQ: 'the Q of that resonance; 10 when left out.',
     coat: 'optional: its coating, as a lens face\u2019s (see Coatings): a protected metal is {"mode": "stack", "layers": [{"n": 1.46, "d": 188.4}, {"metal": "Ag", "d": 150}]}. Its reflectance and what it passes then come from its layers at each wavelength, angle and polarisation, and reflect and transmit are not used. Left out: reflect and transmit, the same at every wavelength. A new mirror is protected silver.',
     metal: 'an RF metal mirror: "Al", "Cu", "Au", "brass", "steel" or "ideal", for its loss by surface resistance.',
-    film: 'a film beam splitter (RF): { "n": index, "t": mm thickness } of a dielectric sheet, reflecting by its two faces\u2019 interference; then reflect is ignored.',
+    film: 'a pellicle: { "n": index, "um": thickness in microns } of a clear membrane on a ring, reflecting and passing by its two faces\u2019 interference (reflect is then ignored); its length is the clear aperture. Or a film beam splitter (RF): { "n": index, "t": mm thickness } of a dielectric sheet, reflecting by its two faces\u2019 interference; then reflect is ignored.',
     mapScale: '"lin", "log" (30 dB) or "log60" (60 dB): the irradiance map of the light arriving (its Diffraction tab, as a screen’s).', vectorFocus: '"auto", "on" or "off": the vector focus model for steep beams arriving.',
     mtfFreq: 'lp/mm at which its Diffraction tab quotes the MTF.' },
   },
@@ -16534,9 +16536,10 @@ const CUBE = {
 /* Prism: A glass prism or window. */
 const PRISM = {
   type: 'prism', label: 'Prism',
-  picker: [{ key: 'prism', short: 'Prism' }],
-  keys: ['prism'],
-  make: (x, y) => ({ type: 'prism', name: nextName('Prism'), x, y, shape: 'right', size: 25.4, material: { glass: 'N-BK7' } }),
+  picker: [{ key: 'prism', short: 'Prism' }, { key: 'sampler', short: 'Beam sampler', long: 'Beam sampler (a wedged window: its bare face takes off a few percent of a beam)' }],
+  keys: ['prism', 'sampler'],
+  // (a sampler: uncoated in front, anti-reflection coated behind, half a degree of wedge between, as catalogue ones are)
+  make: (x, y, kind) => kind === 'sampler' ? { type: 'prism', name: nextName('Beam sampler'), x, y, angle: 135, shape: 'window', sampler: true, size: 25.4, thickness: 5, wedge: 0.5, material: { glass: 'Fused silica' }, coat: { mode: 'bare' }, coatBack: { mode: 'ar', R: 0.5 } } : ({ type: 'prism', name: nextName('Prism'), x, y, shape: 'right', size: 25.4, material: { glass: 'N-BK7' } }),
   norm(e, base) {
     // a polygon's corners kept: 3 to 16 finite x, y pairs, else a small triangle
     const polyCorners = v => {
@@ -16557,6 +16560,12 @@ const PRISM = {
       material: normMat(e.material),
       coat: normCoat(e.coat),
       source: typeof e.source === 'string' ? e.source : undefined,
+      // a window's wedge: degrees between its two faces, the back one turned (thicker towards the side the front faces left of);
+      // a coating of its back face's own (left out: coat, as every face's)
+      ...(e.shape === 'window' && num(e.wedge, 0) ? { wedge: Math.max(-20, Math.min(20, num(e.wedge, 0))) } : {}),
+      ...(e.shape === 'window' && e.coatBack && typeof e.coatBack === 'object' ? { coatBack: normCoat(e.coatBack) } : {}),
+      // a beam sampler: what its front face reflects is followed, however weak
+      ...(e.shape === 'window' && e.sampler === true ? { sampler: true } : {}),
       // a window's: what it is made to (core/part-make.js), its two faces
       ...(e.shape === 'window' && e.make ? { make: normPartMake(e.make, 2) } : {}),
     });
@@ -16568,7 +16577,7 @@ const PRISM = {
     angle: 'rotates the prism about its centre; check the result on the bench.',
     fields: { shape: 'one of the prism shapes below. The equilateral prism\'s apex points along +x at angle 0, so a beam along +x meets the apex; a pentaprism or Pellin–Broca prism takes light in along +x through its first face.', size: 'mm (a pentaprism\'s or Pellin–Broca\'s first face; ignored for a polygon).', thickness: 'mm (for a window).',
       verts: 'a polygon\'s corners, [[x, y], ...] in mm, 3 to 16, in order round it.', mirrored: 'the faces silvered, by index from the first corner\'s face (a pentaprism\'s two are by default).',
-      material: 'e.g. {"glass": "N-BK7"}.', coat: 'coating on its faces.', make: 'optional, a window only: what it is made to, as a lens\u2019s "make" (its two faces).' },
+      material: 'e.g. {"glass": "N-BK7"}.', coat: 'coating on its faces.', wedge: 'degrees, a window only: the angle between its two faces (its back one turned); 0 when left out.', coatBack: 'a window only: a coating of its back face\u2019s own, the one facing away from angle; left out, as coat.', sampler: 'true, a window only: a beam sampler. Its front face\u2019s reflection (the face towards angle) is always followed; without it a window\u2019s weak reflections are followed only with the bench\u2019s ghosts on.', make: 'optional, a window only: what it is made to, as a lens\u2019s "make" (its two faces).' },
   },
 };
 /* Lens: A lens of any number of surfaces (singlet, doublet, asphere, diffractive, cylinder, axicon) in real glass. */
@@ -17469,7 +17478,7 @@ const FREE_GROUPS = [['Sources', ['source', 'lamp']],
   ['Detectors', ['detector', 'photodiode', 'balanced', 'qpd', 'spectrometer', 'ccd', 'ccdline']],
   ['Mirrors', ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'dichroic', 'retro']],
   ['Lenses', ['lens', 'diverging', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon']],
-  ['Splitting and polarisation', ['cube', 'waveplate', 'halfwave', 'polariser', 'crystal', 'faraday', 'isolator']],
+  ['Splitting and polarisation', ['cube', 'pellicle', 'sampler', 'waveplate', 'halfwave', 'polariser', 'crystal', 'faraday', 'isolator']],
   ['Shaping and filtering', ['stop', 'block', 'mask', 'filter', 'grating', 'prism']],
   ['Active and atomic', ['gain', 'cell', 'nlc', 'particle']],
   ['Modulators', ['aom', 'eom', 'chopper']],
@@ -17501,7 +17510,7 @@ const uid = () => 'e' + Math.random().toString(36).slice(2, 9);
 
 const PRISM_SHAPES = { right: 'Right-angle prism', equilateral: 'Equilateral prism', window: 'Window', dove: 'Dove prism', penta: 'Pentaprism', amici: 'Amici roof prism', pellin: 'Pellin\u2013Broca prism', polygon: 'Polygon (its corners)' };
 const DOVE_RATIO = 4.224;              // a Dove prism's length over its height, for N-BK7 (as catalogue ones are)
-const typeLabel = el => el.mod ? modName(el) : el.type === 'source' && el.lamp ? 'Lamp' : el.type === 'mirror' && el.retro ? 'Retroreflector' : el.type === 'lens' && el.mmw ? 'RF lens' : el.grin ? 'GRIN lens' : el.mmw && !el.mmw.part ? (el.type === 'source' ? 'Feed horn' : 'Receiving horn') : el.type === 'draw' ? DRAW_SHAPES[el.shape] : el.type === 'chopper' ? 'Optical chopper' : el.type === 'fcomp' ? (el.kind === 'pd' && el.balanced ? 'Balanced photodetector' : el.kind === 'pd' && el.diode ? 'Fibre photodiode' : el.led ? 'Fibre-coupled LED' : el.kind === 'amp' && el.soa ? 'Semiconductor optical amplifier' : el.kind === 'split' ? (el.combine ? 'Combiner, ' + el.ways + '\u00d71' : 'Splitter, 1\u00d7' + el.ways) : FC[el.kind].label) : el.type === 'detector' && el.balanced ? 'Balanced photodetector' : el.type === 'detector' && el.diode ? 'Photodiode' : el.type === 'pic' ? PIC.label(el) : el.type === 'elec' ? ELEC.label(el) : el.type === 'lens' ? lensKind(el) : el.type === 'prism' ? PRISM_SHAPES[el.shape]
+const typeLabel = el => el.mod ? modName(el) : el.type === 'source' && el.lamp ? 'Lamp' : el.type === 'mirror' && el.retro ? 'Retroreflector' : el.type === 'mirror' && el.film && el.film.um ? 'Pellicle' : el.type === 'prism' && el.sampler ? 'Beam sampler' : el.type === 'lens' && el.mmw ? 'RF lens' : el.grin ? 'GRIN lens' : el.mmw && !el.mmw.part ? (el.type === 'source' ? 'Feed horn' : 'Receiving horn') : el.type === 'draw' ? DRAW_SHAPES[el.shape] : el.type === 'chopper' ? 'Optical chopper' : el.type === 'fcomp' ? (el.kind === 'pd' && el.balanced ? 'Balanced photodetector' : el.kind === 'pd' && el.diode ? 'Fibre photodiode' : el.led ? 'Fibre-coupled LED' : el.kind === 'amp' && el.soa ? 'Semiconductor optical amplifier' : el.kind === 'split' ? (el.combine ? 'Combiner, ' + el.ways + '\u00d71' : 'Splitter, 1\u00d7' + el.ways) : FC[el.kind].label) : el.type === 'detector' && el.balanced ? 'Balanced photodetector' : el.type === 'detector' && el.diode ? 'Photodiode' : el.type === 'pic' ? PIC.label(el) : el.type === 'elec' ? ELEC.label(el) : el.type === 'lens' ? lensKind(el) : el.type === 'prism' ? PRISM_SHAPES[el.shape]
   : el.type === 'crystal' ? CRYSTAL_SHAPES[el.shape] : el.type === 'filter' ? (el.ftype === 'mesh' ? 'Metal mesh filter' : FILTER_TYPES[el.ftype] + ' filter') : TYPE_LABEL[el.type];
 
 /* ---------- Suppressed parts ----------
@@ -18632,6 +18641,37 @@ function mirrorAmps(R, back) {
 
 /* a face's power reflection square on (s and p alike there), as the RF designer and a graded disc count it */
 const faceRNormal = (n1, n2, nm, coat) => cabs2(faceAmps({ coat }, n1, n2, 1, nm).rs);
+/* A thin sheet of a clear dielectric standing in air: a pellicle (a mirror part with film { n, um }, a nitrocellulose membrane
+   some microns thick stretched over a ring) and RF's film beam splitter (film { n, t }, t in mm). Its two faces interfere, so it
+   is met as a stack of the one layer with air behind it, by the thin-film model every coated face uses (face-pol.js): each
+   polarisation's own amplitude and phase, both ways. Lossless.
+   The bench has it as a plane, at the sheet's middle. Light passing takes the sheet's thickness in place of as much air, and
+   light reflected turns back at a face half the thickness nearer: both come to the same phase, k t cos(angle), taken off here;
+   so it is one sheet from either side, and what it reflects stands a quarter wave from what it passes, as a lossless one's must. */
+const isPellicle = el => !!(el && el.type === 'mirror' && el.film && el.film.um > 0);
+const filmT = film => (film.um > 0 ? film.um / 1000 : film.t);
+function filmAmps(film, ci, nm) {
+  const d = filmT(film) * 1e6, F = faceAmps({ coat: { mode: 'stack', layers: [{ n: film.n, d }] } }, 1, 1, ci, nm);
+  const p = 2 * Math.PI * d * ci / nm, c = Math.cos(p), s = Math.sin(p), off = a => [a[0] * c + a[1] * s, a[1] * c - a[0] * s];
+  return { rs: off(F.rs), rp: off(F.rp), ts: off(F.ts), tp: off(F.tp), tir: false };
+}
+/* A pellicle's ring (mm): 4.8 deep behind the membrane, 4.75 wide round it. The trace meets its two faces, each a plate with
+   the clear aperture through it (as core/det-housing.js has a housing's), standing as the pellicle does, tipped with it: light
+   that misses the membrane stops on it, and a beam at an angle is cut by its far edge. */
+const PEL_RING = { d: 4.8, w: 4.75 };
+const ringR = el => el.length / 2 + PEL_RING.w;
+function pellicleRingParts(doc) {
+  const out = [];
+  for (const el of doc.elements || []) {
+    if (!isPellicle(el)) continue;
+    const a = el.angle * Math.PI / 180, t = (el.tip || 0) * Math.PI / 180, R = ringR(el);
+    [0.05, PEL_RING.d].forEach((back, k) => out.push({ id: el.id + ':housing' + k, type: 'stop', name: el.name, bench: el.bench,
+      x: el.x - back * Math.cos(a) * Math.cos(t), y: el.y - back * Math.sin(a) * Math.cos(t), z: (el.z !== undefined ? el.z : 75) - back * Math.sin(t),
+      angle: el.angle, ...(el.tip ? { tip: el.tip } : {}), offset: 0, height: 0, sep: 0, pitch: 1, count: 2, side: 1, housing: el.id, outer: 2 * R,
+      shape: 'wall', aperture: 0, wall: { len: 2 * R, round: R, holes: [[0, 0, el.length / 2]] } }));
+  }
+  return out;
+}
 /* ==========================================================================
    A mirror part's coating: its reflection and what it passes, from its layers
    A mirror (parts/mirror.js) with a coating (el.coat, a face coating as a lens face's) is that coating on a glass
@@ -18658,6 +18698,7 @@ function mirrorCoatAmps(coat, ci, nm, back) {
 const coatOpaque = coat => !!(coat && ((coat.mode === 'stack' && coat.layers && coat.layers.some(L => L.metal && L.d >= 40)) || coat.mode === 'mirror'));
 /* a mirror's power reflectance and transmittance square on, at nm: its coating's, or as set by hand */
 function mirrorRT(el, nm) {
+  if (el.film) { const F = filmAmps(el.film, 1, nm); return { R: cabs2(F.rs), T: cabs2(F.ts) }; }
   if (!mirrorCoated(el)) { const R = Math.min(1, el.reflect / 100); return { R, T: el.transmit != null ? el.transmit / 100 : 1 - R }; }
   const F = mirrorCoatAmps(el.coat, 1, nm, false);
   return { R: (cabs2(F.rs) + cabs2(F.rp)) / 2, T: (cabs2(F.ts) + cabs2(F.tp)) / 2 };
@@ -19933,7 +19974,11 @@ const prismMirrored = el => Array.isArray(el.mirrored) ? el.mirrored : el.shape 
 function polyVerts(el) {
   const a = el.size / 2;
   if (el.type === 'cube') return [[-a, -a], [a, -a], [a, a], [-a, a]];
-  if (el.shape === 'window') { const t = el.thickness / 2; return [[-t, -a], [t, -a], [t, a], [-t, a]]; }
+  if (el.shape === 'window') { const t = el.thickness / 2;
+    // (a wedge turns its back face, x = -t, about its middle; never so far that the faces meet)
+    const d = el.wedge ? Math.max(-1.8 * t, Math.min(1.8 * t, a * Math.tan(el.wedge * Math.PI / 180))) : 0;
+    return [[-t + d, -a], [t, -a], [t, a], [-t - d, a]];
+  }
   if (el.shape === 'dove') {
     // a Dove prism: its long face (the base) below, its ends cut at 45°; light along it enters one
     // end, is turned back up by total reflection off the base and leaves the other, upside down
@@ -19956,8 +20001,9 @@ function polySurfaces(el) {
     const nx = (y2 - y1) / len, ny = -(x2 - x1) / len;           // outward normal
     // face frame: local +x along the outward normal, so glass is "front" and air "back"
     out.push(makeSurf(el, 0, 0, 0, 0, [], len / 2, {
-      kind: 'refract', coat: mir.includes(i) ? { mode: 'mirror', R: 100, metal: 'Ag' } : el.coat, front: el.material, back: { glass: 'AIR' },
+      kind: 'refract', coat: mir.includes(i) ? { mode: 'mirror', R: 100, metal: 'Ag' } : i === 3 && el.coatBack || el.coat, front: el.material, back: { glass: 'AIR' },
       lf: { x: (x1 + x2) / 2, y: (y1 + y2) / 2, a: Math.atan2(ny, nx) },
+      ...(el.sampler && i === 1 ? { keep: true } : {}),
     }));
   }
   if (el.type === 'cube') {
@@ -24611,7 +24657,7 @@ function rayPattern(src, n) {
 }
 const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, Z_MAX); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || laserHoused(e) || e.type === 'block' || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isPellicle(e) || isHoused(e) || laserHoused(e) || e.type === 'block' || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -25261,7 +25307,7 @@ function benchSurfs() {
   const linkTo = new Map(), linkSurf = new Map();
   // (with the bench's parts, the walls and lids of its covered boxes: core/boxes.js)
   // (and each amplified photodetector's housing: core/det-housing.js; each Faraday rotator's and isolator's, a solid: core/rotator-housing.js; each laser's that has one: core/laser-housing.js)
-  for (const el of withDiodes(coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project), laserHousingParts(project), beamBlockParts(project))) {
+  for (const el of withDiodes(coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project), laserHousingParts(project), beamBlockParts(project), pellicleRingParts(project))) {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
     if (!surfs) continue;
     const f = frame(el);
@@ -26518,7 +26564,7 @@ function traceSceneAsPosed() {
           // (a lasing cavity's light back at its output coupler: its reflection is the next round trip, where it began)
           const loopEnd = src.vLoop === s.el.id && bounce > 0;
           if (wr > 0 && !probe && !loopEnd) {
-            if (wr >= floorOf(fo) && (ghosts || s.kind !== 'refract' || Rs > 0.2 || Rp > 0.2)) {
+            if (wr >= floorOf(fo) && (ghosts || s.keep || s.kind !== 'refract' || Rs > 0.2 || Rp > 0.2)) {
               const rx = ldx - 2 * cosd * nx, ry = ldy - 2 * cosd * ny, rz = ldz - 2 * cosd * nz, rl = ldz || nz ? Math.hypot(rx, ry, rz) : 1;
               const [wdx, wdy] = toWorldDir(s.f, rx / rl, ry / rl);
               // off the plane: back out of the surface's polarisation frame into the reflected ray's
@@ -26528,7 +26574,7 @@ function traceSceneAsPosed() {
                 bounce: bounce + 1, last: s, opl: opl + reflExtra, nCur, aCur, gpl, gCur, id, chief, fan, pol, par: par ^ 1,
                 qr: qRf ? qRf[0] : qr, qi: qRf ? qRf[1] : qi, bid,
                 // a weak reflection, followed only because ghosts are on: marked, for the field's cost
-                evt: evR ? g3(Object.assign(evR, { dOut: [wdx, wdy] }, s.kind === 'refract' && Rs <= 0.2 && Rp <= 0.2 ? { ghost: true } : null), [wdx, wdy, ldz || nz ? rz / rl : 0]) : evR,
+                evt: evR ? g3(Object.assign(evR, { dOut: [wdx, wdy] }, s.kind === 'refract' && !s.keep && Rs <= 0.2 && Rp <= 0.2 ? { ghost: true } : null), [wdx, wdy, ldz || nz ? rz / rl : 0]) : evR,
                 fam, k, path: path + 'r' + bounce, tag, wk: 0,
                 // light that went round an element keeps its hole off a plane mirror
                 hole: s.kind === 'mirror' && !s.el.R ? hole : 0 });
@@ -26594,7 +26640,7 @@ function traceSceneAsPosed() {
         let Rms = 0, Rmp = 0, metalA = 1, mF = null;
         if (s.kind === 'filter') Rms = Rmp = 1 - filterT(s.el, nm);
         else if (s.kind === 'grid') { const G = gridCoef(s.el.grid, nm, cosd, Math.abs(((s.el.axis % 180) + 180) % 180 - 90) < 45); if (G.grating) rfNotes.add(s.el.id); const up = Math.abs(((s.el.axis % 180) + 180) % 180 - 90) >= 45; Rms = up ? G.Rpar : G.Rperp; Rmp = up ? G.Rperp : G.Rpar; }
-        else if (s.kind === 'mirror' && s.el.film) { const F = filmCoef(s.el.film, nm, cosd); Rms = F.Rs; Rmp = F.Rp; }
+        else if (s.kind === 'mirror' && s.el.film) { mF = filmAmps(s.el.film, Math.min(1, Math.abs(cosd)) || 1, nm); Rms = cabs2(mF.rs); Rmp = cabs2(mF.rp); }
         // a coated mirror: its layers' own amplitudes, s and p, at this angle and wavelength (core/mirror-coat.js)
         else if (s.kind === 'mirror' && mirrorCoated(s.el)) { mF = mirrorCoatAmps(s.el.coat, Math.min(1, Math.abs(cosd)) || 1, nm, cosd >= 0); Rms = cabs2(mF.rs); Rmp = cabs2(mF.rp); }
         else if (s.kind === 'mirror') { Rms = Rmp = s.el.reflect / 100; if (s.el.metal) metalA = Math.sqrt(metalR(s.el.metal, C_NM_GHZ / nm)); }
@@ -70333,6 +70379,7 @@ function polCoeff(ev, nm) {
   if (!s || mode === 'P' || mode === 'M') { const one = () => [1, 0, 1, 0]; one.unit = true; return one; }
   const pick = F => (mode === 'R' ? [F.rs[0], F.rs[1], F.rp[0], F.rp[1]] : [F.ts[0], F.ts[1], F.tp[0], F.tp[1]]);
   if (s.kind === 'mirror' && mirrorCoated(s.el)) return ci => pick(mirrorCoatAmps(s.el.coat, Math.min(1, Math.abs(ci)) || 1, nm, ev.back));   // its coating's layers, as the tracer
+  if (s.kind === 'mirror' && s.el.film) return ci => pick(filmAmps(s.el.film, Math.min(1, Math.abs(ci)) || 1, nm));       // a sheet's two faces
   if (s.kind === 'mirror') { const F = mirrorAmps(s.el.reflect / 100, ev.back); return () => pick(F); }   // from behind, the other way up (as the tracer)
   if (s.kind === 'split') { const F = faceAmps(s, 1, 1, 1, nm); return () => pick(F); }
   if (s.kind === 'filter') {
@@ -93297,7 +93344,7 @@ function zmxSystem(els) {
     if (els.length > 1) throw new Error('A mirror can only be exported on its own.');
     return { mirror: mirrors[0], name: mirrors[0].name || 'Mirror', warnings: new Set() };
   }
-  const ok = e => (e.type === 'lens' && !e.cyl) || (e.type === 'prism' && e.shape === 'window');
+  const ok = e => (e.type === 'lens' && !e.cyl) || (e.type === 'prism' && e.shape === 'window' && !e.wedge && !e.coatBack);
   const bad = els.find(e => !ok(e));
   if (bad) {
     throw new Error(bad.type === 'lens' ? (bad.name || 'A lens') + ' is cylindrical, which a rotationally symmetric prescription can’t hold.'

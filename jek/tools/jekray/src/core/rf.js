@@ -1,3 +1,4 @@
+import { filmT } from './pellicle.js';
 import { isPair } from './det-pair.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { fanFromGauss } from './beams-hom.js';
@@ -127,7 +128,7 @@ export function filmCoef(film, nm, cth) {
   const lam = nm * 1e-6, n = film.n, ci = Math.max(1e-6, Math.min(1, Math.abs(cth) || 1)), si = Math.sqrt(1 - ci * ci);
   const ct = Math.sqrt(Math.max(0, 1 - (si / n) * (si / n)));
   const rs = (ci - n * ct) / (ci + n * ct), rp = (n * ci - ct) / (n * ci + ct);
-  const d = 2 * Math.PI * n * film.t * ct / lam, c2 = Math.cos(2 * d), s2 = Math.sin(2 * d);
+  const d = 2 * Math.PI * n * filmT(film) * ct / lam, c2 = Math.cos(2 * d), s2 = Math.sin(2 * d);
   const one = r => {
     // r (1 − e^{−2iδ}) / (1 − r² e^{−2iδ})
     const nr = r * (1 - c2), ni = r * s2, dr = 1 - r * r * c2, di = r * r * s2, den = dr * dr + di * di;

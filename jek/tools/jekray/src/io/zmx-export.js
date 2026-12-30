@@ -51,7 +51,7 @@ function zmxSystem(els) {
     if (els.length > 1) throw new Error('A mirror can only be exported on its own.');
     return { mirror: mirrors[0], name: mirrors[0].name || 'Mirror', warnings: new Set() };
   }
-  const ok = e => (e.type === 'lens' && !e.cyl) || (e.type === 'prism' && e.shape === 'window');
+  const ok = e => (e.type === 'lens' && !e.cyl) || (e.type === 'prism' && e.shape === 'window' && !e.wedge && !e.coatBack);
   const bad = els.find(e => !ok(e));
   if (bad) {
     throw new Error(bad.type === 'lens' ? (bad.name || 'A lens') + ' is cylindrical, which a rotationally symmetric prescription can’t hold.'

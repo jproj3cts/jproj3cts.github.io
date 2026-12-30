@@ -1,3 +1,4 @@
+import { filmAmps, isPellicle, pellicleRingParts } from '../core/pellicle.js';
 import { withDiodes } from '../core/det-pair.js';
 import { beamAxes } from './phase-screen.js';
 import { bxDue, bxHoles, bxLightKey, bxWallMargin, bxWallParts, setBxDue } from '../core/boxes.js';
@@ -8,7 +9,7 @@ import { BEAM_Z, EPS, FAR, TRACE_BUDGET, Z_MAX } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { absorbAt, refIndex } from '../core/glass.js';
 import { bireAxis, birefIndex, filterT, gainAt, gainSat, setGainSat, walkOff } from '../core/crystals.js';
-import { C_NM_GHZ, filmCoef, gridCoef, metalR } from '../core/rf.js';
+import { C_NM_GHZ, gridCoef, metalR } from '../core/rf.js';
 import { C_SI } from '../core/cells.js';
 import { cellJones, cellPolar, circShares } from '../core/zeeman.js';
 import {
@@ -1151,7 +1152,7 @@ export function rayPattern(src, n) {
 }
 export const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 export function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, Z_MAX); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isHoused(e) || laserHoused(e) || e.type === 'block' || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isPellicle(e) || isHoused(e) || laserHoused(e) || e.type === 'block' || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 export const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -1801,7 +1802,7 @@ function benchSurfs() {
   const linkTo = new Map(), linkSurf = new Map();
   // (with the bench's parts, the walls and lids of its covered boxes: core/boxes.js)
   // (and each amplified photodetector's housing: core/det-housing.js; each Faraday rotator's and isolator's, a solid: core/rotator-housing.js; each laser's that has one: core/laser-housing.js)
-  for (const el of withDiodes(coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project), laserHousingParts(project), beamBlockParts(project))) {
+  for (const el of withDiodes(coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project), laserHousingParts(project), beamBlockParts(project), pellicleRingParts(project))) {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
     if (!surfs) continue;
     const f = frame(el);
@@ -3058,7 +3059,7 @@ function traceSceneAsPosed() {
           // (a lasing cavity's light back at its output coupler: its reflection is the next round trip, where it began)
           const loopEnd = src.vLoop === s.el.id && bounce > 0;
           if (wr > 0 && !probe && !loopEnd) {
-            if (wr >= floorOf(fo) && (ghosts || s.kind !== 'refract' || Rs > 0.2 || Rp > 0.2)) {
+            if (wr >= floorOf(fo) && (ghosts || s.keep || s.kind !== 'refract' || Rs > 0.2 || Rp > 0.2)) {
               const rx = ldx - 2 * cosd * nx, ry = ldy - 2 * cosd * ny, rz = ldz - 2 * cosd * nz, rl = ldz || nz ? Math.hypot(rx, ry, rz) : 1;
               const [wdx, wdy] = toWorldDir(s.f, rx / rl, ry / rl);
               // off the plane: back out of the surface's polarisation frame into the reflected ray's
@@ -3068,7 +3069,7 @@ function traceSceneAsPosed() {
                 bounce: bounce + 1, last: s, opl: opl + reflExtra, nCur, aCur, gpl, gCur, id, chief, fan, pol, par: par ^ 1,
                 qr: qRf ? qRf[0] : qr, qi: qRf ? qRf[1] : qi, bid,
                 // a weak reflection, followed only because ghosts are on: marked, for the field's cost
-                evt: evR ? g3(Object.assign(evR, { dOut: [wdx, wdy] }, s.kind === 'refract' && Rs <= 0.2 && Rp <= 0.2 ? { ghost: true } : null), [wdx, wdy, ldz || nz ? rz / rl : 0]) : evR,
+                evt: evR ? g3(Object.assign(evR, { dOut: [wdx, wdy] }, s.kind === 'refract' && !s.keep && Rs <= 0.2 && Rp <= 0.2 ? { ghost: true } : null), [wdx, wdy, ldz || nz ? rz / rl : 0]) : evR,
                 fam, k, path: path + 'r' + bounce, tag, wk: 0,
                 // light that went round an element keeps its hole off a plane mirror
                 hole: s.kind === 'mirror' && !s.el.R ? hole : 0 });
@@ -3134,7 +3135,7 @@ function traceSceneAsPosed() {
         let Rms = 0, Rmp = 0, metalA = 1, mF = null;
         if (s.kind === 'filter') Rms = Rmp = 1 - filterT(s.el, nm);
         else if (s.kind === 'grid') { const G = gridCoef(s.el.grid, nm, cosd, Math.abs(((s.el.axis % 180) + 180) % 180 - 90) < 45); if (G.grating) rfNotes.add(s.el.id); const up = Math.abs(((s.el.axis % 180) + 180) % 180 - 90) >= 45; Rms = up ? G.Rpar : G.Rperp; Rmp = up ? G.Rperp : G.Rpar; }
-        else if (s.kind === 'mirror' && s.el.film) { const F = filmCoef(s.el.film, nm, cosd); Rms = F.Rs; Rmp = F.Rp; }
+        else if (s.kind === 'mirror' && s.el.film) { mF = filmAmps(s.el.film, Math.min(1, Math.abs(cosd)) || 1, nm); Rms = cabs2(mF.rs); Rmp = cabs2(mF.rp); }
         // a coated mirror: its layers' own amplitudes, s and p, at this angle and wavelength (core/mirror-coat.js)
         else if (s.kind === 'mirror' && mirrorCoated(s.el)) { mF = mirrorCoatAmps(s.el.coat, Math.min(1, Math.abs(cosd)) || 1, nm, cosd >= 0); Rms = cabs2(mF.rs); Rmp = cabs2(mF.rp); }
         else if (s.kind === 'mirror') { Rms = Rmp = s.el.reflect / 100; if (s.el.metal) metalA = Math.sqrt(metalR(s.el.metal, C_NM_GHZ / nm)); }

@@ -309,7 +309,11 @@ export const prismMirrored = el => Array.isArray(el.mirrored) ? el.mirrored : el
 export function polyVerts(el) {
   const a = el.size / 2;
   if (el.type === 'cube') return [[-a, -a], [a, -a], [a, a], [-a, a]];
-  if (el.shape === 'window') { const t = el.thickness / 2; return [[-t, -a], [t, -a], [t, a], [-t, a]]; }
+  if (el.shape === 'window') { const t = el.thickness / 2;
+    // (a wedge turns its back face, x = -t, about its middle; never so far that the faces meet)
+    const d = el.wedge ? Math.max(-1.8 * t, Math.min(1.8 * t, a * Math.tan(el.wedge * Math.PI / 180))) : 0;
+    return [[-t + d, -a], [t, -a], [t, a], [-t - d, a]];
+  }
   if (el.shape === 'dove') {
     // a Dove prism: its long face (the base) below, its ends cut at 45°; light along it enters one
     // end, is turned back up by total reflection off the base and leaves the other, upside down
@@ -332,8 +336,9 @@ export function polySurfaces(el) {
     const nx = (y2 - y1) / len, ny = -(x2 - x1) / len;           // outward normal
     // face frame: local +x along the outward normal, so glass is "front" and air "back"
     out.push(makeSurf(el, 0, 0, 0, 0, [], len / 2, {
-      kind: 'refract', coat: mir.includes(i) ? { mode: 'mirror', R: 100, metal: 'Ag' } : el.coat, front: el.material, back: { glass: 'AIR' },
+      kind: 'refract', coat: mir.includes(i) ? { mode: 'mirror', R: 100, metal: 'Ag' } : i === 3 && el.coatBack || el.coat, front: el.material, back: { glass: 'AIR' },
       lf: { x: (x1 + x2) / 2, y: (y1 + y2) / 2, a: Math.atan2(ny, nx) },
+      ...(el.sampler && i === 1 ? { keep: true } : {}),
     }));
   }
   if (el.type === 'cube') {

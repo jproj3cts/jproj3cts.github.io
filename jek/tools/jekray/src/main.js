@@ -116,6 +116,7 @@ import './core/looks.js';
 import './core/line-edges.js';
 import './../../shared/core/coatdesign.js';
 import './../../shared/core/face-pol.js';
+import './core/pellicle.js';
 import './core/mirror-coat.js';
 import './core/part-make.js';
 import './state/elements.js';

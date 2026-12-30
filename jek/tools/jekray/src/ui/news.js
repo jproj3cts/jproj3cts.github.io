@@ -1,8 +1,6 @@
 import { EMBED } from '../../../shared/core/runtime.js';
 import { RFAPP } from '../core/constants.js';
-import { exerciseInvite } from './challenge.js';
 import { project } from '../state/project.js';
-import { phoneSheet } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { saveFile, toast, typingIn } from './actions.js';
 import { shareBase, shareHash } from '../io/share.js';
@@ -13,10 +11,8 @@ import { keeper } from '../io/autosave.js';
 import { earlierRows } from '../../../shared/io/earlier.js';
 import { diffProject, showValue } from '../../../shared/io/merge.js';
 import { benchToSave } from './sweeps.js';
-import { openDemo, startTour } from './tours.js';
-import { API_BASE } from '../../../shared/io/account.js';
-import { accountOffer } from '../io/nudges.js';
-import { goal } from '../../../shared/io/usage.js';
+import { hideWelcome } from './welcome.js';
+import { openDemo } from './tours.js';
 import { themeDark } from './render.js';
 import { NEWS } from './news-data.js';
 
@@ -47,6 +43,7 @@ export const EXAMPLES = [
   ['Diffraction and imaging', false, [
     ['youngs-double-slit', 'Young’s double slit', 'Two slits and a screen 1 m away: fringes λL/d = 1.27 mm apart.'],
     ['poissons-spot', 'Poisson’s spot', 'The bright spot in the shadow of an opaque disc.'],
+    ['laser-scanner', 'Laser scanner', 'A mirror swings to and fro, and a lens one focal length away turns its angle into a place on the screen.'],
     ['plano-convex', 'Plano-convex lens, both ways round', 'Why the curved side should face the collimated beam.'],
     ['lens-aberrations', 'Aberrations of a singlet across the field', 'Seidel and Zernike terms, spot diagrams, field curvature and distortion.'],
     ['tight-focus', 'A tight focus, vector', 'A high-NA focus where polarisation shapes the spot.'],
@@ -130,52 +127,6 @@ export const exampleHit = (group, [id, t, d], q) => { const s = (group + ' ' + t
    their own on the validation page yet (polarisation spectroscopy, a lattice), or fail one
    (a levitated sphere's gas damping, against Gieseler et al.'s measurements) */
 const BETA_EXAMPLES = new Set(['polarisation-spectroscopy', 'optical-lattice', 'levitated-nanoparticle']);
-/* on a phone: the link emailed, to open on a computer later. The address goes to the API, which sends one fixed
-   email and keeps no copy of it (jek-api src/remind.js) */
-export function remindForm() {
-  const input = h('input', { type: 'email', id: 'remindAddr', autocomplete: 'email', placeholder: 'you@example.com', spellcheck: 'false', 'aria-label': 'Your email address' });
-  const btn = h('button', { class: 'rt-btn primary', type: 'submit' }, 'Send');
-  const say = h('p', { class: 'rt-wsay', hidden: '', role: 'status' });
-  const form = h('form', { class: 'rt-remind' }, h('label', { for: 'remindAddr' }, 'Email me a link for my computer'), h('div', null, input, btn), say);
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    const v = input.value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) { say.textContent = 'That does not look like an email address.'; say.hidden = false; input.focus(); return; }
-    btn.disabled = true; say.hidden = true;
-    try {
-      const res = await fetch(API_BASE + '/v1/remind', { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: v }) });
-      const body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(body && body.error && body.error.message || 'It could not be sent just now.');
-      goal('remind');
-      form.replaceChildren(h('p', { class: 'rt-wsay', role: 'status' }, 'Sent: open it on your computer. We keep no copy of your address.'));
-    } catch (err) { say.textContent = err.message; say.hidden = false; btn.disabled = false; }
-  });
-  return form;
-}
-/* the first visit: what to do first, and where the examples are */
-export function hideWelcome() {
-  const w = document.getElementById('welcome');
-  if (w) w.remove();
-  try { localStorage.setItem('jek-raytracer-welcomed', '1'); } catch (err) { /* shown again next time: fine */ }
-}
-export function showWelcome() {
-  try { if (localStorage.getItem('jek-raytracer-welcomed')) return; } catch (err) { return; }
-  const pick = h('button', { class: 'rt-btn', type: 'button', onclick: () => openGallery() }, 'Browse examples');
-  // on a touch screen, the touch ways; a phone is told the designers and plots want a desktop
-  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, phone = phoneSheet();
-  document.getElementById('stage').append(h('div', { class: 'rt-welcome', id: 'welcome', role: 'note' },
-    h('button', { class: 'rt-wx', type: 'button', title: 'Close', 'aria-label': 'Close the welcome note', onclick: hideWelcome }, '\u00d7'),
-    h('h3', null, 'Welcome to JEKray'),
-    phone ? h('p', { class: 'rt-wdesk' }, 'JEKray is best used on a desktop or laptop: the bench works here, but the designers, plots and shortcuts need a larger screen and a mouse.') : null,
-    phone ? remindForm() : null,
-    // (two lines to start from; the tour and the shortcuts have the rest)
-    h('p', { class: 'rt-wstart' }, touch ? 'Tap + Add for a part. Drag it to move it, tap it for its settings.' : 'Press A to add a part. Drag it to move it, click it for its settings.', h('br'),
-      touch ? 'Drag the empty bench to pan, pinch to zoom.' : 'Right-drag to pan, scroll to zoom. Press ? for every shortcut.'),
-    exerciseInvite(),
-    accountOffer('welcome'),
-    h('div', { class: 'rt-actions' }, pick, h('button', { class: 'rt-btn', type: 'button', onclick: () => startTour('focus') }, 'Take the tour'),
-      h('button', { class: 'rt-btn primary', type: 'button', onclick: hideWelcome }, 'Got it'))));
-}
 
 /* how a copy differs from the bench on the screen: its first differences, and how many more ('' for none) */
 export function benchDiffers(json) { const s = changesSaid(benchToSave(), JSON.parse(json)); return s && 'Against now: ' + s; }

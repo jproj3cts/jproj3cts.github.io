@@ -450,6 +450,18 @@ test('the post turns in its holder, the optic round the post’s axis; the base 
   // moved across the bench: all of it, the base lying as it did
   const bx = K2.base.x; K2.o.x += 40; TRACE.traceScene(); near(K2.base.x, bx + 40, 1e-8); near(K2.base.angle, 200, 1e-9);
 });
+test('a thin part on a platform stands on a pad no larger than itself, the platform 5 mm or more under the light', () => {
+  for (const [part, pad] of [[{ type: 'nlc', length: 20, height: 1 }, true], [{ type: 'cube' }, false]]) {
+    run([{ name: 'P', x: 0, y: 0, angle: 0, ...part }]);
+    for (const [st] of holderStyles(byName('P'))) {
+      const o = byName('P'), T = holderPieces(o, 75, st).find(p => p.piece === (st === 'kin' ? 'front' : 'mount')).T, half = holderPieces(o, 75, st) && o.type === 'nlc' ? o.length / 2 : Infinity;
+      let out = -Infinity, top = -Infinity;
+      for (let i = 0; i < T.length; i += 3) if (T[i + 2] < 0) { if (T[i + 1] < 3 && Math.abs(T[i]) > half + 0.01) out = Math.max(out, T[i + 2]); top = Math.max(top, T[i + 2]); }
+      if (pad) { assert.ok(out <= -5 + 1e-6, part.type + ' ' + st + ': past its ends the platform is ' + out); assert.ok(top > -5, 'and it stands on something'); }
+      else assert.ok(top < -5, 'a cube on the platform itself');
+    }
+  }
+});
 test('a holder with no adjuster for it turns on its post: a lens in a fixed mount, a cube on a tilt platform', () => {
   run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, length: 25.4 }, { type: 'cube', name: 'C1', x: 0, y: 200, angle: 0 }]); stand('L1'); stand('C1');
   for (const n of ['L1', 'C1']) {
@@ -675,4 +687,29 @@ test('a body clear of a beam is told from one in it without a map of it', async 
     if (D) assert.equal(meshNear(el, P, d, r + 0.01), true, 'met at ' + i);
   }
   assert.ok(clear > 8 && met > 8, clear + ' clear, ' + met + ' met');
+});
+
+// (each mount was made from nothing, its mesh and all, at each step of a sweep of an oven's temperature, and for each of two alike: half a second's hold-up of the page)
+test('a mount alike in all its shape depends on is made once; anything it depends on makes another', () => {
+  const O = { imperial: false }, L = q => normElement({ type: 'nlc', name: 'Crystal', x: 0, y: 0, angle: 0, temp: 25, ...q }), C = HOLD.piecesMade;
+  const st = HOLD.holderStyles(L())[0][0], a = HOLD.holderBodies(L(), 100, st, O), n = C.made;
+  assert.ok(a && a.length);
+  const b = HOLD.holderBodies(L({ temp: 90, x: 40, angle: 30, name: 'Another' }), 100, st, O);
+  assert.equal(C.made, n, 'made again for a temperature, a place and a name');
+  assert.deepEqual(b.map(q => q.mesh), a.map(q => q.mesh));
+  assert.ok(b.every(q => q.name.startsWith('Another ')) && b[0].angle === 30 && b[0].x !== a[0].x);
+  const c = HOLD.holderBodies(L({ length: 40 }), 100, st, O), d = HOLD.holderBodies(L(), 130, st, O);
+  assert.ok(C.made >= n + 2, 'a longer crystal and a higher beam are other mounts');
+  assert.notDeepEqual(c.map(q => q.mesh), a.map(q => q.mesh)); assert.notDeepEqual(d.map(q => q.mesh), a.map(q => q.mesh));
+});
+
+test('whether a body stands clear of a line of light: what is kept of the last asking says what the shape says, at every width, in any order, and is asked anew once the body moves', async () => {
+  const { meshClears, meshEncode, meshNear } = await import('../../src/core/stl.js');
+  run([{ type: 'stl', name: 'b', x: 0, y: 0, angle: 20, mesh: meshEncode(new Float32Array(cube), 'cube') }]);
+  const el = byName('b'); let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const ways = Array.from({ length: 40 }, () => { const t = 6.283 * rnd(), u = 0.4 * (rnd() - 0.5), c = Math.sqrt(1 - u * u); return [[30 * (rnd() - 0.5), 30 * (rnd() - 0.5), 30 * (rnd() - 0.5)], [c * Math.cos(t), c * Math.sin(t), u]]; });
+  const seen = { clear: 0, near: 0 };
+  const go = () => { for (let i = 0; i < 1200; i++) { const [P, d] = ways[Math.floor(rnd() * ways.length)], rho = 20 * rnd() ** 2, want = !meshNear(el, P, d, rho); assert.equal(meshClears(el, P, d, rho), want, JSON.stringify([P, d, rho])); seen[want ? 'clear' : 'near']++; } };
+  go(); el.x += 9; go(); el.angle += 35; go(); el.tip = 12; go(); el.z = (el.z || 0) + 6; go(); el.scale = 1.6; go();
+  assert.ok(seen.clear > 500 && seen.near > 500, 'both answers are asked for: ' + JSON.stringify(seen));
 });

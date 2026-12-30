@@ -35,6 +35,7 @@ import './worker/main.js';
 import './page/film-search.js';
 import './io/usage-clicks.js';
 import './../../shared/io/usage.js';
+import './../../shared/ui/icons.js';
 import './../../shared/ui/dom.js';
 import './../../shared/ui/switcher.js';
 import './../../shared/ui/stay-note.js';

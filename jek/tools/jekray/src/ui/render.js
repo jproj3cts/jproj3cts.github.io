@@ -14,7 +14,8 @@ import { JACKETS } from '../core/looks.js';
 import { detBox, detHoused } from '../core/det-housing.js';
 import { isHoused, rotatorOD } from '../core/rotator-housing.js';
 import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightMode, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
-import { benchName, linkPartner, onTab } from '../state/tabs.js';
+import { benchName, curBench, linkPartner, onTab } from '../state/tabs.js';
+import { tableEdges } from '../core/bench-size.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshAcross, meshHull, meshRay } from '../core/stl.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
@@ -426,16 +427,32 @@ export function asOnBench(fn) {
   if (lightLayer) c.fillText = inkedText;
   try { return fn(); } finally { if (c.fillText === inkedText) delete c.fillText; lightLayer = keepL; inBench = keepB; }
 }
+/* the edge of a table of a set size, and what is off it shaded: its corners rounded, as in 3D */
+function drawTable(t, light) {
+  const X = sx(t.x0), Y = sy(t.y1), w = sx(t.x1) - X, h = sy(t.y0) - Y, r = 12 * V().scale;
+  ctx.save();
+  const edge = () => { if (ctx.roundRect) ctx.roundRect(X, Y, w, h, r); else ctx.rect(X, Y, w, h); };
+  // (the four sides of it, one beside another: an exported picture's fill has no rule for a hole)
+  const a = Math.max(0, Math.min(W, X)), b = Math.max(a, Math.min(W, X + w)), c = Math.max(0, Math.min(H, Y)), d = Math.max(c, Math.min(H, Y + h));
+  ctx.fillStyle = light ? 'rgba(70,55,30,0.11)' : 'rgba(0,0,0,0.3)';
+  for (const [x, y, u, v] of [[0, 0, W, c], [0, d, W, H - d], [0, c, a, d - c], [b, c, W - b, d - c]]) if (u > 0 && v > 0) ctx.fillRect(x, y, u, v);
+  ctx.beginPath(); edge();
+  ctx.strokeStyle = light ? 'rgba(80,65,40,0.45)' : 'rgba(170,190,200,0.4)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.restore();
+}
 function drawBench() {
   if (figure && figure.plain) return;                 // a figure's paper is its own (io/figure.js)
   const light = benchLight();
   ctx.fillStyle = benchBg();
   ctx.fillRect(0, 0, W, H);
+  const table = curBench().table ? tableEdges(curBench().table) : null;
+  if (table) drawTable(table, light);
   if (!benchHoles()) return;
   // 25 mm hole grid, like an M6 breadboard; finer grid when zoomed in
   const pitch = 25;
-  const x0 = Math.floor(wx(0) / pitch) * pitch, x1 = wx(W);
-  const y0 = Math.floor(wy(H) / pitch) * pitch, y1 = wy(0);
+  const T = table || { x0: -Infinity, x1: Infinity, y0: -Infinity, y1: Infinity };      // (a table of a set size has holes in it alone)
+  const x0 = Math.max(Math.floor(wx(0) / pitch) * pitch, T.x0 + pitch / 2), x1 = Math.min(wx(W), T.x1);
+  const y0 = Math.max(Math.floor(wy(H) / pitch) * pitch, T.y0 + pitch / 2), y1 = Math.min(wy(0), T.y1);
   const px = pitch * V().scale;
   if (px > 6) {
     if (px > 90) {
@@ -922,9 +939,10 @@ function drawRays() {
    while a launch's colours run together, closer than a pixel and a bit on the screen, they are drawn once, grey,
    as white light is drawn in a book (tinted where they no longer come in their source's shares: runColour), and each
    colour shows only from where it visibly parts from the others (inside a prism they are still a fraction of a pixel
-   apart: grey there too). Gives, for each such ray, its runs: { pts, colour }, the shared ones kept by one ray of the
-   launch only */
-function whiteRuns(rays) {
+   apart: grey there too). Gives, for each such ray, its runs: { pts, colour, at }, the shared ones kept by one ray of the
+   launch only; at is the point of the ray's own line a run begins at. For 3D (ui/view3d.js light), tol3 is a pixel and a
+   bit there, in mm, and colours that part in height alone have parted too */
+export function whiteRuns(rays, tol3 = 0) {
   const cols = new Map();
   for (const r of rays) if (r.bench === project.tab) { let c = cols.get(r.src); if (!c) cols.set(r.src, c = new Set()); c.add(r.colour); }
   const multi = new Set([...cols].filter(([, c]) => c.size > 1).map(([s]) => s));
@@ -933,16 +951,17 @@ function whiteRuns(rays) {
   // run on where another's ends (a face splits off a reflection of one colour and none worth keeping of the next, or
   // dims one enough to start a new line): the longer one is cut there too, and what is left of it launched again
   // from that point with the lines the others go on as, so it is not drawn in its own colour over their grey
-  const tol = 1.3 / V().scale, near = (p, q, i) => Math.abs(p[i] - q[i]) <= tol && Math.abs(p[i + 1] - q[i + 1]) <= tol;
+  const tol = tol3 || 1.3 / V().scale, zAt = (q, i) => q.r.zs[q.at + (i >> 1)];
+  const near = (a, b, i) => Math.abs(a.p[i] - b.p[i]) <= tol && Math.abs(a.p[i + 1] - b.p[i + 1]) <= tol && !(tol3 && a.r.zs && b.r.zs && Math.abs(zAt(a, i) - zAt(b, i)) > tol);
   const out = new Map(), tops = new Map();
   // each colour's strongest line of its source: the light as it was launched, against which a run's spectrum is read
   for (const r of rays) if (r.bench === project.tab && multi.has(r.src)) { const k = r.src + '|' + r.colour; if (!(tops.get(k) >= r.w)) tops.set(k, r.w); }
   let pieces = [];
-  for (const r of rays) if (r.bench === project.tab && multi.has(r.src) && r.pts.length >= 4) { out.set(r, []); pieces.push({ r, p: r.pts }); }
+  for (const r of rays) if (r.bench === project.tab && multi.has(r.src) && r.pts.length >= 4) { out.set(r, []); pieces.push({ r, p: r.pts, at: 0 }); }
   const group = () => {
     const launches = new Map();
     for (const q of pieces) {
-      const p = q.p, k = q.r.src + '|' + p[0].toFixed(4) + ',' + p[1].toFixed(4) + ',' + p[2].toFixed(3) + ',' + p[3].toFixed(3);
+      const p = q.p, k = q.r.src + '|' + p[0].toFixed(4) + ',' + p[1].toFixed(4) + ',' + p[2].toFixed(3) + ',' + p[3].toFixed(3) + (tol3 && q.r.zs ? ',' + zAt(q, 0).toFixed(4) + ',' + zAt(q, 2).toFixed(3) : '');
       let L = launches.get(k); if (!L) launches.set(k, L = []); L.push(q);
     }
     for (const L of launches.values()) {
@@ -950,7 +969,7 @@ function whiteRuns(rays) {
       L.together = 0; L.n = 0;
       if (new Set(L.map(q => q.r.colour)).size > 1) {
         L.n = Math.min(...L.map(q => q.p.length));
-        for (let i = 2; i < L.n; i += 2) { if (L.every(q => near(q.p, L[0].p, i - 2) && near(q.p, L[0].p, i))) L.together = i; else break; }
+        for (let i = 2; i < L.n; i += 2) { if (L.every(q => near(q, L[0], i - 2) && near(q, L[0], i))) L.together = i; else break; }
       }
     }
     return launches;
@@ -960,16 +979,16 @@ function whiteRuns(rays) {
     cutAny = false;
     const next = [];
     for (const L of group().values()) for (const q of L) {
-      if (L.together && L.together === L.n - 2 && q.p.length - L.together >= 4) { next.push({ r: q.r, p: q.p.slice(0, L.n) }, { r: q.r, p: q.p.slice(L.together) }); cutAny = true; }
+      if (L.together && L.together === L.n - 2 && q.p.length - L.together >= 4) { next.push({ r: q.r, p: q.p.slice(0, L.n), at: q.at }, { r: q.r, p: q.p.slice(L.together), at: q.at + L.together / 2 }); cutAny = true; }
       else next.push(q);
     }
     pieces = next;
   }
   for (const L of group().values()) L.forEach((q, qi) => {
     const p = q.p, runs = out.get(q.r);
-    if (L.together && qi === 0) runs.push({ pts: p.slice(0, L.together + 2), colour: runColour(L, tops) });
+    if (L.together && qi === 0) runs.push({ pts: p.slice(0, L.together + 2), colour: runColour(L, tops), at: q.at });
     const from = L.together;                      // the colour's own line from where it parts (the point it leaves the bundle)
-    if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: q.r.colour });
+    if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: q.r.colour, at: q.at + from / 2 });
   });
   return out;
 }
@@ -2682,6 +2701,51 @@ export function paintTopView(f, tv, sc, o) {
   if (o.fold && px > 40 && tv.folds.length) { trace(tv.folds); ctx.strokeStyle = o.fold(Math.min(1, (px - 40) / 80)); ctx.lineWidth = 0.7; ctx.stroke(); }
   if (o.line) { trace(tv.edges); ctx.strokeStyle = o.line; ctx.lineWidth = 1.1; ctx.stroke(); }
   ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+}
+
+/* The same for a body that stands still (a mount, as a sweep plays): drawn alike twice running it is kept as a picture of its
+   own, its shadow with it, and put down from then on, on the same pixels. A bench has dozens of them, each with a soft
+   shadow, and a step that turns one mirror drew them all again. Anything that would draw it another way is in the key: where
+   it stands, the view, the screen's pixels, its colours. id: whose it is; one coloured by hand, or on its way to a file, is drawn */
+const KEPT_PX = 24e6;                                       // (the pixels kept in all, about 100 MB; past it, drawn)
+const keptViews = new Map(); let keptPx = 0;
+export const keptDrawn = { put: 0, drawn: 0 };
+export function keptForget() { keptViews.clear(); keptPx = 0; keptDrawn.put = keptDrawn.drawn = 0; }
+// (for the tests)
+function keptDrop(id) { const K = keptViews.get(id); if (K && K.pic) keptPx -= K.pic.width * K.pic.height; keptViews.delete(id); }
+/* room for so many more: those not put down for a second (another bench's, one gone) go first */
+function keptRoom(n, now) {
+  if (keptPx + n > KEPT_PX) for (const [id, K] of keptViews) if (K.pic && now - K.at > 1000) keptDrop(id);
+  return keptPx + n <= KEPT_PX;
+}
+export function paintKeptView(id, f, tv, sc, o, colours) {
+  const real = ctx, T = !exporting && !figure && !tintReal && real.globalAlpha === 1 && typeof real.getTransform === 'function' ? real.getTransform() : null;
+  if (!T || T.b || T.c) { paintTopView(f, tv, sc, o); return; }
+  const [ox, oy] = toWorld(f, 0, 0), [ax, ay] = toWorld(f, 1, 0), [bx, by] = toWorld(f, 0, 1);
+  // (where it stands is held against where it was drawn, to a hundredth of a pixel: a mirror swept through a wavelength moves
+  // its mount by less than that)
+  const at = [sx(ox), sy(oy), sx(ax), sy(ay), sx(bx), sy(by)], key = [sc, V().scale, T.a, T.d, T.e, T.f, real.canvas.width, real.canvas.height, lightLayer, selInk(), colours].join();
+  let K = keptViews.get(id);
+  if (!K || K.key !== key || K.tv !== tv || K.at6.some((v, i) => Math.abs(v - at[i]) * T.a > 0.01)) { keptDrop(id); if (keptViews.size > 2000) { keptViews.clear(); keptPx = 0; } keptViews.set(id, { key, tv, at6: at, pic: null }); keptDrawn.drawn++; paintTopView(f, tv, sc, o); return; }
+  if (!K.pic) {
+    // its box in the screen's pixels, with room for its lines and its shadow (as paintTopView has them)
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const L of [tv.loops, tv.edges]) for (const P of L) for (let i = 0; i < P.length; i += 2) {
+      const [wx, wy] = toWorld(f, P[i] * sc, P[i + 1] * sc), x = sx(wx) * T.a + T.e, y = sy(wy) * T.d + T.f;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    const room = Math.ceil(30 * Math.max(T.a, 1)), cw = real.canvas.width, ch = real.canvas.height;
+    x0 = Math.floor(x0) - room; y0 = Math.floor(y0) - room; x1 = Math.ceil(x1) + room; y1 = Math.ceil(y1) + room;
+    const w = x1 - x0, h = y1 - y0;
+    // (one larger than the view, or out of it, or one too many: drawn)
+    if (!(w > 0 && h > 0) || w * h > cw * ch || x1 < 0 || y1 < 0 || x0 > cw || y0 > ch || !keptRoom(w * h, performance.now())) { keptDrawn.drawn++; paintTopView(f, tv, sc, o); return; }
+    const pic = document.createElement('canvas'); pic.width = w; pic.height = h;
+    const c = pic.getContext('2d'); c.setTransform(T.a, 0, 0, T.d, T.e - x0, T.f - y0);
+    ctx = c; try { paintTopView(f, tv, sc, o); } finally { ctx = real; }
+    K.pic = pic; K.x = x0; K.y = y0; keptPx += w * h;
+  }
+  keptDrawn.put++; K.at = performance.now();
+  real.save(); real.setTransform(1, 0, 0, 1, 0, 0); real.drawImage(K.pic, K.x, K.y); real.restore();
 }
 
 /* A part's body seen from above, piece by piece, kept for as long as the part stays what it is (every setting but

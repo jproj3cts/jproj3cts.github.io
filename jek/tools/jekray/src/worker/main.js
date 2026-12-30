@@ -1,4 +1,5 @@
-import { shownBeams } from '../engines/travel.js';
+import { project } from '../state/project.js';
+import { plainBeam, shownBeams } from '../engines/travel.js';
 import { fibreSPMLater } from '../core/pulses.js';
 import { VSRC, allSources, getEl, loadProject } from '../state/elements.js';
 import { detectorReading, facesTwisted } from '../engines/fibre-face.js';
@@ -15,7 +16,7 @@ import { popLeg2 } from '../engines/field2d.js';
 import { runLeftOut, runSaid, fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popRunStop, popSources, popSourcesJoined, runShare, runTold, setPopCoarse } from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
 import { closeupImage } from '../engines/closeup.js';
-import { volData, volLightBox } from '../engines/volume.js';
+import { volData, volLightBox, volPlan } from '../engines/volume.js';
 import { litFaces, popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
 import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep, trapKeep, trapKept, trapKeyOf } from '../engines/scatter.js';
 import { detFieldKey, detectorField, faceFieldJob } from '../engines/pd-cavity.js';
@@ -65,7 +66,8 @@ async function cardFor(args, srcs, step) {
 }
 const TOLD = new Set(['bench', 'step', 'screen']);
 export function workerMain() {
-  let bench = { key: null, R: null }, wLoad = null;
+  let bench = { key: null, R: null }, wLoad = null, untraced = false;      // (untraced: the bench loaded for a share of the 3D field alone)
+  const traceNow = () => { untraced = false; traceScene(); if (wLoad) lastTrace.cavLoad = wLoad; };
   // what a sweep's steps have been sent of the fields from here (kind 'step'), by key: afresh with each bench loaded
   let sent = { bench: null, vol: '', screens: new Map() };
   // the scattering worker's jobs run a slice at a time, so a cancel sent for one (the bench moved on) is heard between
@@ -97,6 +99,7 @@ export function workerMain() {
     hooks.jobSaid = at => { const t = performance.now(), now = [at.part, at.round, at.again].join(); if (t - toldAt < 200 && now === stage) return; toldAt = t; stage = now; self.postMessage({ id, prog: { job: at } }); };
     // (a trace for a page whose particles' scattered light is held: held here too; kind 'steptrace' holds its own)
     const heldWas = hooks.scatHeld;
+    const volKind = kind === 'volpart' || kind === 'volplan';
     if (args && 'cavx' in args) setCavExperimental(args.cavx);
     if (kind === 'trace' && args && args.held) hooks.scatHeld = () => true;
     try {
@@ -106,9 +109,12 @@ export function workerMain() {
       // the particles' answers the page has, for a full trace to be taken as the page's own (page/workers.js)
       const keepScat = () => { if ((kind === 'fullany' || kind === 'trace') && args && args.scat) for (const [sid, k, S] of args.scat) scatKeep(sid, k, S, true); };
       // (a sweep's step to be traced alone: traced once, at the step, not here first as the bench was sent)
-      if (proj) { loadBench(proj); keepScat(); if (kind !== 'steptrace' && kind !== 'stepref') traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
-      else if (e.data.mods) { traceScene(); bench = { key: null, R: null }; }   // traced again with them
-      if ((proj || e.data.mods) && wLoad && kind !== 'steptrace' && kind !== 'stepref') lastTrace.cavLoad = wLoad;
+      // (nor for a share of the 3D field, whose beams come with it: on a bench slow to trace, six workers tracing it again each
+      // took far longer than their shares; traced when a job that needs it comes)
+      if (proj) { loadBench(proj); keepScat(); untraced = volKind; if (kind !== 'steptrace' && kind !== 'stepref' && !untraced) traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
+      else if (e.data.mods && !untraced) { traceScene(); bench = { key: null, R: null }; }   // traced again with them
+      if (untraced && !volKind) { if (kind === 'steptrace' || kind === 'stepref') untraced = false; else traceNow(); }
+      if ((proj || e.data.mods) && wLoad && !untraced && kind !== 'steptrace' && kind !== 'stepref') lastTrace.cavLoad = wLoad;
       const before = kind === 'cavity' ? null : new Map(cavSolved);
       const transfer = [];
       let out = null;
@@ -267,16 +273,16 @@ export function workerMain() {
         // (never its drawing: a run kept from a 'bench' job has handed its drawn slices to the page already, and sending
         // them again failed the worker, DataCloneError, after which the page did every field itself)
         out = { key, R: fwPackRun(bench.R, transfer, true) };
-      } else if (kind === 'warm') {
-        out = true;                                      // the bench loaded and traced: ready for its share
-      } else if (kind === 'volpart') {
+      } else if (volKind) {
         // a render worker's share of the 3D field: the segments' starting fields as the field worker
         // worked them out, carried on from there, here
-        const srcs = popSources(), key = popKeyOf(shownBeams(), srcs);
-        if (key !== args.key) out = { mismatch: true };
+        // (each with its beam as the page has it, every moment's where a quick drive is seen at its mean; a source that only the
+        // trace makes, light out of a fibre, is not known without it)
+        const traced = untraced && args.segs.some(q => !project.elements.some(e => e.id === q.src)); if (traced) traceNow();
+        const segs = args.segs.map(q => Object.assign({}, q, { src: getEl(q.src), leg: legAlong(q.eng === '2d' ? popLeg2(q.F0) : popLeg(q.F0), q.b) }));
+        if (kind === 'volplan') out = volPlan(segs, args.tab, args.n, args.bb);
         else {
-          const segs = args.segs.map(q => { const b = shownBeams()[q.i]; return Object.assign({}, q, { b, src: getEl(q.src), leg: legAlong(q.eng === '2d' ? popLeg2(q.F0) : popLeg(q.F0), b) }); });
-          out = volData(segs, args.tab, args.bb, new Map(args.only));
+          out = Object.assign(volData(segs, args.tab, args.bb, new Map(args.only)), { traced: traced || !untraced });      // (traced: said for the tests)
           for (const v of out.segs) transfer.push(v.I.buffer, v.ts.buffer, v.rmax.buffer, v.pack.buffer);
         }
       } else if (kind === 'vol3d') {
@@ -341,8 +347,6 @@ export function workerMain() {
   }
 }
 
-/* a beam as it can be sent: its numbers, names and lists of them, not the surfaces it runs between */
-const plainBeam = b => Object.fromEntries(Object.entries(b).filter(([, v]) => v === null || typeof v !== 'function' && typeof v !== 'object' || Array.isArray(v) && v.every(x => typeof x === 'number')));
 /* A field run as plain data: each segment by its beam's index and its source's id, with its
    starting field; the drawn slices as images. The page puts the rest back (fwUnpackRun). */
 export function fwPackRun(R, transfer, bare, slim) {

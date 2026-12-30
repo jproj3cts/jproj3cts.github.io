@@ -1,5 +1,5 @@
 import { STORE_KEY, cloud, appStoreKey } from '../core/constants.js';
-import { project } from '../state/project.js';
+import { history, project } from '../state/project.js';
 import { benchToSave, sweepsBegan } from '../ui/sweeps.js';
 import { unsaved } from '../ui/actions.js';
 import { cloudChanged } from './cloud.js';
@@ -18,7 +18,10 @@ export const keeper = benchKeeper({
   may: () => !TEST_MODE && !EMBED && !!project && keepHere(), parts: d => (d.elements || []).length, unsaved: () => unsaved, swept: () => sweepsBegan(),
 });
 /* a copy of the bench just before something replaces it */
-export const keepSnapshot = why => keeper.keep(why);
+export const keepSnapshot = why => (project && project === nobodys && !history.length && !unsaved ? undefined : keeper.keep(why));
+/* the first visit's bench is nobody's work: not kept while nothing on it has been changed (ui/welcome.js) */
+let nobodys = null;
+export function benchNobodys() { nobodys = project; }
 /* the bench as the autosave has it, with the cloud link it has now */
 export const autosaveText = () => keeper.text();
 /* the cloud bench an autosave is a copy of, read from its start: an id, null for none, undefined for an autosave from

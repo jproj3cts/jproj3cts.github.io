@@ -32,6 +32,7 @@
   "io/usage-clicks.js",
   "../../shared/io/usage.js",
   "../../shared/io/step-reader.js",
+  "../../shared/ui/icons.js",
   "../../shared/ui/dom.js",
   "../../shared/ui/switcher.js",
   "../../shared/ui/stay-note.js",

@@ -77,6 +77,19 @@ test('a page that draws under 22 frames a second is asked for fewer steps, never
   assert.equal(run(0.5, 200), 24);
   assert.equal(SW.playStepsOf(bench({ envelope: true }, {})), 60, 'another bench begins afresh');
 });
+test('a page busy as a sweep begins is asked for more steps again once it has time to spare; one that has none is not, and no page for ever', () => {
+  assert.equal(SW.plainMore(6, 60, 6, 1000), 30);                        // (a step in a sixtieth, six a second)
+  assert.equal(SW.plainMore(30, 60, 30, 1000), 0);
+  assert.equal(SW.plainMore(13, 32, 13, 1000), 0);                       // (50 ms a step: 13 a second is what it has time for)
+  assert.equal(SW.plainMore(6, 60, 0, 1000), 0);
+  // each step ms(t) long to draw: the steps it is asked for, look by look
+  const run = (ms, end) => { const sw = bench({ envelope: true }, { freq: 0.1 }); SW.playing.clear(); SW.playing.set('L|x', { id: 'L', path: 'x' }); SW.setAnimLast(null); const N = []; let was = null; for (let t = 0; t < end;) { OP.tick(t); const x = ST.project.elements[1].x, n = SW.playStepsOf(sw); if (n !== N.at(-1)) N.push(n); t += x === was ? 1000 / 60 : ms(t); was = x; } SW.playing.clear(); return N; };
+  const busy = run(t => (t < 1500 ? 120 : 1000 / 60), 9000);
+  assert.ok(busy.length >= 3 && busy[1] < 100 && busy.at(-1) >= 290, 'busy at first: ' + busy);
+  const slow = run(() => 50, 9000); assert.ok(slow.length === 2 && slow[1] <= 132, 'slow all through: ' + slow);
+  const onoff = run(t => (t % 6000 < 2500 ? 120 : 1000 / 60), 60000);
+  assert.ok(onoff.filter((n, i) => i && n > onoff[i - 1]).length <= 3, 'by turns: ' + onoff);
+});
 test('in Slow motion a sweep goes by the bench’s one clock, slowed as its drives are (TB-26)', () => {
   // 0.3 Hz, a mirror's drive of 1 Hz slowed to a cycle in 4 s: "1 s = 250 ms". In 3.333 s the sweep is a quarter of its way round
   const at = rate => {

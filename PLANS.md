@@ -17,11 +17,13 @@ How to keep it:
 
 - **Line art style for the 3D view** (owner, 30 Dec 2026; branch `claude/happy-mayer-l3lfbs`): `ui/line-art.js`, `core/line-edges.js`.
   Built, with tests and docs; waiting for the owner to look at it and approve the push to main.
-- **The 3D look, what is left** (owner, 28 Dec 2026; for the next QA campaign). The look itself is on main. Left: Fast, Fine and Finest
-  timed on heavy benches with a real graphics card; the examples gone through in 3D in both themes; closer gallery pictures for
-  Fox–Li, Young's slits and Poisson's spot; mounts for the radio examples (the stock ones stop short of 100 to 200 mm optics and horns);
-  the same icons in JEKion, JEKfilm and JEKcad, and the view cube in JEKcad; a moving bench in place of the welcome box, shown to the
-  owner first. Turned down: true reflections in mirrors, wear and scratches, a beam glow, a blurred background, a photo button,
+- **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
+  then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main. Built and tested on the
+  branch, for the owner's review: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving
+  first visit (`ui/welcome.js`), a set bench size, the Bench settings window taken into the menu, the thin-crystal holder. Timed on the owner's laptop
+  (30 Dec 2026, d74d7690): the laser lock opens in 3D in 8.3 to 8.6 s (live 9.2 to 10.5) and turns at 41 to 42 frames a second at Fast straight after (live 42 to 56),
+  with one stop of 0.3 to 0.4 s as its light appears. Left: mounts for the radio examples (the stock ones stop short of 100 to 200 mm optics and
+  horns; the owner's to decide, the session's advice being to wait until JEKrf goes on sale). Turned down: true reflections in mirrors, wear and scratches, a beam glow, a blurred background, a photo button,
   a calmer side panel, a studio picture export.
 - **Partner programme** (owner, 27 Dec 2026; branch `claude/partners`). People with an audience link to JEKray and are paid a share of
   the subscriptions through their link: `jek-api/src/partners.js`, `jek/partners.html`, `jek/partner-terms.html`. Built and tested
@@ -134,6 +136,12 @@ and unsaved in another tab, and sends that file's changes as it leaves it. The h
 coating put on a face) and JEKsuite's Open find an app by its one tab name (`jekray`, `jekfilm`…), so with a name for each file they
 would open a new tab beside the bench they are meant for.
 
+- **A laser lock's first minute** (JEKray QA, 29 Dec 2026): the servo's loop of the `pdh-lock` example takes some 25 s before
+  its light moves (50 s on a slower machine), with its progress said and nothing frozen. Profiled: no one fault, but some 23
+  traces of the bench, one for each level of the drives, one after another on one worker, then the run in time. The levels
+  before the run do not depend on one another, so they could be shared out over the render workers, as a sweep's steps are.
+  Not started: the loop asks for its levels as it goes (`makeMap`, `engines/loop.js`), and would have to name them first.
+
 ## Later (agreed as the proper model, not scheduled)
 
 - **Coherent ray sums in Rays.** Rays carry no phase today, so in Rays a detector reached by one laser's light by two
@@ -146,12 +154,19 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
-- **The green cavity lock example is not on mounts** (28–29 Dec 2026). With stock holders on every part its lock solves in 335 s
-  headless against 31 s bare (minutes in the browser), so `demos/green-pdh-lock.jekray` ships bare and its gallery picture is the
-  2D one. A mounted copy that locks was made; it waits on the loop's traces being quicker with bodies on the bench.
-  changed nothing of JEKray's own. Why was not seen: the log cuts the reason off.
-- Opening the Pound-Drever-Hall example in 3D logs an error from the 3D field workers while the servo's loop is worked out (`legAlong`, `len3` of
-  undefined: `worker/main.js` looks a segment up in its own shown beams by the page's number). Also before the 3D look work (28 Dec 2026).
+- The levitated trap's sweep takes well over a minute to start on a four-core machine (29 Dec 2026): its field's 24 steps are done in 44 s, then its particles' scattering is
+  solved a step at a time on one worker (`SCW` in `ui/scatter.js`), which builds a step's answer from the ones before it. More workers would each need a share of steps that lie together.
+- JEKray's browser check 'A field left before it is done is let go…' failed three times on GitHub, three ways (899f24e0: the box “This field will take about…” not up within its fifth look;
+  d02bd997, 29 Dec 2026: the light's buttons were not on the framed page, which are made at the bench's first drawing). Opened 200 times here on crowded machines, the page
+  always drew. (58fadf98, 29 Dec 2026: its last part alone, the field worker still on something 0.6 s after a quick field's grid was put to 1024 points and back. It would not fail
+  here, alone or on a loaded processor; the check now says which job was left and for how much longer.) (7b4cbdd0, 29 Dec 2026: the same in 'A double click on a button that opens and shuts…'; the check's error now says what the page had got to.) The heavy group 'The 2D field on the graphics card' runs beside it there: whether that keeps the frame from drawing is still to be tried.
+- The same check, 29 Dec 2026 (448f3dd7): the field worker was still on the field half a second after it was left, and on nothing a moment later. It hears a cancel between two beam segments, and one on 1024 points takes that long on a slow machine. The limit is left as it is.
+- jek-api's `links.test.js`, 'a paid seat in a team makes links too…', ran out of vitest's 5 s once on CI (73aa5cb9, 30 Dec 2026), the other 350 passing; nothing in `jek-api/` had changed. Seen once.
+- The mounts' plain shapes, timed again on the laptop (99a91868, 29 Dec 2026): the Michelson 2.5 s (live 4.3), the laser lock 4.1 s (live 14.5). Play straight after opening the laser lock showed more pictures on the live page (2.1 a second, ours 0.3): its lock is solved at the same moment on both, so what changes there looks to be its mounts still coming in. Not timed again since.
+- JEKray's browser check 'A change of theme shows its colours…' failed once on main (d9a7edbb, run 52428859407): the page it opens in a frame had no Add button after up to 30 s. Not
+  met again on crowded machines here; it now says what it found, so the next failure gives the reason.
+- **The green cavity lock example on its mounts** (29 Dec 2026) solves its lock in 42 s headless, 20 s bare: on 15 stock holders, its parts spaced so that none run into each other. The crystal's
+  platform, skimmed by the light, had made it 187 s (now a pad, `PAD_CLEAR` in `core/holders.js`). Where the other 20 s go is still to be found.
 - JEKray's browser check 'A sweep that cannot be played at its Hz says the rate it manages…' failed once on a merge of the third QA campaign (28 Dec 2026, run
   52203651033) and passed on the re-run and eight times alone. Again at 5c423fbe and 9150b2b9 the same day, in two of seven runs, never on another machine; the runner's log now
   keeps what a failed check says of itself, so the next failure gives its reason (`sweep pace`). It waits 6 s for words that need 1.5 s of made-up frames, which a very busy machine may not draw.
@@ -184,16 +199,24 @@ would open a new tab beside the bench they are meant for.
   says to work on it (CLAUDE.md).
 - **API tests over their 5 s on a slow CI machine** (28 Dec 2026): `links.test.js` twice, `isolation.test.js` once (main, 9150b2b9), each under 1 s as a rule; they pass
   when run again.
+- **JEKcad: "A dimension between two points goes with the pointer before anything is made…" (CB-146, CB-201)** failed twice on GitHub on 29 Dec 2026 (52e58c91, 821988a7) and passed between them,
+  with nothing of JEKcad's changed. Not looked into.
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
-  - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026) and "The bench’s bar counts a heavy field’s beam segments…"
-    (GitHub, the same day, twice, once on main e0e8eb77): each looks at work while it goes on, and a quick machine may be done too soon. Not proved: they
-    now log what they saw.
+  - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026): it looks at work while it goes on, and a quick machine may be done too
+    soon. Not proved: it now logs what it saw. ("The bench’s bar counts a heavy field’s beam segments…" was that, proved by its log on 29 Dec 2026 and mended; again the same evening, as its second try had a finer grid, which a sweep's 128-point preview does not feel: it adds lenses now.)
   - "Going to 3D and back while a sweep’s field renders keeps the steps finished for each view" (Sweep store): once in a full
     local run, 27 Dec 2026; passed alone, in its group and on GitHub.
   - On `claude/qa-jekcad`, which does not change JEKray, its CI browser suite failed on one check, a different one each time (24 Dec 2026):
     "3D turned on as the field arrives keeps the workers" (7c9d88b) and "F fits the 2D bench; …" (393058c).
   - 'A rendered sweep plays with a screen open' failed once on CI (437da450, 23 Dec 2026), passed five times here, twice on one
     core; it now logs at which stage a screen's field was worked out on the spot.
+  - The same check on 29 Dec 2026 (its limit now 300 ms): 438, 419 and 307 ms at 98014a2a, 07150cb8 and 86cd8808, 207 and 210 at 2070cecc and d02bd997, with nothing built again or
+    traced in any of them. Its orbit is a fixed number of frames, and 43 to 46 steps of the sweep went by in the slow three against 27 and 29. The slow three had 72 geometries and 33
+    textures in the scene, the quick two 70 and 32: not the graphics setting (Fine is far slower still on such a machine), nor a slow page (70 here at any speed). The check now lists the scene.
+    Settled that day from eight runs' logs: the machine. All of part 2 took 438 to 507 s in the runs where the worst was 173 to 210 ms, and 569 to 785 s where it was 307 to 438. At c55726bc (307 ms)
+    the scene, the scenes beside it and the size drawn were the same as a quick run's, so the two geometries more are not drawn. The limit is in milliseconds, on a processor standing in for a
+    graphics card. The owner's decision (29 Dec 2026): the worst is held against the same machine
+    turning the same view with nothing playing (twice that, or 300 ms if more); what is built again stays counted exactly.
   - "Orbiting the 3D view while a rod's tilt sweep plays…" (Smoothness), two ways: a long task over its 200 ms limit
     on a loaded CI runner (227 ms on main 7c67b9fa, 204 ms on the servo branch), and one GPU geometry more after the
     counted orbit than before it (`gpu: [0,0,1]`). The orbit now goes round one closed loop, the warm-up and the counted
@@ -204,9 +227,6 @@ would open a new tab beside the bench they are meant for.
     CI's software-drawn orbit still had tasks of 211 to 225 ms.)
   - "Dragging a part, typing a value and playing a sweep keep the page free" (Smoothness): a drag's press did not land
     (`moved: false`), seen on `claude/accuracy` and `claude/servo-loop`, and on `qa-campaign` (run 51348986081; passed here, its longest task 53 ms).
-    Also a long task over its 200 ms limit: on two cores here, main 469e51fb's longest on fabry-perot is 148 to 239 ms, six runs (30 Dec 2026).
-  - "In Slow motion a zoom draws the moment on show… (TB-56)" (Smoothness) failed about one run in three here on two cores, on main
-    469e51fb as on `claude/happy-mayer-l3lfbs`, and once on CI (30 Dec 2026).
   - "3D turned on as the field arrives keeps the workers; a screen's face pattern…" (Sweep store) failed once on CI (branch run
     51678351941, 24 Dec 2026: `built:2`, 7 scene updates in 49 frames); the same commit passed on main's run. Likely, not proved: a
     slow runner has not drawn every step's light when the count starts, as `quiet()` waits for traces to stop, not for the light.

@@ -1,4 +1,5 @@
-import { laserHoused } from '../core/laser-housing.js';
+import { normTable } from '../core/bench-size.js';
+import { laserHoused, laserModule } from '../core/laser-housing.js';
 import { studiesNew } from '../engines/data-export.js';
 import { bxClone, bxNorm } from '../core/boxes.js';
 import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION, Z_MAX } from '../core/constants.js';
@@ -417,7 +418,13 @@ function seatUnit(b, S) {
   if (typeof b.stock.zabs === 'number') seatZ(b, b.stock.zabs);
   BASED.set(b, [S.base, S.base]); HELD.delete(b);
 }
+/* While f runs the mounts stay where they stand, whatever becomes of their optics: a study that tries a laser's light from other
+   directions (a field angle: engines/pd-cavity.js aberSweep) and then puts it back moves no laser, and its mount is not to be
+   led about after it. (It was, by way of the post it turns on, and did not come back: a little further off at each plot.) */
+let mountsStill = 0;
+export function mountsHeld(f) { applyHolders(); mountsStill++; try { return f(); } finally { mountsStill--; } }
 export function applyHolders() {
+  if (mountsStill) return;
   const groups = new Map(), posed = [], stood = new Set();
   let drop = null, add = null;
   const off = project.suppressed || [];
@@ -769,9 +776,9 @@ export function loadProject(data) {
   }
   if (Array.isArray(data.benches) && data.benches.length) {
     const vw = v => ({ cx: num(v && v.cx, 0), cy: num(v && v.cy, 0), scale: Math.min(ZOOM_MAX, Math.max(0.05, num(v && v.scale, 4))) });
-    p.benches = data.benches.filter(b => b && typeof b.id === 'string').map((b, i) => ({ id: b.id, name: String(b.name || 'Bench ' + (i + 1)).slice(0, 40), view: vw(b.view), ...(normLook(b.look) ? { look: normLook(b.look) } : {}) }));
+    p.benches = data.benches.filter(b => b && typeof b.id === 'string').map((b, i) => ({ id: b.id, name: String(b.name || 'Bench ' + (i + 1)).slice(0, 40), view: vw(b.view), ...(normLook(b.look) ? { look: normLook(b.look) } : {}), ...(normTable(b.table) ? { table: normTable(b.table) } : {}) }));
     p.tab = data.tab;
-  } else p.benches = [{ id: 'b1', name: 'Bench 1', view: p.view, ...(normLook(data.look) ? { look: normLook(data.look) } : {}) }];
+  } else p.benches = [{ id: 'b1', name: 'Bench 1', view: p.view, ...(normLook(data.look) ? { look: normLook(data.look) } : {}), ...(normTable(data.table) ? { table: normTable(data.table) } : {}) }];
   ensureBenches(p);
   p.fibres = normFibres(data.fibres, p.elements);
   p.assemblies = normAssemblies(data.assemblies, p.elements);
@@ -804,4 +811,4 @@ export const detR = el => Math.max(el.length / 2 + 1.5, 4);
 /* a source's body, in mm on the bench (so it zooms with everything else): its length and its half-width. A laser module
    60 mm long and 11 across (as the common tube modules are), or wide enough for a beam wider than 8; or a chip's die a millimetre deep, none (a point of light in a device), or a housing at its own size (core/laser-housing.js) */
 export const srcBody = el => laserHoused(el) ? { L: el.bodyL, hw: el.bodyW / 2, housed: true } : el.body === 'none' ? { L: 0.2, hw: Math.max(el.width / 2, 0.3), none: true }
-  : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : { L: 60, hw: Math.max(el.width / 2 + 1.5, 5.5) };
+  : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : laserModule(el) || { L: 60, hw: Math.max(el.width / 2 + 1.5, 5.5) };

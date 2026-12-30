@@ -1,5 +1,5 @@
 import { kinTurn } from './holders.js';
-import { laserHoused, laserPieces, laserStand } from './laser-housing.js';
+import { laserHoused, laserModule, laserPieces, laserStand } from './laser-housing.js';
 import { blockPieces } from './part-solids.js';
 import { meshEncode } from './stl.js';
 
@@ -35,16 +35,23 @@ export function rotatorHousingParts(doc) {
   }
   return out;
 }
-/* a laser's housing and the posts under it (core/laser-housing.js), one opaque solid for the trace, met in the same way */
+/* a laser's housing and the posts under it (core/laser-housing.js), one opaque solid for the trace, met in the same way. A
+   plain module too where it stands in its holder, whose clamp is solid already. One in no holder is where light starts and
+   no more: a bench sketched without mounts may have it inside a cavity, or against another part. */
 const lasers = new Map();
 export function laserHousingParts(doc) {
-  const out = [];
+  const out = []; let held = null;
   for (const el of doc.elements || []) {
-    if (!laserHoused(el)) continue;
+    const own = laserHoused(el);
+    if (!own) {
+      if (!el.group || !laserModule(el)) continue;
+      if (!held) held = new Set(doc.elements.filter(e => e.stock && e.group).map(e => e.bench + '|' + e.group));
+      if (!held.has(el.bench + '|' + el.group)) continue;
+    }
     const z = el.z !== undefined ? el.z : 75, k = JSON.stringify([el.body, el.bodyL, el.bodyW, el.bodyH, el.bodyB, el.width, z, !!(el.tip || el.roll)]);
     let M = lasers.get(k);
     if (!M) {
-      const S = laserStand(el, z), Ts = laserPieces(el).concat(S || []).map(p => p.T), T = new Float32Array(Ts.reduce((a, t) => a + t.length, 0));
+      const S = own ? laserStand(el, z) : null, Ts = laserPieces(el).concat(S || []).map(p => p.T), T = new Float32Array(Ts.reduce((a, t) => a + t.length, 0));
       let n = 0; for (const t of Ts) { T.set(t, n); n += t.length; }
       // (a mesh is kept about its bounding box's middle: where that is from the source)
       const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];

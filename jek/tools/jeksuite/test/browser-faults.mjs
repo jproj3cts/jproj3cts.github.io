@@ -25,11 +25,13 @@ export async function checkFaults(pw, base, only) {
   try { for (const g of GROUPS) await g(visit); } finally { await b.close(); }
   return out;
 }
+/* the list drawn for what was just asked of it: it is busy from the click until then, however long the answer takes */
+const drawn = async (p, least = 300) => { await p.waitForTimeout(least); await p.waitForFunction(() => !document.getElementById('homeList').hasAttribute('aria-busy')); };
 const tools = (p, calls) => ({
   toast: () => p.evaluate(() => document.getElementById('homeToast').textContent),
   said: re => p.waitForFunction(s => new RegExp(s).test(document.getElementById('homeToast').textContent), re.source),
   benches: () => p.evaluate(() => [...document.querySelectorAll('.rt-hcard[data-bench]')].map(c => c.dataset.bench)),
-  rail: async t => { await p.evaluate(t => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent.startsWith(t)).click(), t); await p.waitForTimeout(300); },
+  rail: async t => { await p.evaluate(t => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent.startsWith(t)).click(), t); await drawn(p); },
   menu: async (sel, item) => { await p.click(sel + ' .rt-hmore'); await p.evaluate(t => [...document.querySelectorAll('.rt-hmenu button')].find(x => x.textContent === t).click(), item); },
   sent: re => calls.filter(c => re.test(c)),
   me: () => calls.data.benches[WS],
@@ -37,10 +39,10 @@ const tools = (p, calls) => ({
   // (a click selects one; with Ctrl one more)
   pick: async (...ids) => { for (const [i, id] of ids.entries()) await p.click('.rt-hcard[data-bench=' + id + '] .rt-hname', i ? { modifiers: ['Control'] } : {}); },
   newFolder: async name => { await p.click('#homeNew'); await p.click('.rt-hmenu button:has-text("Folder")'); await p.fill('.rt-hnewfolder input', name); await p.keyboard.press('Enter'); },
-  sort: async t => { await p.click('#cmdSort'); await p.click('.rt-hmenu button:text-is("' + t + '")'); await p.waitForTimeout(300); },
+  sort: async t => { await p.click('#cmdSort'); await p.click('.rt-hmenu button:text-is("' + t + '")'); await drawn(p); },
   sorted: async () => { await p.click('#cmdSort'); const x = await p.textContent('.rt-hmenu [aria-checked=true] >> nth=0'); await p.keyboard.press('Escape'); return x; },
   view: async t => { await p.click('#cmdView'); await p.click('.rt-hmenu button:text-is("' + t + '")'); await p.waitForTimeout(300); },
-  kind: async t => { await p.click('#homeKinds'); await p.click('.rt-hmenu button:has-text("' + t + '")'); await p.waitForTimeout(300); },
+  kind: async t => { await p.click('#homeKinds'); await p.click('.rt-hmenu button:has-text("' + t + '")'); await drawn(p); },
 });
 /* many benches at the top, for the limit of changes a minute */
 const many = n => D => { for (let i = 0; i < n; i++) D.benches[WS].push({ id: 'm' + i, name: 'Trap ' + i, tool: 'jekray', folder_id: null, workspace_id: WS, updated_at: D.benches[WS][0].updated_at - (i + 1) * HOUR, size_bytes: 900, version: 1 }); };
@@ -183,7 +185,7 @@ async function finding(visit) {
     ok('SU-29: the right button opens the page’s own menu on a card, a folder and a folder in the rail, where Rename types in place', /^Open in JEKray,History,Make a copy/.test(got[0]) && got[1] === 'Open,CutCtrl+X,CopyCtrl+C,Rename,Move to…,Delete' && got[2] === 'Open,Rename,Move to…,Delete' && !!(await p.$('.rt-hcard[data-folder=f1]:has-text("Sensing")')), got);
   });
   await visit('Search', async (p, ok, t, calls) => {
-    const find = async q => { await p.fill('#homeSearch', q); await p.waitForTimeout(600); };
+    const find = async q => { await p.fill('#homeSearch', q); await drawn(p, 600); };
     await t.rail('Recent'); await find('trap');
     ok('SU-2: a search from Recent covers everything', (await t.benches()).length === 41, (await t.benches()).length);
     await p.evaluate(() => { document.getElementById('homeMain').scrollTop = 900; });
@@ -201,7 +203,7 @@ async function finding(visit) {
   }, { data: many(40) });
   await visit('Orders and chips', async (p, ok, t) => {
     const sel = t.sorted;
-    await p.fill('#homeSearch', 'r'); await p.waitForTimeout(600); await t.sort('Folder');
+    await p.fill('#homeSearch', 'r'); await drawn(p, 600); await t.sort('Folder');
     await t.rail('Levisense');
     ok('SU-79: the sort box shows the order in use', await sel() === 'Changed', await sel());
     await t.sort('Kind'); await t.rail('Recent');
@@ -211,7 +213,7 @@ async function finding(visit) {
     await t.rail('My files'); await t.kind('JEKion bench'); const chip = (await t.benches()).join();
     await t.rail('Levisense');
     const after = [(await t.benches()).length, !!(await p.$('#homeOnly'))];
-    await t.kind('JEKcad part'); await p.fill('#homeSearch', 'mich'); await p.waitForTimeout(600);
+    await t.kind('JEKcad part'); await p.fill('#homeSearch', 'mich'); await drawn(p, 600);
     ok('SU-48, 81: one kind alone is let go of in another folder, and in a search', chip === 'b2' && after.join() === '3,false' && (await t.benches()).join() === 'b3', [chip, after, await t.benches()]);
   });
   await visit('Picking everything', async (p, ok, t) => {
@@ -389,7 +391,7 @@ async function decided(visit) {
     ok('SU-17: a cloud bench with changes waiting in this browser says so on its card', cards === 'b2 Changes waiting in this browser', cards);
     await p.click('[data-kept=jekfilm] button'); const opened = await p.evaluate(() => window.__opened.pop());
     await t.rail('Recent'); const recent = await kept(p); await t.rail('Levisense'); const folder = await kept(p);
-    await p.fill('#homeSearch', 'ring'); await p.waitForTimeout(600); const found = await kept(p), none = await p.textContent('#homeList');
+    await p.fill('#homeSearch', 'ring'); await drawn(p, 600); const found = await kept(p), none = await p.textContent('#homeList');
     ok('SU-23: Recent has it, a folder does not, the search finds it, and Open opens its app', recent === home && !folder && found === 'jekray:Ring cavity' && !/Nothing matches/.test(none) && /jekfilm\.html$/.test(opened[0]), [recent, folder, found, opened]);
     ok('SU-23: the apps’ stores are as they were', await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /session|film-v1/.test(k)))) === was, 'changed');
   }, keeps());
@@ -424,12 +426,12 @@ async function decided(visit) {
   await visit('A search in the Bin', async (p, ok, t) => {
     const names = () => p.evaluate(() => [...document.querySelectorAll('.rt-hcard[data-bench] .rt-hname')].map(x => x.textContent));
     await p.keyboard.press('Control+a'); await p.keyboard.press('Delete'); await p.click('#spaceAskOk'); await t.said(/moved to the bin/); await t.rail('Bin'); const all = await names(), hint = await p.getAttribute('#homeSearch', 'placeholder');
-    await p.fill('#homeSearch', all[0].slice(0, 5)); await p.waitForTimeout(600); const found = await names(), at = await p.textContent('#homeCrumbs'), restore = await p.locator('.rt-hrestore').count();
-    await p.fill('#homeSearch', 'zzz'); await p.waitForTimeout(600); const none = await p.textContent('.rt-hempty'); await p.fill('#homeSearch', ''); await p.waitForTimeout(600); const back = await names();
+    await p.fill('#homeSearch', all[0].slice(0, 5)); await drawn(p, 600); const found = await names(), at = await p.textContent('#homeCrumbs'), restore = await p.locator('.rt-hrestore').count();
+    await p.fill('#homeSearch', 'zzz'); await drawn(p, 600); const none = await p.textContent('.rt-hempty'); await p.fill('#homeSearch', ''); await drawn(p, 600); const back = await names();
     ok('SU-46: a search in the Bin is of the Bin, and stays there', hint === 'Search the Bin' && all.length > found.length && found.length > 0 && found.every(n => n.toLowerCase().includes(all[0].slice(0, 5).toLowerCase())) && /Bin/.test(at) && restore === found.length && /Nothing in the Bin/.test(none) && back.length === all.length, [hint, all, found, at, restore, none, back]);
   });
   await visit('Where a found file is, on a phone', async (p, ok) => {
-    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); await p.fill('#homeSearch', 'lens'); await p.waitForTimeout(700);
+    await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300); await p.fill('#homeSearch', 'lens'); await drawn(p, 700);
     const at = await p.evaluate(() => { const w = document.querySelector('.rt-hwhere'), r = document.createRange(); r.selectNodeContents(w.firstChild); return [w.textContent, Math.round(r.getBoundingClientRect().top), Math.round(w.lastElementChild.getBoundingClientRect().top)]; });
     ok('Small: \u201cin\u201d and the folder\u2019s name are on one line', /^in ?Levisense/.test(at[0]) && Math.abs(at[1] - at[2]) < 6, at);
   });
@@ -499,7 +501,7 @@ async function phone(visit) {
     const inside = []; await p.focus('#homeExport'); await p.keyboard.press('Tab'); inside.push(await isOpen(p)); await p.keyboard.press('Shift+Tab'); inside.push(await p.evaluate(() => document.activeElement.id === 'homeExport'));
     await p.keyboard.press('Escape'); await p.waitForTimeout(300); const shut = [await closed(p)];
     await open(p); await p.mouse.click(400, 500); await p.waitForTimeout(300); shut.push(await closed(p));
-    await p.fill('#homeSearch', 'trap'); await p.waitForTimeout(600); await open(p); await p.goBack(); await p.waitForTimeout(400); shut.push(await closed(p) && (await t.benches()).length > 0 && await p.inputValue('#homeSearch') === 'trap');
+    await p.fill('#homeSearch', 'trap'); await drawn(p, 600); await open(p); await p.goBack(); await p.waitForTimeout(400); shut.push(await closed(p) && (await t.benches()).length > 0 && await p.inputValue('#homeSearch') === 'trap');
     ok('On a phone the drawer keeps the focus, and Escape, a tap beside it and Back close it, the place and the search as they were', inside.every(Boolean) && shut.every(Boolean), [inside, shut]);
     await open(p); await p.click('#homeRail .rt-htgo:has-text("Levisense")'); await p.waitForSelector('.rt-hcard[data-bench=b3]'); await p.waitForTimeout(300); const there = [await closed(p), new URL(p.url()).hash];
     await p.goBack(); await p.waitForSelector('.rt-hcard[data-bench=b1]'); const back = [await closed(p), new URL(p.url()).hash];
@@ -604,7 +606,7 @@ async function folders(visit) {
     ok('and each goes there: an app to its tab, the home on the page itself', cad.join() === '/jek/tools/jekcad.html,jekcad' && await p.evaluate(() => location.hash) === '', cad);
   });
   await visit('A search in a folder', async (p, ok, t) => {
-    await t.rail('Absorption'); await p.fill('#homeSearch', 'r'); await p.waitForTimeout(600); const inside = (await t.benches()).sort().join(), said = await p.textContent('#homeScope');
+    await t.rail('Absorption'); await p.fill('#homeSearch', 'r'); await drawn(p, 600); const inside = (await t.benches()).sort().join(), said = await p.textContent('#homeScope');
     await p.click('#homeScope button'); await p.waitForTimeout(400); const all = await t.benches();
     ok('A search is of the folder shown and all inside it, with a way to search everything', inside === 'b5,b7' && /Search all of My files/.test(said) && all.includes('b1') && all.includes('b9'), [inside, said, all]);
     await p.click('#homeBack'); await p.waitForTimeout(400); ok('Back leaves the search for the folder', await crumbs(p) === 'My files › Absorption' && await p.inputValue('#homeSearch') === '', await crumbs(p));

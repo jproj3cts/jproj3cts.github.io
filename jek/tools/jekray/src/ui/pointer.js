@@ -145,7 +145,7 @@ export function dragHint(e, lift) {              // (lift: up or down in 3D, hal
 }
 /* the step parts are moved and put down by, mm (0: none). A bench's 1 mm (the usual) gets finer as the view does: 0.1 mm
    where a millimetre is 30 px or more on the screen, 0.01 mm where it is 300, and on by tens (a particle's close-up is
-   10 um across); any other step chosen in Bench settings stays */
+   10 um across); any other step chosen in Settings › Snap stays */
 const pxMm = () => V3D.active() ? V3D.pxPerMm() : V().scale;
 export function snapStep() {
   if (project.snap !== 1) return project.snap;

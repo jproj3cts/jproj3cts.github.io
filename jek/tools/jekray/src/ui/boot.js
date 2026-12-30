@@ -3,6 +3,7 @@ import { shownLight } from '../engines/steady.js';
 import { shownBeams } from '../engines/travel.js';
 import { keptNote } from '../../../shared/ui/stay-note.js';
 import { wireVersionsLink } from '../../../shared/io/earlier.js';
+import { FINER } from './finer.js';
 import { benchView, CLOCK, drivesRest, viewTime } from '../state/clock.js';
 import { labelBoxes } from './drawings.js';
 import { wireBoxes } from './boxes.js';
@@ -35,7 +36,7 @@ import {
   lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, keyCuts, keyRight, openWorked, traceCount, traceTaken, traceKeyNow, traceScene, setTraceStoreTest,
   traceStore, traceStoreHits, sourceMw
 } from '../engines/trace.js';
-import { worldBox,
+import { keptDrawn, keptForget, worldBox,
   beamPowerShare, benchStyleShown, bez, byPowerOn, fibreSegs, powerFade, powerTop, rayDensity, rayLegs,
   rayPowerShare, rayTops, handlePos, baseHandlePos, hornShape, requestRender, resize, segPlanes, selection,
   setSelection, sx, sy, toScr, wireRender, lightLayer, drawCount, bodiesMade, otherHalves
@@ -61,7 +62,7 @@ import { MATE3D_API, wireMate3d } from './mate3d.js';
 import { INST } from './instruments.js';
 import { ELEC_UI } from './elec.js';
 import { takeTyped, wireTyped } from './typed.js';
-import { drivesHeld, drivesPause, drivesPlayAll, drivesPlaying, setView, wireDrives } from './drives.js';
+import { drivesHeld, drivesPause, drivesPlayAll, drivesPlaying, driveSteps, setView, stepsTaken, wireDrives } from './drives.js';
 import { ELEC, MEAN, scopeBand } from '../engines/elec.js';
 import { LOOK } from '../engines/one-look.js';
 import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons, partHeadline } from './optimise.js';
@@ -128,7 +129,8 @@ import {
   placeDesignFile, setOpticTabs, wireOptic
 } from '../io/designs.js';
 import { setQuoting, wireCart } from '../io/order.js';
-import { APP_VERSION, EXAMPLES, hideWelcome, showWelcome, wireNews } from './news.js';
+import { APP_VERSION, EXAMPLES, wireNews } from './news.js';
+import { firstVisit, hideWelcome, openWelcome } from './welcome.js';
 import { scriptCalls } from './script-calls.js';
 import { runScript, scriptRunning, stopScript, wireScripts } from './scripts.js';
 import { exportData, exportEverything, plotsData, wireDataExport } from '../io/data-export.js';
@@ -221,7 +223,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   // a designer or JEKrf with nothing kept: no example bench, an empty one (a designer's new design: opticShow, below)
   if (PAGE_MODE !== 'ray' && !restored && !blankFirst) { project.elements = []; project.suppressed = []; project.parked = []; project.fibres = []; project.assemblies = []; project.name = DESIGNER ? 'New design' : 'Untitled bench'; }
   nameInput.value = project.name;
-  if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026', true);
+  if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026', !restored);
   renderBenchTabs();
   if (EMBED) embedMode();
   if (shared || short) {
@@ -239,7 +241,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     goal('landing');
     setTimeout(() => openDemo('michelson').then(() => playAll()), 300);
   }
-  else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !/[#?&](demo=|tour=|examples|pro\b|ex=|place-optic)/.test(location.hash + '&' + location.search)) setTimeout(showWelcome, 400);
+  // (an address that asks for something, a cloud bench, a new bench or an example, gets that and no welcome)
+  else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !location.hash && !/[?&](demo=|tour=|examples|pro\b|ex=)/.test(location.search) && firstVisit()) openWelcome();
   // the Optics designer: its design open, the page its workspace; a bench: its designs in the cloud that moved on, offered
   if (DESIGNER) opticShow();
   else if (restored && accountsOn()) whenAccount(() => setTimeout(opticOffers, 2500));
@@ -286,6 +289,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // (tests) the answer a particle's light on the bench is launched from now, as the trace has it: { axis, key } or null
     scatShown(name) { traceScene(); const el = this.byName(name), S = el && scatterCached(el); return S ? { axis: S.axis, Psca: S.Psca } : null; },
     fieldJobs: () => fwJobs(),
+    // (still bodies put down as pictures, and drawn; true: none kept, counted from none)
+    keptViews: anew => { if (anew) keptForget(); return { ...keptDrawn }; },
     activity() { const a = activityNow(), s = scatActivity(); return { bench: a && a.text, scat: s && s.text, scatFrac: s ? s.frac : null }; },
     // (tests) a sweep's long render held: the limit lowered (none: put back), and whether it holds now with the frames drawn so far; the bars as drawn
     sweepHoldLimit(s) { setSweepHoldLimit(s); },
@@ -302,6 +307,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // (tests) the shelved quotes for RF lenses, on or off (io/order.js)
     quoting: on => setQuoting(on),
     // (tests) a sweep's traces kept while it plays, as off the tests they are (TEST_MODE keeps none unless asked)
+    /* (tests) the steps between of a cycle that plays (ui/finer.js): how many cycles were made finer, and how far the one under way is; false: none are made */
+    finer(on) { if (on !== undefined) FINER.off = !on; return { done: FINER.done, run: FINER.run ? { n: FINER.run.n, i: FINER.run.i, of: FINER.run.of } : null, steps: playing.size ? (fieldRendered ? fieldRendered.n : 0) : driveSteps() }; },
     traceStoreTest(on) { setTraceStoreTest(on); },
     // (tests) the sweeps' one store (engines/sweep-store.js): what it holds, and every kept step against working it out again
     stepInfo() { return stepInfo(); },
@@ -313,7 +320,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // a look keeps is worked out afresh too, and those that were not the same are named (wrong)
     work(check) {
       if (check !== undefined) { LOOK.check = !!check; LOOK.wrong.length = 0; }
-      return { cuts: keyCuts, openings: openWorked, again: LOOK.hits, made: LOOK.made, wrong: LOOK.wrong.slice(), means: MEAN.traced, traces: traceCount, pictures: drawCount, keyRight: keyRight() };
+      return { cuts: keyCuts, openings: openWorked, again: LOOK.hits, made: LOOK.made, wrong: LOOK.wrong.slice(), means: MEAN.traced, traces: traceCount, pictures: drawCount, steps: stepsTaken, keyRight: keyRight() };
     },
     // (tests) the value a sweep is at on step i of n of its cycle
     sweepStepValue(name, path, i, n) { const sw = this.byName(name).sweeps[path]; return stepValue(sw, i, n, 1 / sw.freq); },

@@ -890,8 +890,8 @@ export function renderPanel() {
   if (tab) {
     const benchShown = benchShows || (phone && mainShows && !picked);
     tab.classList.toggle('open', benchShown); tab.setAttribute('aria-pressed', benchShown ? 'true' : 'false');
-    tab.title = benchShown ? 'Hide the Bench panel' : 'Bench settings: light, snapping and the parts list';
-    tab.setAttribute('aria-label', benchShown ? 'Hide the Bench panel' : 'Bench settings');
+    tab.title = benchShown ? 'Hide the Bench panel' : 'The bench: its parts list and readout';
+    tab.setAttribute('aria-label', benchShown ? 'Hide the Bench panel' : 'Bench panel');
   }
   const item = document.getElementById('btnShowPanel');
   if (item) item.setAttribute('aria-checked', panelsOut() ? 'true' : 'false');

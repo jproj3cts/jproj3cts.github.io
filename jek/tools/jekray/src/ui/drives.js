@@ -2,9 +2,9 @@ import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { h } from '../../../shared/ui/dom.js';
 import { ELEC, ELEC_IN, elecLeft, readAhead } from '../engines/elec.js';
 import { fmtHz, fmtTime } from '../core/format.js';
-import { lastTraceMs, traceScene } from '../engines/trace.js';
+import { dropTraceStore, lastTraceMs, traceScene } from '../engines/trace.js';
 import { lockRun, loopSystem } from '../engines/loop.js';
-import { benchView, CLOCK, clockT, driveRuns, drivesHold, heldAlone, LOCK_ID, LOCK_SHOW, setClockT, viewTime } from '../state/clock.js';
+import { benchView, CLOCK, CLOCK_ID, clockT, driveRuns, drivesHold, heldAlone, LOCK_ID, LOCK_SHOW, setClockT, viewTime } from '../state/clock.js';
 import { getEl, selected } from '../state/elements.js';
 import { popState } from '../engines/beam-tree.js';
 import { requestRender } from './render.js';
@@ -12,7 +12,8 @@ import { viewSwitchShown } from './view-switch.js';
 import { studyJob, updateSweepButtons } from './optimise.js';
 import { recHolds } from '../io/video.js';
 import { bindSync, syncPanel } from './panel.js';
-import { FIELD_FRAMES, allSweeps, clockIdle, commonPeriod, fieldFrames, fieldWanted, keepFrame, pauseAll, playAll, playing, renderedPeriod, sampleShown, sweepBenchEdited, sweepHolding, sweepJob } from './sweeps.js';
+import { FIELD_FRAMES, allSweeps, clockIdle, commonPeriod, fieldFrames, fieldWanted, keepFrame, pauseAll, playAll, playing, renderedPeriod, sampleShown, setFramesLast, sweepBenchEdited, sweepHolding, sweepJob } from './sweeps.js';
+import { FINER, finerAsk } from './finer.js';
 import { sayText } from './say.js';
 import { midDrag } from '../page/workers.js';
 
@@ -27,7 +28,10 @@ import { midDrag } from '../page/workers.js';
    moment the field was let go for the next place, and never came.) While sweeps play over a field rendered ahead, their
    steps have the drives at the step's time (ui/optimise.js tick). */
 const DRIVE_WAIT_MS = 30000;            // the longest a step waits for its field (one that never comes does not stop the drives)
+export let stepsTaken = 0;               // (the drives' own steps with rays and beams, counted for the tests' page: J.work)
 let driving = false, driveNext = 0, driveStep = null, driveSince = 0;
+/* the traces kept for the steps of the drives' cycle let go, as a sweep's are, once the bench is back at rest (paused, they are its) */
+const tracesDrop = () => { if (!playing.size && benchView() === 'steady') dropTraceStore(); };
 const driveDraw = () => { traceScene(); requestRender(); };
 /* the photodiodes read ahead, one at a time while the page has nothing else to do (engines/elec.js readAhead): not with a
    hand on the bench, a sweep playing, or the bench's own light still to come */
@@ -38,11 +42,12 @@ function aheadSoon() {
   // (in Live a turn waits for the page to be idle no longer than a tick or two: there is always the next moment to draw)
   window.requestIdleCallback(() => { aheadAsked = false; if (!midDrag() && !playing.size && !studyJob && !readAhead()) aheadNext = performance.now() + 1000; }, { timeout: 80 });
 }
+const drivePace = (t = lastTraceMs || 0) => Math.max(40, (t < 50 ? 2 : 3) * t);
 function driveTick() {
   if (studyJob || (typeof document !== 'undefined' && document.hidden)) return;       // (a study: every step of it at the one instant)
   keepAll(); elecLeft(); aheadSoon();
   if (!(CLOCK.on && CLOCK.on.size) || !ELEC.drivesMoving()) {
-    if (driving) { driving = false; CLOCK.at = CLOCK.step = driveStep = null; driveDraw(); }
+    if (driving) { driving = false; CLOCK.at = CLOCK.step = driveStep = null; tracesDrop(); driveDraw(); }
     return;
   }
   driving = true;
@@ -50,24 +55,39 @@ function driveTick() {
   if (recHolds() || sweepHolding() || (sweepJob && !sweepJob.layered) || (playing.size && renderedPeriod())) { CLOCK.step = driveStep = null; return; }
   clockIdle();
   const now = performance.now(), P = !playing.size && fieldWanted() ? commonPeriod(ELEC.driveRates().map(freq => ({ freq }))) : null;
-  if (P) { CLOCK.step = null; driveFieldStep(now, P, FIELD_FRAMES); return; }
+  if (P) { CLOCK.step = null; driveFieldStep(now, P); return; }
   driveStep = null;
   if (now < driveNext) return;
   // (a sweep's step has the bench traced with the drives at that moment too: only where a sweep's steps are further
   // apart than the drives' own do the drives move between them)
-  const t = lastTraceMs || 0, pace = Math.max(40, (t < 50 ? 2 : 3) * t);
+  const pace = drivePace();
   // (to the nearest of this timer's own turns, 40 ms apart)
   if (playing.size && now - CLOCK.swept < pace - 20) return;
-  CLOCK.at = null; CLOCK.step = clockT;
+  CLOCK.at = null; CLOCK.step = clockT; stepsTaken++;
   // (with a sweep stepping quickly, traced as it is drawn: its next step may come first, and stands for both)
-  if (playing.size && now - CLOCK.swept < 250) requestRender(); else driveDraw();
   driveNext = now + pace - 20;
+  if (playing.size && now - CLOCK.swept < 250) { requestRender(); return; }
+  driveDraw();
+  // (paced by what this turn's trace took of the page, not by the one before, made at the click on Play: a bench's first takes
+  // many times the next, and after one of 1.8 s the picture stood still for 5.4 s with nothing said)
+  driveNext = now + drivePace(Math.min(lastTraceMs || 0, performance.now() - now)) - 20;
 }
 /* the bench at step n of its drives' cycle, P seconds long, its field waited for and kept */
-function driveFieldStep(now, P, n) {
+/* the steps the cycle goes through: FIELD_FRAMES, and once each of them has been shown whole (seen) those between as they come in
+   (ui/finer.js); FIELD_FRAMES again for another bench, or another cycle */
+let ROUND = { n: 0, P: 0, seen: new Set(), edits: 0 };
+export const driveSteps = () => ROUND.n;
+function driveFieldStep(now, P) {
+  if (ROUND.P !== P || ROUND.edits !== FINER.edits) { if (ROUND.n !== FIELD_FRAMES) driveStep = null; ROUND = { n: FIELD_FRAMES, P, seen: new Set(), edits: FINER.edits }; FINER.room = 0; }
+  const n = ROUND.n;
   const want = Math.round(clockT * n / P), shown = driveStep !== null && (TEST_MODE || sampleShown());       // (the tests' page works no field out live: none to wait for)
   if (shown && popState.key && popState.result && !fieldFrames.bench.has(popState.key)) keepFrame(fieldFrames.bench, popState.key, popState.result);
   if (driveStep !== null && want !== driveStep && !shown && now - driveSince < DRIVE_WAIT_MS) { setClockT((driveStep + 0.49) * P / n); return; }
+  if (shown && driveStep !== null) {
+    ROUND.seen.add(((driveStep % n) + n) % n);
+    const F = ROUND;
+    if (F.seen.size >= n) finerAsk({ base: F, n, P, setsAt: (i, m) => [[CLOCK_ID, '', i * P / m]], live: () => ROUND === F && F.n === n && driving && !playing.size && ELEC.drivesMoving(), ready: setFramesLast, take: m => { ROUND = { n: m, P, seen: new Set(), edits: F.edits }; driveStep = null; requestRender(); } });
+  }
   if (want === driveStep) return;
   driveStep = want; driveSince = now;
   CLOCK.at = ((want % n) + n) % n * P / n;
@@ -113,6 +133,7 @@ export function runKept() {
 const viewDone = () => {
   runKept();
   if (!ELEC.drivesMoving() && !playing.size) { driving = false; CLOCK.at = driveStep = null; }
+  tracesDrop();
   driveDraw(); sweepBenchEdited(); syncPanel(); updateSweepButtons(); viewSwitchShown();
 };
 /* the bench's view: 'steady', 'live' or 'slow', and which drive Slow motion follows (left out: as it was). Live and Slow

@@ -586,19 +586,21 @@ function cubeLabelFits(f, w) {
 /* the names on the cube as it was last drawn */
 let cubeNamed = [];
 export const cubeLabels = () => cubeNamed.slice();
-const CUBE_FONT = '600 9px system-ui, sans-serif';
+const CUBE_FONT = '600 9.5px "Source Sans 3", system-ui, sans-serif';
+/* a solid cube in the theme's colours, as JEKray's 3D view has it: its three sides told apart by how far each faces up */
+const CUBE_INKS = { light: { top: '#fbf8f1', side: ['#ebe4d6', '#dbd3c3'], under: '#cfc6b4', ink: '#1f232a', edge: '#7c8591' },
+  dark: { top: '#565f69', side: ['#434b53', '#363d44'], under: '#2c3238', ink: '#eceae4', edge: '#99a2ab' } };
 function cubeShown() {
   const cv = document.querySelector('#viewCube .cad-cubecv');
   if (!cv) return;
-  const c = cv.getContext('2d'), dark = isDark();
+  const c = cv.getContext('2d'), L = CUBE_INKS[isDark() ? 'dark' : 'light'];
   c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 76, 76);
   cubeNamed = [];
   c.font = CUBE_FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const f of cubeFaces()) {
     c.beginPath(); f.pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath();
-    const sh = 0.6 + 0.4 * f.vis;
-    c.fillStyle = dark ? 'rgb(' + [62, 68, 77].map(v => Math.round(v * sh)).join(',') + ')' : 'rgb(' + [240, 234, 222].map(v => Math.round(v * sh + 90 * (1 - sh))).join(',') + ')';
-    c.fill(); c.strokeStyle = dark ? '#8a93a0' : '#7c8591'; c.lineWidth = 0.8; c.stroke();
+    c.fillStyle = f.k === 'top' ? L.top : f.k === 'bottom' ? L.under : L.side[f.k === 'left' || f.k === 'right' ? 1 : 0];
+    c.fill(); c.strokeStyle = L.edge; c.lineWidth = 1; c.lineJoin = 'round'; c.stroke();
     // the part under the pointer: the face's middle, a strip along a side, or a corner
     const hv = cubeHover && cubeHover.k === f.k ? cubeHover : null;
     if (hv) {
@@ -606,7 +608,7 @@ function cubeShown() {
       c.beginPath(); [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].forEach(([u, v], i) => { const p = f.at(u, v); if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.closePath();
       c.fillStyle = '#e0892e'; c.fill();
     }
-    if (cubeLabelFits(f, c.measureText(f.label).width)) { cubeNamed.push(f.label); const m = f.at(0, 0); c.fillStyle = hv && !hv.su && !hv.sv ? '#fff' : dark ? '#e9e6df' : '#1f232a'; c.fillText(f.label, m[0], m[1]); }
+    if (cubeLabelFits(f, c.measureText(f.label).width)) { cubeNamed.push(f.label); const m = f.at(0, 0); c.fillStyle = hv && !hv.su && !hv.sv ? '#fff' : L.ink; c.fillText(f.label, m[0], m[1]); }
   }
 }
 /* ---------- fly: the model full screen, flown through, as JEKray's 3D view is ----------

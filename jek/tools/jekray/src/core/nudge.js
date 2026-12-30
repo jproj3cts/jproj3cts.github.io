@@ -13,9 +13,6 @@ const OWN_LINK = /[#?&](p=|s=|demo=|tour=|examples|pro\b|benches|pack=|jekinvite
 export function returnDue(s) {
   return !!(s.on && s.restored && !s.again && s.signedOut && s.parts > 0 && !s.busy && !OWN_LINK.test(s.arrived || '') && nudgeCapOk(s.last, s.now));
 }
-/* A free account offered in a note: only once the person is known to be signed out (not while the account is still being
-   looked up, nor when it could not be). s: { on, known, signedIn } */
-export const offerDue = s => !!(s.on && s.known && !s.signedIn);
 /* The note after another bench was opened over one with changes not saved (io/nudges.js workLeft): never while someone
    builds, so it goes with the opening or not at all. The person is known to be signed out, has not been asked this
    session, the bench that was there had parts and changes not saved, and this browser keeps it (kept), as the note says.

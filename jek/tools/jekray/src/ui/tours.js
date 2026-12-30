@@ -40,7 +40,7 @@ import { layoutPalette } from './rail.js';
 import { packInstallText } from '../io/packs.js';
 import { saveBench, saver } from '../io/cloud.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
-import { hideWelcome } from './news.js';
+import { hideWelcome } from './welcome.js';
 import { track } from '../../../shared/io/usage.js';
 import { account, accountsOn, signInRow } from '../../../shared/io/account.js';
 import { noteRecent } from '../io/recent.js';
@@ -923,7 +923,7 @@ export function wireTours() {
         return ' At ' + scanValue(a, pts) + (on.length > 1 ? ' to ' + scanValue(b, pts) : '') + ', ' + why + '.'; }).join('');
       // (and the steps that read nothing because the light on its way there fell below the power floor)
       const low = pts.filter(q => q.under), lowSays = low.length ? ' ' + (low.length > 1 ? 'Between ' + scanValue(low[0].v, pts) + ' and ' + scanValue(low[low.length - 1].v, pts) + ', at ' + low.length + ' steps, its light is' : 'At ' + scanValue(low[0].v, pts) + ' its light is') +
-        ' below the power floor (' + low[0].under + '% of its source) and is not followed: Settings \u203a Bench settings\u2026 \u203a Power floor.' : '';
+        ' below the power floor (' + low[0].under + '% of its source) and is not followed: Settings \u203a Accuracy \u203a Custom\u2026 \u203a Power floor.' : '';
       // (and by way of a cavity, the steps whose reading leaves out light still going round it)
       const left = pts.filter(q => q.left).length, leftSays = left ? ' At ' + left + (left > 1 ? ' steps' : ' step') + ' light still going round a cavity when the power floor or the interaction limit stopped the trace is left out.' : '';
       if (!good.length) { result.textContent = old + (cut ? did : '') + 'Nothing read there at any step.' + no + lowSays; return; }

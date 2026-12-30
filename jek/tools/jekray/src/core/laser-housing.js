@@ -15,6 +15,10 @@ export const LASER_BODIES = {
 };
 const LASER_KEYS = ['bodyL', 'bodyW', 'bodyH', 'bodyB', 'bodyColour', 'bodyText', 'bodyWarn'];
 export const laserHoused = el => !!el && el.type === 'source' && !el.lamp && !el.mmw && Object.hasOwn(LASER_BODIES, el.body || '');
+/* the plain laser module, a source's body when none is chosen: 60 mm long and 11 across (as the common tube modules are),
+   or wide enough for a beam wider than 8. A closed metal cylinder: standing in its holder it is as solid
+   to light as a housing is (core/rotator-housing.js laserHousingParts) */
+export const laserModule = el => (!!el && el.type === 'source' && !el.lamp && !el.mmw && !el.body ? { L: 60, hw: Math.max(el.width / 2 + 1.5, 5.5) } : null);
 /* the housing's settings as kept: a size left out is its kind's own; the beam leaves between its underside and its top */
 export function laserNorm(e) {
   const D = Object.hasOwn(LASER_BODIES, e.body || '') ? LASER_BODIES[e.body] : null; if (!D) return {};
@@ -85,6 +89,8 @@ const LH_BLACK = '#2b3338', LH_STEEL = '#b9c0c6', LH_FACE = -0.3;       // (its 
 const lhRings = el => [-0.22 * el.bodyL, -0.78 * el.bodyL];
 /* the housing's pieces, each { T: triangles, c: colour } */
 export function laserPieces(el) {
+  const plain = laserModule(el);
+  if (plain) return [{ T: Float32Array.from(lhSolid(lhCircle(0, 0, plain.hw), -plain.L, LH_FACE)), c: LH_BLACK }];
   const L = el.bodyL, W = el.bodyW, w = W / 2, c = el.bodyColour, out = [], add = (colour, ...Ts) => out.push({ T: Float32Array.from(Ts.flat()), c: colour });
   const lo = -laserUnder(el), hi = laserTop(el), e = Math.min(4, L / 12);
   // the aperture's ring, as wide as the beam asks and no wider than the face

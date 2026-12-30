@@ -1,6 +1,6 @@
 import { blockPieces } from '../core/part-solids.js';
 import { motionOn, settleLeft, settling } from './motion.js';
-import { shownBeams } from '../engines/travel.js';
+import { plainBeam, shownBeams } from '../engines/travel.js';
 import { particleAz } from '../core/traps.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { ccdHeight, ccdWidth } from '../parts/ccd.js';
@@ -9,7 +9,7 @@ import { grinDesign } from '../core/grin.js';
 import { VOL_ROWS, BEAM_Z, Z_MAX } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
-import { SWEEP_STEPS_MAX } from '../state/params.js';
+import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
 import { fmtIrr, fmtLine } from '../core/format.js';
 import { MOD_COLOURS } from '../core/modulators.js';
 import { m2Of } from '../core/pulses.js';
@@ -35,6 +35,7 @@ import { INST } from './instruments.js';
 import { osaLines, osaPeak, osaSpan, osaTrace } from '../engines/detector.js';
 import { PIC_GREEN } from '../engines/pic.js';
 import { benchName, curBench, linkPartner, onTab } from '../state/tabs.js';
+import { tableEdges } from '../core/bench-size.js';
 import { lensSurfaces, polyVerts, rawSag, sagFn, lensStacks } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshOf } from '../core/stl.js';
 import { frame, stopBlades, toWorld } from '../core/mask.js';
@@ -53,7 +54,7 @@ import {
   H, W, getCss, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, FIBRE_HANDLE_3D, cableFeet, cableFeetKey, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, mostShare, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
-  otherHalves, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
+  otherHalves, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM, whiteRuns
 } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
@@ -62,6 +63,7 @@ import {
   MOVES, SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepLeft, sweepsGiveWay,
   sweepJob, sweepVol
 } from './sweeps.js';
+import { FINER } from './finer.js';
 import { qW } from '../engines/fibre-face.js';
 import {
   stepClaim, stepDelete, stepDropLayer, stepKeep, stepMaps, stepNow, stepOnDrop, stepRunEntries, stepStore,
@@ -69,11 +71,12 @@ import {
 } from '../engines/sweep-store.js';
 import { panelHeld, renderPanel, syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
-import { magma, scatRamp } from './plots.js';
+import { TURN_N, turnsSlowly } from '../core/turn-rate.js';
+import { magma, magmaPaper, scatRamp } from './plots.js';
 import { QFree, beamQ, cavEventABCD, ccInv, mfree, qThrough } from '../engines/cavity.js';
 import { runLeftOut, runSaid, popKeyOf, popRun, popSources, popState } from '../engines/beam-tree.js';
 import { fieldCutShown } from './heavy.js';
-import { volData, volDisp, volDispLine, volLightBox, volMerge, volPartners, volRay, volShare, volStitch } from '../engines/volume.js';
+import { volData, volDisp, volDispLine, volLightBox, volMerge, volRay, volStitch } from '../engines/volume.js';
 import { diffractionLater, popScreenCache } from '../engines/pd-cavity.js';
 import { phosphorCanvas, phosphorForget, phosphorRoll, phosphorTexture } from './phosphor.js';
 import { benchMenu, changed, fitView, hideCtxMenu, toast, typingIn } from './actions.js';
@@ -83,10 +86,12 @@ import { qrLink } from '../io/share.js';
 import { menuIcons } from '../io/packs.js';
 import { exp, palette } from './experimental.js';
 import { fillRail, setPalette } from './rail.js';
-import { fieldWorker, fwGiveUp, fwProject, fwRequest, fwUnpackRun } from '../page/workers.js';
+import { fieldWorker, fwBusy, fwGiveUp, fwProject, fwRequest, fwUnpackRun } from '../page/workers.js';
 import { sayText, setMark, setProp } from './say.js';
 import { lineArt } from './line-art.js';
 
+/* a computer drawing its 3D with no graphics card, its processor standing in for one (c: a WebGL context) */
+export const noCard = c => { const e = c.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|softpipe|basic render/i.test(String(c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER))); };
 /* ==========================================================================
    3D view: a tab of free-space parts seen in three dimensions, turned and zoomed as in a CAD
    program (the default mouse: right-drag turns, middle-drag pans, the wheel zooms;
@@ -411,6 +416,21 @@ export const V3D = (() => {
     const to = new T.WebGLRenderTarget(4, 4);
     gl.setRenderTarget(to);
     try { for (const side of [T.BackSide, T.DoubleSide]) gl.compile(new T.Mesh(new T.BufferGeometry(), new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side })), camera, scene); } finally { gl.setRenderTarget(null); to.dispose(); }
+    if (lightOf().field) { await driverDone(going); if (going()) fieldShadersAsked(); }
+  }
+  /* and those of the diffracted field, which is worked out while 3D is already on show: waited for in the picture it first
+     appears in, they held the page half a second on a laptop, in the middle of a turn. The volumes from outside and from
+     within, the solid parts' depth before them, both into the volumes' own buffer, and the buffer coloured over the picture */
+  function fieldShadersAsked() {
+    const { gl, scene, camera } = R, to = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType }), geo = new T.BoxGeometry(1, 1, 1), G = new T.Group(), Q = new T.Group();
+    for (const side of [T.FrontSide, T.BackSide]) G.add(new T.Mesh(geo, new T.ShaderMaterial(Object.assign({ side }, VOL_LOOK()))));
+    R.depthOnly = R.depthOnly || new T.MeshBasicMaterial({ colorWrite: false });
+    const solid = new T.Group().add(new T.Mesh(geo, R.depthOnly), new T.InstancedMesh(geo, R.depthOnly, 1));
+    volQuad(Q); for (const q of Q.children) q.material.toneMapped = false;
+    gl.setRenderTarget(to);
+    // (the volumes on the camera's layer 1, as volPass draws them: no lamp is on it, which is part of what the shader is)
+    try { gl.compile(solid, camera, scene); camera.layers.set(1); gl.compile(G, camera, scene); } finally { camera.layers.set(0); gl.setRenderTarget(null); to.dispose(); }
+    gl.compile(Q, camera, scene);
   }
   /* until the graphics driver has done what it has been given so far, without holding the page (asking a shader anything
      sooner does): each shader said to be ready, where the driver can say so; else checked by the driver itself, which
@@ -559,7 +579,7 @@ export const V3D = (() => {
       if (t === undefined) { W.of.set(o.id, t = twinOf(o)); if (t) W.sc.add(t); }
       if (t) { t.visible = o.visible; t.matrix.multiplyMatrices(W.flip, o.matrixWorld); t.matrixWorldNeedsUpdate = true; }
     } }
-    for (const id of gone) { const t = W.of.get(id); W.of.delete(id); if (t) { W.sc.remove(t); t.material.dispose(); if (t.userData.own) t.geometry.dispose(); } }
+    for (const id of gone) { const t = W.of.get(id); W.of.delete(id); if (t) { W.sc.remove(t); t.material.dispose(); t.geometry.dispose(); } }
     return W;
   }
   /* a drawing onto a picture of its own, the view's own settings put back after it */
@@ -575,7 +595,7 @@ export const V3D = (() => {
   const FULL_VS = 'varying vec2 u; void main() { u = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', LIT_Z = 260;
   function litTable() {
     if (!R.boardBox || R.litKey === R.partsKey) return;
-    R.litKey = R.partsKey;
+    R.litKey = R.partsKey; R.shades = (R.shades || 0) + 1;
     const b = R.boardBox, w = b.max.x - b.min.x, h = b.max.y - b.min.y, { high: N, soft: M, lines, steps } = GFX[gfx], seen = !!(GFX[gfx].space || GFX[gfx].mirror);            // (M: its picture's own size; the heights it is worked out from are finer)
     if (!R.lit) {
       const rt = (type, n = N) => new T.WebGLRenderTarget(n, n, { type, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
@@ -741,17 +761,37 @@ export const V3D = (() => {
     fast: { name: 'Fast', title: 'The least work for the graphics: even light, nothing reflected, parts that do not shade one another. For a laptop, or a bench that turns slowly', px: () => 1, shadow: 1024, high: 256, soft: 128, lines: 7, steps: 8, room: 0, space: 0, table: 0, blur: 0, mirror: 0, grain: false, scuffs: 0 },
     fine: { name: 'Fine', title: 'Parts shade one another, metal shows its grain, and the table and the mirrors have a soft reflection of the bench', px: d => Math.min(2, d), shadow: 2048, high: 640, soft: 384, lines: 20, steps: 20, room: 1, space: 24, table: 0.5, blur: 6, mirror: 40, grain: true, scuffs: 6 },
     finest: { name: 'Finest', title: 'More pixels, sharper shadows and finer reflections. For a computer with a graphics card', px: d => Math.min(3, Math.max(2, 1.5 * d)), shadow: 4096, high: 640, soft: 384, lines: 20, steps: 20, room: 1, space: 48, table: 1, blur: 12, mirror: 80, grain: true, scuffs: 6 },
-  }, GFX_KEY = 'jek-3d-graphics', gfxRatio = () => GFX[gfx].px(window.devicePixelRatio || 1);
-  let gfx = 'fine', gfxPicked = false; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) { gfx = v; gfxPicked = true; } } catch (e) { /* fine */ }
+  }, GFX_KEY = 'jek-3d-graphics', GFX_SLOW = 'jek-3d-slow', gfxRatio = () => GFX[gfx].px(window.devicePixelRatio || 1);
+  let gfx = 'fine', gfxPicked = false; try { const v = localStorage.getItem(GFX_KEY); if (Object.hasOwn(GFX, v || '')) { gfx = v; gfxPicked = true; } else if (localStorage.getItem(GFX_SLOW)) gfx = 'fast'; } catch (e) { /* fine */ }
   // a computer drawing with no graphics card (its processor stands in for one) starts at Fast, until one is picked
   function gfxFor(gl) {
     if (gfxPicked) return;
-    try { const c = gl.getContext(), e = c.getExtension('WEBGL_debug_renderer_info'); if (/swiftshader|llvmpipe|softpipe|basic render/i.test(String(c.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : c.RENDERER)))) gfx = 'fast'; } catch (e) { /* fine */ }
+    try { if (noCard(gl.getContext())) gfx = 'fast'; } catch (e) { /* fine */ }
     gfxTick();
   }
   function setGfx(k) {
     if (!Object.hasOwn(GFX, k)) return;
-    gfx = k; gfxPicked = true; try { localStorage.setItem(GFX_KEY, k); } catch (e) { /* kept for this visit */ }
+    gfxPicked = true; try { localStorage.setItem(GFX_KEY, k); } catch (e) { /* kept for this visit */ }
+    gfxDraw(k);
+  }
+  /* A computer that turns the view slowly at Fine, with none picked (line art aside: the setting hardly changes it), is taken to Fast once the turn is done, and told so; the
+     next visit starts there. Each frame drawn as the view turns is timed to the next one the browser gives, however slowly the
+     hand moves, and only one with nothing else going on: no sweep playing, no part made again. (The bench's light being worked out is not that: it is the workers', and a
+     bench can be at it for a minute, all of which is turned at the pace the person sees.) */
+  let turnMs = [], turnTest = false;
+  function turnTimed() {
+    if (lined() || gfxPicked || gfx !== 'fine' || TEST_MODE && !turnTest || playing.size || !(performance.now() - R.camMoved < 100)) return;
+    const t = performance.now(), n = R.builds;
+    requestAnimationFrame(() => { if (R && R.builds === n && !playing.size && !answering() && !document.hidden) turnMs = turnMs.slice(1 - TURN_N).concat(performance.now() - t); });
+  }
+  function gfxEase() {
+    if (gfxPicked || gfx !== 'fine' || !turnsSlowly(turnMs)) return;
+    turnMs = []; try { localStorage.setItem(GFX_SLOW, '1'); } catch (e) { /* kept for this visit */ }
+    gfxDraw('fast'); gfxTick();
+    toast('3D was turning slowly on this computer, so it is now drawn at Fast. The light is the same.', false, { label: 'Back to Fine', fn: () => { setGfx('fine'); gfxTick(); } });
+  }
+  function gfxDraw(k) {
+    gfx = k;
     if (!R) return;
     R.gl.setPixelRatio(gfxRatio());
     R.sun.shadow.mapSize.setScalar(GFX[k].shadow); if (R.sun.shadow.map) { R.sun.shadow.map.dispose(); R.sun.shadow.map = null; }
@@ -916,6 +956,7 @@ export const V3D = (() => {
   }
   function draw(ahead) {                                   // (ahead: the first picture, drawn before the view is on: getReady)
     if (!R || !(active() || ahead)) return;
+    if (!ahead) turnTimed();
     R.draws = (R.draws || 0) + 1; R.cleared = false;
     untoned();
     const { gl, camera } = R;
@@ -1038,10 +1079,12 @@ export const V3D = (() => {
     const sk = gz.mode + '|' + gzView() + '|' + selection().map(e => [e.id, e.x, e.y, zOf(e), e.angle, e.tip || 0, e.roll || 0, e.locked ? 1 : 0].join()).join('|');
     if (sk !== R.selKey) { R.selKey = sk; highlight(); }
   }
+  // (white light is grey as far as its colours run together on the screen, so nearer or further it may part elsewhere: whiteStep)
+  function rested() { handles(); gfxEase(); if (whiteStep() !== R.whiteAt) requestRender(); }
   /* the canvas at the bench's size, and the scene built from the bench as it is now, if either has changed */
   function upToDate() {
     resize();
-    const key = traceKeyNow() + '|' + netKey() + '|' + (lightOf().field3d || '') + '|' + picsKey() + '|' + project.tab + '|' + benchBg() + benchHoles() + names + '|' + R.w + 'x' + R.h + '|' + faceMapsKey() + '|' + project.elements.filter(e => e.hide3d).map(e => e.id).join() + '|L' + (lightOf().rays ? 'r' : '') + (lightOf().envelope ? 'e' : '') + (byPowerOn() ? 'p' : '') + (lightOf().field ? 'f|v' + VOL.rev + lightOf().scale + (fieldHeld() ? 'h' : '') : '') + '|' + scatVolKey();   // (a particle's Scale changes no trace)
+    const key = traceKeyNow() + '|' + netKey() + '|' + (lightOf().field3d || '') + '|' + picsKey() + '|' + project.tab + JSON.stringify(curBench().table || '') + '|' + benchBg() + benchHoles() + whiteStep() + names + '|' + R.w + 'x' + R.h + '|' + faceMapsKey() + '|' + project.elements.filter(e => e.hide3d).map(e => e.id).join() + '|L' + (lightOf().rays ? 'r' : '') + (lightOf().envelope ? 'e' : '') + (byPowerOn() ? 'p' : '') + (lightOf().field ? 'f|v' + VOL.rev + lightOf().scale + (fieldHeld() ? 'h' : '') : '') + '|' + scatVolKey();   // (a particle's Scale changes no trace)
     const L = shownLight();
     if (key !== R.key || L !== R.trace) { R.key = key; R.trace = L; build(); }
   }
@@ -1109,7 +1152,16 @@ export const V3D = (() => {
      part moved or turned keeps its model and is only put in its new place (a screen showing its
      pattern on its face is made again each time, its picture changing with the light) */
   const POSE = new Set(['x', 'y', 'z', 'angle', 'tip', 'roll', 'name', 'label', 'sweeps', 'hide3d', 'locked', 'group']);
-  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.type === 'elec' && el.kind === 'node' ? '|' + teeOf(el, wiresShown()).side : '') + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + ((el.type === 'detector' && !el.mmw) || laserHoused(el) ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : '') + (netStyle(el) === 'case' ? '|' + netLook(el)[0] : ''); };   // (an instrument's front as it is now: its menu, what is typed, a screen held)   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
+  /* the settings of a part that nothing of its model shows, by its type (each checked in the browser suite, from the model itself: modelPrint): swept, it is
+     not made again, with every shadow it casts, at each step. A bare laser module has its wavelength printed on it, in whole nm */
+  const DETECTS = ['resp', 'gain', 'bandwidth', 'dark', 'ampNoise', 'vmax', 'demodF', 'demodPhase'];
+  const UNSEEN = Object.fromEntries(Object.entries({ source: ['polAngle', 'coh', 'splitPhase', 'splitPath', 'bw', 'm2', 'tau', 'rep', 'gdd0', 'power', 'divergence'], mirror: ['gdd'], gain: ['g0', 'isat'], nlc: ['temp', 'period'], cell: ['temp', 'bField'],
+    isolator: ['axis', 'extinction'], eom: ['fm', 'beta', 'bias', 'loss', 'vpi'], detector: DETECTS, cube: ['reflectS', 'reflectP'] }).map(([k, v]) => [k, new Set(v)]));
+  // (a beam's width follows its waist and wavelength, a little at each step: its window is as wide to a micron. And a holder's piece is its mesh: what the
+  // holder was made for, its key, is another at each step of a sweep of anything its optic has)
+  const seenAs = (el, k) => el.type === 'source' && !el.mmw && k === 'wavelength' ? Math.round(el[k]) : el.type === 'source' && k === 'width' ? +(+el[k]).toFixed(3) : k === 'stock' && el.stock ? { ...el.stock, key: 0 } : el[k];
+  const shapeText = el => { const o = {}, un = UNSEEN[el.type]; for (const k in el) if (!POSE.has(k) && !(un && un.has(k))) o[k] = seenAs(el, k); return JSON.stringify(o); };
+  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; return shapeText(el) + (el.type === 'elec' && el.kind === 'node' ? '|' + teeOf(el, wiresShown()).side : '') + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + ((el.type === 'detector' && !el.mmw) || laserHoused(el) ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : '') + (netStyle(el) === 'case' ? '|' + netLook(el)[0] : ''); };   // (an instrument's front as it is now: its menu, what is typed, a screen held)   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
   const disposeAll = g => { for (const o of [...g.children]) { g.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.userData.texs) for (const t of x.userData.texs) { phosphorForget(t); t.dispose(); } const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : []; for (const m of ms) if (m.map) m.map.dispose(); }); } };
   const col = c => new T.Color(c);
   /* In the Light theme the parts are seen as in a bright lab: a black-anodised housing (a laser, a photodiode, a
@@ -3704,7 +3756,7 @@ export const V3D = (() => {
     // (filed by the trace's light and the particle's scattered field it carries: a triangle sweep's step on the way up and its
     // twin on the way down trace to the same light but each with a field of its own, and filed by the light alone the two
     // took turns, the light built again at every step of every cycle)
-    const lk = [R.boardKey, benchLight(), style, lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared(VL.data && !VL.busy ? VL.data : null) || {}).top, scatVolKey(), cycleGen()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
+    const lk = [R.boardKey, benchLight(), style, whiteStep(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared(VL.data && !VL.busy ? VL.data : null) || {}).top, scatVolKey(), cycleGen()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
     const sig = sig0 !== null ? sig0 + '|' + scatVolKey() : null, got = sig !== null ? lc.get(sig) : null;
     if (got && got.k === lk) { stepTouch('light3d', sig); stepClaim('light3d', sig); for (const o of got.objs) G.light.add(o); R.nRays = got.nRays; R.nBeams = got.nBeams; R.lightReused = (R.lightReused || 0) + 1; }
     else {
@@ -3748,10 +3800,44 @@ export const V3D = (() => {
     // shadows drawn again only when what casts them moved or changed (a sweep's step that changes a value and not the
     // scene leaves them: drawing them every step cost an orbit half its frames)
     // (the table's soft shadows by the parts and wires alone, which are all they are made from: light that plays leaves them)
-    const placed = L => L.map(o => o.id + ':' + o.position.toArray().join(',') + ':' + o.rotation.toArray().slice(0, 3).join(',')).join();
-    R.partsKey = placed([...G.parts.children, ...G.wires.children]) + '|' + R.boardKey + '|' + [c.x, c.y, rad].join();
-    const shk = placed(G.light.children.filter(o => o.castShadow)) + '|' + R.partsKey;
-    if (shk !== R.shadowKey) { R.shadowKey = shk; R.gl.shadowMap.needsUpdate = true; }
+    const about = [c.x, c.y, rad], solid = [...G.parts.children, ...G.wires.children], lit = G.light.children.filter(o => o.castShadow);
+    G.wires.updateMatrixWorld(true); G.light.updateMatrixWorld();
+    if (!stoodStill('parts', solid, about, R.boardKey)) R.partsKey = (R.partsKey || 0) + 1;
+    if (!stoodStill('light', lit, [], R.partsKey)) R.gl.shadowMap.needsUpdate = true;
+  }
+  /* Whether what casts the shadows stands as it did when they were last drawn (which: parts or light; about: the sun's place over them; or: whatever else they
+     go by). A part that has moved less than SHADE_MM, a mirror pushed by part of a wavelength, casts the very shadow it did: the table's are worked out from
+     heights a millimetre or so apart, and working them out again at every step of such a sweep was most of a small graphics chip's time. Judged against where
+     each stood when they were drawn, not at the last step, so a slow drift is followed. */
+  /* a model's solid pieces and their colours, as one number: an instrument made again for what its screen says, or a screen for the pattern painted on it, is
+     as it was to its shadow */
+  const geoPrints = new WeakMap();
+  function solidPrint(g) {
+    let hs = 2166136261; const mix = v => { hs = Math.imul(hs ^ v, 16777619); }, F = new Float32Array(1), I = new Int32Array(F.buffer), num = v => { F[0] = v; mix(I[0]); };
+    const to = g.matrixWorld.clone().invert(), M = new T.Matrix4();
+    g.traverse(o => {
+      const m = o.isMesh && [].concat(o.material)[0]; if (!m || !o.visible || m.transparent || !o.geometry.attributes.position) return;
+      let q = geoPrints.get(o.geometry);
+      if (q === undefined) { const k = hs; hs = 2166136261; for (const v of o.geometry.attributes.position.array) num(v); if (o.geometry.index) for (const v of o.geometry.index.array) mix(v); q = hs; hs = k; geoPrints.set(o.geometry, q); }
+      mix(q); mix(m.color ? m.color.getHex() : 1); mix(+o.castShadow);
+      for (const v of M.multiplyMatrices(to, o.matrixWorld).elements) mix(Math.round(v * 1e4));
+      if (o.isInstancedMesh) { mix(o.count); for (const v of o.instanceMatrix.array) num(v); }
+    });
+    return hs >>> 0;
+  }
+  const SHADE_MM = 0.02;
+  function stoodStill(which, L, about, or) {
+    const S = R.stood || (R.stood = {}), was = S[which];
+    const near = (a, b, i, r) => Math.abs(a[i] - b[i]) * r < SHADE_MM;
+    const at = L.map(o => {
+      let r = o.userData.shadeR;
+      if (r === undefined) { const b = new T.Box3().setFromObject(o); r = o.userData.shadeR = b.isEmpty() ? 1 : b.getSize(new T.Vector3()).length(); }
+      return { k: o.userData.shade === undefined ? (o.userData.shade = solidPrint(o)) : o.userData.shade, m: o.matrixWorld.elements.slice(), r };
+    });
+    if (was && was.or === or && was.at.length === at.length && was.about.every((v, i) => Math.abs(v - about[i]) < SHADE_MM)
+      && at.every((q, i) => { const w = was.at[i]; if (w.k !== q.k) return false; for (let j = 0; j < 15; j++) if (!near(q.m, w.m, j, j < 12 ? q.r : 1)) return false; return true; })) return true;
+    S[which] = { at, about, or };
+    return false;
   }
   /* the light: rays as lines, Gaussian beams as tubes as wide as the beam both ways */
   /* a stretch from (x0, y0) to (x1, y1) cut to the board: [t0, t1] of it, or null */
@@ -3767,10 +3853,26 @@ export const V3D = (() => {
   }
   /* the light: rays as lines, Gaussian beams as tubes as wide as the beam both ways, each cut
      where it leaves the board (light off the table goes on, on the 2D bench) */
+  /* On a light table a source's colours are drawn grey while they run together, as in 2D (whiteRuns), or the colour drawn last
+     hides the rest: white light was cyan. Together is within a pixel and a bit on the screen, so how near the view is counts,
+     in steps of twice: whiteStep is the step, null where no light needs it. */
+  let whiteOf = null;
+  function whiteStep() {
+    if (!benchLight() || !R) return null;
+    const L = shownLight();
+    if (!whiteOf || whiteOf.L !== L || whiteOf.tab !== project.tab) {
+      const one = new Map(); let many = false;
+      for (const r of L.rays || []) if (r.bench === project.tab) { if (!one.has(r.src)) one.set(r.src, r.colour); else if (one.get(r.src) !== r.colour) { many = true; break; } }
+      whiteOf = { L, tab: project.tab, many };
+    }
+    return whiteOf.many ? Math.round(Math.log2(pxPerMm())) : null;
+  }
+  const pxPerMm = () => (R ? R.h / (2 * Math.tan(R.camera.fov / 2 * Math.PI / 180) * Math.max(1e-6, R.camera.position.distanceTo(R.target))) : 1);
   function light(box, bb) {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
     const groups = new Map(), rays = shownLight().rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0, CL = cycleLight(shownLight());
+    const ws = R.whiteAt = whiteStep(), white = ws === null ? null : whiteRuns(rays, 1.3 / 2 ** ws);
     let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
@@ -3785,13 +3887,16 @@ export const V3D = (() => {
         : byPow ? Math.round(0.8 * powerFade(rayPowerShare(r, lastTrace, byPow, tops)) * dens * 12) : Math.max(1, Math.round(rayAlpha(r.w / (tops.get(r.src) || 1)) * dens * 12));
       if (!lvl) continue;
       // (a particle drawing its scattered field: its cones faded, as on the bench)
-      const fade = r.sc ? scatFadeOf(r.src) : 1, key = r.colour + '|' + lvl + '|' + fade;
-      if (!groups.has(key)) groups.set(key, { colour: r.colour, alpha: lvl / 12 * fade, pos: [], kind: r.sc ? 'cone' : 'ray' });
-      const P = groups.get(key).pos, p = r.pts, zs = r.zs;
-      for (let i = 2; i < p.length; i += 2) {
-        const x0 = p[i - 2], y0 = p[i - 1], x1 = p[i], y1 = p[i + 1], c = cut(x0, y0, x1, y1, rb);
-        const z0 = zs ? zs[(i >> 1) - 1] : BEAM_H, z1 = zs ? zs[i >> 1] : BEAM_H;
-        if (c) P.push(x0 + (x1 - x0) * c[0], y0 + (y1 - y0) * c[0], z0 + (z1 - z0) * c[0], x0 + (x1 - x0) * c[1], y0 + (y1 - y0) * c[1], z0 + (z1 - z0) * c[1]);
+      const fade = r.sc ? scatFadeOf(r.src) : 1;
+      for (const run of (white && white.get(r)) || [{ pts: r.pts, colour: r.colour, at: 0 }]) {
+        const key = run.colour + '|' + lvl + '|' + fade;
+        if (!groups.has(key)) groups.set(key, { colour: run.colour, alpha: lvl / 12 * fade, pos: [], kind: r.sc ? 'cone' : 'ray' });
+        const P = groups.get(key).pos, p = run.pts, zs = r.zs, k0 = run.at;
+        for (let i = 2; i < p.length; i += 2) {
+          const x0 = p[i - 2], y0 = p[i - 1], x1 = p[i], y1 = p[i + 1], c = cut(x0, y0, x1, y1, rb);
+          const z0 = zs ? zs[k0 + (i >> 1) - 1] : BEAM_H, z1 = zs ? zs[k0 + (i >> 1)] : BEAM_H;
+          if (c) P.push(x0 + (x1 - x0) * c[0], y0 + (y1 - y0) * c[0], z0 + (z1 - z0) * c[0], x0 + (x1 - x0) * c[1], y0 + (y1 - y0) * c[1], z0 + (z1 - z0) * c[1]);
+        }
       }
     }
     // a particle's fan (lastTrace.scat.fans): every ray of it, over the sphere, each as bright as the pattern is along it
@@ -4027,7 +4132,7 @@ export const V3D = (() => {
     const loc = q => { if (!q) return none; const n = [dot(q.n3, ex), dot(q.n3, ey), dot(q.n3, ez)], r = [q.x - s.o[0], q.y - s.o[1], q.z - s.o[2]], pp = [dot(r, ex), dot(r, ey), dot(r, ez)]; return new T.Vector4(n[0], n[1], n[2], -dot(n, pp)); };
     return { pl: [loc(P.p0), loc(P.p1)], ext: [P.p0 ? Math.min(5, P.p0.tan) : 0, P.p1 ? Math.min(5, P.p1.tan) : 0] };
   }
-  let magmaTex = null;
+  const magmaTexs = {}, fieldRamp = () => (benchLight() ? magmaPaper : magma);       // (the field's colours, the dark table's or a light one's)
   // the scattered field's ramp (plots.js scatRamp), the dark bench's or paper's
   const scatTex = {};
   function scatMap(paper) {
@@ -4040,15 +4145,18 @@ export const V3D = (() => {
     return scatTex[k];
   }
   function magmaMap() {
-    if (!magmaTex) {
+    const k = benchLight() ? 'p' : 'd', ramp = fieldRamp();
+    if (!magmaTexs[k]) {
       const d = new Uint8Array(256 * 4);
-      for (let i = 0; i < 256; i++) { const c = magma(i / 255); d.set([c[0], c[1], c[2], 255], i * 4); }
-      magmaTex = new T.DataTexture(d, 256, 1, T.RGBAFormat); magmaTex.magFilter = magmaTex.minFilter = T.LinearFilter; magmaTex.needsUpdate = true;
+      for (let i = 0; i < 256; i++) { const c = ramp(i / 255); d.set([c[0], c[1], c[2], 255], i * 4); }
+      const t = magmaTexs[k] = new T.DataTexture(d, 256, 1, T.RGBAFormat); t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true;
     }
-    return magmaTex;
+    return magmaTexs[k];
   }
   // the field in the light's own colours (View › In 3D › True colour field in 3D; kept with the bench as light.field3d)
   const trueCol = () => lined() || lightOf().field3d === 'colour';
+  const VOL_LOOK = () => ({ vertexShader: VOL_VS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
+    blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor });
   function volMeshes(G) {
     const V = R.vol, magmaTex = magmaMap();
     for (const s of V.segs) {
@@ -4065,8 +4173,7 @@ export const V3D = (() => {
       // (a beam ends on the face of the part it meets, so its box's end lies in that face: seen from the other side of
       // the part the two were at one depth, and the light behind the face showed through it in patches. The box's
       // faces are set a hair further off, so the part's face is the nearer.)
-      const m3 = new T.ShaderMaterial({ vertexShader: VOL_VS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, side: T.BackSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
-        blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor,
+      const m3 = new T.ShaderMaterial({ ...VOL_LOOK(), side: T.BackSide,
         uniforms: { uTex: { value: tex }, uMap: { value: magmaTex }, uCut: { value: cut }, uNc: { value: nc }, uM: { value: M }, uTwo: { value: s.two ? 1 : 0 },
           uCol: { value: trueCol() ? new T.Vector3(...(s.rgb || [1, 1, 1])) : new T.Vector3(1, 0, 0) }, uK: { value: K }, uTa: { value: s.ta }, uTb: { value: s.tb }, uZa: { value: za }, uZb: { value: zb }, uP0: { value: pl[0] }, uP1: { value: pl[1] }, uR: { value: Rm }, uCam: { value: new T.Vector3() }, uPx: { value: new T.Vector3() } } });
       const o = new T.Mesh(geo, m3);
@@ -4459,7 +4566,7 @@ export const V3D = (() => {
      holds still for VOL_STILL_MS, it is drawn again at full size. (A picture saved is always full size; in the tests a sweep
      playing does not lower it.) */
   const VOL_STILL_MS = 220;
-  function camMoved() { R.camMoved = performance.now(); clearTimeout(R.gzRest); R.gzRest = setTimeout(() => { if (R && active()) handles(); }, 60); }
+  function camMoved() { R.camMoved = performance.now(); clearTimeout(R.gzRest); R.gzRest = setTimeout(() => { if (R && active()) rested(); }, 60); }
   function volScale(full) {
     if (full) return 1;
     const now = performance.now(), moving = now - (R.camMoved || -1e9) < VOL_STILL_MS, play = playing.size > 0 && !TEST_MODE;
@@ -4521,7 +4628,7 @@ export const V3D = (() => {
     else if (beam) {
       const Sh = volShared(), pk = Sh ? Sh.line : volDispLine(R.vol), dec = fieldDec(lightOf().scale);
       const ticks = dec ? [[0, pk * 10 ** -dec], [0.5, pk * 10 ** (-dec / 2)], [1, pk]] : [[0, 0], [0.5, pk / 2], [1, pk]];
-      parts.push(h('b', { title: 'The irradiance added up along each line of sight, as light scattered evenly out of the beam would look: side-on through a beam\u2019s middle, its power per mm across it. More (looking along a beam, or into a focus) shows in the top colour' }, (R.volBusy ? 'A moment ago, being worked out again: light' : 'Light') + ' along the line of sight' + (dec ? ', log (' + dec * 10 + ' dB)' : '') + (trueCol() ? ', in the light\u2019s own colours' : '')), bar(trueCol() ? v => { const g = Math.round(255 * (0.25 + 0.75 * v) * Math.min(1, v / 0.06)); return [g, g, g]; } : magma), tks(ticks));
+      parts.push(h('b', { title: 'The irradiance added up along each line of sight, as light scattered evenly out of the beam would look: side-on through a beam\u2019s middle, its power per mm across it. More (looking along a beam, or into a focus) shows in the top colour' }, (R.volBusy ? 'A moment ago, being worked out again: light' : 'Light') + ' along the line of sight' + (dec ? ', log (' + dec * 10 + ' dB)' : '') + (trueCol() ? ', in the light\u2019s own colours' : '')), bar(trueCol() ? v => { const g = Math.round(255 * (0.25 + 0.75 * v) * Math.min(1, v / 0.06)); return [g, g, g]; } : fieldRamp()), tks(ticks));
     }
     // a particle's scattered field (scatVolMeshes): its own colours and scale, the light along a line of sight in W/mm as its
     // pass adds it up; its top the strongest direction's, seen passing rTop from the particle (the field's `line`)
@@ -4666,10 +4773,16 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     const b = box.isEmpty() ? new T.Box3(new T.Vector3(-150, -100, 0), new T.Vector3(150, 100, 0)) : box, mg = 75;
     const x0 = Math.floor((b.min.x - mg) / PITCH) * PITCH - PITCH / 2, x1 = Math.ceil((b.max.x + mg) / PITCH) * PITCH + PITCH / 2;
     const y0 = Math.floor((b.min.y - mg) / PITCH) * PITCH - PITCH / 2, y1 = Math.ceil((b.max.y + mg) / PITCH) * PITCH + PITCH / 2;
+    R.boardBox = new T.Box3(new T.Vector3(x0, y0, -BOARD_T), new T.Vector3(x1, y1, 0));      // (what the shadows, the light and its field are worked out over, whatever the size of the table)
+    R.boardKey = [x0, x1, y0, y1, benchBg(), benchHoles()].join();
+    const t = curBench().table; if (t) plate(tableEdges(t)); else plate({ x0, x1, y0, y1 });
+  }
+  /* the table as it is drawn: round the parts, or the size it was set to (core/bench-size.js) */
+  function plate({ x0, x1, y0, y1 }) {
     // made again only when its size or look changes, which it does a hole's pitch at a time
     const bk = [x0, x1, y0, y1, benchBg(), benchHoles()].join();
-    if (bk === R.boardKey && R.groups.board.children.length) return;
-    R.boardKey = bk; R.boardBelow = false;               // (a new board is opaque: draw fades it again if need be)
+    if (bk === R.plateKey && R.groups.board.children.length) return;
+    R.plateKey = bk; R.boardBelow = false;               // (a new board is opaque: draw fades it again if need be)
     disposeAll(R.groups.board);
     const paper = new T.Color(benchBg()).getHSL({}).l > 0.5, bg = paper ? '#d6d5d2' : '#aaa9a7', side = inRoom(new T.MeshStandardMaterial({ color: col(bg), roughness: 0.5, metalness: 0.85, envMapIntensity: ALU_ENV(paper) }));   // paper is matt, and a shade deeper, as the lights wash it out
     let top = side;
@@ -4702,8 +4815,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     m.receiveShadow = !benchHoles();                       // (the metal one's shadows are litTable's)
     const edge = R.boardEdge = new T.LineSegments(new T.EdgesGeometry(boxG(x0, x1, y0, y1, -BOARD_T, 0)), new T.LineBasicMaterial({ color: paper ? 0x5f6468 : 0x8fa3ad }));
     edge.visible = false; edge.raycast = () => {};       // (shown from below only: draw)
-    R.groups.board.add(m, edge);
-    R.boardBox = new T.Box3(new T.Vector3(x0, y0, -BOARD_T), new T.Vector3(x1, y1, 0));
+    R.groups.board.add(m, edge); R.plate = [x0, y0, x1, y1];
   }
   /* the selected parts outlined, as a CAD program does */
   /* The handles are a fixed size on the screen, so the key they are rebuilt by holds how far the part is (in steps of a
@@ -4929,7 +5041,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       const u = Math.min(1, (performance.now() - t1) / dur), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
       const tt = t0.clone().lerp(t, e), dd = d0.clone().normalize().applyQuaternion(I.clone().slerp(q, e)).multiplyScalar(l0 + (l1 - l0) * e);
       R.camera.position.copy(tt).add(dd); R.target.copy(tt); aim(); if (s0 || sy0) { R.shift = s0 * (1 - e); R.shiftY = sy0 * (1 - e); lensShift(); } if (u < 1) camMoved(); draw();
-      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); handles(); }
+      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); rested(); }
     };
     step();
   }
@@ -5631,7 +5743,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     // one, without the view cube, copied into c (cw × ch) before anything else is drawn on the canvas
     size: () => (R && active() ? [R.w, R.h] : null),
     // how big a millimetre is on the screen at what the view turns about (the snap's step: ui/pointer.js)
-    pxPerMm: () => (R ? R.h / (2 * Math.tan(R.camera.fov / 2 * Math.PI / 180) * Math.max(1e-6, R.camera.position.distanceTo(R.target))) : 1),
+    pxPerMm,
     snap(c, cw, ch, k) {
       if (!R || !active()) return false;
       sync();
@@ -5678,7 +5790,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         const b = contentBox();
         const progs = (R.gl.info && R.gl.info.programs) || [];
         return { unmade: [...(R.unmade || [])].map(([id, m]) => { const e = getEl(id); return e && e.name + ': ' + m; }).filter(Boolean), programs: progs.reduce((m, q) => Math.max(m, q.id || 0), 0), parts: R.groups.parts.children.length, kinds, meshes, wires: R.groups.wires.children.filter(o => o.geometry).length, wireKinds: R.groups.wires.children.filter(o => o.geometry).map(o => { const F = (project.fibres || []).find(f => f.id === o.userData.fibre); return F ? (F.wg ? 'wg' : F.wire ? 'wire' : 'fibre') : '?'; }), rays: R.nRays || 0, beams: R.nBeams || 0, names: R.groups.names.children.length, outlined: R.groups.sel.children.length,
-          box: { min: b.min.toArray(), max: b.max.toArray() }, board: R.boardBox ? { min: R.boardBox.min.toArray(), max: R.boardBox.max.toArray() } : null };
+          box: { min: b.min.toArray(), max: b.max.toArray() }, plate: R.plate || null, board: R.boardBox ? { min: R.boardBox.min.toArray(), max: R.boardBox.max.toArray() } : null };
       },
       // (tests) the names as last drawn: each one's box on the canvas, css px, how far it stands over its place, and whether it shows
       names() { if (!R) return []; sync(); spreadNames(R.camera); return R.groups.names.children.map(sp => { const v = sp.position.clone().project(R.camera), [w, h] = sp.userData.px, y = (1 - v.y) / 2 * R.h + sp.center.y * h; return { name: (getEl(sp.userData.id) || {}).name, shown: sp.visible, x0: (v.x + 1) / 2 * R.w - w / 2, x1: (v.x + 1) / 2 * R.w + w / 2, y0: y - h, y1: y, up: -sp.center.y * h }; }); },
@@ -5697,14 +5809,48 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       cubeRect: () => R ? cubeRect() : null,
       pointOnScreen(p) { if (!R) return null; sync(); const v = new T.Vector3(...p).project(R.camera); return { x: (v.x + 1) / 2 * R.w, y: (1 - v.y) / 2 * R.h }; },
       // the field as a volume: its segments and brightest irradiance (W/cm²), the key, and what a canvas point reads
-      field() { if (!R || !active()) return null; sync(); return { busy: !!R.volBusy, segs: R.vol ? R.vol.segs.length : 0, meshes: (R.volMeshes || []).length, peak: R.vol ? R.vol.peak * 100 : null, top: R.vol ? ((volShared() || {}).top || volDisp(R.vol)) * 100 : null, shared: !!volShared(), key: D.vkey.hidden ? null : D.vkey.textContent }; },
+      field() { if (!R || !active()) return null; sync(); return { busy: !!R.volBusy, segs: R.vol ? R.vol.segs.length : 0, meshes: (R.volMeshes || []).length, peak: R.vol ? R.vol.peak * 100 : null, top: R.vol ? ((volShared() || {}).top || volDisp(R.vol)) * 100 : null, shared: !!volShared(), traced: VOL.traced, took: VOL.took, shaders: R.gl.info.programs.length, key: D.vkey.hidden ? null : D.vkey.textContent }; },
       // each piece of the field volume: where it starts, its direction, and its extent along it
       fieldSegs() { if (!R || !R.vol) return null; return R.vol.segs.map(s => { const P = volPlanes(s); return { two: s.two, coh: s.coh, o: s.o, e: s.e, n0: s.n, ta: s.ta, tb: s.tb, ts: [...s.ts], rmax: [...s.rmax], pack: [...(s.pack || [])], peak: s.peak, pl: P.pl.map(v => v.toArray()), ext: P.ext }; }); },
       // how many times the view has been drawn, and the tubes the cables and fibres are drawn with (kept while their route is)
       draws: () => (R && R.draws) || 0,
       // (tests) the scene brought up to date (builds), its light made anew (lightBuilt) or taken as kept for a sweep's step
       // (lightReused), its cables' bends worked out (bends), and the GPU's shader programs, geometries and textures alive
-      builds: () => R ? { builds: R.builds || 0, lightBuilt: R.lightBuilt || 0, lightReused: R.lightReused || 0, bends: R.bendsMade || 0, programs: ((R.gl.info && R.gl.info.programs) || []).length, geometries: R.gl.info.memory.geometries, textures: R.gl.info.memory.textures } : null,
+      // (tests) what the view holds: each kind of shape in the scene and in the scenes drawn beside it (the cube, the table's shadows, the mirrors' twins), how many, shown or not,
+      // its kind, its material and its points; and what it is drawn at
+      holds() {
+        const L = {}, seen = new Set(); if (!R) return L;
+        const put = (from, S) => { seen.add(S); S.traverse(o => { if (!o.geometry) return; let on = true; for (let q = o; q; q = q.parent) on = on && q.visible; const P = o.geometry.attributes.position, k = [from + (on ? 'on' : 'off'), o.type, o.userData.kind || Object.keys(o.userData).join('/'), o.material && o.material.type, P ? P.count : 0].join(' '); L[k] = (L[k] || 0) + 1; }); };
+        const look = (name, v, deep) => { if (!v || typeof v !== 'object' || seen.has(v)) return; if (v.isScene) put(name + ': ', v); else if (deep && Object.getPrototypeOf(v) === Object.prototype) for (const k of Object.keys(v)) look(name + '.' + k, v[k], deep - 1); };
+        put('', R.scene); for (const k of Object.keys(R)) look(k, R[k], 2);
+        const g = R.gl.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'), z = R.volRT;
+        return { ...L, at: [gfx, g.drawingBufferWidth, g.drawingBufferHeight, z ? z.width + 'x' + z.height : '', String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER))].join(' ') };
+      },
+      /* a part's model made afresh with settings changed for it (sets: [path, value]), as one number: every point, normal and colour of it, where
+         each piece stands, what it is made of and what is painted on it. (Two that differ in nothing seen are the same) */
+      unseen: () => Object.fromEntries(Object.entries(UNSEEN).map(([k, v]) => [k, [...v]])),
+      modelPrint(id, sets = []) {
+        const el = getEl(id), was = sets.map(([p]) => getPath(el, p)); if (!R) return null;
+        let h1 = 2166136261; const mix = v => { h1 = Math.imul(h1 ^ v, 16777619); }, str = t => { for (let i = 0; i < t.length; i++) mix(t.charCodeAt(i)); };
+        const F = new Float32Array(1), I = new Int32Array(F.buffer), num = v => { F[0] = v; mix(I[0]); };
+        try {
+          for (const [p, v] of sets) setParam(el, p, v);
+          const g = part(el); if (!g) return 0;
+          g.updateMatrixWorld(true);
+          g.traverse(o => {
+            str(o.type); o.matrixWorld.elements.forEach(num); mix(+o.visible);
+            if (o.geometry) { for (const k in o.geometry.attributes) { str(k); for (const v of o.geometry.attributes[k].array) num(v); } if (o.geometry.index) for (const v of o.geometry.index.array) mix(v); }
+            for (const m of [].concat(o.material || [])) {
+              str(m.type); for (const k in m) { const v = m[k]; if (k === 'id' || k === 'version' || k === '_listeners') continue; if (typeof v === 'number') num(v); else if (typeof v === 'boolean') mix(+v); else if (v && v.isColor) v.toArray().forEach(num); }
+              for (const [k, u] of Object.entries(m.uniforms || {})) { str(k); const v = u.value; if (typeof v === 'number') num(v); else if (v && v.toArray && !v.isTexture) v.toArray().forEach(num); else if (Array.isArray(v)) str(JSON.stringify(v)); }
+              for (const k of ['map', 'normalMap', 'emissiveMap']) if (m[k] && m[k].image && m[k].image.toDataURL) str(m[k].image.toDataURL());
+            }
+          });
+          disposeObj(g);
+          return h1 >>> 0;
+        } finally { sets.forEach(([p], k) => setParam(el, p, was[k])); }
+      },
+      builds: () => R ? { builds: R.builds || 0, shades: R.shades || 0, lightBuilt: R.lightBuilt || 0, lightReused: R.lightReused || 0, bends: R.bendsMade || 0, programs: ((R.gl.info && R.gl.info.programs) || []).length, geometries: R.gl.info.memory.geometries, textures: R.gl.info.memory.textures } : null,
       // each fibre's tube as drawn: the box round it on the bench (mm), by the fibre's id
       fibreBoxes() { if (!R) return null; sync(); const out = {}; for (const [id, c] of R.wireCache || []) { const g = c.obj.geometry; g.computeBoundingBox(); const b = g.boundingBox; out[id] = [b.min.x, b.min.y, b.max.x, b.max.y].map(v => +v.toFixed(3)); } return out; },
       // a particle's scattered field as drawn (scatVolMeshes): its volumes; and what one frame takes, the GPU's work finished (ms)
@@ -5785,6 +5931,9 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       // a network part's body in 3D: its size (mm) and the picture on its top, as a data URL
       // (tests) how a network part is drawn: 'paddles', 'tube', 'case' or 'box'; and the spools on the bench
       netShapeOf(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; return netStyle(el) || 'box'; },
+      // (as if the view had turned with frames so many ms long: what a slow computer is told)
+      turnCounts(on, look) { turnTest = on; if (on && !look) { gfxPicked = false; gfxDraw('fine'); turnMs = []; } return turnMs.length; },
+      turnedAt(ms) { gfxPicked = false; gfxDraw('fine'); turnMs = Array(TURN_N).fill(ms); gfxEase(); return gfx; },
       graphics: k => { if (k) setGfx(k); return { is: gfx, px: R && R.gl.getPixelRatio(), shadow: R && R.sun.shadow.mapSize.x, table: !!(R && R.mRT) }; },
       // how the view is drawn: '' (realistic) or 'line' (line art), kept as the menu's choice is; and what is in the drawing
       style: k => { if (k !== undefined) setStyle(k === 'realistic' || !k ? '' : k); return { is: style || 'realistic', ...(R && R.lines ? R.lines.stats() : {}) }; },
@@ -5796,6 +5945,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       outlines: () => ({ made: outlinesMade, drawn: R ? R.groups.sel.children.filter(o => o.userData.outline).length : 0 }),
       particleOf(name) { const el = project.elements.find(e => e.name === name), c = el && R && (sync(), R.partCache && R.partCache.get(el.id)); const o = c && c.obj.children.find(x => x.userData.particle); if (!o) return null; o.updateWorldMatrix(true, false); const v = new T.Vector3(1, 0, 0).transformDirection(o.matrixWorld); particleSizes(R.camera); const mmPx = R.h / (2 * Math.tan(R.camera.fov * deg / 2) * o.getWorldPosition(new T.Vector3()).sub(R.camera.position).dot(R.camera.getWorldDirection(new T.Vector3()))); return Object.assign({ axis: [v.x, v.y, v.z], at: o.getWorldPosition(new T.Vector3()).toArray(), px: o.scale.x * mmPx, mmPx, want: Math.min(PARTICLE_PX, Math.max(PARTICLE_MIN3, PARTICLE_MM3 * mmPx)) }, o.userData.particle); },
       // a particle's scattered light as drawn: the fan's rays, and the cones' (how many leave the bench plane)
+      // (tests) the rays as they are drawn: each stretch's two ends and its colour
+      rayInks() { if (!R) return null; sync(); const out = []; for (const o of R.groups.light.children) if (o.userData.kind === 'ray') { const p = o.geometry.attributes.position.array, c = o.material.color.getHexString(); for (let i = 0; i < p.length; i += 6) out.push([...p.slice(i, i + 6), c]); } return out; },
       scatLight() { if (!R) return null; sync(); const rs = (lastTrace.rays || []).filter(r => r.sc && r.bench === project.tab), top = k => Math.max(0, ...R.groups.light.children.filter(o => o.userData.kind === k).map(o => o.material.opacity)); return { fanA: top('fan'), coneA: top('cone'), fan: R.nFan || 0, cone: rs.length, coneUp: rs.filter(r => r.zs && r.zs.some(z => Math.abs(z - r.zs[0]) > 1e-6)).length, lines: R.nRays }; },
       screenOf(name) { const el = project.elements.find(e => e.name === name); if (!el || !R) return null; sync(); const v = new T.Vector3(el.x, el.y, z3(el)).project(R.camera); return { x: (v.x + 1) / 2 * R.w, y: (1 - v.y) / 2 * R.h }; },
     },
@@ -5806,13 +5957,14 @@ const volKey = (pk, tab, bb) => pk + '|' + tab + '|' + bb.map(v => Math.round(v)
 /* the volumes kept: every step of the longest sweep (SWEEP_STEPS_MAX) and a few more, within a memory budget (a sweep
    of 120 steps that kept only 64 lost its own first steps each cycle, and each was worked out again as it played) */
 const VOL_KEEP = SWEEP_STEPS_MAX + 16, VOL_BYTES = 200e6;
+const VOL_BESIDE = 2;
 const volBytes = d => (d && d.segs ? d.segs.reduce((n, s) => n + (s.I ? s.I.length * (s.I.BYTES_PER_ELEMENT || 8) : 0), 0) : 0) + 512;
 /* (a layer of the sweeps' one store, engines/sweep-store.js: a sweep's steps' volumes are kept with their steps, within its
    budget; the rest, a still bench's, to VOL_BYTES; step: the step it was worked out for, from a sweep's render) */
 function volKeep(key, d, step) {
   d.id = ++VOL.n; d.bytes = volBytes(d);
   VOL.rev++;
-  stepKeep('vol', key, d, { bytes: d.bytes, step, cap: VOL_KEEP, loose: { bytes: VOL_BYTES }, count: step !== undefined });
+  stepKeep('vol', key, d, { bytes: d.bytes, step, cap: VOL_KEEP, loose: { bytes: Math.max(VOL_BYTES, FINER.room) }, count: step !== undefined });
   return d;
 }
 /* whether any light falls on the tab on show (none: no volume asked for, at every step of a sweep, to fill the cache) */
@@ -5834,14 +5986,14 @@ function volLater(bb) {
   if (VOL.job && VOL.t0 && performance.now() - VOL.t0 > 60000) VOL.job = null;
   // a heavy field (2D, or many segments) shared among the render workers, when no sweep is using them
   const heavyVol = srcs.some(e => e.popModel === '2d' || m2Of(e) > 1 || isHigherMode(e)) || lastTrace.beams.filter(b => srcs.some(e => e.id === b.src)).length > 8;
-  const pool = heavyVol && !sweepJob ? swPool() : null;
+  // (two of them while a servo's loop is being worked out: all of them beside it left nothing for the page on a small computer,
+  // where 3D took half as long again to open and turned at half the pace, and its light is worked out again once the loop is found)
+  const pool = heavyVol && !sweepJob ? swPool(VOL.job === key || fwBusy().includes('loop') ? VOL_BESIDE : Infinity) : null;
   if (pool && pool.length > 1 && fieldWorker()) {
     if (VOL.job !== key) {
-      VOL.job = key; VOL.t0 = performance.now();
+      VOL.job = key; VOL.t0 = performance.now(); VOL.took = { workers: pool.length, loop: fwBusy().includes('loop') };
       const proj = fwProject(), n = pool.length, tab = project.tab, beams = shownBeams(); 
       // the bench's field run once (the page may have it already), then each worker carries on its share
-      // (the render workers load the bench meanwhile)
-      for (const W of pool) swAsk(W, proj, {}, 'warm').catch(() => {});
       const run = popState.key === pk && popState.result && !popState.result.slim ? Promise.resolve(popState.result)
         : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams) : null);
       run.then(R => {
@@ -5849,17 +6001,14 @@ function volLater(bb) {
         // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
         // and the volume is asked for again from where the bench is now)
         if (!segs || shownBeams() !== beams || segs.some(sg => !sg.src)) return [null];
-        const shares = volShare(segs, tab, n, bb), mates = volPartners(segs, tab);
-        const pack = sg => ({ i: sg.i, eng: sg.eng, F0: sg.F0, src: sg.src.id, root: sg.root, boost: sg.boost, coh: sg.coh });
-        return Promise.all(shares.map((share, part) => {
-          if (!share.size) return { segs: [] };
-          const need = new Set(share.keys());
-          for (const sg of segs) if (share.has(sg.i)) for (const m of mates.get(sg) || []) need.add(m.i);
-          return swAsk(pool[part], proj, { key: pk, tab, bb, only: [...share.entries()], segs: segs.filter(sg => need.has(sg.i)).map(pack) }, 'volpart');
-        }));
+        const pack = sg => ({ i: sg.i, eng: sg.eng, F0: sg.F0, src: sg.src.id, root: sg.root, boost: sg.boost, coh: sg.coh, b: plainBeam(sg.b) });
+        // (the first of them says how it is shared out, volPlan: the page is left free)
+        return swAsk(pool[0], proj, { tab, bb, n, segs: segs.map(pack) }, 'volplan').then(plan => shownBeams() !== beams ? [null] : Promise.all(plan.map(({ only, need }, part) =>
+          (only.length ? swAsk(pool[part], proj, { key: pk, tab, bb, only, segs: segs.filter(sg => need.includes(sg.i)).map(pack) }, 'volpart') : { segs: [] }))));
       }).then(outs => {
         if (VOL.job === key) VOL.job = null;
         swRelease();
+        VOL.traced = outs.filter(o => o && o.traced).length;
         if (outs.some(o => !o || o.mismatch)) { VOL.rev++; requestRender(); return; }
         keep(Object.assign(volMerge(volStitch(outs.flatMap(o => o.segs))), { cut, said }));
         requestRender(); syncPanel();
@@ -5885,7 +6034,7 @@ function volLater(bb) {
 /* the 3D view's field for the bench as it is, cut to the board bb ([x0, y0, x1, y1]): { data, busy }.
    From the field worker, kept by the bench's field key (so a sweep's second cycle has them all);
    on the page (the tests) from the bench's field if it is there, else worked out there and then */
-export const VOL = { job: null, t0: 0, cache: stepMaps.vol, n: 0, rev: 0, claims: 0, shared: null };
+export const VOL = { job: null, t0: 0, cache: stepMaps.vol, n: 0, rev: 0, claims: 0, shared: null, traced: 0, took: null };      // (traced: how many workers traced the bench again for their share of the last; took: how many the last was shared among, and beside a loop or not)
 /* A field sweep's steps drawn to one scale: the brightest of its volumes (each normalised to its own would brighten the
    light before an absorber as the absorber darkened what follows it). Taken over the steps rendered, while the sweep
    plays its rendered field; else each volume to its own. */
@@ -5928,6 +6077,7 @@ export function wireView3d() {
     return VOL.fixBox;
   };
   sweepVol.shown = () => V3D.fieldReady();
+  sweepVol.bytes = V => volBytes(V);
   sweepVol.keep = (pk, tab, bb, V, step) => { const k = volKey(pk, tab, bb); if (!VOL.cache.has(k)) volKeep(k, V, step === undefined ? stepNow() : step); else { stepClaim('vol', k, step); VOL.claims++; } };
   // a sweep's render begins (its steps' volumes, as they come, set the scale they are all drawn at), and a step of it
   // whose volume the page has already

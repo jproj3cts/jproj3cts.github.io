@@ -80,6 +80,7 @@
       "binWidth": 0,
       "binInterp": true,
       "mapScale": "lin",
+      "faceMap": true,
       "mtfFreq": 50,
       "sweeps": {},
       "group": "g-eb4fh4eu"

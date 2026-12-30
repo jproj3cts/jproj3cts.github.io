@@ -232,14 +232,37 @@ export function meshNear(el, P, d, rho) {
   }
   return false;
 }
+/* The same asked of a line of light again: a bench's mounts stand still while its light is traced at every level of a drive,
+   and a cavity's light goes the same way at every pass. Kept for each object where it stands, for each line, are the widest
+   beam found clear of it and the narrowest found not: whatever is clear of the one is clear of any narrower. */
+const clearKept = new Map(), CLEAR_LINES = 512;
+export function meshClears(el, P, d, rho) {
+  const M = meshOf(el), z = zOf(el), an = el.angle, tip = el.tip || 0, roll = el.roll || 0, sc = el.scale || 1;
+  let K = clearKept.get(el.id);
+  if (!K || K.M !== M || K.x !== el.x || K.y !== el.y || K.z !== z || K.an !== an || K.tip !== tip || K.roll !== roll || K.sc !== sc) {
+    if (clearKept.size > 400) clearKept.clear();
+    clearKept.set(el.id, K = { M, x: el.x, y: el.y, z, an, tip, roll, sc, lines: new Map() });
+  }
+  // (found by a number made of the six, and only those very six taken for the same)
+  const h = P[0] * 1.37 + P[1] * 2.71 + P[2] * 3.19 + d[0] * 641.3 + d[1] * 977.7 + d[2] * 1361.9;
+  let L = K.lines.get(h);
+  if (!L || L.a !== P[0] || L.b !== P[1] || L.c !== P[2] || L.d !== d[0] || L.e !== d[1] || L.f !== d[2]) {
+    if (K.lines.size >= CLEAR_LINES) K.lines.clear();
+    K.lines.set(h, L = { a: P[0], b: P[1], c: P[2], d: d[0], e: d[1], f: d[2], clear: -1, near: Infinity });
+  }
+  if (rho <= L.clear) return true;
+  if (rho >= L.near) return false;
+  if (meshNear(el, P, d, rho)) { L.near = rho; return false; }
+  L.clear = rho; return true;
+}
 // the light of a Gaussian beam further out than this many of its radii is under a million-millionth: exp(-2 x^2) = 1e-12, and a little over
-const CLEAR_OF = 3.8;
+export const CLEAR_OF = 3.8;
 /* The planes a solid cuts a beam at. Light meets it at the depth its surface has there, so the beam, which is one ray and a
    width, is cut in a few planes, from the first point of the solid in it to the last, at each of all the light the solid
    has met by then: a face square to the beam is one plane, a slope or a ball several. They stand where equal shares of the
    light it takes have been met, at most SOLID_CUTS of them, and never closer than light needs to spread by a fiftieth of
    the beam's width (sqrt(lam s) = w / 50), below which one plane does for both. w: the beam's radius a depth along.
-   { ends: the planes' depths from P, last: that of all of it, before(s): the deepest of the light met short of depth s, of
+   { ends: the planes' depths from P, last: that of all of it, on: how far past that what stands deeper is told with it, before(s): the deepest of the light met short of depth s, of
    at least a ten-thousandth of the beam since since(null: none) }. Null when the solid takes none of the beam */
 export const SOLID_CUTS = 8;
 const cutsKept = new Map();
@@ -247,7 +270,7 @@ export function meshCuts(el, P, d, L, w, lam, from) {
   const M = meshOf(el); if (!M) return null;
   const R = Math.hypot(...meshSize(el)) / 2;
   // (clear of the light: none of it, below, said without a map. Within R the beam is nowhere wider than at an end)
-  if (!meshNear(el, P, d, CLEAR_OF * Math.max(w(-R), w(0), w(R)))) return null;
+  if (meshClears(el, P, d, CLEAR_OF * Math.max(w(-R), w(0), w(R)))) return null;
   const key = [placeKey(el, M), ...P, ...d, L, w(-R), w(0), w(R), lam, from].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join();
   if (cutsKept.has(key)) return cutsKept.get(key);
   const D = meshDepth(el, P, d, L, 256, from);
@@ -267,13 +290,18 @@ export function meshCuts(el, P, d, L, w, lam, from) {
     let run = 0, m = H.length;
     while (m > 1 && (run += H[m - 1][1]) < Math.min(1e-6, 1e-3 * W)) m--;
     if (m) {
+      // (but not where the beam is wider at that plane than where the rest stands, as an arm over a focus: it would take there
+      // light that goes clear of it)
+      const wl = w(H[m - 1][0]), one = Math.max(1e-6, wl * wl / (2500 * lam)); let deep = 0;
+      for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) if (Z[k * n + i] !== Infinity && Z[k * n + i] > H[m - 1][0] + one) { const x = (i + 0.5) * px - L, y = (k + 0.5) * px - L; deep += Math.exp(-2 * (x * x + y * y) / (wl * wl)); }
+      const on = deep * px * px / (Math.PI / 2 * wl * wl) < 1e-5 ? 1e9 : one;
       const last = H[m - 1][0], ends = [], ws = w((H[0][0] + last) / 2), apart = Math.max(1e-6, ws * ws / (2500 * lam)), K = Math.min(SOLID_CUTS, Math.max(1, Math.ceil((last - H[0][0]) / apart)));
       const cum = new Float64Array(m); let c = 0;
       for (let i = 0; i < m; i++) cum[i] = c += H[i][1];
       for (let q = 1, i = 0; q <= K; q++) { while (i < m - 1 && cum[i] < q / K * c - 1e-12) i++; ends.push(q === K ? last : H[i][0]); }
       for (let i = ends.length - 2; i >= 0; i--) if (ends[i + 1] - ends[i] < apart) ends.splice(i, 1);
       const upTo = s => { let a = 0, b = m; while (a < b) { const q = (a + b) >> 1; if (H[q][0] < s) a = q + 1; else b = q; } return a; };
-      out = { ends, last, before: (s, since) => { const i = upTo(s), j = upTo(since + 1e-9); return i > j && cum[i - 1] - (j ? cum[j - 1] : 0) > 1e-4 ? H[i - 1][0] : null; } };
+      out = { ends, last, on, before: (s, since) => { const i = upTo(s), j = upTo(since + 1e-9); return i > j && cum[i - 1] - (j ? cum[j - 1] : 0) > 1e-4 ? H[i - 1][0] : null; } };
     }
   }
   if (cutsKept.size > 256) cutsKept.delete(cutsKept.keys().next().value);
@@ -401,7 +429,18 @@ export function meshRay(el, o, d, tmin, info) {
    axis and n, how far along each first meets the object and where it is last clear of it again, over u from -R to R. Taken
    finer where the object's outline turns or ends, to a thousandth of R. Runs of [u, in, out], one for each stretch of
    lines that meet it. least: how far back along the axis the light set out (what is behind that is not met) */
+const acrossKept = new Map(), ACROSS_KEEP = 600;
 export function meshAcross(el, o, d, n, R, least = -Infinity) {
+  // (kept by the object as it stands and the very beam: a bench traced again has most of its beams where they were)
+  const M = meshOf(el); if (!M) return acrossRuns(el, o, d, n, R, least);
+  const key = [placeKey(el, M), ...o, ...d, ...n, R, least].join(), had = acrossKept.get(key);
+  if (had) { acrossKept.delete(key); acrossKept.set(key, had); return had; }
+  const runs = acrossRuns(el, o, d, n, R, least);
+  acrossKept.set(key, runs);
+  if (acrossKept.size > ACROSS_KEEP) acrossKept.delete(acrossKept.keys().next().value);
+  return runs;
+}
+function acrossRuns(el, o, d, n, R, least) {
   const Rb = Math.hypot(...meshSize(el)) / 2, C = [el.x - o[0], el.y - o[1], zOf(el) - o[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const tc = dot(C, d), uc = dot(C, n), a = Math.max(tc - Rb - 1, least), b = tc + Rb + 1, lo = Math.max(-R, uc - Rb - 0.01), hi = Math.min(R, uc + Rb + 0.01);
   if (!(hi > lo) || !(b > a)) return [];

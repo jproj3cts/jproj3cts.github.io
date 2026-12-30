@@ -191,7 +191,7 @@ The button in a driven part's panel, in its generator's and in the drive's row o
 
 In Slow motion a drive quick enough to be written as [sidebands](#fast-drives) is seen going along the beam. The sidebands are summed as fields at that moment and place, so at 3 GHz the light is brighter and dimmer every 10 cm, and the pattern moves at the light's group velocity. A beat faster than can be seen is left at its average.
 
-Where the diffracted field is shown, a drive goes through its cycle in 24 steps. Each waits for its field, with the last one still on show, and the fields are kept for the next time round. In Steady state the field is worked out for each level the drives go through and the light added up, so it takes that many times longer. A sweep's field is rendered ahead with the drives at each step's own time, if their rates share a cycle (0.25 Hz and 1 Hz do).
+Where the diffracted field is shown, a drive goes through its cycle in 24 steps. Each waits for its field, with the last one still on show, and the fields are kept for the next time round. Once all 24 are in, the steps between them are worked out while it plays, and the cycle goes on in 48, 96 or 192, until it shows 20 or more a second. In Steady state the field is worked out for each level the drives go through and the light added up, so it takes that many times longer. A sweep's field is rendered ahead with the drives at each step's own time, if their rates share a cycle (0.25 Hz and 1 Hz do).
 
 An upconverting horn, whose power goes as the square of its IF voltage, stands in Steady state at the signal's rms. How a drive starts up or settles is not shown: each view is of the drives already running.
 

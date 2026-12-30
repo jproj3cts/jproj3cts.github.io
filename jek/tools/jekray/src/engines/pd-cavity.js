@@ -6,7 +6,7 @@ import { cdotc, deg } from '../core/maths.js';
 import { C_MM } from '../core/modulators.js';
 import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { project } from '../state/project.js';
-import { beamOn, getEl, lightMode } from '../state/elements.js';
+import { beamOn, getEl, lightMode, mountsHeld } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
 import { lastTrace, sourceLines, traceScene, sourceMw } from './trace.js';
 import { arrival3, cellShare, deviceCache, faceCells, faceSets, qpdAdd, qpdOut } from './fibre-face.js';
@@ -495,7 +495,7 @@ export function aberrations(el) {
   if (!src) return null;
   const key = JSON.stringify(project.elements) + '|' + src.id;
   if (aberCache.key === key) return aberCache.out;
-  const out = aberSweep(el, src);
+  const out = mountsHeld(() => aberSweep(el, src));
   aberCache.key = key; aberCache.out = out;
   return out;
 }

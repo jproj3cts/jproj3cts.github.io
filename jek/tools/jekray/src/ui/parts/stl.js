@@ -3,8 +3,8 @@ import { STL_UNITS, meshHull, meshHullCache, meshMark } from '../../core/stl.js'
 import { meshTopView, topViewAsk, topViewKeep, topViewMade } from '../../core/topview.js';
 import { WORKERS_OK, newAppWorker } from '../../page/workers.js';
 import { frame } from '../../core/mask.js';
-import { bodyInk, ctx, paintTopView, pathLocal, requestRender, selInk } from '../render.js';
-import { exporting } from '../../engines/trace.js';
+import { bodyInk, ctx, paintKeptView, pathLocal, requestRender, selInk } from '../render.js';
+import { exporting, loadGen } from '../../engines/trace.js';
 import { inPolygon } from '../pointer.js';
 import { helpLine, fid, panel, param, selectField, setFid } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
@@ -17,11 +17,11 @@ import { acctMark } from '../../../../shared/ui/pro.js';
 
 /* STL object on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/stl.js */
 
-/* A body's view from above is worked out in a worker (two of them): a tenth of a second each here, several times that on a
+/* A body's view from above is worked out in a worker (two of them, up to four on a computer of eight cores): a tenth of a second each here, several times that on a
    slow computer, and an example opens with a dozen mounts. Until its own is there a body is drawn by the last one it had (a
    mount a sweep tips), or by its hull; asked for again meanwhile, only the way it stands last is worked out. A figure or a
    file has them all at once, and so has a page with no worker. */
-const VW = { lanes: [{ w: null, busy: null }, { w: null, busy: null }], failed: false, seq: 0, want: new Map(), last: new Map(), rest: 0 };
+const VW = { lanes: Array.from({ length: Math.max(2, Math.min(4, Math.floor((typeof navigator !== 'undefined' && navigator.hardwareConcurrency || 4) / 2))) }, () => ({ w: null, busy: null })), failed: false, seq: 0, want: new Map(), last: new Map(), rest: 0, gen: 0 };
 export const viewsWaiting = () => VW.want.size > 0 || VW.lanes.some(L => L.busy);
 const viewWorkers = () => !VW.failed && !TEST_MODE && WORKERS_OK;
 function viewsEnd() { for (const L of VW.lanes) { if (L.w) L.w.terminate(); L.w = L.busy = null; } }
@@ -49,6 +49,8 @@ function viewSoon(el) {
     if (v && el.mesh) VW.last.set(el.id, { mark, v });
     return v;
   }
+  // (another bench: what the one before it still waited for is let go, or this one's came after all of it)
+  if (VW.gen !== loadGen) { VW.gen = loadGen; VW.want.clear(); }
   VW.want.set(el.id, el); viewNext();
   const was = VW.last.get(el.id);
   return was && was.mark === mark ? was.v : null;
@@ -69,7 +71,7 @@ function drawStl(el, sel) {
   // lines dark on a light body, light on a dark one (a black anodised mount), so they stand out either way
   const hex = el.material && (!el.colour || el.colour === '#8a8f96') ? '#a9d8e6' : /^#[0-9a-f]{6}$/i.test(el.colour || '') ? el.colour : '#8a8f96', lum = (0.299 * parseInt(hex.slice(1, 3), 16) + 0.587 * parseInt(hex.slice(3, 5), 16) + 0.114 * parseInt(hex.slice(5, 7), 16)) / 255;
   const ink = bodyInk(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16));
-  paintTopView(f, tv, el.scale || 1, { fill: hex, line: 'rgba(' + ink + ',0.75)', fold: a => 'rgba(' + ink + ',' + (0.42 * a).toFixed(3) + ')', tone: 1, sel });
+  paintKeptView(el.id, f, tv, el.scale || 1, { fill: hex, line: 'rgba(' + ink + ',0.75)', fold: a => 'rgba(' + ink + ',' + (0.42 * a).toFixed(3) + ')', tone: 1, sel }, hex + sel);
 }
 /* An STL object's panel: its units (the file carries none), its size, colour and shape */
 function stlPanel(el) {

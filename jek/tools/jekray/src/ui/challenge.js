@@ -288,8 +288,6 @@ export function showExercises(from) {
   dlg.showModal();
   if (from === 'challenge') { const c = document.getElementById('exChallenges'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); }
 }
-/* a quiet line for the welcome note */
-export const exerciseInvite = () => h('p', { class: 'rt-exinvite' }, 'New to optics benches? ', h('button', { type: 'button', class: 'rt-link', onclick: () => { const w = document.getElementById('welcome'); if (w) w.remove(); showExercises('welcome'); } }, EXERCISES.length + ' short exercises, about 2 minutes each.'));
 /* the page's wiring for this module: done once, from boot.js */
 export function wireChallenge() {
   Object.assign(hooks, { exerciseDraw, exerciseTick, exercisePanel, exerciseStep });

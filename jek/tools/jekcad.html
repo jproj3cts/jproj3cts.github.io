@@ -1287,6 +1287,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .cad-turn:hover { color: var(--jek-orange); }
   .cad-turn.up { grid-column: 2; grid-row: 1; } .cad-turn.down { grid-column: 2; grid-row: 3; } .cad-turn.left { grid-column: 1; grid-row: 2; } .cad-turn.right { grid-column: 3; grid-row: 2; }
   .cad-turn.ccw { grid-column: 1; grid-row: 1; align-self: end; } .cad-turn.cw { grid-column: 3; grid-row: 1; align-self: end; } .cad-turn svg { display: block; }
+  .cad-chev { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .cad-cube .cad-cubebtns { grid-column: 1 / 4; grid-row: 4; }
   .cad-stage #viewCube canvas.cad-cubecv { position: static; display: block; width: 76px; height: 76px; cursor: default; }
   .cad-cubebtns { display: flex; justify-content: center; gap: 2px; }
@@ -1372,7 +1373,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
             <button type="button" role="menuitem" id="btnNew" data-icon="new" title="Another document in place of this one. A Part Studio in this document: the + beside the tabs">New document</button>
             <button type="button" role="menuitem" id="btnOpen" data-icon="open">Open a .jekcad file…</button>
             <button type="button" role="menuitem" id="btnOpenFiles" class="rt-cloud" data-icon="folder" data-need="account" data-what="open your files in the cloud" hidden title="A document of yours or your team’s in the cloud, chosen from its folders">Open from Files…</button>
-            <button type="button" role="menuitem" id="btnExample" data-icon="cube" title="A part made already, to look at, turn, measure and section. No account is needed">Open an example</button>
+            <button type="button" role="menuitem" id="btnExample" data-icon="gallery" title="A part made already, to look at, turn, measure and section. No account is needed">Open an example</button>
             <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Copies this browser kept as you worked, in the cloud or not: open one to go back to it">Earlier versions in this browser…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSaveFile" data-icon="save">Save as .jekcad<span class="k">Ctrl+S</span></button>
@@ -1534,7 +1535,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
         <canvas id="view" aria-hidden="true"></canvas>
         <canvas id="over" tabindex="0" aria-label="The model: click to select faces, edges and vertices; right-drag to orbit"></canvas>
         <div class="cad-dialog" id="featureDialog" hidden></div>
-        <div class="cad-cube" id="viewCube" aria-label="View cube"><button type="button" class="cad-turn ccw" data-turn="ccw" title="Roll the view 15° anticlockwise" aria-label="Roll the view anticlockwise"><svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><path d="M19 4 Q9 4 6 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M1.5 9.5 L10 9 L6.5 15.5 Z" fill="currentColor"/></svg></button><button type="button" class="cad-turn cw" data-turn="cw" title="Roll the view 15° clockwise" aria-label="Roll the view clockwise"><svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><path d="M3 4 Q13 4 16 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20.5 9.5 L12 9 L15.5 15.5 Z" fill="currentColor"/></svg></button><button type="button" class="cad-turn up" data-turn="up" title="Turn the view 15° up" aria-label="Turn the view up">▲</button><button type="button" class="cad-turn left" data-turn="left" title="Turn the view 15° left" aria-label="Turn the view left">◀</button><button type="button" class="cad-turn right" data-turn="right" title="Turn the view 15° right" aria-label="Turn the view right">▶</button><button type="button" class="cad-turn down" data-turn="down" title="Turn the view 15° down" aria-label="Turn the view down">▼</button><div class="cad-cubebtns"><button type="button" class="rt-btn quiet" data-view="iso" title="Isometric (7)">Iso</button><button type="button" class="rt-btn quiet" data-click="btnFit" title="Zoom to fit (F)">Fit</button></div></div>
+        <div class="cad-cube" id="viewCube" aria-label="View cube"><button type="button" class="cad-turn ccw" data-turn="ccw" title="Roll the view 15° anticlockwise" aria-label="Roll the view anticlockwise"><svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><path d="M19 4 Q9 4 6 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M1.5 9.5 L10 9 L6.5 15.5 Z" fill="currentColor"/></svg></button><button type="button" class="cad-turn cw" data-turn="cw" title="Roll the view 15° clockwise" aria-label="Roll the view clockwise"><svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><path d="M3 4 Q13 4 16 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20.5 9.5 L12 9 L15.5 15.5 Z" fill="currentColor"/></svg></button><button type="button" class="cad-turn up" data-turn="up" title="Turn the view 15° up" aria-label="Turn the view up"><svg class="cad-chev" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 12.5L10 7.5L15 12.5"/></svg></button><button type="button" class="cad-turn left" data-turn="left" title="Turn the view 15° left" aria-label="Turn the view left"><svg class="cad-chev" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M12.5 5L7.5 10L12.5 15"/></svg></button><button type="button" class="cad-turn right" data-turn="right" title="Turn the view 15° right" aria-label="Turn the view right"><svg class="cad-chev" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M7.5 5L12.5 10L7.5 15"/></svg></button><button type="button" class="cad-turn down" data-turn="down" title="Turn the view 15° down" aria-label="Turn the view down"><svg class="cad-chev" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 7.5L10 12.5L15 7.5"/></svg></button><div class="cad-cubebtns"><button type="button" class="rt-btn quiet" data-view="iso" title="Isometric (7)">Iso</button><button type="button" class="rt-btn quiet" data-click="btnFit" title="Zoom to fit (F)">Fit</button></div></div>
         <div class="cad-section" id="sectionCtl" hidden><label>Section <select id="secPlane"><option value="front">Front</option><option value="top">Top</option><option value="right">Right</option></select></label><input type="range" id="secAt" min="-50" max="50" step="0.1" value="0" aria-label="Where the section cuts"><label><input type="text" id="secAtBox" value="0" inputmode="decimal" size="6" aria-label="Where the section cuts, in mm" title="Where it cuts, in mm from the plane"> mm</label><label><input type="checkbox" id="secFlip"> Flip</label><button type="button" class="cad-more" id="secClose" title="Close the section view" aria-label="Close the section view">×</button></div>
         <div class="cad-measure" id="measure" hidden aria-live="polite"></div>
         <div class="cad-busy" id="busy" role="status" hidden><span id="busyText">Regenerating…</span><button type="button" class="rt-btn" id="busyStop" title="Stop making this: the parts stay as they were" hidden>Stop</button></div>
@@ -8318,6 +8319,56 @@ function wireUsage(clicks = {}, errorSource = null) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') usageFlush(); });
   addEventListener('pagehide', () => { if (!usageLeft) { usageLeft = true; track('leave', usageMinutes(Date.now() - USAGE_T0)); } usageFlush(); });
 }
+/* The line drawings every app's menus and bars have in common, on a 16 px square, in the text's colour: one symbol for one
+   thing wherever it is met (an arrow into the tray takes a file in, one out of it sends one out). An app's own list takes
+   these up and adds what it alone has (JEKray io/packs.js, JEKion ui/boot.js, JEKfilm ui/bar.js, JEKcad ui/app.js); one of
+   these names there with a drawing of its own stands for something else in that app. */
+const SHARED_ICONS = {
+  book: 'M2 3H6.5Q8 3 8 4.5V14Q8 12.5 6.5 12.5H2Z M14 3H9.5Q8 3 8 4.5V14Q8 12.5 9.5 12.5H14Z',
+  undo: 'M5.5 3.5L2.5 6.5L5.5 9.5 M2.5 6.5H10Q13.5 6.5 13.5 10Q13.5 13.5 10 13.5H6',
+  redo: 'M10.5 3.5L13.5 6.5L10.5 9.5 M13.5 6.5H6Q2.5 6.5 2.5 10Q2.5 13.5 6 13.5H10',
+  eye: 'M1.5 8Q8 1.5 14.5 8Q8 14.5 1.5 8Z M8 6A2 2 0 1 1 8 10A2 2 0 1 1 8 6',
+  new: 'M4 1.5h5.5L12.5 4.5V14.5H4Z M9.5 1.5V4.5H12.5',
+  folder: 'M1.5 3.5H6L7.5 5H14.5V13H1.5Z',
+  open: 'M1.5 4.5V13.5H13L14.5 7.5H4L2.5 13 M1.5 4.5V2.5H6L7.5 4H12.5V7.5',
+  paste: 'M5 2.5H3.5V14.5H12.5V2.5H11 M5.5 1.5H10.5V3.5H5.5Z',
+  history: 'M8 2.5A5.5 5.5 0 1 1 2.6 7 M2.5 3V7H6.5 M8 5V8.5L10.5 10',
+  cloudhist: 'M6 12.5H4.5A3 3 0 0 1 4.3 6.5A4 4 0 0 1 11.8 5.5 M11 7.5A3.5 3.5 0 1 1 10.99 7.5 M11 9V11.2L12.6 12.2',
+  save: 'M2.5 2.5H11.5L13.5 4.5V13.5H2.5Z M5 2.5V6H10.5V2.5 M5 13.5V9.5H11V13.5',
+  import: 'M8 1.5V10 M4.5 6.5L8 10L11.5 6.5 M2.5 10.5V14H13.5V10.5',
+  export: 'M8 10.5V2 M4.5 5.5L8 2L11.5 5.5 M2.5 10.5V14H13.5V10.5',
+  image: 'M2 3H14V13H2Z M2 11L6 7L9 10L11 8L14 11 M10.5 5.6A0.9 0.9 0 1 0 10.49 5.6',
+  pdf: 'M4 1.5H9.5L12.5 4.5V14.5H4Z M6 9H10 M6 11.5H10 M6 6.5H8',
+  gallery: 'M1.5 2.5H6V7H1.5Z M1.5 9H6V13.5H1.5Z M8.5 3.5H14.5 M8.5 6H12.5 M8.5 10H14.5 M8.5 12.5H12.5',
+  link: 'M6.5 9.5L9.5 6.5 M7 4.5L8.5 3A2.5 2.5 0 0 1 13 6.5L11.5 8 M9 11.5L7.5 13A2.5 2.5 0 0 1 3 9.5L4.5 8',
+  fit: 'M2 5.5V2H5.5 M10.5 2H14V5.5 M14 10.5V14H10.5 M5.5 14H2V10.5',
+  check: 'M3 8.5L6.5 12L13 4.5',
+  play: 'M4.5 2.5L13 8L4.5 13.5Z',
+  pause: 'M4.5 2.5V13.5 M11.5 2.5V13.5',
+  sync: 'M13 6A5.2 5.2 0 0 0 3.4 4.6 M3 2V5H6 M3 10A5.2 5.2 0 0 0 12.6 11.4 M13 14V11H10',
+  keyboard: 'M1.5 4H14.5V12H1.5Z M4 6.5H4.1 M6.5 6.5H6.6 M9 6.5H9.1 M11.5 6.5H11.6 M4.5 9.5H11.5',
+  cube: 'M8 1.5L14 4.5V11.5L8 14.5L2 11.5V4.5Z M2 4.5L8 7.5L14 4.5 M8 7.5V14.5',
+  star: 'M8 1.5L9.9 5.6L14.3 6L11 9L12 13.5L8 11.2L4 13.5L5 9L1.7 6L6.1 5.6Z',
+  quote: 'M3 4H7V8H5L3.5 12 M9 4H13V8H11L9.5 12',
+  bug: 'M5 6.5A3 3.5 0 0 1 11 6.5V10A3 3.5 0 0 1 5 10Z M8 6.5V13 M5 8.5H2 M11 8.5H14 M5.5 5L3.5 3 M10.5 5L12.5 3 M5 11.5L3 13.5 M11 11.5L13 13.5',
+  flask: 'M6 1.5H10 M6.5 1.5V6L2.5 13.5H13.5L9.5 6V1.5 M4.3 10H11.7',
+  user: 'M8 2A3 3 0 1 1 7.99 2 M2.5 14.5A5.5 5 0 0 1 13.5 14.5',
+  users: 'M6 2.5A2.5 2.5 0 1 1 5.99 2.5 M1.5 13.5A4.5 4.5 0 0 1 10.5 13.5 M10.5 3A2.5 2.5 0 0 1 11 8 M11.5 9.5A4 4 0 0 1 14.5 13.5',
+  signin: 'M9.5 2.5H13.5V13.5H9.5 M2 8H10 M7 5L10 8L7 11',
+  signout: 'M6.5 2.5H2.5V13.5H6.5 M6 8H14 M11 5L14 8L11 11',
+  card: 'M1.5 3.5H14.5V12.5H1.5Z M1.5 6.5H14.5 M4 10H7',
+  trash: 'M2.5 4H13.5 M6 4V2.5H10V4 M3.5 4L4.5 14H11.5L12.5 4 M6.5 6.5V11.5 M9.5 6.5V11.5',
+  info: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M8 7V11.5 M8 4.6V4.7',
+  home: 'M2 7.5L8 2.5L14 7.5 M3.5 6.5V13.5H12.5V6.5 M6.5 13.5V9.5H9.5V13.5',
+  fork: 'M4.5 1.5A1.5 1.5 0 1 1 4.49 1.5 M11.5 1.5A1.5 1.5 0 1 1 11.49 1.5 M4.5 11.5A1.5 1.5 0 1 1 4.49 11.5 M4.5 4.5V11.5 M11.5 4.5V6A2 2 0 0 1 9.5 8H6.5A2 2 0 0 0 4.5 10',
+  cloud: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z',
+  upload: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5 M8 11V6.5 M6 8.5L8 6.5L10 8.5',
+  dup: 'M2.5 2.5H10.5V10.5H2.5Z M5.5 13.5H13.5V5.5',
+  share: 'M4 6.2A1.8 1.8 0 1 1 3.99 6.2 M12 2.2A1.8 1.8 0 1 1 11.99 2.2 M12 10.2A1.8 1.8 0 1 1 11.99 10.2 M5.6 7.1L10.4 4.9 M5.6 8.9L10.4 11.1',
+  theme: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M8 1.5V14.5 M8 4H12.5 M8 7H14 M8 10H13.5',
+  sliders: 'M2 4H14 M2 8H14 M2 12H14 M5 2.5V5.5 M10.5 6.5V9.5 M7 10.5V13.5',
+  fly: 'M1.5 5.5C4 5.5 6 6.8 7.3 9C8.2 6 10.3 4 13.5 3.2C12 5 11.3 6.8 11.3 8.7L14.5 8.6L12.6 9.6C11.7 12 9.6 13.4 6.7 13.8L4.6 15L5 12.6C2.9 11.2 1.9 8.8 1.5 5.5Z',
+};
 /* ==========================================================================
    The page's elements, made: h(tag, attrs, ...kids). Shared by the apps (each lists it
    in its order.json), so the account (io/account.js), which they share, makes its menus and dialogs the same
@@ -10006,38 +10057,28 @@ function wireMenus() {
 }
 /* the icons, drawn in front of each [data-icon] */
 const CAD_ICONS = {
-  cloudhist: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z M8 6.8V9.2L9.8 10.4',
-  history: 'M2.5 5.5A6 6 0 1 1 2 8.5 M2 2.5V5.5H5 M8 5V8.5L10.5 10', balloon: 'M13.5 6a3.5 3.5 0 1 1 -7 0a3.5 3.5 0 1 1 7 0Z M7.6 8.4L2.5 13.5',
-  new: 'M4 1.5h5.5L12.5 4.5V14.5H4Z M9.5 1.5V4.5H12.5', open: 'M1.5 4.5V13.5H13L14.5 7.5H4L2.5 13 M1.5 4.5V2.5H6L7.5 4H12.5V7.5', save: 'M2.5 2.5H11L13.5 5V13.5H2.5Z M5 2.5V6H10V2.5 M5 13.5V9.5H11V13.5',
-  export: 'M8 1.5V10 M5 7L8 10L11 7 M2.5 11V14H13.5V11', import: 'M8 10V1.5 M5 4.5L8 1.5L11 4.5 M2.5 11V14H13.5V11', undo: 'M5.5 3.5L2.5 6.5L5.5 9.5 M2.5 6.5H10Q13.5 6.5 13.5 10Q13.5 13.5 10 13.5H6', redo: 'M10.5 3.5L13.5 6.5L10.5 9.5 M13.5 6.5H6Q2.5 6.5 2.5 10Q2.5 13.5 6 13.5H10',
+  ...SHARED_ICONS,
+  balloon: 'M13.5 6a3.5 3.5 0 1 1 -7 0a3.5 3.5 0 1 1 7 0Z M7.6 8.4L2.5 13.5',
   angle: 'M2 14H14 M2 14L11 3 M8 14A6 6 0 0 0 6.2 9.6', detail: 'M6.5 6.5m-4.5 0a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0 M10 10L14 14', section: 'M2 2H14V14H2Z M8 1V15 M4 4L8 8 M4 8L8 12 M4 12L6 14',
   thread: 'M5 2V14 M11 2V14 M5 3L11 5 M5 6L11 8 M5 9L11 11 M5 12L11 14',
   drawing: 'M2 2H14V14H2Z M9 10H14 M9 10V14 M4 5H9V8H4Z M4 5V4 M9 5V4 M4 4H9',
   assembly: 'M2 6L6 4L10 6L6 8Z M2 6V10L6 12V8 M10 6V10L6 12 M9 9L12 7.5L15 9L12 10.5Z M9 9V12L12 13.5V10.5 M15 9V12L12 13.5', mate: 'M2 5H8V11H2Z M8 6.5H10 M8 9.5H10 M10 4H14V12H10Z', pin: 'M8 2V9 M5 9H11 M8 9V14 M5.5 2H10.5', flip: 'M3 5H13L10.5 2.5 M13 11H3L5.5 13.5', slider: 'M2 8H14 M5 5H11V11H5Z M2 8L4 6.5 M2 8L4 9.5 M14 8L12 6.5 M14 8L12 9.5',
-  trash: 'M2.5 4H13.5 M5.5 4V2.5H10.5V4 M4 4L4.5 14H11.5L12 4', fit: 'M2 6V2H6 M10 2H14V6 M14 10V14H10 M6 14H2V10', check: 'M3 8.5L6.5 12L13 4', cube: 'M8 1.5L14 5V11L8 14.5L2 11V5Z M8 8L14 5 M8 8V14.5 M8 8L2 5',
   sketch: 'M2 14L3 10.5L11 2.5L13.5 5L5.5 13Z M9.5 4L12 6.5', extrude: 'M3 11H11V14H3Z M3 11L6 8H14L11 11 M14 8V11L11 14 M8.5 6.5V1.5 M6.5 3.5L8.5 1.5L10.5 3.5', revolve: 'M8 1.5V14.5 M4 4Q1 8 4 12 M12 4Q15 8 12 12 M10.5 11.5L12 12L12.5 10.5',
   sweep: 'M2 13Q6 13 8 8T14 3 M2 11V15 M4 11V15', loft: 'M3 13H9 M6 3H13 M3 13L6 3 M9 13L13 3', fillet: 'M2 14V7Q2 2 7 2H14', chamfer: 'M2 14V7L7 2H14', shell: 'M2 4H14V14H2Z M4 4V12H12V4',
   hole: 'M8 3A5 2 0 1 0 8.01 3 M3 3V12A5 2 0 0 0 13 12V3', lpattern: 'M2 6H5V9H2Z M6.5 6H9.5V9H6.5Z M11 6H14V9H11Z', cpattern: 'M8 1.5A1.5 1.5 0 1 0 8.01 1.5 M13 6A1.5 1.5 0 1 0 13.01 6 M11 12A1.5 1.5 0 1 0 11.01 12 M5 12A1.5 1.5 0 1 0 5.01 12 M3 6A1.5 1.5 0 1 0 3.01 6',
   mirror: 'M8 1.5V14.5 M6 4L2 12H6Z M10 4L14 12H10Z', clash: 'M2 2H10V10H2Z M6 6H14V14H6Z M6 9L9 6 M7 10L10 7', boolean: 'M6 3A4 4 0 1 0 6.01 3 M10 5A4 4 0 1 0 10.01 5', plane: 'M1.5 11L5 4H14.5L11 11Z', variables: 'M3 2Q1.5 8 3 14 M13 2Q14.5 8 13 14 M5.5 5L10.5 11 M10.5 5L5.5 11',
-  measure: 'M1.5 10.5L10.5 1.5L14.5 5.5L5.5 14.5Z M4 8L5.5 9.5 M6.5 5.5L8 7 M9 3L10.5 4.5', section: 'M2 2H14V14H2Z M2 8H14', eye: 'M1.5 8Q8 1.5 14.5 8Q8 14.5 1.5 8Z M8 6A2 2 0 1 1 8 10A2 2 0 1 1 8 6',
-  theme: 'M8 1.5A6.5 6.5 0 1 0 8 14.5Z', book: 'M2 3H6.5Q8 3 8 4.5V14Q8 12.5 6.5 12.5H2Z M14 3H9.5Q8 3 8 4.5V14Q8 12.5 9.5 12.5H14Z', info: 'M8 1.5A6.5 6.5 0 1 0 8 14.5A6.5 6.5 0 1 0 8 1.5 M8 7V11.5 M8 4.5V5',
-  home: 'M2 8L8 2.5L14 8 M4 7V13.5H12V7', cloud: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z', upload: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z M8 11V7 M6.5 8.5L8 7L9.5 8.5',
-  fork: 'M4.5 1.5A1.5 1.5 0 1 1 4.49 1.5 M11.5 1.5A1.5 1.5 0 1 1 11.49 1.5 M4.5 11.5A1.5 1.5 0 1 1 4.49 11.5 M4.5 4.5V11.5 M11.5 4.5V6A2 2 0 0 1 9.5 8H6.5A2 2 0 0 0 4.5 10',
-  user: 'M8 2A3 3 0 1 0 8 8A3 3 0 1 0 8 2 M2.5 14Q2.5 9.5 8 9.5Q13.5 9.5 13.5 14', users: 'M6 2.5A2.5 2.5 0 1 1 5.99 2.5 M1.5 13.5A4.5 4.5 0 0 1 10.5 13.5 M10.5 3A2.5 2.5 0 0 1 11 8 M11.5 9.5A4 4 0 0 1 14.5 13.5',
-  star: 'M8 1.5L9.9 6.1L14.5 6.5L11 9.6L12.1 14.5L8 12L3.9 14.5L5 9.6L1.5 6.5L6.1 6.1Z', card: 'M1.5 3.5H14.5V12.5H1.5Z M1.5 6.5H14.5 M4 10H7', sync: 'M13 6A5.2 5.2 0 0 0 3.4 4.6 M3 2V5H6 M3 10A5.2 5.2 0 0 0 12.6 11.4 M13 14V11H10',
-  signin: 'M6 2.5H13.5V13.5H6 M2 8H9.5 M7 5.5L9.5 8L7 10.5', signout: 'M10 2.5H2.5V13.5H10 M14 8H6.5 M11.5 5.5L14 8L11.5 10.5', keyboard: 'M1.5 4H14.5V12H1.5Z M4 6.5H5 M7 6.5H8 M10 6.5H11 M4 9.5H12',
-  pdf: 'M4 1.5h5.5L12.5 4.5V14.5H4Z', beam: 'M1.5 8H14.5 M10.5 4.5L14.5 8L10.5 11.5', ion: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M5 8H11 M8 5V11', link: 'M6.5 9.5L9.5 6.5 M7 11L5.5 12.5A2.1 2.1 0 0 1 2.5 9.5L4.5 7.5A2.1 2.1 0 0 1 7.5 7.5 M9 5L10.5 3.5A2.1 2.1 0 0 1 13.5 6.5L11.5 8.5A2.1 2.1 0 0 1 8.5 8.5',
+  measure: 'M1.5 10.5L10.5 1.5L14.5 5.5L5.5 14.5Z M4 8L5.5 9.5 M6.5 5.5L8 7 M9 3L10.5 4.5', section: 'M2 2H14V14H2Z M2 8H14',
+  beam: 'M1.5 8H14.5 M10.5 4.5L14.5 8L10.5 11.5', ion: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M5 8H11 M8 5V11',
   // (the sketch's constraints: what each does, drawn; ui/sketcher.js draws them on the sketch as well)
   coincident: 'M2 14L6.4 9.6 M9.6 6.4L14 2 M8 5.8A2.2 2.2 0 1 0 8.01 5.8', horizontal: 'M4.6 8H11.4 M3 6.4A1.6 1.6 0 1 0 3.01 6.4 M13 6.4A1.6 1.6 0 1 0 13.01 6.4', vertical: 'M8 4.6V11.4 M8 1.4A1.6 1.6 0 1 0 8.01 1.4 M8 11.4A1.6 1.6 0 1 0 8.01 11.4',
   parallel: 'M2.5 13.5L8.5 2.5 M7.5 13.5L13.5 2.5', perpendicular: 'M8 2V13.5 M2 13.5H14 M8 9.5H12V13.5', tangent: 'M1.5 14H14.5 M8 4A5 5 0 1 0 8.01 4', equal: 'M3 5.8H13 M3 10.2H13', midpoint: 'M1.5 8H5.8 M10.2 8H14.5 M1.5 5V11 M14.5 5V11 M8 5.8A2.2 2.2 0 1 0 8.01 5.8',
   concentric: 'M8 1.8A6.2 6.2 0 1 0 8.01 1.8 M8 5.4A2.6 2.6 0 1 0 8.01 5.4', symmetric: 'M8 1.5V4 M8 6.7V9.3 M8 12V14.5 M5.2 4.5L1.7 8L5.2 11.5 M10.8 4.5L14.3 8L10.8 11.5', normal: 'M1.5 13.5C4 8 12 8 14.5 13.5 M8 9.4V1.5 M8 6.4H11V10', curvature: 'M1.5 13C2.5 6 5 5.5 8 5.5S13 5 14.5 2 M8 3.3A2.2 2.2 0 1 0 8.01 3.3',
   fix: 'M3.5 7.5H12.5V14H3.5Z M5.3 7.5V4.8A2.7 2.7 0 0 1 10.7 4.8V7.5', oncurve: 'M1.5 12.5C3.5 5 12.5 5 14.5 12.5 M8 4.7A2.2 2.2 0 1 0 8.01 4.7',
   arect: 'M3 9L9 3L13 7L7 13Z', ellipse: 'M8 3.5A6.5 4.5 0 1 0 8.01 3.5', carc: 'M3 12A7 7 0 0 1 10 5 M10 12h.1 M10 12L3 12 M10 12L10 5', cpolygon: 'M8 1.5L14 5V11L8 14.5L2 11V5Z M8 4A4 4 0 1 0 8.01 4',
-  spline: 'M2 12C5 2 8 14 11 6S13 3 14 3', conic: 'M2 13Q8 -4 14 13 M2 13L8 3L14 13', silh: 'M3 3V13 M13 3V13 M3 3C5 1.5 11 1.5 13 3 M3 13C5 14.5 11 14.5 13 13', pierce: 'M2 9L8 6L14 9L8 12Z M8 2V7.5 M8 11V14 M8 9.2A0.4 0.4 0 1 0 8.1 9.2', text: 'M3 4V3H13V4 M8 3V13 M6 13H10', image: 'M2 3H14V13H2Z M2 11L6 7L9 10L11 8L14 11 M10.5 6A0.8 0.8 0 1 0 10.6 6', bezier: 'M2 13C4 2 12 2 14 13 M2 13L4 4 M14 13L12 4', usex: 'M2 5L8 2L14 5L8 8Z M2 5V11L8 14V8 M5 12.5L12 4', extend: 'M2 8H9 M9.5 8H11 M13 3V13', split: 'M2 8H6.5 M9.5 8H14 M8 4V12',
+  spline: 'M2 12C5 2 8 14 11 6S13 3 14 3', conic: 'M2 13Q8 -4 14 13 M2 13L8 3L14 13', silh: 'M3 3V13 M13 3V13 M3 3C5 1.5 11 1.5 13 3 M3 13C5 14.5 11 14.5 13 13', pierce: 'M2 9L8 6L14 9L8 12Z M8 2V7.5 M8 11V14 M8 9.2A0.4 0.4 0 1 0 8.1 9.2', text: 'M3 4V3H13V4 M8 3V13 M6 13H10', bezier: 'M2 13C4 2 12 2 14 13 M2 13L4 4 M14 13L12 4', usex: 'M2 5L8 2L14 5L8 8Z M2 5V11L8 14V8 M5 12.5L12 4', extend: 'M2 8H9 M9.5 8H11 M13 3V13', split: 'M2 8H6.5 M9.5 8H14 M8 4V12',
   transform: 'M8 1.5V14.5 M1.5 8H14.5 M6 3.5L8 1.5L10 3.5 M6 12.5L8 14.5L10 12.5 M3.5 6L1.5 8L3.5 10 M12.5 6L14.5 8L12.5 10',
   line: 'M2 14L14 2', mline: 'M2 14L14 2 M6.6 8A1.4 1.4 0 1 0 6.61 8', circle3: 'M10.37 2.92A5.6 5.6 0 0 1 13.58 8.49 M11.21 12.59A5.6 5.6 0 0 1 4.79 12.59 M2.42 8.49A5.6 5.6 0 0 1 5.63 2.92 M8 1.3A1.1 1.1 0 1 0 8.01 1.3 M12.85 9.7A1.1 1.1 0 1 0 12.86 9.7 M3.15 9.7A1.1 1.1 0 1 0 3.16 9.7', rect: 'M2 4H14V12H2Z', crect: 'M2 4H14V12H2Z M8 8H8.1', circle: 'M8 2A6 6 0 1 0 8.01 2', arc3: 'M2 12A7 7 0 0 1 14 12', tarc: 'M2 13H7A6 6 0 0 0 13 7', slot: 'M5 4H11A4 4 0 0 1 11 12H5A4 4 0 0 1 5 4Z',
   polygon: 'M8 1.5L14 5V11L8 14.5L2 11V5Z', point: 'M8 6.5A1.5 1.5 0 1 0 8.01 6.5', construct: 'M2 14L4 12 M6 10L8 8 M10 6L12 4', cline: 'M1.5 14.5L5.8 10.2 M8 8h.01 M10.2 5.8L14.5 1.5', use: 'M2 12H14 M8 2V9 M5.5 6.5L8 9L10.5 6.5', trim: 'M3 3L13 13 M3 13L7 9 M9 7L13 3',
-  fly: 'M1.5 5.5C4 5.5 6 6.8 7.3 9C8.2 6 10.3 4 13.5 3.2C12 5 11.3 6.8 11.3 8.7L14.5 8.6L12.6 9.6C11.7 12 9.6 13.4 6.7 13.8L4.6 15L5 12.6C2.9 11.2 1.9 8.8 1.5 5.5Z',
   pencil: 'M2.5 13.5L3.5 10L11 2.5L13.5 5L6 12.5Z M9.5 4L12 6.5',
   suppress: 'M14 8a6 6 0 1 1 -12 0a6 6 0 1 1 12 0Z M3.8 3.8L12.2 12.2',
   eyeoff: 'M1.5 8Q8 1.5 14.5 8Q8 14.5 1.5 8Z M2.5 2.5L13.5 13.5', panel: 'M2 2.5H14V13.5H2Z M6 2.5V13.5',
@@ -10647,19 +10688,21 @@ function cubeLabelFits(f, w) {
 /* the names on the cube as it was last drawn */
 let cubeNamed = [];
 const cubeLabels = () => cubeNamed.slice();
-const CUBE_FONT = '600 9px system-ui, sans-serif';
+const CUBE_FONT = '600 9.5px "Source Sans 3", system-ui, sans-serif';
+/* a solid cube in the theme's colours, as JEKray's 3D view has it: its three sides told apart by how far each faces up */
+const CUBE_INKS = { light: { top: '#fbf8f1', side: ['#ebe4d6', '#dbd3c3'], under: '#cfc6b4', ink: '#1f232a', edge: '#7c8591' },
+  dark: { top: '#565f69', side: ['#434b53', '#363d44'], under: '#2c3238', ink: '#eceae4', edge: '#99a2ab' } };
 function cubeShown() {
   const cv = document.querySelector('#viewCube .cad-cubecv');
   if (!cv) return;
-  const c = cv.getContext('2d'), dark = isDark();
+  const c = cv.getContext('2d'), L = CUBE_INKS[isDark() ? 'dark' : 'light'];
   c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 76, 76);
   cubeNamed = [];
   c.font = CUBE_FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const f of cubeFaces()) {
     c.beginPath(); f.pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath();
-    const sh = 0.6 + 0.4 * f.vis;
-    c.fillStyle = dark ? 'rgb(' + [62, 68, 77].map(v => Math.round(v * sh)).join(',') + ')' : 'rgb(' + [240, 234, 222].map(v => Math.round(v * sh + 90 * (1 - sh))).join(',') + ')';
-    c.fill(); c.strokeStyle = dark ? '#8a93a0' : '#7c8591'; c.lineWidth = 0.8; c.stroke();
+    c.fillStyle = f.k === 'top' ? L.top : f.k === 'bottom' ? L.under : L.side[f.k === 'left' || f.k === 'right' ? 1 : 0];
+    c.fill(); c.strokeStyle = L.edge; c.lineWidth = 1; c.lineJoin = 'round'; c.stroke();
     // the part under the pointer: the face's middle, a strip along a side, or a corner
     const hv = cubeHover && cubeHover.k === f.k ? cubeHover : null;
     if (hv) {
@@ -10667,7 +10710,7 @@ function cubeShown() {
       c.beginPath(); [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].forEach(([u, v], i) => { const p = f.at(u, v); if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.closePath();
       c.fillStyle = '#e0892e'; c.fill();
     }
-    if (cubeLabelFits(f, c.measureText(f.label).width)) { cubeNamed.push(f.label); const m = f.at(0, 0); c.fillStyle = hv && !hv.su && !hv.sv ? '#fff' : dark ? '#e9e6df' : '#1f232a'; c.fillText(f.label, m[0], m[1]); }
+    if (cubeLabelFits(f, c.measureText(f.label).width)) { cubeNamed.push(f.label); const m = f.at(0, 0); c.fillStyle = hv && !hv.su && !hv.sv ? '#fff' : L.ink; c.fillText(f.label, m[0], m[1]); }
   }
 }
 /* ---------- fly: the model full screen, flown through, as JEKray's 3D view is ----------
@@ -15975,6 +16018,7 @@ const NEWS = [
     'A Hole’s <b>Layout</b> puts its holes on a 16, 30 or 60 mm cage’s rods, equally round a circle, or in a grid at a breadboard’s spacing.',
   ] },
   { v: '0.13.1', date: '25 Dec 2026', items: [
+    'The <b>view cube</b> is solid, as in JEKray’s 3D view, and the menus’ icons are the same ones in every app. The arrows for Import and Export pointed the wrong way round.',
     'A line that ends on a point already there, upright or level but for a pixel or two, is made exactly so. An outline closed a hair off straight no longer leans when a size is changed.',
     'A slot drawn level or upright is held so, whether its length is clicked or typed.',
     'Now and then nothing happened when a file or a picture was to be chosen: its window opens every time.',

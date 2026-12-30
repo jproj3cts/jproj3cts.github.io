@@ -188,6 +188,7 @@
   .cad-turn:hover { color: var(--jek-orange); }
   .cad-turn.up { grid-column: 2; grid-row: 1; } .cad-turn.down { grid-column: 2; grid-row: 3; } .cad-turn.left { grid-column: 1; grid-row: 2; } .cad-turn.right { grid-column: 3; grid-row: 2; }
   .cad-turn.ccw { grid-column: 1; grid-row: 1; align-self: end; } .cad-turn.cw { grid-column: 3; grid-row: 1; align-self: end; } .cad-turn svg { display: block; }
+  .cad-chev { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .cad-cube .cad-cubebtns { grid-column: 1 / 4; grid-row: 4; }
   .cad-stage #viewCube canvas.cad-cubecv { position: static; display: block; width: 76px; height: 76px; cursor: default; }
   .cad-cubebtns { display: flex; justify-content: center; gap: 2px; }

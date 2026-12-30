@@ -348,6 +348,10 @@ export function magma(v) {
   const [a, ...c0] = MAGMA[i - 1], [b, ...c1] = MAGMA[i], t = (v - a) / (b - a);
   return c0.map((c, k) => Math.round(c + (c1[k] - c) * t));
 }
+/* the same colours over a light table (the diffracted field in 3D, ui/view3d.js): the other way round, orange to deep purple,
+   deeper as there is more, as magma's brightest is a cream that a pale table hides. Its ends stop short of magma's: the
+   palest still shows, the deepest is not the black of a mount. */
+export const magmaPaper = v => magma(0.82 - 0.66 * Math.min(1, Math.max(0, v)));
 /* A particle's scattered field (engines/scatter-field.js) is drawn in a ramp of its own, cool where the beam's field is
    magma and the light's own colours are mostly warm, so the two can be told apart where they overlap (by any eye: they
    differ in blue and in lightness, not only red against green). On the dark bench navy to blue to cyan to near white,

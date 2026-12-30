@@ -538,8 +538,8 @@ export function volMerge(list) {
 }
 /* the segments of a tab shared among n workers, the heaviest first to whichever has least so far:
    a map (a 2D field, or light that interferes) counts twenty round profiles */
-export function volShare(segs, tab, n, bb) {
-  const mates = volPartners(segs, tab), load = new Array(n).fill(0), parts = Array.from({ length: n }, () => new Map());
+export function volShare(segs, tab, n, bb, mates = volPartners(segs, tab)) {
+  const load = new Array(n).fill(0), parts = Array.from({ length: n }, () => new Map());
   // a segment's cuts, in runs: a heavy one (its cuts maps) split so no share waits on it alone
   const chunks = [];
   for (const sg of segs) {
@@ -559,6 +559,17 @@ export function volShare(segs, tab, n, bb) {
     parts[k].get(q.i).push(q.r);
   }
   return parts;
+}
+/* The same as a worker works it out and sends it: each share's segments with their runs of cuts, and all the segments that share
+   needs, those its own interfere with too. (Which run beside which takes each one's field at a distance or two: 0.7 s for the
+   laser lock's, a freeze in the middle of a turn while the page did it) */
+export function volPlan(segs, tab, n, bb) {
+  const mates = volPartners(segs, tab);
+  return volShare(segs, tab, n, bb, mates).map(share => {
+    const need = new Set(share.keys());
+    for (const sg of segs) if (share.has(sg.i)) for (const m of mates.get(sg) || []) need.add(m.i);
+    return { only: [...share.entries()], need: [...need] };
+  });
 }
 /* Along a line of sight through a volume segment (origin ro, unit direction rd, in its frame: x across, y
    up, z along), as the 3D view's shader marches it: the irradiance added up along it (W/mm²·mm = W/mm,

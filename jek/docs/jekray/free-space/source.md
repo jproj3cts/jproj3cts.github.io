@@ -66,7 +66,7 @@ $$
 
 for a waist of radius $$w_0$$ (at $$1/e^2$$) a distance $$z_0$$ ahead of the source. The fan and the beam describe the same light, so they are kept in step: the fan's width is the beam's diameter at the source, and its divergence the beam's wavefront there. Change one and the other follows. A file may hold a pair that do not agree: it is opened as it is, **Rays** use the fan, **Gaussian beams** and the **Diffracted field** the waist, and the source's panel says so and gives both.
 
-The beam is what carries the diffracted field, interference, coupling into fibres and cavity modes (see [Free-space optics: Gaussian beams](/jek/docs/jekray/free-space/#gaussian-beams)). How the light is modelled is set for the whole bench, under **Light** in the **Settings** menu (and in **Settings › Bench settings…**): **Rays**, **Gaussian beams**, drawn by their 1/e² edge, or the **Diffracted field**, drawn on a linear or log scale. What is drawn is what every part reads. The field is worked out on a grid of 128 to 1024 points, set per source.
+The beam is what carries the diffracted field, interference, coupling into fibres and cavity modes (see [Free-space optics: Gaussian beams](/jek/docs/jekray/free-space/#gaussian-beams)). How the light is modelled is set for the whole bench, under **Light** in the **Settings** menu: **Rays**, **Gaussian beams**, drawn by their 1/e² edge, or the **Diffracted field**, drawn on a linear or log scale. What is drawn is what every part reads. The field is worked out on a grid of 128 to 1024 points, set per source.
 
 ### Beam quality
 
@@ -124,7 +124,7 @@ A source can be a launch from a single-mode fibre, given its core diameter and N
 
 ### Its body
 
-A source is drawn in 3D as a laser module, a tube 60 mm long and 11 mm across (wider for a beam over 8 mm) held in a V-clamp. The **Body** section of its panel gives it a laser's housing instead:
+A source is drawn in 3D as a laser module, a tube 60 mm long and 11 mm across (wider for a beam over 8 mm) held in a V-clamp. In its holder the tube is solid: light that meets it stops there. With no holder, or with its Body set to **None**, light goes past it. The **Body** section of its panel gives it a laser's housing instead:
 
 | Body | What it is | As it comes |
 |---|---|---|
@@ -136,7 +136,7 @@ Set its size, how high the beam leaves above its base, its colour, the lettering
 
 A housing is solid: it and its posts stop light that meets them, in the plane and at other heights. The light it gives is the same as with any other body.
 
-A source's body can also be a **Chip**, a die a millimetre deep with no holder (a VCSEL, an LED, a laser diode), or **None**, only its glowing face, for a source standing inside a device modelled round it (a phone's dot projector, a torch, a scanner). A module, a chip and None are only how it looks, and stop no light.
+A source's body can also be a **Chip**, a die a millimetre deep with no holder (a VCSEL, an LED, a laser diode), or **None**, only its glowing face, for a source standing inside a device modelled round it (a phone's dot projector, a torch, a scanner). A chip, None and a module in no holder stop no light but what comes straight back to where the light leaves, which ends there at any source.
 
 ## Settings
 

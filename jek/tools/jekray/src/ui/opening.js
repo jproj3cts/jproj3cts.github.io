@@ -24,10 +24,11 @@ let held = null;
 export const benchIsOpening = () => !!held;
 /* the link of the bench put aside, or the one given */
 export const heldLink = link => (held ? held.cloud : link);
-export function benchOpening(label) {
+/* nobodys: the bench here is only the one a first visit starts with, so not kept in Earlier versions */
+export function benchOpening(label, nobodys) {
   if (held || !project) return;
   if (saveTimer) autosaveNow();
-  if (project.elements.length) keepSnapshot('Before opening another bench');
+  if (project.elements.length && !nobodys) keepSnapshot('Before opening another bench');
   held = { project, cloud, name: nameInput.value, place: placeNow(), history, future, text: cloud && cloud.dirty ? JSON.stringify(benchToSave()) : null };
   // (Undo has nothing to go back to meanwhile, nor past the bench that comes)
   setHistory([]); setFuture([]); updateUndoButtons();

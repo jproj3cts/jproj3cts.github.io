@@ -51,4 +51,10 @@ test('the lines of a beam meet a turned block on its own faces, and end at its c
   assert.ok(Math.abs(runs[0][0][0] - (2 - half)) < 0.05 && Math.abs(runs[0].at(-1)[0] - (2 + half)) < 0.05, 'to its corners');
   assert.deepEqual(meshAcross(el, [0, 0, 75], [1, 0, 0], [0, 1, 0], 40, 80), [], 'a body behind where the light set out is not met');
   assert.deepEqual(meshAcross(el, [0, 0, 81], [1, 0, 0], [0, 1, 0], 40), [], 'nor one that lies under the beam');
+  // (an answer is kept by the object as it stands: moved, it is worked out afresh, and put back it is the first again)
+  const x0 = el.x; el.x = x0 + 3;
+  const on = meshAcross(el, [0, 0, 75], [1, 0, 0], [0, 1, 0], 40);
+  assert.ok(Math.abs(on[0][1][1] - runs[0][1][1] - 3) < 1e-6, 'moved 3 mm along the beam, it is met 3 mm further on');
+  el.x = x0;
+  assert.deepEqual(meshAcross(el, [0, 0, 75], [1, 0, 0], [0, 1, 0], 40), runs, 'put back, as it was');
 });

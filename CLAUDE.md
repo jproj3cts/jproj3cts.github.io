@@ -323,6 +323,7 @@ new sections with `propTable`. When adding to a panel:
   (`wireNudges`, which also holds its bench sign-in prompts: shareSignIn, exportSignIn, gateSignIn, the save/return/work
   notes), JEKion in `io/ion-account.js` (`wireIonAccount`, with its own sign-in prompt `showSignIn`), JEKsuite in
   `src/ui/boot.js`. Rebuild and test all five for changes to the common account module.
+- The menus' and bars' icons the apps have in common are one set, `jek/tools/shared/ui/icons.js` (`SHARED_ICONS`); an app's own list adds what it alone has, and redraws a shared name only where it means something else there (`.github/scripts/integration/icons.test.mjs` checks that every icon asked for is drawn).
 - `jek/tools/shared/base.css` is built into all five apps' pages, before each app's own `style.css`. After changing it, run
   `node build.mjs` in all five folders and commit the five built pages; CI's `build.mjs --check` fails for each app left out.
 - Saving to the cloud is one module, `jek/tools/shared/io/cloud-save.js` (`cloudSaver`), with `shared/core/bench-place.js` (which

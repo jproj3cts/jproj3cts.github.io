@@ -97,3 +97,9 @@ test('the spectroscopy and DAVLL examples have their dispersive signal, A − B,
     assert.ok(Math.max(...at) > top && Math.min(...at) < -top, name + ': ' + Math.min(...at) + ' to ' + Math.max(...at) + ' mV');
   }
 });
+test('every part of every example has a name for its kind in the parts list', () => {
+  for (const name of names) {
+    loadProject(JSON.parse(fs.readFileSync(new URL(name + '.jekray', DEMOS), 'utf8')));
+    for (const e of STATE.project.elements) { const l = STATE.typeLabel(e); assert.ok(typeof l === 'string' && l && !/undefined|null|NaN/.test(l), name + ', ' + e.name + ': ' + l); }
+  }
+});

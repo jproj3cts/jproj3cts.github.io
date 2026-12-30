@@ -24,6 +24,7 @@ import { pins, syncPanel, vs } from './panel.js';
 import { tabsJoined } from '../state/tabs.js';
 import { h } from '../../../shared/ui/dom.js';
 import { cavJob, cavOwn } from './panel-cavity.js';
+import { FINER, finerAsk, finerSaid } from './finer.js';
 import { cavitiesOf } from '../engines/cavity.js';
 import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popSourcesJoined, popState, runShare, runSlim } from '../engines/beam-tree.js';
 import { CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
@@ -34,7 +35,7 @@ import { changed, toast } from './actions.js';
 import { checkpoint, checkpointWith, snapshot } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
 import { ELEC } from '../engines/elec.js';
-import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwGiveUp, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, midDrag, newAppWorker } from '../page/workers.js';
+import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwGiveUp, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, fwWaiting, midDrag, newAppWorker } from '../page/workers.js';
 import { track } from '../../../shared/io/usage.js';
 import { clamp } from '../../../shared/core/limits.js';
 import {
@@ -226,7 +227,7 @@ export const TRACE_SHARE_MS = 30;
    minute's work, and each worker that was handed the step, to trace it, to render its field, to play it again after a pause,
    solved it anew. (It carries the name of the very bench it is of: loop.js loopTake; another bench does not find it) */
 const stepLoops = new Map();
-const loopFor = sets => stepLoops.get(stepKeyOf(sets)) || null;
+export const loopFor = sets => stepLoops.get(stepKeyOf(sets)) || null;
 /* A sweep that goes there and back (a sine, a triangle) passes most of its places twice, and the two are one step. Of order,
    the first at each place, and all those at each (twins) */
 export function stepsOnce(order, keyAt) {
@@ -307,8 +308,9 @@ export function tracedHere() {
   if (lastTraceMs > TRACES.max) R.cold = false;
   return true;
 }
-/* the step just set is one the worker traces (page/workers.js traceWaits): steps said to be in are not this bench's */
-export function tracesLeft() { if (TRACES.run && !TRACES.run.behind) tracesStop(); }
+/* the step just set is one the worker traces (page/workers.js traceWaits): steps said to be in are not this bench's
+   (but for the first of them, before any is: they are its own to trace where a mount may be met) */
+export function tracesLeft() { if (TRACES.run && !TRACES.run.behind && !TRACES.run.cold) tracesStop(); }
 /* ---- the steps a sweep plays on with no field to render ----
    Its own Steps, or, with none set, about PLAIN_HZ a second of its own clock, so that it moves evenly: 60 a cycle at 0.5 Hz.
    Never fewer than the field's count, nor more than its Steps may be or than the memory its traces may have holds (PLAIN_BYTES).
@@ -316,14 +318,14 @@ export function tracesLeft() { if (TRACES.run && !TRACES.run.behind) tracesStop(
    it keeps the field's count (fieldFramesOf). A computer that cannot draw so many steps is asked for fewer (plainPace): the
    steps are to take at most PLAIN_SHARE of its time, which leaves the page over 20 frames a second. */
 const PLAIN_HZ = 30, PLAIN_SHARE = 0.65, PLAIN_BYTES = 150e6, PLAIN_LOOK_MS = 1000;
-const PLAIN = { gen: -1, hz: PLAIN_HZ, most: SWEEP_STEPS_MAX, t0: null, n: 0, moved: 0, gap: 0, last: null };
+const PLAIN = { gen: -1, hz: PLAIN_HZ, spare: 0, raised: 0, most: SWEEP_STEPS_MAX, t0: null, n: 0, moved: 0, gap: 0, last: null };
 export function playStepsOf(sw) {
   if (!sw || sw.steps || !(sw.freq > 0) || fieldWanted() || project.elements.some(e => e.type === 'particle' && e.scatLight !== false)) return fieldFramesOf(sw);
   return Math.max(FIELD_FRAMES, Math.min(PLAIN.gen === loadGen ? PLAIN.most : SWEEP_STEPS_MAX, 2 * Math.round((PLAIN.gen === loadGen ? PLAIN.hz : PLAIN_HZ) / sw.freq / 2)));
 }
 /* (as a sweep starts, or its steps are other steps) */
 function plainBegin() {
-  if (PLAIN.gen !== loadGen) { PLAIN.gen = loadGen; PLAIN.hz = PLAIN_HZ; PLAIN.most = SWEEP_STEPS_MAX; }
+  if (PLAIN.gen !== loadGen) { PLAIN.gen = loadGen; PLAIN.hz = PLAIN_HZ; PLAIN.spare = PLAIN.raised = 0; PLAIN.most = SWEEP_STEPS_MAX; }
   PLAIN.t0 = null;
 }
 /* the steps a second a page can be asked for that drew `frames` frames in `ms`, `moved` of them a sweep's step: hz as it
@@ -334,23 +336,36 @@ export function plainHz(hz, frames, moved, ms) {
   const each = Math.max(1, ms - (frames - moved) * 1000 / 60) / moved;
   return Math.min(hz, PLAIN_SHARE * 1000 / each);
 }
+/* and where it was asked for fewer than PLAIN_HZ: the steps a second it has time for as it draws them now, if that is half as many again as it is asked
+   for, or more; else 0 */
+export function plainMore(hz, frames, moved, ms) {
+  if (!moved || hz >= PLAIN_HZ || frames * 1000 / ms < 22) return 0;
+  const could = Math.min(PLAIN_HZ, PLAIN_SHARE * 1000 / (Math.max(1, ms - (frames - moved) * 1000 / 60) / moved));
+  return could >= 1.5 * hz ? could : 0;
+}
 /* a frame of the play at t, its sweeps on steps of their own, moved: a new step of them. Looked at once a second: fewer
-   steps from then on where the page falls behind, for as long as the bench is open (never more again: the steps would be
-   others at every look). A second with one long halt in it (the 3D view opened, another window) says nothing of the rest */
+   steps from then on where the page falls behind. More again once two looks running find time to spare, and PLAIN_RAISES times at most for as long as
+   the bench is open (or the steps would be others at every look): the first second of a play is often the bench's busiest, its mounts still being drawn,
+   and a sweep judged by that alone kept to 6 steps a second on a page that stood idle. A second with one long halt in it (the 3D view opened, another
+   window) says nothing of the rest */
+const PLAIN_RAISES = 3;
 export function plainPace(t, moved) {
   if (PLAIN.gen !== loadGen) plainBegin();
   if (PLAIN.t0 === null) { PLAIN.t0 = PLAIN.last = t; PLAIN.n = PLAIN.moved = PLAIN.gap = 0; return; }
   PLAIN.gap = Math.max(PLAIN.gap, t - PLAIN.last); PLAIN.last = t; PLAIN.n++; if (moved) PLAIN.moved++;
   const ms = t - PLAIN.t0;
   if (ms < PLAIN_LOOK_MS) return;
-  const hz = PLAIN.gap > ms / 2 ? PLAIN.hz : plainHz(PLAIN.hz, PLAIN.n, PLAIN.moved, ms), n = () => [...playing.values()].map(p => { const e = getEl(p.id); return playStepsOf(e && e.sweeps && e.sweeps[p.path]); }).join();
+  const more = PLAIN.gap > ms / 2 || PLAIN.raised >= PLAIN_RAISES || TRACES.run ? 0 : plainMore(PLAIN.hz, PLAIN.n, PLAIN.moved, ms), up = more > 0 && ++PLAIN.spare >= 2;
+  if (!more || up) PLAIN.spare = 0;
+  if (up) PLAIN.raised++;
+  const hz = up ? more : PLAIN.gap > ms / 2 ? PLAIN.hz : plainHz(PLAIN.hz, PLAIN.n, PLAIN.moved, ms), n = () => [...playing.values()].map(p => { const e = getEl(p.id); return playStepsOf(e && e.sweeps && e.sweeps[p.path]); }).join();
   const was = n(), kept = stepMaps.trace.size;
   PLAIN.t0 = null; PLAIN.hz = hz;
   if (kept) PLAIN.most = Math.min(PLAIN.most, 2 * Math.floor(PLAIN_BYTES * kept / stepBytes(['trace']) / 2));
   if (n() !== was) aheadPlain();
 }
 /* the steps of a cycle, coarse to fine: every 8th, then every 4th, 2nd, and the rest */
-function sweepCoarseToFine(n) {
+export function sweepCoarseToFine(n) {
   const order = [], seen = new Set();
   for (let st = 8; st >= 1; st >>= 1) for (let i = 0; i < n; i += st) if (!seen.has(i)) { seen.add(i); order.push(i); }
   return order;
@@ -617,6 +632,7 @@ export function sweepEdited(el, path, what) {
    playing plays on (as for a change of Steps). Looked at once the edits settle, at the sweep's first step. */
 let sweepEditTimer = 0, sweepEditTurn = 0, fieldWantedWas = null;
 export function sweepBenchEdited() {
+  FINER.edits++;                       // (the drives' cycle, by itself: from its first steps again, ui/drives.js)
   // The field asked for while a sweep plays without it (Light's tick, a screen's Diffraction tab opened, an Undo):
   // rendered for the steps it plays on, as if it had been played with the field on. Nothing rendered it otherwise, and
   // the page worked each step out as it came, dropped each for the next, and never showed one.
@@ -830,6 +846,7 @@ const FIELD_KEEP = 400;                // rendered fields kept, oldest dropped f
 /* (the frames are layers of the sweeps' one store, engines/sweep-store.js, where every step's kept things are, and which
    keeps them within the budget) */
 export const fieldFrames = { bench: stepMaps.bench, screens: stepMaps.screens, closeup: stepMaps.closeup };
+export const setFramesLast = n => { framesLast = n; };
 let framesLast = FIELD_FRAMES;         // samples a cycle in the render last run, for what is kept
 /* the samples a cycle for sweeps rendered together: the most any of them asks for */
 // (and where a slow drive moves a part beside them, at least DRIVE_STEPS to a cycle of its quickest tone over the P seconds
@@ -911,9 +928,20 @@ const strideNote = (n, k) => toast('This sweep\u2019s field is too large to keep
    volume filed under the key the view will ask for (both installed by the 3D view) */
 // (shown: in the 3D view, whether the step on show has its field there: null when the 3D view is not showing it)
 // (keyAt: the key a step's volume is kept under, for the bench's field key, or null when the 3D view shows no field)
-export const sweepVol = { box: () => null, keep: () => {}, shown: () => null, has: () => true, boxKey: () => '', begin: () => {}, mark: () => {}, keyAt: () => null, said: () => null };
+export const sweepVol = { box: () => null, keep: () => {}, shown: () => null, bytes: () => 0, has: () => true, boxKey: () => '', begin: () => {}, mark: () => {}, keyAt: () => null, said: () => null };
 export let sweepJob = null;                   // { list, i, n, cancel } while a sweep's field is rendering
 export let fieldRendered = null;              // { keys, period } of the sweeps last rendered, for stepping
+/* the rendered cycle taken on to m steps, once those between are in (ui/finer.js) */
+function finerTake(R, m) { if (fieldRendered !== R) return; fieldRendered = Object.assign({}, R, { n: m, rate: null, ref: R.ref && Object.assign({}, R.ref, { n: m }) }); framesLast = m; playStep = null; requestRender(); syncPanel(); }
+/* asked at each turn of a play over rendered steps (ui/optimise.js tick), P their period */
+export function sweepFiner(P) {
+  const R = fieldRendered;
+  if (!R || R.pending || R.preview || R.done || !R.ref || TRACES.edited) return;
+  const list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
+  if (list.some(([e, p]) => e.sweeps[p].steps)) return;
+  finerAsk({ base: R, n: R.n, P, setsAt: (i, m) => stepSets(list, i, m, P), live: () => fieldRendered === R && playing.size > 0 && !TRACES.edited,
+    ready: m => { framesLast = m; sweepRun(list, m, () => P); }, take: m => finerTake(R, m) });
+}
 export let playStep = null, stepSince = 0;    // the rendered step on show while they play, and since when
 export function setStepSince(v) { return (stepSince = v); }
 export function setPlayStep(v) { return (playStep = v); }
@@ -1330,22 +1358,25 @@ function renderSweepFrames(list, onDone) {
    can play as the steps come in. They are rendered coarse to fine: every eighth first, then
    the fourths, the halves and the rest; once the first pass is in, it plays, each step it has
    not got yet shown as the nearest one before it that it has, so the motion is there at once
-   and fills in. As many workers as the computer has cores to spare, up to six. */
+   and fills in. As many workers as the computer has cores to spare, up to six: two are left to the page, one to
+   work out the frame and one to paint it. With one left, on four cores, the page waited for its own painting (the Michelson's
+   Play: tasks of 50 to 80 ms, 48 frames a second; with two left none, 59, and its steps done no later). */
 export const SW = { pool: [], look: null, failed: false, idle: null };
-const swSize = () => Math.max(1, Math.min(6, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) - 1));
+const swSize = () => Math.max(1, Math.min(6, ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) - 2));
 function swNew() {
   const W = { w: newAppWorker(), sent: null, jobs: new Map(), seq: 0 };
   W.w.onmessage = e => { W.up = true; const j = W.jobs.get(e.data.id); if (!j) return; if (e.data.prog) { j.prog = e.data.prog; return; } W.jobs.delete(e.data.id); if (e.data.ok) j.resolve(e.data.out); else j.reject(new Error(e.data.err)); };
   W.w.onerror = e => { e.preventDefault(); for (const j of W.jobs.values()) j.reject(new Error(e.message || 'a render worker stopped')); W.jobs.clear(); };
   return W;
 }
-export function swPool() {
+/* (most: no more of them than that, and no more started) */
+export function swPool(most = Infinity) {
   if (SW.failed || TEST_MODE || IN_WORKER || !WORKERS_OK || typeof OffscreenCanvas === 'undefined') return null;
   clearTimeout(SW.idle);
   try {
-    while (SW.pool.length < swSize()) SW.pool.push(swNew());
+    while (SW.pool.length < Math.min(most, swSize())) SW.pool.push(swNew());
   } catch (err) { SW.failed = true; swDrop(); return null; }
-  return SW.pool;
+  return SW.pool.length > most ? SW.pool.slice(0, most) : SW.pool;
 }
 /* The worker a look at a sweep's first step is asked of (withRef): one that is at no step, or, all of them rendering, one
    of its own. Asked behind a step, an edit was not heard of until that step's field was done, ten seconds and more on a
@@ -1614,7 +1645,7 @@ export function activityNow() {
   // (a preview on show: its box at the top of the bench says so and carries the bar, previewBox)
   if (sweepJob && sweepJob.preview === 'playing') return null;
   if (sweepJob) return sweepJobSaid();
-  if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
+  if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (A && A.of > 1 ? ': ' + Math.min(A.of, A.done + 1) + ' of ' + A.of : '') + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
   // (a sweep with no field to render, played on the steps in so far while the workers trace the rest)
   if (TRACES.run && !TRACES.run.behind) return tracesSaid();
   if (studyJob) return { text: studyText(studyJob), frac: studyJob.n ? studyJob.i / studyJob.n : null };
@@ -1629,7 +1660,7 @@ export function activityNow() {
   // the playing, not something to wait for, and the bar was up nearly all the time)
   const seen = viewTime() !== null || playing.size > 0, busy = fwBusy().filter(k => !(k === 'steady' && seen)), at0 = busy.includes('loop') ? 'loop' : busy[0];
   if (!jobs.length && busy.length) jobs.push(KIND_SAID[at0] || 'the field');
-  if (!jobs.length) return null;
+  if (!jobs.length) return finerSaid();
   // (a servo's loop at work beside them, on a worker of its own, is what takes the longest: first, with its own count, which
   // is none of the field's)
   const own = jobs.length === 1 && jobs[0] === KIND_SAID[at0], J = loopSaid(fwJobSaid(at0), at0);
@@ -1676,6 +1707,21 @@ export function studyText(j) {
   const el = (performance.now() - j.t0) / 1000, left = j.i > 0 && j.i < j.n && el > 1 ? el * (j.n - j.i) / j.i : null;
   const lt = left !== null ? leftText(left) : '';
   return j.what + ': ' + j.i + ' of ' + j.n + (j.unit ? ' ' + j.unit : '') + (lt ? ' (' + lt + ')' : '');
+}
+/* A picture of the bench asked for while its light is still being worked out waits for it (the plain beams stood in for the field in it, and nothing said so): a line says what for,
+   with a button to have it as it stands. true: make it now; false: another bench has come up meanwhile, and this one's picture is not made. Light that plays, a sweep or a drive on
+   the go, is taken as it is, and so is a page left out of sight, where nothing is drawn. busy(): more to wait for (the light in 3D) */
+export async function lightIn(what, busy) {
+  const bench = project, at = () => (TW.full || popState.timer || popState.job || lastTraceKey !== traceKeyNow() || activityNow() || fwBusy().length || fwWaiting().length || scatSaid() || (busy && busy()) || null);
+  if (TEST_MODE || playing.size || viewTime() !== null || !at()) return true;
+  let now = false, told = false, calm = 0;
+  for (const t0 = performance.now(); !now && calm < 4 && !document.hidden;) {
+    await new Promise(r => setTimeout(r, 80));
+    if (project !== bench) { toast('Another bench was opened: ' + what + ' was not saved', true); return false; }
+    calm = at() ? 0 : calm + 1; if (playing.size) break;
+    if (!told && !calm && performance.now() - t0 > 400) { told = true; toast('Waiting for the light, then ' + what + ' is saved', false, { label: 'Save it as it is now', fn: () => { now = true; }, stays: true }); }
+  }
+  return true;
 }
 /* two bars: what the bench is working out, and below it, apart, the particles' scattering (ui/scatter.js scatSaid:
    a sweep's steps solved ahead, or a solve on show), so a slow particle is seen to be at work beside the field */

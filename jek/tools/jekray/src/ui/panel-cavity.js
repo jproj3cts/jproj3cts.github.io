@@ -1,14 +1,16 @@
+import { updateActivity } from './sweeps.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { fmtHz, fmtLen, fmtW } from '../core/format.js';
 import { allParts, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
 import { allSources, getEl, heldOff, holderOf, lightMode, lightOf, setLightMode } from '../state/elements.js';
-import { curBench } from '../state/tabs.js';
+import { curBench, onTab } from '../state/tabs.js';
+import { normTable, tableEdges } from '../core/bench-size.js';
 import { ACC_PRESETS, accSpec, accuracy, normAccCustom, setAccuracy } from '../state/accuracy.js';
-import { ACC_CHOICES } from './accuracy.js';
+import { DESIGNER } from '../core/constants.js';
 import { lastTrace } from '../engines/trace.js';
 import { hooks } from '../core/hooks.js';
-import { getCss, inkA, requestRender, selection, setSelection } from './render.js';
+import { getCss, inkA, requestRender, selection, setSelection, worldBox } from './render.js';
 import { V3D } from './view3d.js';
 import { updateReadouts } from './readouts.js';
 import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, renderPanelsRound, selectField, setFid, syncPanel } from './panel.js';
@@ -18,7 +20,7 @@ import { fieldNear, popRadii, popStats, qdht } from '../engines/field.js';
 import { cavByMode, cavCold, cavHolds, cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
 import { popStats2 } from '../engines/field2d.js';
 import { popRunGen } from '../engines/beam-tree.js';
-import { changed, partsListMenu } from './actions.js';
+import { changed, partsListMenu, toast } from './actions.js';
 import { checkpoint, selectEl } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
 import { cavByTrace, fieldWorker, fwDrop, fwGiveUp, fwRequest } from '../page/workers.js';
@@ -375,64 +377,53 @@ export function renderOverview() {
 
   // (the bench's sweeps are listed, edited and run in the Sweeps panel under the bench: ui/sweeps-window.js)
 
-  // (its settings, snapping, hardware, the rays' limits and how the light is drawn, are a window of their own:
-  // Settings › Bench settings…, showBenchSettings)
+  // (its settings, its size, snapping, hardware and how the light is worked out and drawn, are the Settings menu's)
   panel.append(h('div', { class: 'rt-readout', 'data-readout': 'bench' }));
 
   updateReadouts();
 }
 
-/* Settings › Bench settings…: what is set once for a bench. Snapping, the hardware its
-   stock holders stand on, how far each ray is followed, and how the light is drawn for every source alike. The four
-   Light ticks are in the Settings menu too (lightMenuShown). Kept with the bench. */
-export function showBenchSettings() {
-  const nodes = [];
-  const limId = 'rtf' + (setFid(fid + 1));
-  const lim = numInput(limId, () => project.maxBounces, v => { project.maxBounces = Math.round(clamp(v, 1, 100000)); });
-  const floorId = 'rtf' + (setFid(fid + 1));
-  // (a floor typed in is the bench's own, kept whatever its accuracy)
-  const floor = numInput(floorId, () => project.minPower, v => { if (!(v > 0)) return 'Must be over 0'; project.minPower = clamp(v, 1e-6, 50); project.floorSet = true; });
-  // how finely the light is worked out, one choice for the bench: its parts' rays and grids, its power floor and the
-  // samples the engines take (state/accuracy.js)
-  nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
-    selectField('Accuracy', ACC_CHOICES, () => accuracy(), v => { setAccuracy(v); lightMenuShown(); if (v === 'custom') setTimeout(showAccCustom); }, { wide: true,
-      title: 'How finely the light is worked out: Draft half the rays and samples (a field grid of 128, a 1% power floor), Normal as always (256, 0.1%), Fine twice (512, 0.01%). A count set by hand in a part\u2019s panel stays as set' })),
-    h('p', { class: 'note', style: 'margin-top:0.2rem' }, 'The rays and field grid of each part, the power floor and the samples each reading takes: Draft for a quick look, Fine to check a figure. A count set by hand in a part\u2019s panel stays as set.'));
-  nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
-    selectField('Snap while dragging', [['0', 'Off'], ['1', '1 mm, finer as you zoom in'], ['0.1', '0.1 mm'], ['5', '5 mm'], ['12.5', '12.5 mm'], ['25', '25 mm (hole pitch)']],
-      () => String(project.snap), v => project.snap = +v, { wide: true }),
-    selectField('Hardware', [['metric', 'Metric'], ['imperial', 'Imperial']], () => (project.hardware === 'imperial' ? 'imperial' : 'metric'), v => { project.hardware = v; },
-      { wide: true, title: 'The posts and post holders that stock holders stand on: metric lengths (20, 30, 40, 50, 75 mm and up) or imperial (1", 1.5", 2", 3" and up). Changed, each holder is given a post and post holder of the other kind that reach its optic.' }),
-    h('div', { class: 'rt-f' }, h('label', { for: limId }, 'Interactions per ray'), lim),
-    h('div', { class: 'rt-f' }, h('label', { for: floorId }, 'Power floor (%)'), floor),
-  ));
-  // how the light is shown, for every source on the bench alike
-  nodes.push(h('h3', null, 'Light'));
-  const L = lightOf();
-  // one model of the light, drawn and read alike: the rays, the Gaussian beams or their diffracted field
-  const pick = (m, text) => {
-    const c = h('input', { type: 'radio', name: 'rtLightMode' });
-    c.checked = lightMode() === m;
-    c.addEventListener('change', () => { if (!c.checked) return; checkpoint(); setLightMode(m); changed(false); lightMenuShown(); showBenchSettings(); });
-    return h('label', { class: 'rt-check', style: m === 'rays' ? null : 'margin-top:0.35rem' }, c, text);
+/* The Settings menu's Bench items: what is set once for a bench, each kept with it and a step Undo takes back. A list is a
+   submenu of one choice, [its menu, what is set now, setting it]. (Lay new links square is the reader's own: ui/pointer.js.) */
+const BENCH_LISTS = [
+  ['fieldScaleMenu', () => lightOf().scale, v => { lightOf().scale = v; }],
+  ['snapMenu', () => String(project.snap), v => { project.snap = +v; }],
+  ['hardwareMenu', () => (project.hardware === 'imperial' ? 'imperial' : 'metric'), v => { project.hardware = v; }],
+  ['benchSizeMenu', () => { const t = curBench().table; const k = t && t.w + 'x' + t.h; return !t ? 'fit' : document.querySelector('#benchSizeMenu [data-v="' + k + '"]') ? k : 'own'; },
+    v => { const [w, d] = v.split('x').map(Number); setTable(v === 'fit' ? null : { ...tableMid(), w, h: d }); }]];
+/* where a table is put: where the one there is stands, else about the middle of the parts */
+function tableMid(anew) {
+  const t = curBench().table; if (t && !anew) return { cx: t.cx, cy: t.cy };
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const e of project.elements) if (onTab(e) && e.type !== 'draw') { const b = worldBox(e); x0 = Math.min(x0, b.x0); x1 = Math.max(x1, b.x1); y0 = Math.min(y0, b.y0); y1 = Math.max(y1, b.y1); }
+  return x1 >= x0 ? { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 } : { cx: 0, cy: 0 };
+}
+function setTable(t) { const n = normTable(t); if (n) curBench().table = n; else delete curBench().table; }
+/* the parts whose middle is off a table of a set size */
+export function offTable() {
+  if (!curBench().table) return [];
+  const t = tableEdges(curBench().table);
+  return project.elements.filter(e => onTab(e) && e.type !== 'draw' && !(e.type === 'stl' && e.stock) && (e.x < t.x0 || e.x > t.x1 || e.y < t.y0 || e.y > t.y1));
+}
+const offSaid = () => { const n = offTable().length; return n ? n + (n === 1 ? ' part stands' : ' parts stand') + ' off the bench at this size' : ''; };
+/* Settings › Bench size › Custom…: its width and depth, and where its middle is */
+export function showBenchSize() {
+  if (!curBench().table) { checkpoint(); setTable({ ...tableMid(), w: 600, h: 450 }); changed(false); }
+  const note = h('p', { class: 'note', role: 'status' }), say = () => { note.textContent = offSaid(); };
+  const row = (name, k, title) => {
+    const id = 'rtf' + (setFid(fid + 1)), inp = numInput(id, () => (curBench().table || {})[k], v => { if ((k === 'w' || k === 'h') && !(v > 0)) return 'Must be over 0'; setTable({ ...curBench().table, [k]: v }); setTimeout(say); },
+      { limit: () => 'Taken as ' + (curBench().table || {})[k] + ': its holes are 25 mm apart' });
+    return h('div', { class: 'rt-f', title }, h('label', { for: id }, name + ' (mm)'), inp);
   };
-  // (the fading by power is View › Display's)
-  nodes.push(pick('rays', 'Rays'), pick('gauss', 'Gaussian beams'), pick('field', 'Diffracted field (slower)'));
-  if (L.field) nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.4rem', title: 'The field drawn on the bench between the parts. A screen\u2019s map has a Map scale of its own, on its Diffraction tab' },
-    selectField('Field intensity', [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], () => L.scale, v => { L.scale = v; }, { wide: true })));
-  nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'For every source on the bench, and what every part reads: a detector, a screen or a fibre takes its light from the model chosen. Rays carry power but no phase, so a detector reached by one laser\u2019s light along two paths reads nothing in Rays (its fringe needs the beams or the field). A lamp or an LED is rays in every model, its light added as power. A part with no reading in a model yet says so.'));
-  const gh = h('input', { type: 'checkbox' });
-  gh.checked = project.ghosts;
-  gh.addEventListener('change', () => { checkpoint(); project.ghosts = gh.checked; changed(false); });
-  nodes.push(h('label', { class: 'rt-check', style: 'margin-top:0.5rem' }, gh, 'Follow weak reflections (ghosts), in rays and beams'));
-  // (a choice of yours, kept in this browser: the item it was in the menu is clicked, which says what it does)
-  const sq = h('input', { type: 'checkbox' }), sqb = document.getElementById('btnSquare');
-  sq.checked = sqb.getAttribute('aria-checked') === 'true';
-  sq.addEventListener('change', () => sqb.click());
-  const sqRow = h('label', { class: 'rt-check', style: 'margin-top:0.5rem', title: sqb.title }, sq, 'Lay new fibres, wires and waveguides square');
-  nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'The few percent a bare glass surface reflects. Its loss always counts against the power; with this on, the reflected light is followed too, which is how ghosts and back-reflections show up. Each one is another branch of a Gaussian beam to work out, so with the diffracted field shown it can slow the bench down a lot, a retroreflector\u2019s most of all.'));
-  nodes.push(h('h3', null, 'Links'), sqRow);
-  infoDialog('Bench settings', nodes);
+  infoDialog('Bench size', [
+    h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
+      row('Width', 'w', 'Along X, to the nearest whole hole (25 mm)'), row('Depth', 'h', 'Along Y, to the nearest whole hole (25 mm)'),
+      row('Middle, X', 'cx', 'Where its middle is; it keeps to the bench\u2019s holes'), row('Middle, Y', 'cy', 'Where its middle is; it keeps to the bench\u2019s holes')),
+    note,
+    h('div', { class: 'rt-actions rt-actions-even', style: 'margin-top:0.6rem' },
+      h('button', { type: 'button', class: 'rt-btn', onclick: () => { checkpoint(); setTable({ ...curBench().table, ...tableMid(true) }); changed(false); showBenchSize(); } }, 'Centre it on the parts'),
+      h('button', { type: 'button', class: 'rt-btn', title: 'As large as the parts need, growing with them', onclick: () => { checkpoint(); setTable(null); changed(false); document.getElementById('infoDialog').close(); } }, 'Fit to the parts'))]);
+  say();
 }
 /* Settings' light model (one of three) and the fading by power */
 export const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightEnv', 'gauss'], ['btnLightField', 'field']];
@@ -461,21 +452,26 @@ export function showAccCustom() {
     return selectField(name, opts.map(f => [String(f), fx(f) + ' \u00b7 ' + what(f)]), () => String(S[k]), v => set(k, +v), { wide: true, title });
   };
   const floorId = 'rtf' + (setFid(fid + 1));
-  const floor = numInput(floorId, () => accSpec().floor, v => { if (!(v > 0)) return 'Must be over 0'; set('floor', clamp(v, 1e-6, 50), false); });
-  const from = a => h('button', { type: 'button', class: 'rt-btn', onclick: () => { checkpoint(); setAccuracy('custom', ACC_PRESETS[a]); changed(true); lightMenuShown(); showAccCustom(); } }, 'Start from ' + ({ draft: 'Draft', normal: 'Normal', fine: 'Fine' })[a]);
+  // (the bench's floor as it is: one typed on an older bench is its own, and is this one from here on)
+  const floor = numInput(floorId, () => project.minPower, v => { if (!(v > 0)) return 'Must be over 0'; delete project.floorSet; v = clamp(v, 1e-6, 50); set('floor', v, false); project.minPower = v; });
+  // (how many surfaces a ray may meet is the bench's own, whatever its accuracy)
+  const limId = 'rtf' + (setFid(fid + 1)), lim = numInput(limId, () => project.maxBounces, v => { project.maxBounces = Math.round(clamp(v, 1, 100000)); });
+  const from = a => h('button', { type: 'button', class: 'rt-btn', onclick: () => { checkpoint(); delete project.floorSet; setAccuracy('custom', ACC_PRESETS[a]); project.minPower = ACC_PRESETS[a].floor; changed(true); lightMenuShown(); showAccCustom(); } }, 'Start from ' + ({ draft: 'Draft', normal: 'Normal', fine: 'Fine' })[a]);
   infoDialog('Custom accuracy', [
     h('p', { class: 'note', style: 'margin-top:0' }, accuracy() === 'custom' ? 'The bench is at Custom accuracy: each setting below as chosen. Normal is \u00d71 throughout.'
       : 'The bench is at ' + ({ draft: 'Draft', normal: 'Normal', fine: 'Fine' })[accuracy()] + ' accuracy, shown below. Change any setting and the bench is at Custom. Normal is \u00d71 throughout.'),
     h('h3', null, 'The light'),
     h('div', { class: 'rt-rows' }, fsel(ACC_ROWS[0]),
       selectField('Field grid points', [128, 256, 512, 1024].map(v => [String(v), String(v)]), () => String(S.grid), v => set('grid', +v), { wide: true, title: 'Each source\u2019s and fibre tip\u2019s field grid, while it follows the bench' }),
-      h('div', { class: 'rt-f' }, h('label', { for: floorId }, 'Power floor (%)'), floor)),
+      h('div', { class: 'rt-f', title: 'Light weaker than this share of its source is not followed further' }, h('label', { for: floorId }, 'Power floor (%)'), floor),
+      h('div', { class: 'rt-f', title: 'How many surfaces a ray or beam may meet before it is let go. It stays as set at any accuracy' }, h('label', { for: limId }, 'Interactions per ray'), lim)),
     h('h3', null, 'What each reading samples'),
     h('div', { class: 'rt-rows' }, ...ACC_ROWS.slice(1).map(fsel)),
-    h('p', { class: 'note', style: 'margin-top:0.6rem' }, 'A part\u2019s rays or grid points set by hand in its panel, and a power floor typed in Bench settings, stay as set. Higher is slower: the field grid and the 3D field most of all.'),
+    h('p', { class: 'note', style: 'margin-top:0.6rem' }, 'A part\u2019s rays or grid points set by hand in its panel stay as set, and so do the interactions per ray at any accuracy. Higher is slower: the field grid and the 3D field most of all.'),
     h('div', { class: 'rt-actions rt-actions-even', style: 'margin-top:0.6rem' }, from('draft'), from('normal'), from('fine')),
     // (what the change set going, said here too, the bench's own bar being under this window: ui/sweeps.js updateActivity)
     h('p', { class: 'rt-accbusy', id: 'accBusy', role: 'status' })]);
+  updateActivity();          // (a bar up as the window opens is said in it at once)
 }
 /* the bench's accuracy set, as one Undo step: the parts' counts that followed it and the power floor with it */
 export function applyAccuracy(level) {
@@ -492,11 +488,22 @@ export function lightMenuShown() {
   const m = lightMode();
   for (const [id, k] of LIGHT_ITEMS) { const b = document.getElementById(id); if (b) b.setAttribute('aria-checked', m === k ? 'true' : 'false'); }
   for (const [id, k] of ACC_ITEMS) { const b = document.getElementById(id); if (b) b.setAttribute('aria-checked', accuracy() === k ? 'true' : 'false'); }
+  for (const [id, now] of BENCH_LISTS) { const v = now(), el = document.getElementById(id); if (el) for (const b of el.children) b.setAttribute('aria-checked', String(b.dataset.v === v)); }
+  const gh = document.getElementById('btnGhosts'), fs = document.getElementById('fieldScaleSub');
+  if (gh) gh.setAttribute('aria-checked', String(!!project.ghosts));
+  if (fs) fs.hidden = m !== 'field';
   const f = document.getElementById('btnLightFade');
   if (f) f.setAttribute('aria-checked', lightOf().byPower !== false ? 'true' : 'false');
 }
 export function wireBenchSettings() {
-  document.getElementById('btnBenchSet').addEventListener('click', showBenchSettings);
+  if (DESIGNER) document.getElementById('benchSizeSub').hidden = true;
+  for (const [id, , set] of BENCH_LISTS) document.getElementById(id).addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    if (b.dataset.v === 'own') { showBenchSize(); return; }
+    checkpoint(); set(b.dataset.v); changed(true); lightMenuShown();
+    if (id === 'benchSizeMenu' && offSaid()) toast(offSaid());
+  });
+  document.getElementById('btnGhosts').addEventListener('click', () => { checkpoint(); project.ghosts = !project.ghosts; changed(false); lightMenuShown(); });
   for (const [id, k] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => applyLight(k));
   for (const [id, k] of ACC_ITEMS) document.getElementById(id).addEventListener('click', () => (k === 'custom' ? showAccCustom() : applyAccuracy(k)));
   document.getElementById('btnLightFade').addEventListener('click', () => {
@@ -533,7 +540,7 @@ export function showUsingBench() {
     h('li', null, 'Drag across empty bench to select a boxful; Shift- or Ctrl-click to add to the selection. Right-click for copy, paste, rotate, lock and more.'),
     h('li', null, 'Drag with the middle button, or hold Space and drag, to pan (one finger on a touch screen). Scroll or pinch to zoom; below 50 \u00b5m across, a beam shown as its diffracted field is drawn pixel by pixel, standing waves and all.'),
     h('li', null, 'On the plots in a panel, Ctrl+scroll or pinch to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan and double-click to see the whole plot again; the buttons under each plot zoom one axis at a time. Curves that rise from zero stretch up from their baseline.'),
-    h('li', null, 'The tab on the bench\u2019s left edge brings out the Bench panel (the parts list and the count of rays; snapping and the light\u2019s ticks are in Settings \u203a Bench settings\u2026); a part\u2019s panel opens on the right. The pin in a panel\u2019s title keeps it open: what you select next opens beside it, so a screen\u2019s plots stay in view while you change other things. Click a pinned panel\u2019s title to select its element.'),
+    h('li', null, 'The tab on the bench\u2019s left edge brings out the Bench panel (the parts list and the count of rays; snapping, the bench\u2019s size and how its light is worked out are in the Settings menu); a part\u2019s panel opens on the right. The pin in a panel\u2019s title keeps it open: what you select next opens beside it, so a screen\u2019s plots stay in view while you change other things. Click a pinned panel\u2019s title to select its element.'),
     h('li', null, h('kbd', null, '\u2190\u2191\u2192\u2193'), ' nudge, ', h('kbd', null, 'Del'), ' delete, ', h('kbd', null, 'Ctrl'), ' ', h('kbd', null, 'D'), ' duplicate, ', h('kbd', null, 'Ctrl'), ' ', h('kbd', null, 'Z'), ' undo.')),
     h('p', { style: 'margin-top:0.75rem' }, 'Your work is kept in this browser automatically. To move a bench to another browser or share it, use Save .jekray and open the file there.')]);
 }

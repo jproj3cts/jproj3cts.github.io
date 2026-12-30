@@ -23,6 +23,7 @@ import { wavelengthColour } from '../core/colour.js';
 import { PARTS } from '../parts/registry.js';
 import { deg } from '../core/maths.js';
 import { project } from '../state/project.js';
+import { CLOCK } from '../state/clock.js';
 import { faceAmps } from '../../../shared/core/face-pol.js';
 import { accuracyKey } from '../state/accuracy.js';
 import { scatAnswer, scatFind, scatRevNow } from './scatter.js';
@@ -39,7 +40,7 @@ import { stackMet, stackOrder } from '../core/sag.js';
 import { ffGrad, ffSag } from '../core/freeform.js';
 import { dpBend, dpPhase, dpPower, dpSlopeOverR } from '../core/diffractive.js';
 import { GR_REACH, grDelta, grH, grSlopeOverR, grStep } from '../core/gradient.js';
-import { elementSurfaces, meshCuts, meshFace, meshMark, meshRay, meshShadow, shadowOn, meshSize } from '../core/stl.js';
+import { CLEAR_OF, elementSurfaces, meshClears, meshCuts, meshFace, meshMark, meshRay, meshShadow, shadowOn, meshSize } from '../core/stl.js';
 import { ELEC } from './elec.js';
 import { reachAlong, reachIndex } from './reach.js';
 import {
@@ -938,14 +939,17 @@ export function holdTrace() {
    setTraceStoreTest: it is off in TEST_MODE otherwise.) */
 export const traceStore = stepMaps.trace;
 export let traceStoreHits = 0;
-const TRACE_STORE_RAYS = 400000;
+const TRACE_STORE_RAYS = 400000, TRACE_CYCLES = 200;         // (and for drives alone, a cycle of theirs at its finest: ui/finer.js FINER_MAX)
 export const TRACE_STATEFUL = new Set(['gain', 'cell']);
 let traceStoreTest = false;
 export function setTraceStoreTest(on) { traceStoreTest = !!on; dropTraceStore(); }
 /* whether traces may be kept on this bench at all, and whether they are now: while a sweep plays */
 export const traceStoreCan = () => (!TEST_MODE || traceStoreTest) && !IN_WORKER && !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 // (or the bench at one of the steps of the sweeps' run, paused: its slider pulled along a sweep already worked out)
-export const traceStoreOn = () => traceStoreCan() && (hooks.playing() || (!!stepStore.run && stepNow() !== null));
+// (or the drives stepping through their cycle by themselves, each step waiting for its field: CLOCK.at, ui/drives.js driveFieldStep.
+// Moving on from moment to moment, as on rays and beams, they come back to none)
+export const traceStoreOn = () => traceStoreCan() && (hooks.playing() || cycleStep() || (!!stepStore.run && stepNow() !== null));
+const cycleStep = () => CLOCK.at !== null && !!CLOCK.on && CLOCK.on.size > 0;
 /* the particles' answers a trace was made with, [id, key] each, or null when one was still to come for it */
 function traceParts(T) {
   const P = (T.scat && T.scat.parts) || {}, parts = [];
@@ -967,7 +971,7 @@ function keepTrace(key, T, ms, V = VSRC, step) {
   const parts = traceParts(T);
   if (!parts || T.net && T.net.pending) return;      // (an answer still to come, a particle's or a fibre tip's light: this trace is not the step's)
   const n = (T.rays || []).length + 1;
-  stepKeep('trace', key, { T, ms, n, V, parts }, { bytes: traceBytes(T), n, step, loose: { n: TRACE_STORE_RAYS } });
+  stepKeep('trace', key, { T, ms, n, V, parts }, { bytes: traceBytes(T), n, step, loose: hooks.playing() ? { n: TRACE_STORE_RAYS } : { n: TRACE_STORE_RAYS, count: TRACE_CYCLES } });
 }
 export function dropTraceStore() { stepDropLayer('trace'); }
 /* whether a trace is one keepTrace would keep: every particle's answer was there for it (none still to come) */
@@ -981,7 +985,7 @@ export const traceKeepable = T => !!T && !!traceParts(T);
 export const traceKeyRestNow = () => traceKeyRest();
 export function keepTraceFrom(rest, T, ms, list, step, held) {
   // (while a sweep plays, or one's steps are being worked out ahead of it: stepStore.run)
-  if (!traceStoreCan() || !(hooks.playing() || stepStore.run) || !T || typeof rest !== 'string') return false;
+  if (!traceStoreCan() || !(hooks.playing() || cycleStep() || stepStore.run) || !T || typeof rest !== 'string') return false;
   // (held: traced with its particles' light held, as the page has it while their scattering is solved: heldMark)
   const key = loadGen + '|' + MODS.rev + '|' + (held ? 'H|' : '') + rest;
   // (one kept already, not read yet: read there, the very trace, it takes the figures)
@@ -1615,7 +1619,7 @@ function shadowSurf(s, P, d3, Ls, from, upTo, N, grid) {
   return surfMade(ir, s, 'shadow', P, d3, Ls, from, upTo, N);
 }
 /* A beam and a solid ahead of it: { t: how far off the next plane it is cut at is, ir: the solid's shadow there }, or null.
-   The solid's planes are worked out once for the beam's line (kept in solids, with what the beam has met of it so far and
+   The solid's planes are worked out for the beam on its line, and again where a part changes the beam (kept in solids, with what the beam has met of it so far and
    the share it has kept), and one is put in where another part stands among them (lim: how far off the next part met is),
    at the deepest of the solid short of it, so what stands beside the solid, or in it, is lit by what has got that far. */
 function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
@@ -1625,15 +1629,24 @@ function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
   const P = [px + d3[0] * tc, py + d3[1] * tc, zh + d3[2] * tc], near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-7;
   const w = e => wAt(tc + e);
   let S = solids.get(s.el.id);
-  if (!S || !near(S.P, P) || !near(S.d3, d3)) {
-    const wM = Math.max(w(-R), w(0), w(R));
-    solids.set(s.el.id, S = { P, d3, from: tc > R ? -1e9 : -tc + 1e-6, done: -1e9, kept: 1, cuts: null });
+  if (!S || !near(S.P, P) || !near(S.d3, d3) || tc > S.tc + 1e-6) solids.set(s.el.id, S = { P, d3, from: tc > R ? -1e9 : -tc + 1e-6, done: -1e9, kept: 1, cuts: null, ws: null });      // (further off again: it has come round a ring)
+  S.tc = tc;
+  // (worked out for the beam as it is now: a lens on the way makes another of it on the same line, which meets more of the solid, or less)
+  const ws = [w(-R), w(0), w(R)];
+  if (!S.ws || S.ws.some((v, i) => Math.abs(v - ws[i]) > 1e-6 * v)) {
+    // (a beam remade within the solid's length meets what is ahead of it: what is behind was met by the beam it was)
+    if (S.ws && tc < R) S.from = Math.max(S.from, -tc + 1e-6);
+    const wM = Math.max(w(Math.max(-R, S.from)), ws[2]);
+    S.ws = ws; S.cuts = null;
     if (Math.hypot(P[0] - s.el.x, P[1] - s.el.y, P[2] - zOf(s.el)) <= R + 4 * wM) {
-      // (light that comes this way again, each pass of a cavity a little wider or narrower, is cut at the same planes, so
-      // that its passes are told to be alike: cavLoops)
-      const k = [s.el.id, lam, ...P, ...d3, S.from].map(v => typeof v === 'number' ? +v.toFixed(6) : v).join(), had = lines.get(k);
-      S.cuts = had || meshCuts(s.el, P, d3, 4.5 * wM, w, lam, S.from);
-      if (!had && S.cuts) lines.set(k, S.cuts);
+      // (light that sets out this way again from the same place, each pass of a cavity a little wider or narrower, is cut at
+      // the same planes, so that its passes are told to be alike: cavLoops)
+      // (asked first whether it is clear of the light, as nearly every mount is, unless some line has been cut by it)
+      if (lines.has(s.el.id) || !meshClears(s.el, P, d3, CLEAR_OF * wM)) {
+        const k = [s.el.id, lam, ...P, ...d3, S.from, tc].map(v => typeof v === 'number' ? +v.toFixed(6) : v).join(), had = lines.get(k);
+        S.cuts = had || meshCuts(s.el, P, d3, 4.5 * wM, w, lam, S.from);
+        if (!had && S.cuts) lines.set(k, S.cuts).set(s.el.id, true);
+      }
     }
   }
   if (!S.cuts) return null;
@@ -1643,7 +1656,7 @@ function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
     if (e === undefined) return null;
     let upTo = 1e-6, N = 128;
     if (tc + e >= lim - 1e-9) { const to = lim - tc - 1e-6; e = S.cuts.before(to, S.done); if (e === null) return null; upTo = to - e; N = 256; }
-    if (e >= S.cuts.last) { upTo = 1e9; N = 256; }
+    if (e >= S.cuts.last) { upTo = S.cuts.on; N = 256; }
     ir = shadowSurf(s, P.map((v, k) => v + d3[k] * e), d3, 4.5 * w(e), S.from === -1e9 ? -1e9 : S.from - e, upTo, N);
     // (a plane the light goes by clear of the solid is done with: past the next lens it would be asked of another beam)
     if (!ir) S.done = e;

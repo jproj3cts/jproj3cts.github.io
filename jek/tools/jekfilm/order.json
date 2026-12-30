@@ -35,6 +35,7 @@
   "page/film-search.js",
   "io/usage-clicks.js",
   "../../shared/io/usage.js",
+  "../../shared/ui/icons.js",
   "../../shared/ui/dom.js",
   "../../shared/ui/switcher.js",
   "../../shared/ui/stay-note.js",

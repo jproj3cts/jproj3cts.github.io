@@ -149,8 +149,9 @@ export function topView(T, tipDeg, rollDeg, opt) {
     return (tone[k] = up >= 0.8 ? 0 : up < 0.4 ? 2 : 1);
   };
   const inGrid = L => { const P = new Float32Array(L.length); for (let i = 0; i < L.length; i += 2) { P[i] = gx + L[i] * cell; P[i + 1] = gy + L[i + 1] * cell; } return P; };
-  const light = topLoops(gw, gh, o => K[o] >= 0 && toneOf(K[o]) === 0).map(inGrid), dark = topLoops(gw, gh, o => K[o] >= 0 && toneOf(K[o]) === 2).map(inGrid);
-  const loops = topLoops(gw, gh, o => K[o] >= 0).map(inGrid);
+  // (each cell looked up once for all three: 1, 2 and 3 for the ways a face can point, 0 for clear)
+  const C = new Uint8Array(K.length); for (let o = 0; o < K.length; o++) { const k = K[o]; if (k >= 0) C[o] = 1 + (tone[k] >= 0 ? tone[k] : toneOf(k)); }
+  const light = topLoops(gw, gh, C, 1).map(inGrid), dark = topLoops(gw, gh, C, 3).map(inGrid), loops = topLoops(gw, gh, C, 0).map(inGrid);
   let top = -Infinity; for (let v = 0; v < nv; v++) if (Z[v] > top) top = Z[v];
   return { loops, edges: topChain(segs[0], q), folds: topChain(segs[1], q), cell, top, grid: Math.max(16, opt.grid || TOP_GRID), light, dark };
 }
@@ -182,11 +183,13 @@ export function topChain(S, q) {
   return out;
 }
 
-/* the outlines of the covered cells (corners in cells), material on the left, straightened */
-function topLoops(gw, gh, has) {
-  // (each cell asked once, into a map with a clear cell all round it, w cells a row)
+/* the outlines of the cells of C that are of one kind (0: of any but clear), corners in cells, material on the left, straightened */
+function topLoops(gw, gh, C, kind) {
+  // (into a map with a clear cell all round it, w cells a row)
   const W = gw + 1, w = gw + 2, B = new Uint8Array(w * (gh + 2));
-  for (let j = 0, o = 0; j < gh; j++) for (let i = 0, q = (j + 1) * w + 1; i < gw; i++, o++, q++) if (has(o)) B[q] = 1;
+  let any = false;
+  for (let j = 0, o = 0; j < gh; j++) for (let i = 0, q = (j + 1) * w + 1; i < gw; i++, o++, q++) if (kind ? C[o] === kind : C[o]) { B[q] = 1; any = true; }
+  if (!any) return [];
   const next = new Map();                                              // corner → the corners its outline goes on to
   const put = (a, b) => { const L = next.get(a); if (L) L.push(b); else next.set(a, [b]); };
   for (let j = 0; j < gh; j++) for (let i = 0, q = (j + 1) * w + 1; i < gw; i++, q++) {

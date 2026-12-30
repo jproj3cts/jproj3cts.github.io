@@ -1084,7 +1084,11 @@ function driveLevel(d) {
   if (d.port !== 'if') return v;
   return Math.sqrt(v * v + quickRest(d.S, T).reduce((a, t) => a + (t.re * t.re + t.im * t.im) / 2, 0));
 }
-const driveKey = () => { if (drv.hold) return ''; const D = drivesNow(); return D.length ? JSON.stringify(D.map(d => [d.el.id, d.port, d.port ? +driveLevel(d).toPrecision(9) : driveLevel(d) > 0.5, ...(quickable(d.el, d.port) ? [tonesKey(d.S)] : [])])) : ''; };
+/* a level as the trace's key names it, and as the bench is traced at it: a sine is at one level twice a cycle, going up and coming
+   down, the two apart in their last digit. Traced as they were, the trace kept from the one was shown for the other by the page and
+   not by its worker, whose fields the page then turned away as another light's, and asked for again until the step was given up */
+const asNamed = v => +v.toPrecision(9);
+const driveKey = () => { if (drv.hold) return ''; const D = drivesNow(); return D.length ? JSON.stringify(D.map(d => [d.el.id, d.port, d.port ? asNamed(driveLevel(d)) : driveLevel(d) > 0.5, ...(quickable(d.el, d.port) ? [tonesKey(d.S)] : [])])) : ''; };
 /* the lasers of a tab whose power is driven, as the bench is seen in time: [id, the most each comes to over its drive's cycle, mW];
    what is too quick to be seen stands at its mean. None in Steady state */
 function lasersMost(tab) {
@@ -1113,7 +1117,7 @@ function driveOn(one) {
   drv.posed++;
   const back = () => { drv.posed--; for (const [e, s] of snap) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; Object.assign(e, s); } };
   const Q = fastPlan(D, drv.T === null ? lastTrace.quick || 0 : drv.T);
-  try { for (const d of D) { const q = Q && Q.get(d); applyDrive(d.el, driveLevel(q ? Object.assign({}, d, { S: q.slow }) : d), d.port, q && q.F); } } catch (err) { back(); throw err; }
+  try { for (const d of D) { const q = Q && Q.get(d); applyDrive(d.el, asNamed(driveLevel(q ? Object.assign({}, d, { S: q.slow }) : d)), d.port, q && q.F); } } catch (err) { back(); throw err; }
   return back;
 }
 /* ---------- drives too quick to follow level by level ----------

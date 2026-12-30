@@ -1099,11 +1099,12 @@ export async function check(pw, base, shots) {
       const open = async () => {
         await q.waitForFunction(() => window.JEKcad && window.JEKcad.view.ready && window.JEKcad.app.regenCount > 0, null, { timeout: 60000 }).catch(() => {});
         await q.waitForTimeout(300);
-        return q.evaluate(async t => { const J = window.JEKcad, t0 = performance.now(); J.load(JSON.parse(t)); const out = await J.regenDone(); return { ms: performance.now() - t0, parts: out ? out.parts.map(p => p.id + ' ' + p.volume.toFixed(5) + ' ' + p.faceNames.length).join(' | ') : null }; }, lens);
+        return q.evaluate(async t => { const J = window.JEKcad, t0 = performance.now(); J.load(JSON.parse(t)); const out = await J.regenDone(); return { ms: performance.now() - t0, done: Date.now(), parts: out ? out.parts.map(p => p.id + ' ' + p.volume.toFixed(5) + ' ' + p.faceNames.length).join(' | ') : null }; }, lens);
       };
       await q.goto(base + '/jek/tools/jekcad.html?test');
       const first = await open();
-      await q.waitForFunction(() => new Promise(res => { const r = indexedDB.open('jekcad-steps'); r.onsuccess = () => { try { r.result.transaction('meta').objectStore('meta').count().onsuccess = e => { r.result.close(); res(e.target.result > 0); }; } catch (err) { res(false); } }; r.onerror = () => res(false); }), null, { timeout: 20000, polling: 500 }).catch(() => {});
+      // (this studio's own copy, kept once it is made: on a slow machine the one the page opens with took long enough to be kept as well)
+      await q.waitForFunction(done => new Promise(res => { const r = indexedDB.open('jekcad-steps'); r.onsuccess = () => { try { r.result.transaction('meta').objectStore('meta').getAll().onsuccess = e => { r.result.close(); res(e.target.result.some(m => m.at >= done - 50)); }; } catch (err) { res(false); } }; r.onerror = () => res(false); }), first.done, { timeout: 20000, polling: 500 }).catch(() => {});
       await q.reload();
       const again = await open();
       await q.close();

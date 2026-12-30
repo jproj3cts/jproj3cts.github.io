@@ -10811,7 +10811,8 @@ const TESTS = [
       }
       D.getElementById('btnAddPart').click();
       J.load(bench('every part', [{ type: 'detector', id: 'big', name: 'Wide PD', x: 0, y: -400, angle: 0, length: 30 }]));
-      for (const k of kinds) J.add(k);
+      // (each put in its own place as it is added: left in a pile, every beam is split by all of them at once, minutes a trace)
+      kinds.forEach((k, i) => { const e = J.byName(J.add(k)); e.x = 400 * ((i + 1) % 10); e.y = 400 * Math.floor((i + 1) / 10); });
       const B = J.serialize(); B.elements.forEach((e, i) => { e.x = 400 * (i % 10); e.y = 400 * Math.floor(i / 10); }); J.load(B);
       try {
         await J.view3d.set(true); await new Promise(r => setTimeout(r, 200));

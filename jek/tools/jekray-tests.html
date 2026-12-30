@@ -17406,8 +17406,42 @@ const TESTS = [
           words: D.getElementById('btnNew').textContent === 'New design' && /^Open a \.optic file/.test(D.getElementById('btnOpen').textContent),
           hidden: !shown('btnExportData') && !shown('btnImportStl') && !shown('btnPacks'), file: P.format === 'jekoptic' && /^o[a-z0-9]{8,}$/.test(P.uid) && (P.assemblies || []).length === 1,
         };
-        const ok = r.title === 'New design | Optics designer' && r.open && r.inHead && r.leave && r.words && r.hidden && r.file;
+        const ok = r.title === 'Untitled design | Optics designer' && r.open && r.inHead && r.leave && r.words && r.hidden && r.file;
         if (!ok) console.log('optic page', r);
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
+    name: 'The Optics designer’s table and Undo: an entry is one step, New can be undone, and the table stays where it is',
+    why: 'the page in a frame: a radius typed is one step, and the same value typed again none; after File › New, Undo brings the design back (it filled the page with a fresh singlet for ever); a value typed leaves the table where it stood, along and down (it jumped back and up); the name’s box is as wide as the name being typed (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1280px;height:720px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?test&optic';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.serialize && W.document.getElementById('lensUse')); i++) await wait(100);
+        const D = W.document, box = l => [...D.querySelectorAll('#lensWs .rt-ldata input')].find(i => l.test(i.getAttribute('aria-label')));
+        const type = async (l, v) => { const i = box(l); i.focus(); i.value = v; i.dispatchEvent(new W.Event('change')); await wait(150); };
+        const radius = () => W.JEKray.serialize().elements.find(e => e.type === 'lens').surfaces[0].R;
+        const undo = async () => { D.querySelector('#lensWs button[title^="Undo"], #lensWs button[aria-label^="Undo"]').click(); await wait(200); };
+        const place = () => { const w = D.querySelector('.rt-ldata .rt-ltwrap'); return [w.getBoundingClientRect().top, w.scrollLeft]; };
+        const r = {}, body = () => D.querySelector('.rt-lbody');
+        body().scrollTop = 1e5; D.querySelector('.rt-ldata .rt-ltwrap').scrollLeft = 60;
+        const a = place();
+        await type(/adius/, '77'); const b = place();
+        r.still = a[1] > 0 && Math.abs(a[0] - b[0]) < 1.5 && a[1] === b[1];
+        await type(/adius/, '80'); await type(/adius/, '80');
+        await undo(); r.one = radius() === 77;
+        D.getElementById('btnNew').click(); await wait(100); D.getElementById('newConfirm').click(); await wait(400);
+        r.fresh = radius() === 51.5;
+        await undo(); r.back = radius() === 77;
+        const n = D.querySelector('.rt-lname'); n.value = 'Air-spaced achromat'; n.dispatchEvent(new W.Event('input')); r.wide = n.scrollWidth <= n.clientWidth + 1;
+        const ok = r.still && r.one && r.fresh && r.back && r.wide;
+        if (!ok) console.log('designer table and undo', r, a, b, radius());
         return ok ? 1 : 0;
       } finally { f.remove(); }
     },

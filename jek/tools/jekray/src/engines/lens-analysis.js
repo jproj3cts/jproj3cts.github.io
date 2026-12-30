@@ -45,12 +45,13 @@ export const paraxHeight = (S, deg) => S.obj ? deg * (S.par.yChiefF + (S.imageZ 
 export function spotDiagram(A, deg, n) {
   const pts = pupilGrid(n || 21), ref = chiefAt(A.Sp, deg) || [0, 0], R = new Float64Array(8);
   let sx = 0, sy = 0, sw = 0;
+  const at = new Map();
   const waves = A.S.map((S, wi) => {
     const out = [];
     let lost = 0;
     for (const [px, py] of pts) {
       const r = rayAt(S, deg * D2R, px, py, R);
-      if (!r || r[7] !== 0) { lost++; continue; }
+      if (!r || r[7] !== 0) { lost++; if (r) { const q = Math.abs(r[7]) - 1; at.set(q, (at.get(q) || 0) + 1); } continue; }
       out.push([r[0] - ref[0], r[1] - ref[1]]);
       const w = A.c.waves[wi].w; sx += w * (r[0] - ref[0]); sy += w * (r[1] - ref[1]); sw += w;
     }
@@ -59,7 +60,9 @@ export function spotDiagram(A, deg, n) {
   const cx = sw ? sx / sw : 0, cy = sw ? sy / sw : 0;
   let s2 = 0, geo = 0;
   waves.forEach((w, wi) => { for (const [x, y] of w.pts) { const d2 = (x - cx) ** 2 + (y - cy) ** 2; s2 += A.c.waves[wi].w * d2; geo = Math.max(geo, Math.sqrt(d2)); } });
-  return { deg, waves, centroid: [cx, cy], rms: sw ? Math.sqrt(s2 / sw) : NaN, geo, airy: 1.22 * A.nm0 * 1e-6 * A.fw, chief: ref, rays: pts.length };
+  return { deg, waves, centroid: [cx, cy], rms: sw ? Math.sqrt(s2 / sw) : NaN, geo, airy: 1.22 * A.nm0 * 1e-6 * A.fw, chief: ref, rays: pts.length,
+    // the share of the rays that never reach the image, and the surface that stops most of them
+    blocked: waves.reduce((a, w) => a + w.lost, 0) / (pts.length * waves.length), blockedAt: [...at].reduce((b, q) => (q[1] > b[1] ? q : b), [-1, 0])[0] };
 }
 
 /* ---------- Ray fans and OPD fans ---------- */

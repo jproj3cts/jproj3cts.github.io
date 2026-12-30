@@ -314,7 +314,7 @@ export function opticShow() {
   }
   // (a design made empty in the cloud, by JEKsuite's New, keeps the name it was given there)
   if (!asm) {
-    const nm = project.name && !/^(Untitled bench|New design|New RF design)$/.test(project.name) ? project.name : K.key === 'rfd' ? 'New RF design' : 'New design';
+    const nm = project.name && !/^(Untitled bench|New design|Untitled design|New RF design)$/.test(project.name) ? project.name : K.key === 'rfd' ? 'New RF design' : 'Untitled design';
     if (K.isOpen()) K.close();
     // (the page's own doing: no step of its own, or an Undo of New would stop at the emptied page and be filled again, for ever)
     const steps = history.slice(); K.make(); setHistory(steps); updateUndoButtons();
@@ -391,11 +391,11 @@ export function opticPageSetup() {
   say('#btnCloudList', 'Files…', 'Every file in the cloud, of every app, on JEKsuite (in its own tab)');
   say('#btnCloudFork', 'Make a copy…', 'Carry on in a new cloud design, leaving this one as it is');
   const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
-  const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current design will be cleared. Save it as a ' + K.ext + ' file first if you want to keep it. You can still undo this.';
+  const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The page starts again from the ready-made design. Changes to this one that you have not saved are cleared: save it as a ' + K.ext + ' file first if you want to keep them. You can still undo this.';
   const nh = document.querySelector('#newDialog h2'); if (nh) nh.textContent = 'Start a new design?';
   const nc = document.getElementById('newConfirm'); if (nc) nc.textContent = 'Start a new design';
   // the bench's own: examples, packs, objects, the layout's and the bench's exports, share links (a design's are to come)
-  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImport', '#btnImportStl', '#btnImportCloud', '#btnPacks', '#btnExportFigure', '#btnExportZmx', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
+  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImport', '#btnImportStl', '#btnImportCloud', '#importSub', '#btnPacks', '#btnExportFigure', '#btnExportZmx', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
 }
 
 /* ---------- The hash, the channels ---------- */

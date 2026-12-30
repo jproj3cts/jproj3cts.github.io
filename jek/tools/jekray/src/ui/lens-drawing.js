@@ -6,7 +6,7 @@ import { normRfTol } from '../engines/rf-design.js';
 import { drawableParts, drawingData, drawSag, rfDrawableParts, rfDrawingData } from '../engines/lens-drawing.js';
 import { PART_FINISHES, partMakeOf } from '../core/part-make.js';
 import { filmSpec, normFilm } from '../../../shared/core/film.js';
-import { drawingNote } from '../../../shared/core/film-make.js';
+import { drawingNote, mediumText } from '../../../shared/core/film-make.js';
 import { layoutSvg } from '../io/layout.js';
 import { VecCtx, pdfDoc } from '../../../shared/io/pdf.js';
 import { downloadFile, safeFileName, toast } from './actions.js';
@@ -37,6 +37,11 @@ export function faceCoatName(c) {
   if (c.mode === 'ar') return 'AR, R ≤ ' + c.R + ' %';
   if (c.mode === 'band') return c.label || 'Coated ' + c.lo + '–' + c.hi + ' nm';
   return 'R ' + (c.R || 0) + ' %';
+}
+/* a coated face's note on its drawing: its requirements and durability, and what the light comes from where that is not air */
+export function coatNoteLine(f) {
+  const n0 = filmSpec(f.doc).n0;
+  return '* S' + f.surface + ' (λ) “' + f.doc.name + '”: ' + (Math.abs(n0 - 1) < 5e-4 ? '' : 'light from ' + mediumText(n0) + ': ') + f.note.slice(1, -1).join('; ') + '. ' + f.note[f.note.length - 1] + '. See its coating specification.';
 }
 /* a face's JEKfilm coating as a coating document (normFilm), when the face keeps what it was designed to (coat.film) */
 export function coatFilmDoc(c) {
@@ -248,7 +253,7 @@ export function drawSheet(g, D, meta) {
     D.toleranced ? 'Surface form (3/A(B)): A fringes of power and B of irregularity at 632.8 nm over the clear aperture. Centring (4/): surface tilt in arcminutes.' : 'No tolerances are set in the design’s tolerance settings.',
     ...(D.made ? ['Scratch-dig to MIL-PRF-13830B over the clear aperture. Chamfers: protective, at 45°, no wider than given.' + (D.diaTol ? ' Diameter +0/−' + dfmt(D.diaTol) + '.' : '')] : [])];
   // a JEKfilm coating: marked (λ) (λ in a circle, ISO 10110-9) on its face, its requirements as its specification gives them
-  for (const f of D.films || []) notes.push('* S' + f.surface + ' (λ) “' + f.doc.name + '”: ' + f.note.slice(1, -1).join('; ') + '. ' + f.note[f.note.length - 1] + '. See its coating specification.');
+  for (const f of D.films || []) notes.push(coatNoteLine(f));
   D.surfaces.forEach(s => {
     if (!(s.A.length || s.a2 || s.odd)) return;
     const terms = [];

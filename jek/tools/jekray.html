@@ -2085,7 +2085,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
 
   .rt-lcrumb { display: flex; align-items: center; gap: 0.5rem; min-width: 0; font-size: 0.95rem; }
   .rt-lcrumb .from { color: var(--jek-ink-soft); white-space: nowrap; }
-  .rt-lname { font: inherit; font-weight: 600; max-width: 22rem; padding: 0.2rem 0.35rem; border: 1px solid transparent; border-radius: 2px; background: transparent; color: inherit; }
+  .rt-lname { font: inherit; font-weight: 600; max-width: 22rem; padding: 0.2rem 0.35rem; border: 1px solid transparent; border-bottom-color: var(--jek-line-2); border-radius: 2px; background: transparent; color: inherit; }
   .rt-lname:hover, .rt-lname:focus { border-color: var(--jek-line-2); background: var(--rt-surface); }
   .rt-lpill { padding: 0.15rem 0.5rem; border-radius: 4px; background: var(--rt-warm-bg); color: var(--rt-warm-ink2); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
 
@@ -2311,6 +2311,8 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-llegend i.dash { border-top-style: dashed; }
   .rt-lspots { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.8rem; }
   .rt-lspot { min-width: 0; }
+  .rt-lspot .nb { white-space: nowrap; }
+  .rt-lblocked { display: block; color: var(--jek-red, #b42318); }
   .rt-lspot canvas { display: block; max-width: 100%; }
   .rt-lheat { display: block; image-rendering: pixelated; border: 1px solid var(--jek-line); max-width: 100%; height: auto; aspect-ratio: 1; }
   .rt-lkeybar { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; margin: 0.4rem 0; max-width: 240px; }
@@ -4900,6 +4902,14 @@ function fmtLine(v) {
 }
 
 const packText = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n) : '';
+
+/* a number as typed or pasted: a decimal comma, commas between thousands (before a point), a typeset minus, its unit after it in
+   mm, nm or degrees; null for anything else, so words or another unit are never read as a number */
+function typedNumber(text) {
+  let t = String(text).trim().replace(/[\u2212\u2013]/g, '-').replace(/[\u00a0\u202f\u2009]/g, '').replace(/\s*(mm|nm|\u00b0|deg)$/i, '');
+  t = /,.*\./.test(t) ? t.replace(/,/g, '') : t.replace(',', '.');
+  return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t) && isFinite(+t) ? +t : null;
+}
 /* ---------- A number typed with its unit ----------
    "50 MHz", "20k", "1.5G" or "300 mV" in a number box whose own unit is known: the number that box takes. The rest of the
    entry is read first as a unit of the box's own kind (in a box in mm, "5 m" is metres), and only then as a prefix alone
@@ -14996,7 +15006,28 @@ function walkAxis(q, d, pool, sense, passed, turned) {
 }
 const lensFolds = (e, d) => { const LF = e.type === 'lens' ? lensFoldOf(e, dot2(partAxis(e), d) < 0) : null; return !!(LF && LF.folds); };
 function asmCheck(els, opts) {
-  opts = opts || {};
+  const C = asmWalk(els, opts || {});
+  if (!C.guess) return C;
+  const { guess, ...G } = C;
+  // which way the light runs was only a guess, from the way most of the lenses face. With a curved mirror among the parts
+  // that says little (a Newtonian's corrector may stand either way round), so the light meeting each curved mirror square on
+  // is tried too, and of the ways that work the one that comes in by the widest end, as a telescope gathers it, is taken
+  const curved = els.filter(e => asmKind(e) === 'mirror' && e.R && e.id !== C.ref);
+  if (!curved.length) return G;
+  const end = Q => {
+    const e = els.find(x => x.id === Q.order[0]), d = Q.dirs[0];
+    // (a lens standing in the light on its way to the first part: light would cross it before, so that way is not the parts')
+    const across = els.some(x => x !== e && asmKind(x) !== 'mirror' && asmKind(x) !== 'stop' && dot2([x.x - e.x, x.y - e.y], d) < -1e-6 && Math.abs(dot2([x.x - e.x, x.y - e.y], lperp(d))) < halfW(x));
+    return across ? 0 : halfW(e);
+  };
+  let best = G, w = G.ok ? 1.2 * end(G) : -1;
+  for (const m of curved) { const { guess: g, ...Q } = asmWalk(els, { ...opts, ref: m.id, rev: false }); if (Q.ok && end(Q) > w) { best = Q; w = end(Q); } }
+  return best;
+}
+function asmWalk(els, opts) {
+  let guess = false;
+  const no = why => ({ ok: false, why, ...(guess ? { guess, rev } : {}) });
+  let rev = opts.rev;
   const name = e => e.name || e.type;
   if (els.length < (opts.min || 1)) return { ok: false, why: 'Select a part to design: a lens, a mirror or a window, with any others on its axis.' };
   const bad = els.find(e => !asmKind(e));
@@ -15031,12 +15062,11 @@ function asmCheck(els, opts) {
   const ref = opts.ref ? els.find(e => e.id === opts.ref) || refl[0] || lenses[0] : refl[0] || lenses[0];
   // which way the light runs along the reference's axis: away from a source on it, else the way most lenses face
   const a0 = ref.angle, d0 = asmKind(ref) === 'mirror' ? v2(a0 + 180) : v2(a0);
-  let rev = opts.rev;
   if (rev === undefined) {
     const srcs = (opts.sources || []).filter(s => s.bench === ref.bench && Math.abs(dot2([s.x - ref.x, s.y - ref.y], lperp(d0))) < halfW(ref))
       .sort((p, q) => Math.hypot(p.x - ref.x, p.y - ref.y) - Math.hypot(q.x - ref.x, q.y - ref.y));
     if (srcs.length) rev = dot2([srcs[0].x - ref.x, srcs[0].y - ref.y], d0) > 0;
-    else { const turned = refl.filter(e => !sameAng(e.angle, a0, 1e-6)).length; rev = 2 * turned > refl.length; }
+    else { guess = asmKind(ref) !== 'mirror' && !opts.ref; const turned = refl.filter(e => !sameAng(e.angle, a0, 1e-6)).length; rev = 2 * turned > refl.length; }
   }
   const D = rev ? [-d0[0], -d0[1]] : d0;
   // the chain: back against the light from the reference, then on from it
@@ -15047,21 +15077,21 @@ function asmCheck(els, opts) {
   const refN = asmKind(ref) === 'mirror' ? (ref.offset && ref.R ? mirrorSection(ref, D, 1).n : v2(ref.angle)) : null;
   const fwd = walkAxis([ref.x, ref.y], refN ? refl2(D, refN) : D, pool, 1, passF, turned);
   // (a mirror passed from behind that the axis never came round to: it faces the wrong way)
-  { const lost = [...passB, ...passF].map(q => q.e).find(e => pool.has(e)); if (lost) return { ok: false, why: name(lost) + ' faces away from the light along the axis: it must face the light it reflects.' }; }
+  { const lost = [...passB, ...passF].map(q => q.e).find(e => pool.has(e)); if (lost) return no(name(lost) + ' faces away from the light along the axis: it must face the light it reflects.'); }
   // (a lens lying across the axis that no fold brought the axis round to)
-  { const t = turned.find(q => pool.has(q.e)); if (t) return { ok: false, why: name(t.e) + ' faces another way from the axis (by ' + (+t.tilt.toPrecision(3)) + '°): an assembly’s parts face along its axis, within ' + TILT_MAX + '°.' }; }
-  if (pool.size) { const e = [...pool][0]; return { ok: false, why: name(e) + ' is off the axis of the assembly (more than its half-width from it, or behind a mirror the light leaves). Line it up first.' }; }
+  { const t = turned.find(q => pool.has(q.e)); if (t) return no(name(t.e) + ' faces another way from the axis (by ' + (+t.tilt.toPrecision(3)) + '°): an assembly’s parts face along its axis, within ' + TILT_MAX + '°.'); }
+  if (pool.size) { const e = [...pool][0]; return no(name(e) + ' is off the axis of the assembly (more than its half-width from it, or behind a mirror the light leaves). Line it up first.'); }
   // the light's direction at each part: for those met going back, the direction the light runs there
   const chain = [...back.map(c => ({ e: c.e, d: c.d })), { e: ref, d: D }, ...fwd.map(c => ({ e: c.e, d: c.d }))];
   for (let i = 0; i < chain.length; i++) {
     const { e } = chain[i], d = chain[i].d, k = asmKind(e);
     if (k === 'mirror') {
       // the light must meet its reflecting face
-      if (dot2(v2(e.angle), d) >= -1e-9) return { ok: false, why: name(e) + ' faces away from the light along the axis: it must face the light it reflects.' };
+      if (dot2(v2(e.angle), d) >= -1e-9) return no(name(e) + ' faces away from the light along the axis: it must face the light it reflects.');
       continue;
     }
     const a = partAxis(e), t = Math.abs(angFrom(d, a)), tilt = Math.min(t, 180 - t);
-    if (tilt > TILT_MAX + 1e-9) return { ok: false, why: name(e) + ' faces another way from the axis (by ' + (+tilt.toPrecision(3)) + '°): an assembly’s parts face along its axis, within ' + TILT_MAX + '°.' };
+    if (tilt > TILT_MAX + 1e-9) return no(name(e) + ' faces another way from the axis (by ' + (+tilt.toPrecision(3)) + '°): an assembly’s parts face along its axis, within ' + TILT_MAX + '°.');
   }
   // (parts may overlap along the axis: a negative gap in the design puts one behind the one before)
   const folded = chain.some(c => asmKind(c.e) === 'mirror' || lensFolds(c.e, c.d));
@@ -15070,7 +15100,7 @@ function asmCheck(els, opts) {
   const passes = [];
   for (const q of passB) passes.push({ id: q.e.id, before: (q.n ? back[back.length - q.n] : { e: ref }).e.id });
   for (const q of passF) if (fwd[q.n]) passes.push({ id: q.e.id, before: fwd[q.n].e.id });
-  return { ok: true, ref: ref.id, rev, order: chain.map(c => c.e.id), dirs: chain.map(c => c.d), folded, ...(passes.length ? { passes } : {}) };
+  return { ok: true, ref: ref.id, rev, ...(guess ? { guess } : {}), order: chain.map(c => c.e.id), dirs: chain.map(c => c.d), folded, ...(passes.length ? { passes } : {}) };
 }
 
 /* ---------- The prescription: the parts as one sequence of surfaces ----------
@@ -60153,7 +60183,7 @@ function newLensDesign(kind = 'singlet') {
   const stop = normElement({ type: 'stop', id: uid(), name: 'Stop', x: x - 8, y, angle: 0, aperture: 10, outer: 25.4, group: id, bench: project.tab });
   const lens = normElement(Object.assign({ type: 'lens', id: uid(), name: LENS_STARTS[kind].label, x, y, angle: 0, group: id, bench: project.tab }, JSON.parse(JSON.stringify(LENS_STARTS[kind].lens))));
   project.elements.push(stop, lens);
-  const asm = { id, name: 'New design', bench: project.tab, ref: lens.id, rev: false, design: startDesign(kind), cond: normCond({ aperture: { kind: 'epd', v: 10 }, fields: [{ deg: 0, w: 1 }, { deg: 5, w: 1 }], waves: [{ nm: 486.13, w: 1 }, { nm: 587.56, w: 2 }, { nm: 656.27, w: 1 }], primary: 1 }) };
+  const asm = { id, name: 'Untitled design', bench: project.tab, ref: lens.id, rev: false, design: startDesign(kind), cond: normCond({ aperture: { kind: 'epd', v: 10 }, fields: [{ deg: 0, w: 1 }, { deg: 5, w: 1 }], waves: [{ nm: 486.13, w: 1 }, { nm: 587.56, w: 2 }, { nm: 656.27, w: 1 }], primary: 1 }) };
   project.assemblies = (project.assemblies || []).concat([asm]);
   setSelection([stop, lens]);
   changed(true);
@@ -60266,6 +60296,13 @@ function makeAssemblyRow(list) {
    ========================================================================== */
 const WAVE_COLOURS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
 const waveColour = i => WAVE_COLOURS[i % WAVE_COLOURS.length];
+/* the design's wavelengths in the order of their colours, the shortest towards violet and the longest red, whatever order they are listed in */
+const WAVE_INKS = ['#6250d6', '#2a78d6', '#1baf7a', '#eda100', '#eb6834', '#e34948'];
+function waveInks(waves) {
+  const by = waves.map((w, i) => i).sort((a, b) => waves[a].nm - waves[b].nm || a - b), n = by.length, out = [];
+  by.forEach((i, r) => { out[i] = n > WAVE_INKS.length ? WAVE_COLOURS[r % WAVE_COLOURS.length] : n === 1 ? WAVE_INKS[1] : WAVE_INKS[n === 6 ? r : 1 + Math.round(r * 4 / (n - 1))]; });
+  return out;
+}
 const VIEWS = [['spot', 'Spot diagram'], ['fans', 'Ray fans'], ['opd', 'OPD fans'], ['field', 'Field curvature and distortion'], ['long', 'Longitudinal and colour'],
   ['wave', 'Wavefront'], ['psf', 'PSF'], ['mtf', 'MTF'], ['tfm', 'Through-focus MTF'], ['ri', 'Relative illumination'], ['foot', 'Footprints'], ['seidel', 'Seidel'], ['ghost', 'Ghosts'], ['pol', 'Polarisation'], ['therm', 'Thermal'], ['imsim', 'Image simulation']];
 const anFmt = (v, p) => fmtSig(v, p || 4);
@@ -60302,13 +60339,13 @@ function analysesPanel(asm, P, F, st, redraw) {
     chip(!huy, 'FFT', () => { st.psfm = 'fft'; redraw(); }, { title: 'The Fourier transform of the pupil function: quick; the image square to the chief ray' }),
     chip(huy, 'Huygens', () => { st.psfm = 'huy'; redraw(); }, { title: 'Huygens wavelets from the reference sphere summed on the image plane itself: slower; right for a beam meeting the image slantwise, and over all the wavelengths' })));
   if (st.view === 'wave' || st.view === 'psf' || st.view === 'pol') card.append(h('div', { class: 'rt-lchips', role: 'group', 'aria-label': 'Wavelength' }, h('span', { class: 'rt-lsub' }, 'Wavelength'),
-    ...c.waves.map((w, i) => chip(st.wave === i, anFmt(w.nm, 5) + ' nm', () => { st.wave = i; redraw(); }, { style: '--sw:' + waveColour(i) })),
+    ...c.waves.map((w, i) => chip(st.wave === i, anFmt(w.nm, 5) + ' nm', () => { st.wave = i; redraw(); }, { style: '--sw:' + waveInks(c.waves)[i] })),
     ...(huy && c.waves.length > 1 ? [chip(st.wave === -1, 'All, weighted', () => { st.wave = -1; redraw(); })] : [])));
   const key = designKey(asm, P), A = cached(key + '|sys', () => anaSystems(asm, P)), deg = c.fields[st.field].deg;
   const body = h('div', { class: 'rt-lanabody' });
   card.append(body);
   const view = st.view;
-  if (view === 'spot') spotView(body, A, cached(key + '|spot', () => c.fields.map(f => spotDiagram(A, f.deg, 21))));
+  if (view === 'spot') spotView(body, A, asm, P, cached(key + '|spot', () => c.fields.map(f => spotDiagram(A, f.deg, 21))));
   else if (view === 'fans') fanView(body, A, cached(key + '|fans|' + deg, () => rayFans(A, deg, 41)), false);
   else if (view === 'opd') fanView(body, A, cached(key + '|opd|' + deg, () => opdFans(A, deg, 41)), true);
   else if (view === 'field') fieldView(body, A, cached(key + '|field', () => fieldCurves(A, 21)));
@@ -60342,6 +60379,8 @@ function canvasIn(parent, H, label) {
 function legend(items) {
   return h('div', { class: 'rt-llegend' }, ...items.map(([t, col, dash]) => h('span', null, h('i', { class: dash ? 'dash' : '', style: '--sw:' + col, 'aria-hidden': 'true' }), t)));
 }
+/* a value under the pointer as its axis is marked: a length in the axis's own unit, with it said */
+const hoverVal = (v, ax, r) => { if (v === null || !isFinite(v) || ax.kind !== 'len') return anFmt(v, 4); const [k, u] = axisScale('len', r[0], r[1]); return anFmt(v * k, 4) + ' ' + u; };
 /* a line plot: series of { label, colour, dash, xs, ys } (null for no value); xs across, ys up; x/y specs as drawAxes takes them */
 function linePlot(parent, o) {
   const { cv, wrap } = canvasIn(parent, o.H || 260, o.label);
@@ -60387,7 +60426,7 @@ function linePlot(parent, o) {
     const ref = o.hoverY ? o.series[0].ys : o.series[0].xs;
     let k = 0; ref.forEach((t, i) => { if (t !== null && Math.abs(t - v) < Math.abs(ref[k] - v)) k = i; });
     const at = ref[k];
-    read.textContent = (o.hoverY ? o.yName : o.xName) + ' ' + anFmt(at, 4) + ': ' + o.series.map(s => s.label + ' ' + anFmt(o.hoverY ? s.xs[k] : s.ys[k], 4)).join(' · ');
+    read.textContent = (o.hoverY ? o.yName : o.xName) + ' ' + anFmt(at, 4) + ': ' + o.series.map(s => s.label + ' ' + hoverVal(o.hoverY ? s.xs[k] : s.ys[k], o.hoverY ? o.x : o.y, o.hoverY ? xr : yr)).join(' · ');
     draw({ v: at });
   });
   cv.addEventListener('pointerleave', () => { read.textContent = ' '; draw(); });
@@ -60398,8 +60437,8 @@ function linePlot(parent, o) {
 const pair = parent => { const row = h('div', { class: 'rt-lpair' }); parent.append(row); const a = h('div'), b = h('div'); row.append(a, b); return [a, b]; };
 
 /* ---------- The views ---------- */
-function spotView(body, A, spots) {
-  const c = A.c;
+function spotView(body, A, asm, P, spots) {
+  const c = A.c, inks = waveInks(c.waves);
   // one scale for every field: the largest spot or Airy disc, about the chief ray
   let ext = 0;
   for (const s of spots) { ext = Math.max(ext, s.airy * 1.2); for (const w of s.waves) for (const [x, y] of w.pts) ext = Math.max(ext, Math.abs(x - s.centroid[0]), Math.abs(y - s.centroid[1])); }
@@ -60408,7 +60447,7 @@ function spotView(body, A, spots) {
   body.append(row);
   spots.forEach((s, fi) => {
     const cell = h('div', { class: 'rt-lspot' }), cv = h('canvas', { role: 'img', 'aria-label': 'Spot diagram at ' + anFmt(s.deg, 4) + FU + ': RMS radius ' + um(s.rms) });
-    cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, anFmt(s.deg, 4) + FU), ' RMS ' + um(s.rms) + ' · largest ' + um(s.geo)));
+    cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, anFmt(s.deg, 4) + FU), ' RMS ', h('span', { class: 'nb' }, um(s.rms)), ' · largest ', h('span', { class: 'nb' }, um(s.geo)), ...(s.blocked >= 0.005 ? [h('span', { class: 'rt-lblocked' }, Math.round(100 * s.blocked) + '% of the rays are blocked, most at ' + (surfaceParts(P)[s.blockedAt].kind === 'stop' ? 'the stop' : 'surface ' + (s.blockedAt + 1) + ' (' + (getEl(surfaceParts(P)[s.blockedAt].id) || { name: '' }).name + ')'))] : [])));
     row.append(cell);
     whenLaid(() => {
       const dpr = window.devicePixelRatio || 1, S = Math.max(140, Math.min(260, cell.clientWidth || 200));
@@ -60418,17 +60457,17 @@ function spotView(body, A, spots) {
       const k = (S / 2 - 6) / ext, X = x => S / 2 + (x - s.centroid[0]) * k, Y = y => S / 2 - (y - s.centroid[1]) * k;
       // the Airy disc, about the centroid
       g.strokeStyle = inkA(0.55); g.lineWidth = 1; g.beginPath(); g.arc(S / 2, S / 2, s.airy * k, 0, 2 * Math.PI); g.stroke();
-      s.waves.forEach((w, wi) => { g.fillStyle = waveColour(wi); for (const [x, y] of w.pts) { g.beginPath(); g.arc(X(x), Y(y), 1.6, 0, 2 * Math.PI); g.fill(); } });
+      s.waves.forEach((w, wi) => { g.fillStyle = inks[wi]; for (const [x, y] of w.pts) { g.beginPath(); g.arc(X(x), Y(y), 1.6, 0, 2 * Math.PI); g.fill(); } });
     });
     if (!fi) plotCsv(cv, 'spot diagram', ['field (' + FU_CSV + ')', 'wavelength (nm)', 'x (mm)', 'y (mm)'], () => spots.flatMap(sp => sp.waves.flatMap(w => w.pts.map(([x, y]) => [sp.deg, w.nm, x, y]))));
     if (!fi) cell.append(plotSaveRow(cv));
   });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', waveColour(i)]).concat([['Airy disc (' + um(spots[0].airy) + ' radius)', greyInk('#555')]])));
-  body.append(h('p', { class: 'rt-lsub' }, 'Each box ' + um(2 * ext) + ' across, about the centroid; ' + spots[0].rays + ' rays a wavelength across the pupil. RMS and largest radius about the centroid of all the wavelengths, weighted.'));
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]]).concat([['Airy disc (' + um(spots[0].airy) + ' radius)', greyInk('#555')]])));
+  body.append(h('p', { class: 'rt-lsub' }, 'Each box ' + um(2 * ext) + ' across, about the centroid; ' + spots[0].rays + ' rays a wavelength aimed across the pupil. The image is where the table puts it' + ((designOf(asm).solves['t:image'] || {}).kind === 'focus' ? ', now the paraxial focus' : '') + '. RMS and largest radius about the centroid of all the wavelengths, weighted.'));
 }
 function fanView(body, A, F, opd) {
-  const [a, b] = pair(body), c = A.c, xs = F.p;
-  const ser = key => F.waves.map((w, i) => ({ label: anFmt(w.nm, 5) + ' nm', colour: waveColour(i), xs, ys: w[key] }));
+  const [a, b] = pair(body), c = A.c, xs = F.p, inks = waveInks(c.waves);
+  const ser = key => F.waves.map((w, i) => ({ label: anFmt(w.nm, 5) + ' nm', colour: inks[i], xs, ys: w[key] }));
   const y = opd ? { kind: 'plain', title: 'OPD, waves' } : { kind: 'len', title: 'Ray error' };
   const rows = () => xs.map((p, k) => [p, ...F.waves.flatMap(w => [w.tan[k], w.sag[k]])]);
   const cols = ['pupil'].concat(F.waves.flatMap(w => [w.nm + ' nm tangential', w.nm + ' nm sagittal']));
@@ -60437,30 +60476,30 @@ function fanView(body, A, F, opd) {
   const yr = [-(m * 1.08 || 1e-6), m * 1.08 || 1e-6];
   linePlot(a, { label: 'Tangential ' + (opd ? 'OPD' : 'ray') + ' fan', x: { kind: 'plain', title: 'Pupil y' }, y, xr: [-1, 1], yr, series: ser('tan'), xName: 'pupil', H: 240, csv: { name: (opd ? 'OPD' : 'ray') + ' fans ' + F.deg + ' deg', cols, rows } });
   linePlot(b, { label: 'Sagittal ' + (opd ? 'OPD' : 'ray') + ' fan', x: { kind: 'plain', title: 'Pupil x' }, y, xr: [-1, 1], yr, series: ser('sag'), xName: 'pupil', H: 240 });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', waveColour(i)])));
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]])));
   body.append(h('p', { class: 'rt-lsub' }, opd ? 'The wavefront error along the pupil’s diameters, tangential (in the plane of the fields) and sagittal, each wavelength about its own chief ray.'
     : 'Where each ray lands on the image plane, from the primary wavelength’s chief ray: its error across the field (tangential, against the pupil’s y) and out of it (sagittal, against its x).'));
 }
 function fieldView(body, A, C) {
-  const [a, b] = pair(body), c = A.c, ys = C.degs;
+  const [a, b] = pair(body), c = A.c, ys = C.degs, inks = waveInks(c.waves);
   const series = [];
-  C.waves.forEach((w, i) => { series.push({ label: anFmt(w.nm, 5) + ' T', colour: waveColour(i), xs: w.tan, ys }); series.push({ label: anFmt(w.nm, 5) + ' S', colour: waveColour(i), dash: true, xs: w.sag, ys }); });
+  C.waves.forEach((w, i) => { series.push({ label: anFmt(w.nm, 5) + ' T', colour: inks[i], xs: w.tan, ys }); series.push({ label: anFmt(w.nm, 5) + ' S', colour: inks[i], dash: true, xs: w.sag, ys }); });
   linePlot(a, { label: 'Field curvature', x: { kind: 'len', title: 'Focus from the image plane' }, y: { kind: 'plain', title: 'Field, ' + FU_WORD }, yr: [0, Math.max(...ys) || 1], symX: true, series, hoverY: true, yName: 'field', H: 260,
     csv: { name: 'field curvature', cols: ['field (' + FU_CSV + ')'].concat(C.waves.flatMap(w => [w.nm + ' nm T (mm)', w.nm + ' nm S (mm)']), ['distortion (%)']), rows: () => ys.map((g, k) => [g, ...C.waves.flatMap(w => [w.tan[k], w.sag[k]]), C.dist[k]]) } });
   linePlot(b, { label: 'Distortion', x: { kind: 'plain', title: 'Distortion, %' }, y: { kind: 'plain', title: 'Field, ' + FU_WORD }, yr: [0, Math.max(...ys) || 1], symX: true,
-    series: [{ label: 'Distortion %', colour: waveColour(c.primary), xs: C.dist, ys }], hoverY: true, yName: 'field', H: 260 });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', waveColour(i)]).concat([['tangential', greyInk('#555')], ['sagittal', greyInk('#555'), true]])));
+    series: [{ label: 'Distortion %', colour: inks[c.primary], xs: C.dist, ys }], hoverY: true, yName: 'field', H: 260 });
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]]).concat([['tangential', greyInk('#555')], ['sagittal', greyInk('#555'), true]])));
   const k = ys.length - 1;
   body.append(h('p', { class: 'rt-lsub' }, 'At ' + anFmt(ys[k], 4) + FU + ': tangential focus ' + um(C.waves[c.primary].tan[k]) + ', sagittal ' + um(C.waves[c.primary].sag[k]) + ' from the image plane (astigmatism ' + um(C.waves[c.primary].tan[k] - C.waves[c.primary].sag[k]) + '); distortion ' + anFmt(C.dist[k], 4) + '%, the real chief ray against the paraxial.'));
 }
 function longView(body, A, L) {
-  const [a, b] = pair(body), c = A.c;
+  const [a, b] = pair(body), c = A.c, inks = waveInks(c.waves);
   linePlot(a, { label: 'Longitudinal aberration', x: { kind: 'len', title: 'Focus from the paraxial focus' }, y: { kind: 'plain', title: 'Pupil height' }, yr: [0, 1], symX: true,
-    series: L.waves.map((w, i) => ({ label: anFmt(w.nm, 5) + ' nm', colour: waveColour(i), xs: w.dz, ys: L.rho })), hoverY: true, yName: 'pupil', H: 260,
+    series: L.waves.map((w, i) => ({ label: anFmt(w.nm, 5) + ' nm', colour: inks[i], xs: w.dz, ys: L.rho })), hoverY: true, yName: 'pupil', H: 260,
     csv: { name: 'longitudinal aberration', cols: ['pupil height'].concat(L.waves.map(w => w.nm + ' nm (mm)')), rows: () => L.rho.map((p, k) => [p, ...L.waves.map(w => w.dz[k])]) } });
   linePlot(b, { label: 'Chromatic focal shift', x: { kind: 'len', title: 'Paraxial focus shift' }, y: { kind: 'plain', title: 'Wavelength, nm' }, symX: true,
-    series: [{ label: 'shift', colour: '#444', xs: L.shift, ys: L.lam }], hoverY: true, yName: 'nm', H: 260 });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', waveColour(i)])));
+    series: [{ label: 'shift', colour: WAVE_COLOURS[0], xs: L.shift, ys: L.lam }], hoverY: true, yName: 'nm', H: 260 });
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]])));
   const lo = Math.min(...L.shift), hi = Math.max(...L.shift);
   body.append(helpLine('Longitudinal aberration (left) and the focus over the wavelengths (right).', ['Left: where rays from each height in the pupil, on the axis, cross it, from the primary wavelength’s paraxial focus. Right: the paraxial focus over the wavelengths; it spans ' + um(hi - lo) + ' here.'], 'rt-lsub'));
 }
@@ -60605,7 +60644,7 @@ function footView(body, A, P, F, st, redraw) {
   tbl.append(h('thead', null, h('tr', null, ...[['Surface', 'Choose one to draw its footprint'], ['Clear radius', 'The surface’s clear (semi-) diameter'], ['Beam', 'The farthest any ray lands from its vertex'], ['Margin', 'The clear radius less the beam; below 0 it stops rays'], ['Used', 'The beam over the clear radius'], ['Rays stopped', 'Of those reaching it, over every field and wavelength']].map(([t, tip]) => h('th', { scope: 'col', title: tip }, t)))));
   const tb = h('tbody');
   L.forEach((u, i) => {
-    const on = st.surf === i, m = fin(u.semi) ? u.semi - u.beam : Infinity;
+    const on = st.surf === i, gap = fin(u.semi) ? u.semi - u.beam : Infinity, m = Math.abs(gap) < 1e-9 * u.semi ? 0 : gap;      // (the beam cut to the edge itself is no shortfall)
     tb.append(h('tr', { class: on ? 'on' : '' },
       h('td', null, h('button', { type: 'button', class: 'rt-link', 'aria-pressed': String(on), 'aria-label': 'Show the footprint on surface ' + name(i), onclick: () => { st.surf = i; redraw(); } }, name(i))),
       h('td', { class: 'mono' }, fin(u.semi) ? anFmt(u.semi, 4) + ' mm' : '—'), h('td', { class: 'mono' }, u.reach ? anFmt(u.beam, 4) + ' mm' : '—'),
@@ -61519,6 +61558,11 @@ function faceCoatName(c) {
   if (c.mode === 'band') return c.label || 'Coated ' + c.lo + '–' + c.hi + ' nm';
   return 'R ' + (c.R || 0) + ' %';
 }
+/* a coated face's note on its drawing: its requirements and durability, and what the light comes from where that is not air */
+function coatNoteLine(f) {
+  const n0 = filmSpec(f.doc).n0;
+  return '* S' + f.surface + ' (λ) “' + f.doc.name + '”: ' + (Math.abs(n0 - 1) < 5e-4 ? '' : 'light from ' + mediumText(n0) + ': ') + f.note.slice(1, -1).join('; ') + '. ' + f.note[f.note.length - 1] + '. See its coating specification.';
+}
 /* a face's JEKfilm coating as a coating document (normFilm), when the face keeps what it was designed to (coat.film) */
 function coatFilmDoc(c) {
   if (!c || c.mode !== 'stack' || !c.film) return null;
@@ -61729,7 +61773,7 @@ function drawSheet(g, D, meta) {
     D.toleranced ? 'Surface form (3/A(B)): A fringes of power and B of irregularity at 632.8 nm over the clear aperture. Centring (4/): surface tilt in arcminutes.' : 'No tolerances are set in the design’s tolerance settings.',
     ...(D.made ? ['Scratch-dig to MIL-PRF-13830B over the clear aperture. Chamfers: protective, at 45°, no wider than given.' + (D.diaTol ? ' Diameter +0/−' + dfmt(D.diaTol) + '.' : '')] : [])];
   // a JEKfilm coating: marked (λ) (λ in a circle, ISO 10110-9) on its face, its requirements as its specification gives them
-  for (const f of D.films || []) notes.push('* S' + f.surface + ' (λ) “' + f.doc.name + '”: ' + f.note.slice(1, -1).join('; ') + '. ' + f.note[f.note.length - 1] + '. See its coating specification.');
+  for (const f of D.films || []) notes.push(coatNoteLine(f));
   D.surfaces.forEach(s => {
     if (!(s.A.length || s.a2 || s.odd)) return;
     const terms = [];
@@ -61891,6 +61935,12 @@ function partSpecRec(D, films, o) {
 }
 
 /* the documents for the drawing D, as files [{ name, data }]; o: assembly, date, raw (uncompressed PDFs, for the tests) */
+/* a coating's tolerance and yield for its sheet: none where the coating has no figures over its band (a glass or a layer with
+   no data there), rather than a yield of nothing */
+function coatFigures(doc) {
+  const spec = filmSpec(doc), tol = doc.layers.length && specKnown(spec) ? filmTolerance(doc.layers, spec, doc.tol) : null;
+  return { tol, yld: tol ? filmYield(tol.stacks, doc, spec, doc.make) : null };
+}
 async function partFiles(D, o) {
   o = o || {};
   const meta = { assembly: o.assembly, sheet: 1, of: 1, date: o.date }, films = await faceFilms(D), files = [];
@@ -61899,8 +61949,7 @@ async function partFiles(D, o) {
   files.push({ name: safeFileName(D.name + ' - part specification') + '.pdf', data: await bytes(await pdfDoc([partSpecRec(D, films, o)], D.name + ' part specification', o)) });
   for (const f of films) {
     if (!f.doc) continue;
-    const spec = filmSpec(f.doc), tol = f.doc.layers.length ? filmTolerance(f.doc.layers, spec, f.doc.tol) : null;
-    const yld = tol ? filmYield(tol.stacks, f.doc, spec, f.doc.make) : null;
+    const { tol, yld } = coatFigures(f.doc);
     files.push({ name: coatFileName(D.name, f), data: await bytes(await pdfDoc(filmSpecRecs(VecCtx, f.doc, { date: o.date, tol, yield: yld }), f.doc.name + ' coating specification', o)) });
   }
   return files;
@@ -62550,7 +62599,7 @@ function rwShell() {
   if (sec) return sec;
   sec = h('section', { class: 'rt-lens rt-rfws', id: 'rfWs', hidden: '', tabindex: '-1', 'aria-label': 'RF design' });
   sec.addEventListener('keydown', e => {
-    const k = e.key.toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+    const k = String(e.key || '').toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
     if (k === 'escape') { if (RFD) return; e.preventDefault(); rwLeave(); }
     else if (RFD && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); rwAfterUndo(); }
@@ -63971,7 +64020,7 @@ function shell() {
   sec = h('section', { class: 'rt-lens', id: 'lensWs', hidden: '', tabindex: '-1', 'aria-label': 'Optics designer' });
   // the bench's own keys stay on the bench: here Esc goes back, and undo and redo act on the design
   sec.addEventListener('keydown', e => {
-    const k = e.key.toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+    const k = String(e.key || '').toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
     if (k === 'escape') { if (closePop()) { e.stopPropagation(); return; } if (OPTIC) return; e.preventDefault(); leave(); }
     else if (OPTIC && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); afterUndo(); }
@@ -64043,7 +64092,7 @@ function drawLive() {
   rendering = true;
   try {
     main.style.minHeight = main.offsetHeight + 'px';                    // (no shorter while its cards are changed over: the scroll would jump)
-    layout.replaceWith(layoutCard(asm, P, F)); figs.replaceWith(figuresStrip(F));
+    layout.replaceWith(layoutCard(asm, P, F)); figs.replaceWith(figuresStrip(F, P));
     const c2 = conditionsCard(asm, F); if (c2.outerHTML !== cond.outerHTML && !wsTyping(cond)) cond.replaceWith(c2);
     if (!wsTyping(card)) card.replaceWith(tabCard(asm, P, F));
     drawLaid();
@@ -64051,6 +64100,7 @@ function drawLive() {
 }
 /* what an analysis asks for once its own work is done (redraw.late): drawn as a run draws it, the page left where it is */
 const lateRedraw = Object.assign(() => renderWs(), { late: () => liveRender() });
+const nameSize = t => String(Math.max(6, Math.min(40, t.length + 1)));
 function drawWs() {
   const sec = document.getElementById('lensWs'), asm = WS.asm;
   const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev });
@@ -64060,10 +64110,15 @@ function drawWs() {
   const scroll = sec.querySelector('.rt-lbody') ? sec.querySelector('.rt-lbody').scrollTop : 0;
   // (the tables of the tab shown: each stays where it was on the screen, along and down, whatever grows or goes above it)
   const tables = () => [...sec.querySelectorAll('.rt-lmain > :last-child .rt-ltwrap')], topOf = () => { const b = sec.querySelector('.rt-lbody'), w = tables()[0]; return b && w ? w.getBoundingClientRect().top - b.getBoundingClientRect().top : null; };
+  // (an entry in the conditions keeps their card where it is instead: the box is there under the mouse)
+  const inCond = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#lensWs .rt-lcond')) || WS.condEdit; WS.condEdit = false;
   const was = WS.shownTab === WS.tab && WS.shownAsm === asm.id ? { top: topOf(), left: tables().map(w => w.scrollLeft) } : null;
   WS.shownTab = WS.tab; WS.shownAsm = asm.id;
   sec.replaceChildren();
-  const name = h('input', { class: 'rt-lname', type: 'text', value: asm.name, size: String(Math.max(6, Math.min(40, asm.name.length + 1))), 'aria-label': 'Design name', spellcheck: 'false' });
+  const name = h('input', { class: 'rt-lname', type: 'text', value: asm.name, size: nameSize(asm.name), 'aria-label': 'Design name', title: 'The design’s name: click to change it', spellcheck: 'false' });
+  // (as wide as the name as it is typed; Return finishes it)
+  name.addEventListener('input', () => { name.size = nameSize(name.value); });
+  name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } });
   name.addEventListener('change', fromField(name, () => { checkpoint(); asm.name = String(name.value || 'Assembly').slice(0, 80); changed(false); }));
   // the Optics designer: the design is the document, its name the file's, and the page's own bar (JEKsuite's mark, File,
   // the keep sign, Save, the account) is moved up here, the bench under it never shown
@@ -64088,13 +64143,15 @@ function drawWs() {
   // (the sign beside Save, made again beside it: ui/pro.js)
   if (OPTIC) keepSign();
   const body = h('div', { class: 'rt-lbody' });
-  body.append(conditionsCard(asm, F), h('div', { class: 'rt-lmain' }, layoutCard(asm, P, F), figuresStrip(F), tabsBar(), tabCard(asm, P, F)));
+  body.append(conditionsCard(asm, F), h('div', { class: 'rt-lmain' }, layoutCard(asm, P, F), figuresStrip(F, P), tabsBar(), tabCard(asm, P, F)));
   sec.append(body, said || h('div', { class: 'rt-toast', id: 'lensToast', role: 'status', 'aria-live': 'polite' }));
   drawLaid();                              // (its charts at their own heights before the scroll is put back)
   body.scrollTop = scroll;
   if (was) {
     const top = topOf(), H = body.clientHeight;
-    if (was.top !== null && top !== null && was.top < H && Math.abs(top - was.top) > 0.5) body.scrollTop = scroll + top - was.top;
+    // (room kept under a tab grown shorter, so the page does not slide down to its new end)
+    if (body.scrollTop < scroll - 0.5) { body.lastChild.style.minHeight = body.lastChild.offsetHeight + scroll - body.scrollTop + 'px'; body.scrollTop = scroll; }
+    if (!inCond && was.top !== null && top !== null && was.top < H && Math.abs(top - was.top) > 0.5) body.scrollTop = scroll + top - was.top;
     tables().forEach((w, i) => { if (was.left[i]) w.scrollLeft = was.left[i]; });
   }
 }
@@ -64145,17 +64202,17 @@ function faceBack(step, faces) {
 }
 
 /* ---------- Design conditions ---------- */
-function parseNum(v) { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : null; }
+const parseNum = v => typedNumber(v), notNumber = t => toast('\u2018' + String(t).slice(0, 30) + '\u2019 is not a number (lengths are in mm). It is as it was.', true);
 function wsNumInput(value, set, opts) {
   const i = h('input', { type: 'text', inputmode: 'decimal', value: wsFmt(value), class: 'rt-lnum', 'aria-label': opts.label, spellcheck: 'false' });
-  i.addEventListener('change', fromField(i, () => { const v = parseNum(i.value); if (v === null) { i.value = wsFmt(value); return; } set(v); }));
+  i.addEventListener('change', fromField(i, () => { const v = parseNum(i.value); if (v === null) { notNumber(i.value); i.value = wsFmt(value); return; } set(v); }));
   return i;
 }
 function condEdit(fn) {
   const ahead = future.slice(); checkpoint(); const step = history[history.length - 1];
   const c = JSON.parse(JSON.stringify(WS.asm.cond));
   fn(c);
-  WS.asm.cond = normCond(c);
+  WS.asm.cond = normCond(c); WS.condEdit = true;
   const notes = commitDesign(WS.asm, designPrescription(WS.asm));
   if (noStep(step, ahead)) { renderWs(); return; }
   if (notes.length) toast(notes.join(' '), true);
@@ -64396,7 +64453,7 @@ function drawLayout(cv, asm, P, F) {
   if (L.object) { g.strokeStyle = '#f2c14e'; g.lineWidth = 2; path(L.object); g.stroke(); }
 }
 
-function figuresStrip(F) {
+function figuresStrip(F, P) {
   const row = (a, b, t) => h('div', { title: t || '' }, h('span', null, a), h('b', { class: 'mono' }, b));
   return h('div', { class: 'rt-lfig' },
     row('EFL', isFinite(F.efl) ? wsFmt(F.efl, 6) + ' mm' : 'afocal', 'Effective focal length at the primary wavelength'),
@@ -64404,7 +64461,7 @@ function figuresStrip(F) {
     ...(F.object ? [row('Image distance', isFinite(F.imgDist) ? wsFmt(F.imgDist, 6) + ' mm' : '—', 'From the last surface to the paraxial image of the object'),
       row('Magnification', wsFmt(F.mag, 5), 'Paraxial: the image\u2019s height over the object\u2019s')] : []),
     row('Working F-number', isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—'),
-    row('Entrance pupil', wsFmt(F.epd, 5) + ' mm, ' + wsFmt(F.epz, 5) + ' mm from the first surface'),
+    row('Entrance pupil', wsFmt(F.epd, 5) + ' mm, ' + (Math.abs(F.epz) < 5e-7 ? 'at the first surface' : wsFmt(Math.abs(F.epz), 5) + ' mm ' + (F.epz < 0 ? 'before' : 'after') + ' the first surface') + (P.surfaces[0].stop ? ', the stop' : '')),
     row('Image height', wsFmt(F.imgH, 5) + ' mm', 'Paraxial, at the largest field'),
     row('Total track', wsFmt(F.track, 6) + ' mm', 'First surface to the image'));
 }
@@ -64454,7 +64511,7 @@ function surfaceName(P, sps, i) {
     const j = s.from.i, stacked = e.gaps && j > 0 && e.gaps[j - 1] === 0;
     let first = j; while (first > 0 && e.gaps[first - 1] === 0) first--;
     const plain = e.surfaces.length === 2 && !e.gaps.some(g => g === 0);
-    return nm + (plain ? (j === 0 ? ', front' : ', back') : ' ' + (j + 1) + (stacked ? ' (on ' + (first + 1) + ')' : ''));
+    return nm + (plain ? (j === 0 ? ', front' : ', back') : ', face ' + (j + 1) + (stacked ? ' (on ' + (first + 1) + ')' : ''));
   }
   if (sp.n === 2) return nm + (sp.j === 0 ? ', front' : ', back');
   return nm + ', ' + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][sp.j] + (sp.j > 5 ? ' ' + (sp.j + 1) : '');
@@ -64689,6 +64746,8 @@ function ownCell(q, i, v, set, label, width, P, D) {
   return h('div', { class: 'rt-lcell' }, wsNumInput(v, set, { label, width }), vb);
 }
 /* a radius, thickness or conic: its value (fixed by a solve or pickup, or typed), its V and its S/P */
+// a radius given as flat
+const FLAT_SAID = /^(|flat|plano|plane|inf(inity)?|\u221e)$/;
 function valueCell(P, D, q, i) {
   const td = h('td', { class: 'rt-lval' });
   if (!editable(P, q, i)) {
@@ -64703,11 +64762,11 @@ function valueCell(P, D, q, i) {
   const label = (q === 'R' ? 'Radius' : q === 't' ? (at.image ? 'Image distance' : 'Thickness') : q[0] === 'a' ? 'A' + q.slice(1) : q[0] === 'f' ? 'Freeform ' + ffLabel(q.slice(1)) : q[0] === 'p' ? 'Phase ' + dpLabel(+q[1] / 2 - 1) : q[0] === 'n' ? 'Gradient ' + grLabel(+q[1] / 2 - 1) : q === 'T' ? 'Tilt' : q === 'D' ? 'Decentre' : q === 'U' ? 'Tilt out of the plane' : q === 'X' ? 'Decentre out of the plane' : 'Conic') + (q[0] === 'n' ? ' after surface ' : ' of surface ') + (i + 1);
   const asp = q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n', expo = x => !x ? '0' : x.toExponential(5).replace(/\.?0+e/, 'e'), MC = mcOf(D), inMc = !!(MC && MC.keys.includes(key));
   const inp = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum' + (asp ? ' wide' : '') + (fixed ? ' fixed' : '') + (inMc ? ' mc' : ''), value: q === 'R' ? fmtR(v) : asp ? expo(v) : wsFmt(v, 7), 'aria-label': label, spellcheck: 'false', readonly: fixed && !typable ? '' : null,
-    title: (typable && sv.kind === 'hold' ? 'The image plane held still. Type a distance to move it, and hold it there.' : typable ? 'Solved: the image at the paraxial focus. Type a distance to place the image plane there instead.' : fixed ? (sv ? 'Solved: ' + solveText(sv) : 'Picked up: ' + pickText(pk)) + '. Clear it with the button beside.' : '') + (inMc ? (fixed ? ' ' : '') + 'Its own in each configuration: this is ' + MC.configs[MC.active].name + '’s.' : '') });
+    title: (q === 'R' && P.surfaces[at.i] && P.surfaces[at.i].mirror ? 'A mirror: negative is concave (it brings light to a focus), positive convex. ' : '') + (typable && sv.kind === 'hold' ? 'The image plane held still. Type a distance to move it, and hold it there.' : typable ? 'Solved: the image at the paraxial focus. Type a distance to place the image plane there instead.' : fixed ? (sv ? 'Solved: ' + solveText(sv) : 'Picked up: ' + pickText(pk)) + '. Clear it with the button beside.' : '') + (inMc ? (fixed ? ' ' : '') + 'Its own in each configuration: this is ' + MC.configs[MC.active].name + '’s.' : '') });
   inp.addEventListener('change', fromField(inp, () => {
     const t = inp.value.trim().toLowerCase();
-    let val = q === 'R' && (t === '' || t === 'flat' || t === 'inf' || t === '∞' || t === 'infinity') ? null : parseNum(t);
-    if (val === null && q !== 'R') { inp.value = wsFmt(v, 7); return; }
+    let val = q === 'R' && FLAT_SAID.test(t) ? null : parseNum(t);
+    if (val === null && !(q === 'R' && FLAT_SAID.test(t))) { notNumber(inp.value); inp.value = q === 'R' ? fmtR(v) : asp ? expo(v) : wsFmt(v, 7); return; }
     edit((PP, A) => { const a = posOf(PP, key); if (q === 'R') PP.surfaces[a.i].R = val === 0 ? null : val; else if (q === 'k') PP.surfaces[a.i].k = val; else if (q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n' || q === 'T' || q === 'D' || q === 'U' || q === 'X') setV(PP, a, val); else if (a.image) { const dd = designOf(A), hs = dd.solves[key]; if (typable && hs && hs.kind === 'hold') { hs.v = val - imageHeld(PP, 0); } else if (typable) delete dd.solves[key]; PP.image = val; } else { if (val < 0 && !gapMayBeNegative(PP, a.i)) return negGapWhy(PP, a.i); PP.gaps[a.i] = val; } });
   }));
   const isVar = D.vars.includes(key);
@@ -64869,8 +64928,8 @@ function configsCard(asm, P) {
       const inp = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum' + (asp ? ' wide' : ''), value: shown, 'aria-label': keyLabel(P, sps, key) + ' in ' + c.name, spellcheck: 'false' });
       inp.addEventListener('change', fromField(inp, () => {
         const t = inp.value.trim().toLowerCase();
-        const val = at.q === 'R' && (t === '' || t === 'flat' || t === 'inf' || t === '∞') ? null : parseNum(t);
-        if (val === null && at.q !== 'R') { inp.value = shown; return; }
+        const val = at.q === 'R' && FLAT_SAID.test(t) ? null : parseNum(t);
+        if (val === null && !(at.q === 'R' && FLAT_SAID.test(t))) { notNumber(inp.value); inp.value = shown; return; }
         if (at.q === 't' && !at.image && val < 0 && !gapMayBeNegative(P, at.i)) { toast(negGapWhy(P, at.i), true); inp.value = shown; return; }
         if (ci === M.active) edit(PP => { setV(PP, posOf(PP, key), val); });
         else if (at.q === 'R' && val && Math.abs(1 / val) > curvMost(solved[ci].surfaces[at.i]) * (1 + 1e-9) || at.q === 'k' && val > conicMost(solved[ci].surfaces[at.i]) + 1e-9) {
@@ -83519,12 +83578,13 @@ const paraxHeight = (S, deg) => S.obj ? deg * (S.par.yChiefF + (S.imageZ - S.z[S
 function spotDiagram(A, deg, n) {
   const pts = pupilGrid(n || 21), ref = chiefAt(A.Sp, deg) || [0, 0], R = new Float64Array(8);
   let sx = 0, sy = 0, sw = 0;
+  const at = new Map();
   const waves = A.S.map((S, wi) => {
     const out = [];
     let lost = 0;
     for (const [px, py] of pts) {
       const r = rayAt(S, deg * D2R, px, py, R);
-      if (!r || r[7] !== 0) { lost++; continue; }
+      if (!r || r[7] !== 0) { lost++; if (r) { const q = Math.abs(r[7]) - 1; at.set(q, (at.get(q) || 0) + 1); } continue; }
       out.push([r[0] - ref[0], r[1] - ref[1]]);
       const w = A.c.waves[wi].w; sx += w * (r[0] - ref[0]); sy += w * (r[1] - ref[1]); sw += w;
     }
@@ -83533,7 +83593,9 @@ function spotDiagram(A, deg, n) {
   const cx = sw ? sx / sw : 0, cy = sw ? sy / sw : 0;
   let s2 = 0, geo = 0;
   waves.forEach((w, wi) => { for (const [x, y] of w.pts) { const d2 = (x - cx) ** 2 + (y - cy) ** 2; s2 += A.c.waves[wi].w * d2; geo = Math.max(geo, Math.sqrt(d2)); } });
-  return { deg, waves, centroid: [cx, cy], rms: sw ? Math.sqrt(s2 / sw) : NaN, geo, airy: 1.22 * A.nm0 * 1e-6 * A.fw, chief: ref, rays: pts.length };
+  return { deg, waves, centroid: [cx, cy], rms: sw ? Math.sqrt(s2 / sw) : NaN, geo, airy: 1.22 * A.nm0 * 1e-6 * A.fw, chief: ref, rays: pts.length,
+    // the share of the rays that never reach the image, and the surface that stops most of them
+    blocked: waves.reduce((a, w) => a + w.lost, 0) / (pts.length * waves.length), blockedAt: [...at].reduce((b, q) => (q[1] > b[1] ? q : b), [-1, 0])[0] };
 }
 
 /* ---------- Ray fans and OPD fans ---------- */
@@ -91966,7 +92028,7 @@ function openProjectData(data, label, step) {
   changed(true);
   // a phone (the window narrow, not just the bench between two panels): a view kept from a desk does not fit
   if (!raw.view || Math.min(W, typeof innerWidth === 'number' ? innerWidth : W) < 600 && (typeof innerWidth !== 'number' || innerWidth < 760)) openedFit();
-  toast('Opened ' + label + (notes.length ? ', with ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') : '') + (dropped ? '. The bench you had, not saved, is kept in File \u203a Versions kept in this browser' : ''));
+  toast('Opened ' + label + (notes.length ? ', with ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') : '') + (dropped ? '. The ' + (DESIGNER ? 'design' : 'bench') + ' you had, not saved, is kept in File \u203a Versions kept in this browser' : ''));
   if (notes.length && !TEST_MODE) showImportReport(notes);
   if (project.mods.length) setTimeout(modsOffer, notes.length ? 600 : 0);   // its mods: offered, never run unasked
   // a link (or an example) may say which panels to show and how
@@ -91988,11 +92050,17 @@ const importReportText = notes => 'JEKray import report for "' + project.name + 
   '\nPlease correct the .jekray file so that it opens with none of these.\n';
 /* a bench being opened, said and painted before the work of it (a large one holds the page a second or more) */
 function opening(label, then) { toast('Opening ' + label + '\u2026'); answerFirst(then); }
+/* a lens file (.zmx) offered as a design or a bench: what it is and the way in for it ('' when it is not one) */
+function lensFileSaid(text) {
+  if (!/^\s*(VERS|MODE|NAME|NOTE|UNIT)\b[\s\S]*^\s*SURF\s+0/m.test(String(text || '').slice(0, 20000).replace(/[\0\uFEFF\uFFFD]/g, ''))) return '';
+  return 'it is a .zmx lens file, which is imported rather than opened. ' + (DESIGNER ? 'On a bench in JEKray, use' : 'Use') + ' File \u203a Import \u203a An element (.zmx)' + (DESIGNER ? ' and tick \u201cOpen it in the Optics designer\u201d.' : '.');
+}
 function openJekray(file) {
   const r = new FileReader();
   r.onload = () => opening(file.name, () => {
     try {
       let data;
+      const lens = lensFileSaid(r.result); if (lens) throw new Error(lens);
       try { data = JSON.parse(r.result); } catch (err) { data = parseProjectText(r.result); }
       // (no name inside it: the file's own)
       if (data && typeof data === 'object' && !Array.isArray(data) && !String(data.name || '').trim()) data.name = file.name.replace(/\.(jekray|jekrf|optic|rfd|json)$/i, '') || undefined;
@@ -92158,7 +92226,8 @@ function parseZmx(text, fileName, agf) {
     else if (key === 'DISZ') cur.disz = /INF/i.test(tok[1]) ? Infinity : (parseFloat(tok[1]) || 0);
     else if (key === 'DIAM') cur.diam = parseFloat(tok[1]) || 0;
     else if (key === 'COAT') cur.coat = (tok[1] || '').replace(/^"|"$/g, '');
-    else if (key === 'CLAP') cur.clap = parseFloat(tok[2]) || parseFloat(tok[1]) || 0;
+    else if (key === 'CLAP') { cur.clap = parseFloat(tok[2]) || parseFloat(tok[1]) || 0; if (parseFloat(tok[2]) > 0 && parseFloat(tok[1]) > 0) cur.clapMin = parseFloat(tok[1]); }
+    else if (key === 'OBDC') cur.obdc = [parseFloat(tok[1]) || 0, parseFloat(tok[2]) || 0];      // (the aperture's own decentre)
     else if (key === 'FLAP') { /* a floating aperture: the surface's own diameter, as read */ }
     else if (key === 'SQAP' || key === 'OBSC' || key === 'RAAP' || key === 'ELAP') warnings.add('a non-circular or obscuring aperture was ignored');
     else if (key === 'GLAS') {
@@ -92184,7 +92253,7 @@ function parseZmx(text, fileName, agf) {
     waves: ks.length ? ks.map(k => ({ nm: Math.round(wavm[k] * 1e6) / 1000, w: wwgt[k] !== undefined ? wwgt[k] : 1 })) : null,
     primary: Math.max(0, ks.indexOf(pwav)),
   };
-  return { title, unit, surfs, warnings, design, cond, agf: agf || null };
+  return { title, unit, surfs, warnings, read: [...warnings], design, cond, agf: agf || null };
 }
 
 const IMPORT_AS = { auto: 'Work it out from the file', lens: 'Lens', mirror: 'Mirror', cube: 'Beam splitter cube', prism: 'Right-angle prism', window: 'Window' };
@@ -92205,6 +92274,34 @@ function zmxMaterial(g, warnings, agf) {
   if (isFinite(g.vd) && g.vd > 0) m.vd = g.vd;
   if (!isFinite(m.nd)) warnings.add('glass ' + g.name + ' has no index in the file, so n = 1.5 was used');
   return m;
+}
+
+/* a file surface's shape: its radius and conic, and its aspheric terms in mm (cyl: a cylinder) */
+function zmxShape(s, unit, warnings) {
+  const c = s.curv / unit, out = { R: c === 0 ? null : 1 / c, k: s.conic, a2: 0, A: [] };
+  if (s.type === 'ODDASPH' || s.type === 'ODDASPHE') {
+    const odd = [];
+    for (let q = 1; q <= 8; q++) odd.push((s.parm[q] || 0) * Math.pow(unit, 1 - q));
+    while (odd.length && odd[odd.length - 1] === 0) odd.pop();
+    out.odd = odd.length ? odd : undefined;
+  } else if (s.type === 'EVENASPH') {
+    out.a2 = (s.parm[1] || 0) * Math.pow(unit, -1);
+    const A = [];
+    for (let q = 2; q <= 8; q++) A.push((s.parm[q] || 0) * Math.pow(unit, 1 - 2 * q));
+    while (A.length && A[A.length - 1] === 0) A.pop();
+    out.A = A;
+  } else if (s.type === 'TOROIDAL') {
+    // CURV is the curvature in the YZ plane, PARM 1 the radius of rotation in XZ: 0 is a cylinder
+    if (!(s.parm[1] || 0)) out.cyl = true;
+    else warnings.add('a toroidal surface was traced with its in-plane curvature only');
+  } else if (s.type.startsWith('BICONIC')) {
+    warnings.add('biconic surfaces were traced with their in-plane curvature only');
+  } else if (s.type === 'PARAXIAL') {
+    warnings.add('a paraxial (ideal lens) surface was skipped; it has no real shape to trace');
+  } else if (s.type !== 'STANDARD') {
+    warnings.add(s.type + ' surfaces were traced as standard surfaces, so any extra terms were dropped');
+  }
+  return out;
 }
 
 /* Turn a parsed prescription into an element, as `mode` asks or by inspection */
@@ -92345,33 +92442,10 @@ function zmxToElement(Z, fileName, mode) {
   let cylinder = false;
   const lensCoat = arCoat();
   const surfaces = range.map((s, si) => {
-    const c = s.curv / unit;
     // only the outer faces meet air, so only they carry the coating
-    const outer = si === 0 || si === range.length - 1;
-    const out = { R: c === 0 ? null : 1 / c, k: s.conic, a2: 0, A: [], semi: semiOf(s),
-      coat: outer ? lensCoat : normCoat({ mode: 'bare' }) };
-    if (s.type === 'ODDASPH' || s.type === 'ODDASPHE') {
-      const odd = [];
-      for (let q = 1; q <= 8; q++) odd.push((s.parm[q] || 0) * Math.pow(unit, 1 - q));
-      while (odd.length && odd[odd.length - 1] === 0) odd.pop();
-      out.odd = odd.length ? odd : undefined;
-    } else if (s.type === 'EVENASPH') {
-      out.a2 = (s.parm[1] || 0) * Math.pow(unit, -1);
-      const A = [];
-      for (let q = 2; q <= 8; q++) A.push((s.parm[q] || 0) * Math.pow(unit, 1 - 2 * q));
-      while (A.length && A[A.length - 1] === 0) A.pop();
-      out.A = A;
-    } else if (s.type === 'TOROIDAL') {
-      // CURV is the curvature in the YZ plane, PARM 1 the radius of rotation in XZ: 0 is a cylinder
-      if (!(s.parm[1] || 0)) cylinder = true;
-      else warnings.add('a toroidal surface was traced with its in-plane curvature only');
-    } else if (s.type.startsWith('BICONIC')) {
-      warnings.add('biconic surfaces were traced with their in-plane curvature only');
-    } else if (s.type === 'PARAXIAL') {
-      warnings.add('a paraxial (ideal lens) surface was skipped; it has no real shape to trace');
-    } else if (s.type !== 'STANDARD') {
-      warnings.add(s.type + ' surfaces were traced as standard surfaces, so any extra terms were dropped');
-    }
+    const outer = si === 0 || si === range.length - 1, out = Object.assign(zmxShape(s, unit, warnings), { semi: semiOf(s), coat: outer ? lensCoat : normCoat({ mode: 'bare' }) });
+    if (out.cyl) cylinder = true;
+    delete out.cyl;
     return out;
   });
   const gaps = range.slice(0, -1).map(s => {
@@ -92389,6 +92463,124 @@ function zmxToElement(Z, fileName, mode) {
     ...(Z.cond && Z.cond.aperture && Z.cond.aperture.kind === 'epd' ? { epd: Z.cond.aperture.v } : {}) });
 }
 
+/* ==========================================================================
+   .zmx files with mirrors, tilts and decentres, read as the parts they are
+   The file's surfaces are walked in its own frame: each spacing along the current z, each coordinate break a decentre
+   and a turn of the frame. So every surface has a place and a facing, and each run of glass becomes a lens, each mirror a
+   mirror, on the bench where the file puts it: its y-z plane is the bench's. After an odd number of mirrors the light
+   runs along the file's -z, so there a curvature reads with the other sign.
+   ========================================================================== */
+const isMirr = s => s.glass && /^MIRR/i.test(s.glass.name), isGls = s => s.glass && !isMirr(s);
+const add3 = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dt3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const lin3 = (F, v) => [0, 1, 2].map(i => F.X[i] * v[0] + F.Y[i] * v[1] + F.Z[i] * v[2]);
+function brk(F, p, unit) {
+  const [dx, dy, a, b, c] = [1, 2, 3, 4, 5].map(i => p[i] || 0), ca = Math.cos(a * deg), sa = Math.sin(a * deg), cb = Math.cos(b * deg), sb = Math.sin(b * deg), cc = Math.cos(c * deg), sc = Math.sin(c * deg);
+  const Rx = [[1, 0, 0], [0, ca, -sa], [0, sa, ca]], Ry = [[cb, 0, sb], [0, 1, 0], [-sb, 0, cb]], Rz = [[cc, -sc, 0], [sc, cc, 0], [0, 0, 1]];
+  const mul = (P, Q) => P.map(r => [0, 1, 2].map(j => r[0] * Q[0][j] + r[1] * Q[1][j] + r[2] * Q[2][j]));
+  const move = G => ({ ...G, o: add3(add3(G.o, G.X, dx * unit), G.Y, dy * unit) });
+  const turn = (G, M) => ({ o: G.o, X: lin3(G, M.map(r => r[0])), Y: lin3(G, M.map(r => r[1])), Z: lin3(G, M.map(r => r[2])) });
+  // decentre, then turn about x, the new y and the new z; or, with its order flag set, the turns the other way round and then the decentre
+  return p[6] ? move(turn(F, mul(mul(Rz, Ry), Rx))) : turn(move(F), mul(mul(Rx, Ry), Rz));
+}
+/* the surfaces with their places, the light's sense along z at each and what the light is in after it */
+function walkZmx(Z) {
+  const { surfs, unit } = Z, out = [];
+  let F = { o: [0, 0, 0], X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1] }, g = 1, inside = null;
+  for (let i = 1; i < surfs.length - 1; i++) {
+    const s = surfs[i];
+    if (s.type === 'COORDBRK') F = brk(F, s.parm, unit);
+    else {
+      const before = inside;
+      if (!isMirr(s)) inside = isGls(s) ? s.glass : null;
+      out.push({ s, F, g, before, after: inside, mirror: isMirr(s) });
+      if (isMirr(s)) g = -g;
+    }
+    F = { ...F, o: add3(F.o, F.Z, isFinite(s.disz) ? s.disz * unit : 0) };
+  }
+  return out;
+}
+/* whether a file needs reading this way: more than one mirror, a mirror with a lens, or lenses turned or moved by coordinate
+   breaks. A mirror inside glass that is not a lens's own back (a prism's face) is left to the reader of single parts. */
+function foldedRuns(Z) {
+  const W = walkZmx(Z), runs = [];
+  for (let i = 0; i < W.length; i++) {
+    const w = W[i];
+    if (w.mirror && !w.before) { runs.push({ kind: 'mirror', at: [w] }); continue; }
+    if (!w.after) { if (w.s.stop) runs.push({ kind: 'stop', at: [w] }); continue; }
+    const at = [w];
+    while (W[i].after && i + 1 < W.length) at.push(W[++i]);
+    runs.push({ kind: 'lens', at });
+  }
+  const mir = runs.filter(r => r.kind === 'mirror').length, len = runs.filter(r => r.kind === 'lens'), inner = len.filter(r => r.at.some(w => w.mirror));
+  const curved = len.some(r => r.at.some(w => w.s.curv)), broken = Z.surfs.some(s => s.type === 'COORDBRK');
+  // a lens with a mirrored back: its faces come again in the other order
+  for (const r of inner) {
+    const n = r.at.length, m = (n - 1) / 2, near = (p, q) => Math.hypot(...p.F.o.map((v, j) => v - q.F.o[j])) < 1e-4;
+    if (n % 2 === 0 || !r.at[m].mirror || r.at.filter(w => w.mirror).length !== 1 || !r.at.slice(0, m).every((w, j) => near(w, r.at[n - 1 - j]) && Math.abs(w.s.curv - r.at[n - 1 - j].s.curv) < 1e-9)) return null;
+    r.at = r.at.slice(0, m + 1); r.back = true;
+  }
+  const need = mir > 1 || (mir && len.length) || (inner.length && curved) || (broken && curved && !mir);
+  return need ? runs : null;
+}
+function zmxFolded(Z, el) {
+  const runs = foldedRuns(Z);
+  if (!runs) return null;
+  const warnings = Z.warnings, unit = Z.unit, id = 'g' + uid().slice(1), els = [], n = { lens: 0, mirror: 0 };
+  warnings.clear(); for (const w of Z.read || []) warnings.add(w);
+  const bad = what => { throw new Error(what + ' is turned out of the plane the rest of the file folds in, which a design here can\u2019t hold.'); };
+  const semiOf = s => { const v = s.clap > 0 ? s.clap : s.diam; return v > 0 ? v * unit : null; };
+  const angOf = v => Math.atan2(v[1], v[2]) / deg, at = p => ({ x: el.x + p[2], y: el.y + p[1], z: 75 + p[0] });
+  const stopAt = (w, back) => {                                   // (in front of the whole face, where the light meets it: back, how far its rim stands before its vertex)
+    const d = w.F.Z.map(v => v * w.g), p = add3(w.F.o, d, -back), semi = semiOf(w.s) || 12.7;
+    els.push(normElement({ type: 'stop', id: uid(), name: el.name + ' stop', ...at(p), angle: angOf(d), aperture: 2 * semi, outer: Math.max(25.4, 2.4 * semi), group: id }));
+  };
+  if (Z.surfs.some(s => s.coat)) warnings.add('its coatings are not read: glass is bare and mirrors reflect everything');
+  runs.forEach((r, ri) => {
+    const w0 = r.at[0], d = w0.F.Z.map(v => v * w0.g), nm = r.kind === 'mirror' ? el.name + ' M' + (++n.mirror) : r.kind === 'lens' ? el.name + ' L' + (++n.lens) : '';
+    if (r.kind === 'stop') { if (Math.abs(d[0]) > 1e-9) bad('The stop'); stopAt(w0, 0); return; }
+    // (a stop on the first face the light meets is the design's own already; on a later one it gets a stop of its own, just in front)
+    const onFace = r.at.find(w => w.s.stop);
+    if (onFace && ri) {
+      const c = w0.s.curv / unit * w0.g, h = semiOf(w0.s) || 0, sg = c < 0 && Math.abs(c * h) < 1 ? -c * h * h / (1 + Math.sqrt(1 - c * c * h * h)) : 0;
+      stopAt({ ...w0, s: onFace.s }, sg + 1e-3);
+      warnings.add('the file’s stop is on a face of ' + nm + ': it was read as a stop just in front of it');
+    }
+    if (r.kind === 'mirror') {
+      if (Math.abs(d[0]) > 1e-9) bad(nm);
+      const f = zmxShape(w0.s, unit, warnings), sg = -w0.g, R = f.R === null ? null : sg * f.R, face = [-d[1], -d[2]];      // (its facing, across and along)
+      const semi = semiOf(w0.s) || 12.7, hole = w0.s.clapMin > 0 ? 2 * w0.s.clapMin * unit : 0;
+      let pos = at(w0.F.o), offset = 0;
+      // an aperture moved off the vertex: a section of its parent, placed at its own middle
+      const [ox, oy] = (w0.s.obdc || [0, 0]).map(v => v * unit);
+      if (ox) warnings.add(nm + '’s aperture is moved out of the plane, which was left out');
+      if (oy) {
+        // (its place along the way across its facing, a quarter turn on from it)
+        const v = w0.F.Y.map(q => q * oy); offset = v[2] * -face[0] + v[1] * face[1];
+        const c = R ? 1 / R : 0, q = 1 - (1 + f.k) * c * c * offset * offset, sag = c && q > 0 ? c * offset * offset / (1 + Math.sqrt(q)) : 0;
+        pos = { x: pos.x + face[1] * sag - face[0] * offset, y: pos.y + face[0] * sag + face[1] * offset, z: pos.z };
+      }
+      const A = f.A.map(v => sg * v);
+      if (f.a2) warnings.add('the r² aspheric term of ' + nm + ' is not read');
+      if (f.odd) warnings.add('the odd aspheric terms of ' + nm + ' are not read');
+      if (f.cyl) warnings.add(nm + ' is a cylinder in the file: it was read as round');
+      els.push(normElement({ type: 'mirror', id: uid(), name: nm, ...pos, angle: Math.atan2(face[0], face[1]) / deg, R, k: f.k, ...(A.some(v => v) ? { A } : {}), length: 2 * semi, reflect: 100, ...(offset ? { offset } : {}), ...(hole ? { hole } : {}), group: id }));
+      return;
+    }
+    // a lens: its faces share an axis, the light's way through it
+    const tip = Math.asin(Math.max(-1, Math.min(1, d[0]))), zs = r.at.map(w => dt3(add3(w.F.o, w0.F.o, -1), d));
+    r.at.forEach((w, j) => { const e = add3(add3(w.F.o, w0.F.o, -1), d, -zs[j]); if (Math.hypot(...e) > 1e-6 || Math.abs(Math.abs(dt3(w.F.Z, d)) - 1) > 1e-12) throw new Error('The faces of ' + nm + ' are tilted or moved against each other, as a prism’s are, which a lens here can’t hold.'); });
+    const surfaces = r.at.map(w => { const f = zmxShape(w.s, unit, warnings), g = w.g; return { R: f.R === null ? null : g * f.R, k: f.k, a2: g * f.a2, A: f.A.map(v => g * v), odd: f.odd ? f.odd.map(v => g * v) : undefined, cyl: f.cyl, semi: semiOf(w.s), coat: { mode: w.mirror ? 'mirror' : 'bare' } }; });
+    const cyl = surfaces.some(s => s.cyl), semis = surfaces.map(s => s.semi).filter(Boolean), diameter = semis.length ? 2 * Math.max(...semis) : 25.4;
+    surfaces.forEach(s => { delete s.cyl; if (s.semi && Math.abs(2 * s.semi - diameter) < 1e-6) s.semi = null; });
+    els.push(normElement({ type: 'lens', id: uid(), name: nm, ...at(add3(w0.F.o, d, zs[zs.length - 1] / 2)), angle: angOf(d), ...(Math.abs(tip) > 1e-12 ? { tip: tip / deg } : {}), diameter, surfaces, gaps: zs.slice(1).map((v, j) => v - zs[j]),
+      materials: r.at.slice(0, -1).map(w => zmxMaterial(w.after, warnings, Z.agf)), ...(surfaces.some(s => s.a2 || s.k || s.A.some(v => v) || s.odd) ? { asphere: true } : {}), ...(cyl ? { cyl: 'plane' } : {}), ...(Z.design ? { design: Z.design } : {}), group: id }));
+  });
+  const c = Z.cond || {}, ref = els.find(e => e.type !== 'stop'), C = asmCheck(els, { ref: ref.id, rev: false });
+  if (!C.ok) throw new Error('The file’s parts can’t be put on one axis here: ' + C.why);
+  if (C.order.join() !== els.map(e => e.id).join()) warnings.add('the light meets the parts in another order here than in the file: check the design against it');
+  const cond = normCond({ ...(c.object ? { object: c.object } : {}), aperture: c.aperture || { kind: 'epd', v: els[0].aperture || els[0].diameter || els[0].length }, fields: c.fields || undefined, waves: c.waves || undefined, primary: c.primary });
+  return { els, asm: { id, name: el.name, ref: ref.id, rev: false, cond } };
+}
 /* ==========================================================================
    .zmx lens file export
    A lens, a run of lenses and windows on one axis, or a mirror, written as a sequential
@@ -92633,7 +92825,10 @@ function zmxBroken(S, L, n, nm, diam) {
     const m = i < DP.surfaces.length - 1 ? DP.materials[i] : null;
     if (s.mirror) lines.push('GLAS MIRROR 0 0 0 0 0 0 0 0 0 0');
     else if (m && m.glass !== 'AIR') lines.push(zmxGlass(m));
-    lines.push(diam(isFinite(s.semi) && s.semi > 0 ? s.semi : 10));
+    const semi = isFinite(s.semi) && s.semi > 0 ? s.semi : 10, mid = Sy.mid && Sy.mid[i];
+    lines.push(diam(mid ? semi + Math.hypot(mid[0], mid[1]) : semi));
+    // a mirror's hole, and an off-axis section's own aperture about its middle
+    if (s.mirror && (s.hole > 0 || mid)) lines.push('CLAP ' + zmxNum(s.hole > 0 ? s.hole : 0) + ' ' + zmxNum(semi), ...(mid ? ['OBDC ' + zmxNum(mid[0]) + ' ' + zmxNum(mid[1])] : []));
     prev = push(lines);
   });
   moveTo(frames[frames.length - 1]);
@@ -92687,7 +92882,9 @@ function zmxElement(file, mode) {
 /* A lens file of several lenses (air between them) or with a stop of its own, made into the parts it
    is, on one axis, as an assembly with the file's design conditions; null for a single lens. el: the
    lens the file reads as (all its surfaces, air gaps as AIR), Z: the parsed file. */
-function zmxAssembly(Z, el) {
+function zmxAssembly(Z, el, mode) {
+  // mirrors, tilts and decentres: read where the file puts them (io/zmx-fold.js), unless it was asked for as one kind of part
+  if (!mode || mode === 'auto') { const F = zmxFolded(Z, el); if (F) return F; }
   if (el.type !== 'lens') return null;
   const segs = [];
   let a = 0;
@@ -92730,7 +92927,7 @@ async function importZmx(files) {
   try {
     const { Z, el } = await zmxElement(files[0], mode);
     checkpoint();
-    const A = zmxAssembly(Z, el);
+    const A = zmxAssembly(Z, el, mode);
     if (A) {
       for (const e of A.els) { e.bench = project.tab; if (el.assumed) e.assumed = el.assumed; project.elements.push(e); }
       project.assemblies = (project.assemblies || []).concat([Object.assign(A.asm, { bench: project.tab })]);
@@ -97462,7 +97659,7 @@ function opticShow() {
   }
   // (a design made empty in the cloud, by JEKsuite's New, keeps the name it was given there)
   if (!asm) {
-    const nm = project.name && !/^(Untitled bench|New design|New RF design)$/.test(project.name) ? project.name : K.key === 'rfd' ? 'New RF design' : 'New design';
+    const nm = project.name && !/^(Untitled bench|New design|Untitled design|New RF design)$/.test(project.name) ? project.name : K.key === 'rfd' ? 'New RF design' : 'Untitled design';
     if (K.isOpen()) K.close();
     // (the page's own doing: no step of its own, or an Undo of New would stop at the emptied page and be filled again, for ever)
     const steps = history.slice(); K.make(); setHistory(steps); updateUndoButtons();
@@ -97539,11 +97736,11 @@ function opticPageSetup() {
   say('#btnCloudList', 'Files…', 'Every file in the cloud, of every app, on JEKsuite (in its own tab)');
   say('#btnCloudFork', 'Make a copy…', 'Carry on in a new cloud design, leaving this one as it is');
   const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
-  const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current design will be cleared. Save it as a ' + K.ext + ' file first if you want to keep it. You can still undo this.';
+  const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The page starts again from the ready-made design. Changes to this one that you have not saved are cleared: save it as a ' + K.ext + ' file first if you want to keep them. You can still undo this.';
   const nh = document.querySelector('#newDialog h2'); if (nh) nh.textContent = 'Start a new design?';
   const nc = document.getElementById('newConfirm'); if (nc) nc.textContent = 'Start a new design';
   // the bench's own: examples, packs, objects, the layout's and the bench's exports, share links (a design's are to come)
-  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImport', '#btnImportStl', '#btnImportCloud', '#btnPacks', '#btnExportFigure', '#btnExportZmx', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
+  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImport', '#btnImportStl', '#btnImportCloud', '#importSub', '#btnPacks', '#btnExportFigure', '#btnExportZmx', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
 }
 
 /* ---------- The hash, the channels ---------- */
@@ -99886,7 +100083,7 @@ function fillMetrics(targetSel, metricSel, famSel) {
 }
 
 /* a new bench, from JEKsuite's New (#new): what was on the bench kept in Earlier versions, unlinked from the cloud */
-function startNewBench() { if (project.elements.length) keepSnapshot('Before New'); newProject(); if (DESIGNER) opticShow(); }
+function startNewBench() { if (project.elements.length) keepSnapshot('Before New'); newProject(); if (DESIGNER) { opticShow(); toast('A new design, started from the ready-made one: type your own values over it.'); } }
 /* which light a study's figures were read from, said after them (metricRead, kept with the study) */
 const readSaid = S => S.read ? ' R' + S.read.slice(1) : '';
 function newProject() {

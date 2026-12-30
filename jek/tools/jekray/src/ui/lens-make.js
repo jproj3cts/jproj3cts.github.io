@@ -8,7 +8,7 @@ import { filmCoat } from '../io/film-coats.js';
 import { filmSpecRecs } from '../../../shared/io/film-pages.js';
 import { filmTolerance } from '../../../shared/core/film-tol.js';
 import { filmYield } from '../../../shared/core/film-make.js';
-import { filmSpec } from '../../../shared/core/film.js';
+import { filmSpec, specKnown } from '../../../shared/core/film.js';
 import { downloadFile, safeFileName, toast } from './actions.js';
 import { h } from '../../../shared/ui/dom.js';
 import { designPro, proMark } from '../../../shared/ui/pro.js';
@@ -103,6 +103,12 @@ export function partSpecRec(D, films, o) {
 }
 
 /* the documents for the drawing D, as files [{ name, data }]; o: assembly, date, raw (uncompressed PDFs, for the tests) */
+/* a coating's tolerance and yield for its sheet: none where the coating has no figures over its band (a glass or a layer with
+   no data there), rather than a yield of nothing */
+export function coatFigures(doc) {
+  const spec = filmSpec(doc), tol = doc.layers.length && specKnown(spec) ? filmTolerance(doc.layers, spec, doc.tol) : null;
+  return { tol, yld: tol ? filmYield(tol.stacks, doc, spec, doc.make) : null };
+}
 export async function partFiles(D, o) {
   o = o || {};
   const meta = { assembly: o.assembly, sheet: 1, of: 1, date: o.date }, films = await faceFilms(D), files = [];
@@ -111,8 +117,7 @@ export async function partFiles(D, o) {
   files.push({ name: safeFileName(D.name + ' - part specification') + '.pdf', data: await bytes(await pdfDoc([partSpecRec(D, films, o)], D.name + ' part specification', o)) });
   for (const f of films) {
     if (!f.doc) continue;
-    const spec = filmSpec(f.doc), tol = f.doc.layers.length ? filmTolerance(f.doc.layers, spec, f.doc.tol) : null;
-    const yld = tol ? filmYield(tol.stacks, f.doc, spec, f.doc.make) : null;
+    const { tol, yld } = coatFigures(f.doc);
     files.push({ name: coatFileName(D.name, f), data: await bytes(await pdfDoc(filmSpecRecs(VecCtx, f.doc, { date: o.date, tol, yield: yld }), f.doc.name + ' coating specification', o)) });
   }
   return files;

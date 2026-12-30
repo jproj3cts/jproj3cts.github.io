@@ -8,7 +8,7 @@ workerShim();
 const E = await import('../../src/engines/lens-engine.js'), D = await import('../../src/engines/lens-design.js'), A = await import('../../src/core/assembly.js');
 const LA = await import('../../src/engines/lens-analysis.js');
 const EL = await import('../../src/state/elements.js'), ST = await import('../../src/state/project.js');
-const rad = Math.PI / 180;
+const rad = Math.PI / 180, close = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a}, expected ${b}`);
 const load = (els, cond, ref) => {
   EL.loadProject({ format: 'jekray', version: 1, elements: els.map(e => ({ ...e, group: 'g' })), assemblies: [{ id: 'g', name: 'g', ref: ref || els[0].id, rev: false, cond: A.normCond(cond), design: A.normDesign({ solves: { 't:image': { kind: 'focus' } } }) }] });
   return ST.project.assemblies[0];
@@ -79,4 +79,83 @@ test('OD-7: the ready-made lens can be taken out once there is a mirror, and wha
   const { F, P } = look(asm), s = E.spotOf(F.S, 0, E.pupilGrid(11));
   assert.ok(ST.project.elements.length === 2 && asm.ref === 'M' && Math.abs(Math.abs(F.efl) - 400) < 1e-9 && Math.abs(P.gaps[0] - 210) < 1e-9 && s.rms < 1e-9, `f ${F.efl}, gap ${P.gaps[0]}, spot ${s.rms}`);
   asm = load([lens], star(10)); assert.match(D.removeSurface(asm, D.designPrescription(asm), 0), /insert the one you want first/);
+});
+
+/* ---------- .zmx files with folds ---------- */
+const ZE = await import('../../src/io/zmx-export.js'), ZI = await import('../../src/io/zmx-import.js');
+const { readFileSync } = await import('node:fs');
+const readZ = (text, name) => { const Z = ZI.parseZmx(text, name), el = ZE.zmxPart(Z, name, 'auto'); return { Z, A: ZE.zmxAssembly(Z, el, 'auto') }; };
+
+test('OD-1: a telescope’s .zmx is read as its mirrors, each where the file puts it', () => {
+  const { Z, A: Q } = readZ(readFileSync(new URL('../usersim/files/cassegrain.zmx', import.meta.url), 'utf8'), 'cassegrain.zmx');
+  assert.ok(Q, 'read as an assembly');
+  assert.deepEqual(Q.els.map(e => e.type), ['mirror', 'mirror']);
+  const [p, s] = Q.els;
+  // concave primary, convex secondary 440 mm in front of it: the bench's radius is positive for concave
+  close(p.R, 1200, 1e-6, 'primary'); close(s.R, -1 / 2.34375e-3, 1e-6, 'secondary'); close(s.x - p.x, -440, 1e-6, 'spacing');
+  close(p.length, 200, 1e-9, 'primary width'); close(s.k, -2.777777777777778, 1e-12, 'secondary conic');
+  EL.loadProject({ format: 'jekray', version: 1, name: 't', elements: Q.els, assemblies: [Q.asm] });
+  const a = ST.project.assemblies[0], F = D.designFigures(a, D.designPrescription(a));
+  // two mirrors: 1/f = 1/f1 + 1/f2 - d/(f1 f2)
+  const f1 = 600, f2 = -1 / 2.34375e-3 / 2; close(Math.abs(F.efl), 1 / (1 / f1 + 1 / f2 - 440 / (f1 * f2)), 1e-6, 'focal length');
+  assert.ok(![...Z.warnings].some(w => /cube|magnitude/.test(w)), [...Z.warnings].join('; '));
+});
+
+test('OD-2: a lens and a fold mirror come back from .zmx as a lens and a mirror', () => {
+  EL.loadProject({ format: 'jekray', version: 1, name: 't', elements: [
+    { id: 'L', type: 'lens', x: 0, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }], group: 'g' },
+    { id: 'M', type: 'mirror', x: 25, y: 0, angle: 135, length: 30, R: null, group: 'g' }],
+  assemblies: [{ id: 'g', name: 'Folded', ref: 'L', rev: false, cond: { aperture: { kind: 'epd', v: 10 }, fields: [{ deg: 0 }, { deg: 3 }] } }] });
+  const { A } = readZ(ZE.zmxExport(ST.project.elements.slice(), [587.56]).text, 'folded.zmx');
+  assert.deepEqual(A.els.map(e => e.type).filter(t => t !== 'stop'), ['lens', 'mirror']);
+  const [l, m] = A.els.filter(e => e.type !== 'stop'), a = ((m.angle - l.angle) % 360 + 360) % 360;
+  close(m.x - l.x, 25, 1e-6, 'spacing'); close(a, 135, 1e-6, 'fold');
+});
+
+test('OD-6: a Newtonian’s light comes in by its primary, whichever way its corrector lens stands', () => {
+  const C = A, parts = turn => [
+    { id: 'P', type: 'mirror', x: 0, y: 0, angle: 180, length: 200, R: 2400, k: -1, bench: 'b' },
+    { id: 'D', type: 'mirror', x: -950, y: 0, angle: 45, length: 75, R: null, bench: 'b' },
+    { id: 'L', type: 'lens', x: -950, y: 150, angle: turn ? 270 : 90, diameter: 40, surfaces: [{ R: -90 }, { R: -120 }], gaps: [3], materials: [{ glass: 'N-BK7' }], bench: 'b' }];
+  for (const turn of [false, true]) {
+    EL.loadProject({ format: 'jekray', version: 1, name: 't', elements: parts(turn) });
+    const Q = C.asmCheck(ST.project.elements.slice(), {});
+    assert.ok(Q.ok, Q.why); assert.deepEqual(Q.order, ['P', 'D', 'L'], 'lens turned: ' + turn);
+  }
+});
+
+/* ---------- Words and figures the designer shows ---------- */
+const FILM = await import('../../../shared/core/film.js'), FM = await import('../../../shared/core/film-make.js');
+test('FJ-3: a coating with no figures over its band has no yield on its sheet', async () => {
+  const LM = await import('../../src/ui/lens-make.js');
+  const doc = (sub, lo, hi, design) => FILM.normFilm({ name: 'c', spec: { target: 'ar', sub: { glass: sub }, lo, hi, design }, layers: [{ n: 2.2, d: 227 }], make: { limits: { max: 1 } } });
+  const none = LM.coatFigures(doc('Germanium', 350, 3000, 2000));
+  assert.equal(none.tol, null); assert.equal(none.yld, null);
+  assert.ok(LM.coatFigures(doc('N-BK7', 450, 650, 550)).tol, 'one with figures keeps its tolerance');
+});
+test('FJ-4: a face coated for light from water says so on its drawing; one in air reads as before', async () => {
+  const LD = await import('../../src/ui/lens-drawing.js');
+  const note = n0 => { const doc = FILM.normFilm({ name: 'c', spec: { target: 'ar', sub: { glass: 'N-BK7' }, n0, lo: 450, hi: 650 }, layers: [] }); return LD.coatNoteLine({ surface: 2, doc, note: FM.drawingNote(doc, FILM.filmSpec(doc), doc.make) }); };
+  assert.match(note(1.33), /light from a medium of n = 1\.33/); assert.doesNotMatch(note(1), /light from/);
+});
+test('a spot diagram says what share of the rays are blocked, and at which surface', () => {
+  const lens = { id: 'L', type: 'lens', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] };
+  const at = epd => { const a = load([lens], star(epd)); return LA.spotDiagram(LA.anaSystems(a, D.designPrescription(a)), 0, 41); };
+  assert.equal(at(10).blocked, 0);
+  // a 60 mm beam on a 25.4 mm lens: all but (25.4/60)² of it lands outside the glass
+  const s = at(60); close(s.blocked, 1 - (25.4 / 60) ** 2, 0.02, 'blocked'); assert.equal(s.blockedAt, 0);
+});
+test('a .zmx chosen in Open is said to be one, with the way in for it', async () => {
+  const O = await import('../../src/io/open.js');
+  const z = readFileSync(new URL('../usersim/files/cassegrain.zmx', import.meta.url), 'utf8');
+  assert.match(O.lensFileSaid(z), /\.zmx lens file/); assert.match(O.lensFileSaid([...z].join('\0')), /\.zmx lens file/); assert.equal(O.lensFileSaid('{"format":"jekray"}'), '');
+});
+test('the design’s wavelengths are coloured in the order of their colours, however they are listed', async () => {
+  const AN = await import('../../src/ui/lens-analyses.js');
+  const a = AN.waveInks([{ nm: 486 }, { nm: 588 }, { nm: 656 }]), b = AN.waveInks([{ nm: 588 }, { nm: 656 }, { nm: 486 }]);
+  assert.deepEqual([b[2], b[0], b[1]], a); assert.equal(new Set(a).size, 3); assert.equal(a[2], '#e34948');
+});
+test('OD-10: a number typed or pasted: a typeset minus, commas between thousands and a unit are read; words and other units are refused, not read as flat', async () => {
+  const { typedNumber: n } = await import('../../src/core/format.js');
+  for (const [t, v] of [['−51.5', -51.5], ['–51.5', -51.5], ['1,234.5', 1234.5], ['51,5', 51.5], ['80 mm', 80], ['5e1', 50], ['+.5', 0.5], ['587.56 nm', 587.56], ['abc', null], ['12 cm', null], ['1e', null], ['', null], ['1.2.3', null]]) assert.equal(n(t), v, t);
 });

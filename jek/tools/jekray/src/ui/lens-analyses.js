@@ -1,4 +1,4 @@
-import { primaryNm, surfaceParts } from '../engines/lens-design.js';
+import { designOf, primaryNm, surfaceParts } from '../engines/lens-design.js';
 import { greyInk, inkA, plotPaper } from './render.js';
 import { ZERNIKE_NAMES, anaSystems, fieldCurves, paraxHeight, footprints, huygensFinish, huygensPlan, huygensRows, longitudinal, throughFocusPlan, mtfAnalysis, opdFans, psfAnalysis, rayFans, relIllum, spotDiagram, wavefrontMap } from '../engines/lens-analysis.js';
 import { ghostAnalysis, ghostsTraceable } from '../engines/lens-ghost.js';
@@ -13,7 +13,7 @@ import { checkpoint } from './tabs.js';
 import { getEl } from '../state/elements.js';
 import { helpLine } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
-import { drawAxes, magma, plotArea, plotCsv, plotSaveRow, whenLaid } from './plots.js';
+import { axisScale, drawAxes, magma, plotArea, plotCsv, plotSaveRow, whenLaid } from './plots.js';
 import { fmtSig } from '../core/format.js';
 import { mirrorCoated } from '../core/mirror-coat.js';
 
@@ -25,6 +25,13 @@ import { mirrorCoated } from '../core/mirror-coat.js';
    ========================================================================== */
 export const WAVE_COLOURS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948'];
 const waveColour = i => WAVE_COLOURS[i % WAVE_COLOURS.length];
+/* the design's wavelengths in the order of their colours, the shortest towards violet and the longest red, whatever order they are listed in */
+const WAVE_INKS = ['#6250d6', '#2a78d6', '#1baf7a', '#eda100', '#eb6834', '#e34948'];
+export function waveInks(waves) {
+  const by = waves.map((w, i) => i).sort((a, b) => waves[a].nm - waves[b].nm || a - b), n = by.length, out = [];
+  by.forEach((i, r) => { out[i] = n > WAVE_INKS.length ? WAVE_COLOURS[r % WAVE_COLOURS.length] : n === 1 ? WAVE_INKS[1] : WAVE_INKS[n === 6 ? r : 1 + Math.round(r * 4 / (n - 1))]; });
+  return out;
+}
 const VIEWS = [['spot', 'Spot diagram'], ['fans', 'Ray fans'], ['opd', 'OPD fans'], ['field', 'Field curvature and distortion'], ['long', 'Longitudinal and colour'],
   ['wave', 'Wavefront'], ['psf', 'PSF'], ['mtf', 'MTF'], ['tfm', 'Through-focus MTF'], ['ri', 'Relative illumination'], ['foot', 'Footprints'], ['seidel', 'Seidel'], ['ghost', 'Ghosts'], ['pol', 'Polarisation'], ['therm', 'Thermal'], ['imsim', 'Image simulation']];
 const anFmt = (v, p) => fmtSig(v, p || 4);
@@ -61,13 +68,13 @@ export function analysesPanel(asm, P, F, st, redraw) {
     chip(!huy, 'FFT', () => { st.psfm = 'fft'; redraw(); }, { title: 'The Fourier transform of the pupil function: quick; the image square to the chief ray' }),
     chip(huy, 'Huygens', () => { st.psfm = 'huy'; redraw(); }, { title: 'Huygens wavelets from the reference sphere summed on the image plane itself: slower; right for a beam meeting the image slantwise, and over all the wavelengths' })));
   if (st.view === 'wave' || st.view === 'psf' || st.view === 'pol') card.append(h('div', { class: 'rt-lchips', role: 'group', 'aria-label': 'Wavelength' }, h('span', { class: 'rt-lsub' }, 'Wavelength'),
-    ...c.waves.map((w, i) => chip(st.wave === i, anFmt(w.nm, 5) + ' nm', () => { st.wave = i; redraw(); }, { style: '--sw:' + waveColour(i) })),
+    ...c.waves.map((w, i) => chip(st.wave === i, anFmt(w.nm, 5) + ' nm', () => { st.wave = i; redraw(); }, { style: '--sw:' + waveInks(c.waves)[i] })),
     ...(huy && c.waves.length > 1 ? [chip(st.wave === -1, 'All, weighted', () => { st.wave = -1; redraw(); })] : [])));
   const key = designKey(asm, P), A = cached(key + '|sys', () => anaSystems(asm, P)), deg = c.fields[st.field].deg;
   const body = h('div', { class: 'rt-lanabody' });
   card.append(body);
   const view = st.view;
-  if (view === 'spot') spotView(body, A, cached(key + '|spot', () => c.fields.map(f => spotDiagram(A, f.deg, 21))));
+  if (view === 'spot') spotView(body, A, asm, P, cached(key + '|spot', () => c.fields.map(f => spotDiagram(A, f.deg, 21))));
   else if (view === 'fans') fanView(body, A, cached(key + '|fans|' + deg, () => rayFans(A, deg, 41)), false);
   else if (view === 'opd') fanView(body, A, cached(key + '|opd|' + deg, () => opdFans(A, deg, 41)), true);
   else if (view === 'field') fieldView(body, A, cached(key + '|field', () => fieldCurves(A, 21)));
@@ -101,6 +108,8 @@ function canvasIn(parent, H, label) {
 function legend(items) {
   return h('div', { class: 'rt-llegend' }, ...items.map(([t, col, dash]) => h('span', null, h('i', { class: dash ? 'dash' : '', style: '--sw:' + col, 'aria-hidden': 'true' }), t)));
 }
+/* a value under the pointer as its axis is marked: a length in the axis's own unit, with it said */
+const hoverVal = (v, ax, r) => { if (v === null || !isFinite(v) || ax.kind !== 'len') return anFmt(v, 4); const [k, u] = axisScale('len', r[0], r[1]); return anFmt(v * k, 4) + ' ' + u; };
 /* a line plot: series of { label, colour, dash, xs, ys } (null for no value); xs across, ys up; x/y specs as drawAxes takes them */
 export function linePlot(parent, o) {
   const { cv, wrap } = canvasIn(parent, o.H || 260, o.label);
@@ -146,7 +155,7 @@ export function linePlot(parent, o) {
     const ref = o.hoverY ? o.series[0].ys : o.series[0].xs;
     let k = 0; ref.forEach((t, i) => { if (t !== null && Math.abs(t - v) < Math.abs(ref[k] - v)) k = i; });
     const at = ref[k];
-    read.textContent = (o.hoverY ? o.yName : o.xName) + ' ' + anFmt(at, 4) + ': ' + o.series.map(s => s.label + ' ' + anFmt(o.hoverY ? s.xs[k] : s.ys[k], 4)).join(' · ');
+    read.textContent = (o.hoverY ? o.yName : o.xName) + ' ' + anFmt(at, 4) + ': ' + o.series.map(s => s.label + ' ' + hoverVal(o.hoverY ? s.xs[k] : s.ys[k], o.hoverY ? o.x : o.y, o.hoverY ? xr : yr)).join(' · ');
     draw({ v: at });
   });
   cv.addEventListener('pointerleave', () => { read.textContent = ' '; draw(); });
@@ -157,8 +166,8 @@ export function linePlot(parent, o) {
 const pair = parent => { const row = h('div', { class: 'rt-lpair' }); parent.append(row); const a = h('div'), b = h('div'); row.append(a, b); return [a, b]; };
 
 /* ---------- The views ---------- */
-function spotView(body, A, spots) {
-  const c = A.c;
+function spotView(body, A, asm, P, spots) {
+  const c = A.c, inks = waveInks(c.waves);
   // one scale for every field: the largest spot or Airy disc, about the chief ray
   let ext = 0;
   for (const s of spots) { ext = Math.max(ext, s.airy * 1.2); for (const w of s.waves) for (const [x, y] of w.pts) ext = Math.max(ext, Math.abs(x - s.centroid[0]), Math.abs(y - s.centroid[1])); }
@@ -167,7 +176,7 @@ function spotView(body, A, spots) {
   body.append(row);
   spots.forEach((s, fi) => {
     const cell = h('div', { class: 'rt-lspot' }), cv = h('canvas', { role: 'img', 'aria-label': 'Spot diagram at ' + anFmt(s.deg, 4) + FU + ': RMS radius ' + um(s.rms) });
-    cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, anFmt(s.deg, 4) + FU), ' RMS ' + um(s.rms) + ' · largest ' + um(s.geo)));
+    cell.append(cv, h('div', { class: 'rt-lsub' }, h('b', null, anFmt(s.deg, 4) + FU), ' RMS ', h('span', { class: 'nb' }, um(s.rms)), ' · largest ', h('span', { class: 'nb' }, um(s.geo)), ...(s.blocked >= 0.005 ? [h('span', { class: 'rt-lblocked' }, Math.round(100 * s.blocked) + '% of the rays are blocked, most at ' + (surfaceParts(P)[s.blockedAt].kind === 'stop' ? 'the stop' : 'surface ' + (s.blockedAt + 1) + ' (' + (getEl(surfaceParts(P)[s.blockedAt].id) || { name: '' }).name + ')'))] : [])));
     row.append(cell);
     whenLaid(() => {
       const dpr = window.devicePixelRatio || 1, S = Math.max(140, Math.min(260, cell.clientWidth || 200));
@@ -177,17 +186,17 @@ function spotView(body, A, spots) {
       const k = (S / 2 - 6) / ext, X = x => S / 2 + (x - s.centroid[0]) * k, Y = y => S / 2 - (y - s.centroid[1]) * k;
       // the Airy disc, about the centroid
       g.strokeStyle = inkA(0.55); g.lineWidth = 1; g.beginPath(); g.arc(S / 2, S / 2, s.airy * k, 0, 2 * Math.PI); g.stroke();
-      s.waves.forEach((w, wi) => { g.fillStyle = waveColour(wi); for (const [x, y] of w.pts) { g.beginPath(); g.arc(X(x), Y(y), 1.6, 0, 2 * Math.PI); g.fill(); } });
+      s.waves.forEach((w, wi) => { g.fillStyle = inks[wi]; for (const [x, y] of w.pts) { g.beginPath(); g.arc(X(x), Y(y), 1.6, 0, 2 * Math.PI); g.fill(); } });
     });
     if (!fi) plotCsv(cv, 'spot diagram', ['field (' + FU_CSV + ')', 'wavelength (nm)', 'x (mm)', 'y (mm)'], () => spots.flatMap(sp => sp.waves.flatMap(w => w.pts.map(([x, y]) => [sp.deg, w.nm, x, y]))));
     if (!fi) cell.append(plotSaveRow(cv));
   });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', waveColour(i)]).concat([['Airy disc (' + um(spots[0].airy) + ' radius)', greyInk('#555')]])));
-  body.append(h('p', { class: 'rt-lsub' }, 'Each box ' + um(2 * ext) + ' across, about the centroid; ' + spots[0].rays + ' rays a wavelength across the pupil. RMS and largest radius about the centroid of all the wavelengths, weighted.'));
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]]).concat([['Airy disc (' + um(spots[0].airy) + ' radius)', greyInk('#555')]])));
+  body.append(h('p', { class: 'rt-lsub' }, 'Each box ' + um(2 * ext) + ' across, about the centroid; ' + spots[0].rays + ' rays a wavelength aimed across the pupil. The image is where the table puts it' + ((designOf(asm).solves['t:image'] || {}).kind === 'focus' ? ', now the paraxial focus' : '') + '. RMS and largest radius about the centroid of all the wavelengths, weighted.'));
 }
 function fanView(body, A, F, opd) {
-  const [a, b] = pair(body), c = A.c, xs = F.p;
-  const ser = key => F.waves.map((w, i) => ({ label: anFmt(w.nm, 5) + ' nm', colour: waveColour(i), xs, ys: w[key] }));
+  const [a, b] = pair(body), c = A.c, xs = F.p, inks = waveInks(c.waves);
+  const ser = key => F.waves.map((w, i) => ({ label: anFmt(w.nm, 5) + ' nm', colour: inks[i], xs, ys: w[key] }));
   const y = opd ? { kind: 'plain', title: 'OPD, waves' } : { kind: 'len', title: 'Ray error' };
   const rows = () => xs.map((p, k) => [p, ...F.waves.flatMap(w => [w.tan[k], w.sag[k]])]);
   const cols = ['pupil'].concat(F.waves.flatMap(w => [w.nm + ' nm tangential', w.nm + ' nm sagittal']));
@@ -196,30 +205,30 @@ function fanView(body, A, F, opd) {
   const yr = [-(m * 1.08 || 1e-6), m * 1.08 || 1e-6];
   linePlot(a, { label: 'Tangential ' + (opd ? 'OPD' : 'ray') + ' fan', x: { kind: 'plain', title: 'Pupil y' }, y, xr: [-1, 1], yr, series: ser('tan'), xName: 'pupil', H: 240, csv: { name: (opd ? 'OPD' : 'ray') + ' fans ' + F.deg + ' deg', cols, rows } });
   linePlot(b, { label: 'Sagittal ' + (opd ? 'OPD' : 'ray') + ' fan', x: { kind: 'plain', title: 'Pupil x' }, y, xr: [-1, 1], yr, series: ser('sag'), xName: 'pupil', H: 240 });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', waveColour(i)])));
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]])));
   body.append(h('p', { class: 'rt-lsub' }, opd ? 'The wavefront error along the pupil’s diameters, tangential (in the plane of the fields) and sagittal, each wavelength about its own chief ray.'
     : 'Where each ray lands on the image plane, from the primary wavelength’s chief ray: its error across the field (tangential, against the pupil’s y) and out of it (sagittal, against its x).'));
 }
 function fieldView(body, A, C) {
-  const [a, b] = pair(body), c = A.c, ys = C.degs;
+  const [a, b] = pair(body), c = A.c, ys = C.degs, inks = waveInks(c.waves);
   const series = [];
-  C.waves.forEach((w, i) => { series.push({ label: anFmt(w.nm, 5) + ' T', colour: waveColour(i), xs: w.tan, ys }); series.push({ label: anFmt(w.nm, 5) + ' S', colour: waveColour(i), dash: true, xs: w.sag, ys }); });
+  C.waves.forEach((w, i) => { series.push({ label: anFmt(w.nm, 5) + ' T', colour: inks[i], xs: w.tan, ys }); series.push({ label: anFmt(w.nm, 5) + ' S', colour: inks[i], dash: true, xs: w.sag, ys }); });
   linePlot(a, { label: 'Field curvature', x: { kind: 'len', title: 'Focus from the image plane' }, y: { kind: 'plain', title: 'Field, ' + FU_WORD }, yr: [0, Math.max(...ys) || 1], symX: true, series, hoverY: true, yName: 'field', H: 260,
     csv: { name: 'field curvature', cols: ['field (' + FU_CSV + ')'].concat(C.waves.flatMap(w => [w.nm + ' nm T (mm)', w.nm + ' nm S (mm)']), ['distortion (%)']), rows: () => ys.map((g, k) => [g, ...C.waves.flatMap(w => [w.tan[k], w.sag[k]]), C.dist[k]]) } });
   linePlot(b, { label: 'Distortion', x: { kind: 'plain', title: 'Distortion, %' }, y: { kind: 'plain', title: 'Field, ' + FU_WORD }, yr: [0, Math.max(...ys) || 1], symX: true,
-    series: [{ label: 'Distortion %', colour: waveColour(c.primary), xs: C.dist, ys }], hoverY: true, yName: 'field', H: 260 });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', waveColour(i)]).concat([['tangential', greyInk('#555')], ['sagittal', greyInk('#555'), true]])));
+    series: [{ label: 'Distortion %', colour: inks[c.primary], xs: C.dist, ys }], hoverY: true, yName: 'field', H: 260 });
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]]).concat([['tangential', greyInk('#555')], ['sagittal', greyInk('#555'), true]])));
   const k = ys.length - 1;
   body.append(h('p', { class: 'rt-lsub' }, 'At ' + anFmt(ys[k], 4) + FU + ': tangential focus ' + um(C.waves[c.primary].tan[k]) + ', sagittal ' + um(C.waves[c.primary].sag[k]) + ' from the image plane (astigmatism ' + um(C.waves[c.primary].tan[k] - C.waves[c.primary].sag[k]) + '); distortion ' + anFmt(C.dist[k], 4) + '%, the real chief ray against the paraxial.'));
 }
 function longView(body, A, L) {
-  const [a, b] = pair(body), c = A.c;
+  const [a, b] = pair(body), c = A.c, inks = waveInks(c.waves);
   linePlot(a, { label: 'Longitudinal aberration', x: { kind: 'len', title: 'Focus from the paraxial focus' }, y: { kind: 'plain', title: 'Pupil height' }, yr: [0, 1], symX: true,
-    series: L.waves.map((w, i) => ({ label: anFmt(w.nm, 5) + ' nm', colour: waveColour(i), xs: w.dz, ys: L.rho })), hoverY: true, yName: 'pupil', H: 260,
+    series: L.waves.map((w, i) => ({ label: anFmt(w.nm, 5) + ' nm', colour: inks[i], xs: w.dz, ys: L.rho })), hoverY: true, yName: 'pupil', H: 260,
     csv: { name: 'longitudinal aberration', cols: ['pupil height'].concat(L.waves.map(w => w.nm + ' nm (mm)')), rows: () => L.rho.map((p, k) => [p, ...L.waves.map(w => w.dz[k])]) } });
   linePlot(b, { label: 'Chromatic focal shift', x: { kind: 'len', title: 'Paraxial focus shift' }, y: { kind: 'plain', title: 'Wavelength, nm' }, symX: true,
-    series: [{ label: 'shift', colour: '#444', xs: L.shift, ys: L.lam }], hoverY: true, yName: 'nm', H: 260 });
-  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', waveColour(i)])));
+    series: [{ label: 'shift', colour: WAVE_COLOURS[0], xs: L.shift, ys: L.lam }], hoverY: true, yName: 'nm', H: 260 });
+  body.append(legend(c.waves.map((w, i) => [anFmt(w.nm, 5) + ' nm', inks[i]])));
   const lo = Math.min(...L.shift), hi = Math.max(...L.shift);
   body.append(helpLine('Longitudinal aberration (left) and the focus over the wavelengths (right).', ['Left: where rays from each height in the pupil, on the axis, cross it, from the primary wavelength’s paraxial focus. Right: the paraxial focus over the wavelengths; it spans ' + um(hi - lo) + ' here.'], 'rt-lsub'));
 }
@@ -364,7 +373,7 @@ function footView(body, A, P, F, st, redraw) {
   tbl.append(h('thead', null, h('tr', null, ...[['Surface', 'Choose one to draw its footprint'], ['Clear radius', 'The surface’s clear (semi-) diameter'], ['Beam', 'The farthest any ray lands from its vertex'], ['Margin', 'The clear radius less the beam; below 0 it stops rays'], ['Used', 'The beam over the clear radius'], ['Rays stopped', 'Of those reaching it, over every field and wavelength']].map(([t, tip]) => h('th', { scope: 'col', title: tip }, t)))));
   const tb = h('tbody');
   L.forEach((u, i) => {
-    const on = st.surf === i, m = fin(u.semi) ? u.semi - u.beam : Infinity;
+    const on = st.surf === i, gap = fin(u.semi) ? u.semi - u.beam : Infinity, m = Math.abs(gap) < 1e-9 * u.semi ? 0 : gap;      // (the beam cut to the edge itself is no shortfall)
     tb.append(h('tr', { class: on ? 'on' : '' },
       h('td', null, h('button', { type: 'button', class: 'rt-link', 'aria-pressed': String(on), 'aria-label': 'Show the footprint on surface ' + name(i), onclick: () => { st.surf = i; redraw(); } }, name(i))),
       h('td', { class: 'mono' }, fin(u.semi) ? anFmt(u.semi, 4) + ' mm' : '—'), h('td', { class: 'mono' }, u.reach ? anFmt(u.beam, 4) + ' mm' : '—'),

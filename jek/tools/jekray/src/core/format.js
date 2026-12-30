@@ -91,3 +91,11 @@ export function fmtLine(v) {
 }
 
 export const packText = (v, n) => typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n) : '';
+
+/* a number as typed or pasted: a decimal comma, commas between thousands (before a point), a typeset minus, its unit after it in
+   mm, nm or degrees; null for anything else, so words or another unit are never read as a number */
+export function typedNumber(text) {
+  let t = String(text).trim().replace(/[\u2212\u2013]/g, '-').replace(/[\u00a0\u202f\u2009]/g, '').replace(/\s*(mm|nm|\u00b0|deg)$/i, '');
+  t = /,.*\./.test(t) ? t.replace(/,/g, '') : t.replace(',', '.');
+  return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t) && isFinite(+t) ? +t : null;
+}

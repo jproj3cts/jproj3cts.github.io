@@ -297,6 +297,7 @@ import './io/share.js';
 import './io/order.js';
 import './io/open.js';
 import './io/zmx-import.js';
+import './io/zmx-fold.js';
 import './io/zmx-export.js';
 import './io/cad-export.js';
 import './ui/part-uses.js';

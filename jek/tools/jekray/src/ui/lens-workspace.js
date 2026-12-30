@@ -43,7 +43,7 @@ import { saveBench } from '../io/cloud.js';
 import { handedLight, opticShow, useOnBench } from '../io/designs.js';
 import { checkpoint, dropStep, redo, snapshot, undo } from './tabs.js';
 import { isRfAsm, openRfDesign } from './rf-workspace.js';
-import { fmtWs } from '../core/format.js';
+import { fmtWs, typedNumber } from '../core/format.js';
 import { designPro, keepSign, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { deg } from '../core/maths.js';
@@ -123,7 +123,7 @@ function shell() {
   sec = h('section', { class: 'rt-lens', id: 'lensWs', hidden: '', tabindex: '-1', 'aria-label': 'Optics designer' });
   // the bench's own keys stay on the bench: here Esc goes back, and undo and redo act on the design
   sec.addEventListener('keydown', e => {
-    const k = e.key.toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
+    const k = String(e.key || '').toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
     if (k === 'escape') { if (closePop()) { e.stopPropagation(); return; } if (OPTIC) return; e.preventDefault(); leave(); }
     else if (OPTIC && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); afterUndo(); }
@@ -195,7 +195,7 @@ function drawLive() {
   rendering = true;
   try {
     main.style.minHeight = main.offsetHeight + 'px';                    // (no shorter while its cards are changed over: the scroll would jump)
-    layout.replaceWith(layoutCard(asm, P, F)); figs.replaceWith(figuresStrip(F));
+    layout.replaceWith(layoutCard(asm, P, F)); figs.replaceWith(figuresStrip(F, P));
     const c2 = conditionsCard(asm, F); if (c2.outerHTML !== cond.outerHTML && !wsTyping(cond)) cond.replaceWith(c2);
     if (!wsTyping(card)) card.replaceWith(tabCard(asm, P, F));
     drawLaid();
@@ -203,6 +203,7 @@ function drawLive() {
 }
 /* what an analysis asks for once its own work is done (redraw.late): drawn as a run draws it, the page left where it is */
 const lateRedraw = Object.assign(() => renderWs(), { late: () => liveRender() });
+const nameSize = t => String(Math.max(6, Math.min(40, t.length + 1)));
 function drawWs() {
   const sec = document.getElementById('lensWs'), asm = WS.asm;
   const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev });
@@ -212,10 +213,15 @@ function drawWs() {
   const scroll = sec.querySelector('.rt-lbody') ? sec.querySelector('.rt-lbody').scrollTop : 0;
   // (the tables of the tab shown: each stays where it was on the screen, along and down, whatever grows or goes above it)
   const tables = () => [...sec.querySelectorAll('.rt-lmain > :last-child .rt-ltwrap')], topOf = () => { const b = sec.querySelector('.rt-lbody'), w = tables()[0]; return b && w ? w.getBoundingClientRect().top - b.getBoundingClientRect().top : null; };
+  // (an entry in the conditions keeps their card where it is instead: the box is there under the mouse)
+  const inCond = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#lensWs .rt-lcond')) || WS.condEdit; WS.condEdit = false;
   const was = WS.shownTab === WS.tab && WS.shownAsm === asm.id ? { top: topOf(), left: tables().map(w => w.scrollLeft) } : null;
   WS.shownTab = WS.tab; WS.shownAsm = asm.id;
   sec.replaceChildren();
-  const name = h('input', { class: 'rt-lname', type: 'text', value: asm.name, size: String(Math.max(6, Math.min(40, asm.name.length + 1))), 'aria-label': 'Design name', spellcheck: 'false' });
+  const name = h('input', { class: 'rt-lname', type: 'text', value: asm.name, size: nameSize(asm.name), 'aria-label': 'Design name', title: 'The design’s name: click to change it', spellcheck: 'false' });
+  // (as wide as the name as it is typed; Return finishes it)
+  name.addEventListener('input', () => { name.size = nameSize(name.value); });
+  name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); name.blur(); } });
   name.addEventListener('change', fromField(name, () => { checkpoint(); asm.name = String(name.value || 'Assembly').slice(0, 80); changed(false); }));
   // the Optics designer: the design is the document, its name the file's, and the page's own bar (JEKsuite's mark, File,
   // the keep sign, Save, the account) is moved up here, the bench under it never shown
@@ -240,13 +246,15 @@ function drawWs() {
   // (the sign beside Save, made again beside it: ui/pro.js)
   if (OPTIC) keepSign();
   const body = h('div', { class: 'rt-lbody' });
-  body.append(conditionsCard(asm, F), h('div', { class: 'rt-lmain' }, layoutCard(asm, P, F), figuresStrip(F), tabsBar(), tabCard(asm, P, F)));
+  body.append(conditionsCard(asm, F), h('div', { class: 'rt-lmain' }, layoutCard(asm, P, F), figuresStrip(F, P), tabsBar(), tabCard(asm, P, F)));
   sec.append(body, said || h('div', { class: 'rt-toast', id: 'lensToast', role: 'status', 'aria-live': 'polite' }));
   drawLaid();                              // (its charts at their own heights before the scroll is put back)
   body.scrollTop = scroll;
   if (was) {
     const top = topOf(), H = body.clientHeight;
-    if (was.top !== null && top !== null && was.top < H && Math.abs(top - was.top) > 0.5) body.scrollTop = scroll + top - was.top;
+    // (room kept under a tab grown shorter, so the page does not slide down to its new end)
+    if (body.scrollTop < scroll - 0.5) { body.lastChild.style.minHeight = body.lastChild.offsetHeight + scroll - body.scrollTop + 'px'; body.scrollTop = scroll; }
+    if (!inCond && was.top !== null && top !== null && was.top < H && Math.abs(top - was.top) > 0.5) body.scrollTop = scroll + top - was.top;
     tables().forEach((w, i) => { if (was.left[i]) w.scrollLeft = was.left[i]; });
   }
 }
@@ -297,17 +305,17 @@ function faceBack(step, faces) {
 }
 
 /* ---------- Design conditions ---------- */
-function parseNum(v) { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) ? x : null; }
+const parseNum = v => typedNumber(v), notNumber = t => toast('\u2018' + String(t).slice(0, 30) + '\u2019 is not a number (lengths are in mm). It is as it was.', true);
 function wsNumInput(value, set, opts) {
   const i = h('input', { type: 'text', inputmode: 'decimal', value: wsFmt(value), class: 'rt-lnum', 'aria-label': opts.label, spellcheck: 'false' });
-  i.addEventListener('change', fromField(i, () => { const v = parseNum(i.value); if (v === null) { i.value = wsFmt(value); return; } set(v); }));
+  i.addEventListener('change', fromField(i, () => { const v = parseNum(i.value); if (v === null) { notNumber(i.value); i.value = wsFmt(value); return; } set(v); }));
   return i;
 }
 function condEdit(fn) {
   const ahead = future.slice(); checkpoint(); const step = history[history.length - 1];
   const c = JSON.parse(JSON.stringify(WS.asm.cond));
   fn(c);
-  WS.asm.cond = normCond(c);
+  WS.asm.cond = normCond(c); WS.condEdit = true;
   const notes = commitDesign(WS.asm, designPrescription(WS.asm));
   if (noStep(step, ahead)) { renderWs(); return; }
   if (notes.length) toast(notes.join(' '), true);
@@ -548,7 +556,7 @@ function drawLayout(cv, asm, P, F) {
   if (L.object) { g.strokeStyle = '#f2c14e'; g.lineWidth = 2; path(L.object); g.stroke(); }
 }
 
-function figuresStrip(F) {
+function figuresStrip(F, P) {
   const row = (a, b, t) => h('div', { title: t || '' }, h('span', null, a), h('b', { class: 'mono' }, b));
   return h('div', { class: 'rt-lfig' },
     row('EFL', isFinite(F.efl) ? wsFmt(F.efl, 6) + ' mm' : 'afocal', 'Effective focal length at the primary wavelength'),
@@ -556,7 +564,7 @@ function figuresStrip(F) {
     ...(F.object ? [row('Image distance', isFinite(F.imgDist) ? wsFmt(F.imgDist, 6) + ' mm' : '—', 'From the last surface to the paraxial image of the object'),
       row('Magnification', wsFmt(F.mag, 5), 'Paraxial: the image\u2019s height over the object\u2019s')] : []),
     row('Working F-number', isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—'),
-    row('Entrance pupil', wsFmt(F.epd, 5) + ' mm, ' + wsFmt(F.epz, 5) + ' mm from the first surface'),
+    row('Entrance pupil', wsFmt(F.epd, 5) + ' mm, ' + (Math.abs(F.epz) < 5e-7 ? 'at the first surface' : wsFmt(Math.abs(F.epz), 5) + ' mm ' + (F.epz < 0 ? 'before' : 'after') + ' the first surface') + (P.surfaces[0].stop ? ', the stop' : '')),
     row('Image height', wsFmt(F.imgH, 5) + ' mm', 'Paraxial, at the largest field'),
     row('Total track', wsFmt(F.track, 6) + ' mm', 'First surface to the image'));
 }
@@ -606,7 +614,7 @@ function surfaceName(P, sps, i) {
     const j = s.from.i, stacked = e.gaps && j > 0 && e.gaps[j - 1] === 0;
     let first = j; while (first > 0 && e.gaps[first - 1] === 0) first--;
     const plain = e.surfaces.length === 2 && !e.gaps.some(g => g === 0);
-    return nm + (plain ? (j === 0 ? ', front' : ', back') : ' ' + (j + 1) + (stacked ? ' (on ' + (first + 1) + ')' : ''));
+    return nm + (plain ? (j === 0 ? ', front' : ', back') : ', face ' + (j + 1) + (stacked ? ' (on ' + (first + 1) + ')' : ''));
   }
   if (sp.n === 2) return nm + (sp.j === 0 ? ', front' : ', back');
   return nm + ', ' + ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][sp.j] + (sp.j > 5 ? ' ' + (sp.j + 1) : '');
@@ -841,6 +849,8 @@ function ownCell(q, i, v, set, label, width, P, D) {
   return h('div', { class: 'rt-lcell' }, wsNumInput(v, set, { label, width }), vb);
 }
 /* a radius, thickness or conic: its value (fixed by a solve or pickup, or typed), its V and its S/P */
+// a radius given as flat
+const FLAT_SAID = /^(|flat|plano|plane|inf(inity)?|\u221e)$/;
 function valueCell(P, D, q, i) {
   const td = h('td', { class: 'rt-lval' });
   if (!editable(P, q, i)) {
@@ -855,11 +865,11 @@ function valueCell(P, D, q, i) {
   const label = (q === 'R' ? 'Radius' : q === 't' ? (at.image ? 'Image distance' : 'Thickness') : q[0] === 'a' ? 'A' + q.slice(1) : q[0] === 'f' ? 'Freeform ' + ffLabel(q.slice(1)) : q[0] === 'p' ? 'Phase ' + dpLabel(+q[1] / 2 - 1) : q[0] === 'n' ? 'Gradient ' + grLabel(+q[1] / 2 - 1) : q === 'T' ? 'Tilt' : q === 'D' ? 'Decentre' : q === 'U' ? 'Tilt out of the plane' : q === 'X' ? 'Decentre out of the plane' : 'Conic') + (q[0] === 'n' ? ' after surface ' : ' of surface ') + (i + 1);
   const asp = q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n', expo = x => !x ? '0' : x.toExponential(5).replace(/\.?0+e/, 'e'), MC = mcOf(D), inMc = !!(MC && MC.keys.includes(key));
   const inp = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum' + (asp ? ' wide' : '') + (fixed ? ' fixed' : '') + (inMc ? ' mc' : ''), value: q === 'R' ? fmtR(v) : asp ? expo(v) : wsFmt(v, 7), 'aria-label': label, spellcheck: 'false', readonly: fixed && !typable ? '' : null,
-    title: (typable && sv.kind === 'hold' ? 'The image plane held still. Type a distance to move it, and hold it there.' : typable ? 'Solved: the image at the paraxial focus. Type a distance to place the image plane there instead.' : fixed ? (sv ? 'Solved: ' + solveText(sv) : 'Picked up: ' + pickText(pk)) + '. Clear it with the button beside.' : '') + (inMc ? (fixed ? ' ' : '') + 'Its own in each configuration: this is ' + MC.configs[MC.active].name + '’s.' : '') });
+    title: (q === 'R' && P.surfaces[at.i] && P.surfaces[at.i].mirror ? 'A mirror: negative is concave (it brings light to a focus), positive convex. ' : '') + (typable && sv.kind === 'hold' ? 'The image plane held still. Type a distance to move it, and hold it there.' : typable ? 'Solved: the image at the paraxial focus. Type a distance to place the image plane there instead.' : fixed ? (sv ? 'Solved: ' + solveText(sv) : 'Picked up: ' + pickText(pk)) + '. Clear it with the button beside.' : '') + (inMc ? (fixed ? ' ' : '') + 'Its own in each configuration: this is ' + MC.configs[MC.active].name + '’s.' : '') });
   inp.addEventListener('change', fromField(inp, () => {
     const t = inp.value.trim().toLowerCase();
-    let val = q === 'R' && (t === '' || t === 'flat' || t === 'inf' || t === '∞' || t === 'infinity') ? null : parseNum(t);
-    if (val === null && q !== 'R') { inp.value = wsFmt(v, 7); return; }
+    let val = q === 'R' && FLAT_SAID.test(t) ? null : parseNum(t);
+    if (val === null && !(q === 'R' && FLAT_SAID.test(t))) { notNumber(inp.value); inp.value = q === 'R' ? fmtR(v) : asp ? expo(v) : wsFmt(v, 7); return; }
     edit((PP, A) => { const a = posOf(PP, key); if (q === 'R') PP.surfaces[a.i].R = val === 0 ? null : val; else if (q === 'k') PP.surfaces[a.i].k = val; else if (q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n' || q === 'T' || q === 'D' || q === 'U' || q === 'X') setV(PP, a, val); else if (a.image) { const dd = designOf(A), hs = dd.solves[key]; if (typable && hs && hs.kind === 'hold') { hs.v = val - imageHeld(PP, 0); } else if (typable) delete dd.solves[key]; PP.image = val; } else { if (val < 0 && !gapMayBeNegative(PP, a.i)) return negGapWhy(PP, a.i); PP.gaps[a.i] = val; } });
   }));
   const isVar = D.vars.includes(key);
@@ -1021,8 +1031,8 @@ function configsCard(asm, P) {
       const inp = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum' + (asp ? ' wide' : ''), value: shown, 'aria-label': keyLabel(P, sps, key) + ' in ' + c.name, spellcheck: 'false' });
       inp.addEventListener('change', fromField(inp, () => {
         const t = inp.value.trim().toLowerCase();
-        const val = at.q === 'R' && (t === '' || t === 'flat' || t === 'inf' || t === '∞') ? null : parseNum(t);
-        if (val === null && at.q !== 'R') { inp.value = shown; return; }
+        const val = at.q === 'R' && FLAT_SAID.test(t) ? null : parseNum(t);
+        if (val === null && !(at.q === 'R' && FLAT_SAID.test(t))) { notNumber(inp.value); inp.value = shown; return; }
         if (at.q === 't' && !at.image && val < 0 && !gapMayBeNegative(P, at.i)) { toast(negGapWhy(P, at.i), true); inp.value = shown; return; }
         if (ci === M.active) edit(PP => { setV(PP, posOf(PP, key), val); });
         else if (at.q === 'R' && val && Math.abs(1 / val) > curvMost(solved[ci].surfaces[at.i]) * (1 + 1e-9) || at.q === 'k' && val > conicMost(solved[ci].surfaces[at.i]) + 1e-9) {

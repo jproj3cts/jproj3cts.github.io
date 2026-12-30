@@ -11,6 +11,7 @@ import { asmOfSelection, asmPrescription, normCond } from '../core/assembly.js';
 import { designFigures, designPrescription, objectOf } from '../engines/lens-design.js';
 import { lensSystem } from '../engines/lens-engine.js';
 import { parseZmx, readZmxFile, zmxToElement } from './zmx-import.js';
+import { zmxFolded } from './zmx-fold.js';
 import { designOne } from '../ui/assembly.js';
 import { accountGate, designPro } from '../../../shared/ui/pro.js';
 import { openDesign } from './designs.js';
@@ -259,7 +260,10 @@ function zmxBroken(S, L, n, nm, diam) {
     const m = i < DP.surfaces.length - 1 ? DP.materials[i] : null;
     if (s.mirror) lines.push('GLAS MIRROR 0 0 0 0 0 0 0 0 0 0');
     else if (m && m.glass !== 'AIR') lines.push(zmxGlass(m));
-    lines.push(diam(isFinite(s.semi) && s.semi > 0 ? s.semi : 10));
+    const semi = isFinite(s.semi) && s.semi > 0 ? s.semi : 10, mid = Sy.mid && Sy.mid[i];
+    lines.push(diam(mid ? semi + Math.hypot(mid[0], mid[1]) : semi));
+    // a mirror's hole, and an off-axis section's own aperture about its middle
+    if (s.mirror && (s.hole > 0 || mid)) lines.push('CLAP ' + zmxNum(s.hole > 0 ? s.hole : 0) + ' ' + zmxNum(semi), ...(mid ? ['OBDC ' + zmxNum(mid[0]) + ' ' + zmxNum(mid[1])] : []));
     prev = push(lines);
   });
   moveTo(frames[frames.length - 1]);
@@ -313,7 +317,9 @@ function zmxElement(file, mode) {
 /* A lens file of several lenses (air between them) or with a stop of its own, made into the parts it
    is, on one axis, as an assembly with the file's design conditions; null for a single lens. el: the
    lens the file reads as (all its surfaces, air gaps as AIR), Z: the parsed file. */
-export function zmxAssembly(Z, el) {
+export function zmxAssembly(Z, el, mode) {
+  // mirrors, tilts and decentres: read where the file puts them (io/zmx-fold.js), unless it was asked for as one kind of part
+  if (!mode || mode === 'auto') { const F = zmxFolded(Z, el); if (F) return F; }
   if (el.type !== 'lens') return null;
   const segs = [];
   let a = 0;
@@ -356,7 +362,7 @@ export async function importZmx(files) {
   try {
     const { Z, el } = await zmxElement(files[0], mode);
     checkpoint();
-    const A = zmxAssembly(Z, el);
+    const A = zmxAssembly(Z, el, mode);
     if (A) {
       for (const e of A.els) { e.bench = project.tab; if (el.assumed) e.assumed = el.assumed; project.elements.push(e); }
       project.assemblies = (project.assemblies || []).concat([Object.assign(A.asm, { bench: project.tab })]);

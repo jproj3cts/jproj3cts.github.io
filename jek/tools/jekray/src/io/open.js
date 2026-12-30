@@ -243,7 +243,7 @@ export function openProjectData(data, label, step) {
   changed(true);
   // a phone (the window narrow, not just the bench between two panels): a view kept from a desk does not fit
   if (!raw.view || Math.min(W, typeof innerWidth === 'number' ? innerWidth : W) < 600 && (typeof innerWidth !== 'number' || innerWidth < 760)) openedFit();
-  toast('Opened ' + label + (notes.length ? ', with ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') : '') + (dropped ? '. The bench you had, not saved, is kept in File \u203a Versions kept in this browser' : ''));
+  toast('Opened ' + label + (notes.length ? ', with ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') : '') + (dropped ? '. The ' + (DESIGNER ? 'design' : 'bench') + ' you had, not saved, is kept in File \u203a Versions kept in this browser' : ''));
   if (notes.length && !TEST_MODE) showImportReport(notes);
   if (project.mods.length) setTimeout(modsOffer, notes.length ? 600 : 0);   // its mods: offered, never run unasked
   // a link (or an example) may say which panels to show and how
@@ -265,11 +265,17 @@ const importReportText = notes => 'JEKray import report for "' + project.name + 
   '\nPlease correct the .jekray file so that it opens with none of these.\n';
 /* a bench being opened, said and painted before the work of it (a large one holds the page a second or more) */
 export function opening(label, then) { toast('Opening ' + label + '\u2026'); answerFirst(then); }
+/* a lens file (.zmx) offered as a design or a bench: what it is and the way in for it ('' when it is not one) */
+export function lensFileSaid(text) {
+  if (!/^\s*(VERS|MODE|NAME|NOTE|UNIT)\b[\s\S]*^\s*SURF\s+0/m.test(String(text || '').slice(0, 20000).replace(/[\0\uFEFF\uFFFD]/g, ''))) return '';
+  return 'it is a .zmx lens file, which is imported rather than opened. ' + (DESIGNER ? 'On a bench in JEKray, use' : 'Use') + ' File \u203a Import \u203a An element (.zmx)' + (DESIGNER ? ' and tick \u201cOpen it in the Optics designer\u201d.' : '.');
+}
 export function openJekray(file) {
   const r = new FileReader();
   r.onload = () => opening(file.name, () => {
     try {
       let data;
+      const lens = lensFileSaid(r.result); if (lens) throw new Error(lens);
       try { data = JSON.parse(r.result); } catch (err) { data = parseProjectText(r.result); }
       // (no name inside it: the file's own)
       if (data && typeof data === 'object' && !Array.isArray(data) && !String(data.name || '').trim()) data.name = file.name.replace(/\.(jekray|jekrf|optic|rfd|json)$/i, '') || undefined;

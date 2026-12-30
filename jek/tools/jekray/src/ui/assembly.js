@@ -66,7 +66,7 @@ export function newLensDesign(kind = 'singlet') {
   const stop = normElement({ type: 'stop', id: uid(), name: 'Stop', x: x - 8, y, angle: 0, aperture: 10, outer: 25.4, group: id, bench: project.tab });
   const lens = normElement(Object.assign({ type: 'lens', id: uid(), name: LENS_STARTS[kind].label, x, y, angle: 0, group: id, bench: project.tab }, JSON.parse(JSON.stringify(LENS_STARTS[kind].lens))));
   project.elements.push(stop, lens);
-  const asm = { id, name: 'New design', bench: project.tab, ref: lens.id, rev: false, design: startDesign(kind), cond: normCond({ aperture: { kind: 'epd', v: 10 }, fields: [{ deg: 0, w: 1 }, { deg: 5, w: 1 }], waves: [{ nm: 486.13, w: 1 }, { nm: 587.56, w: 2 }, { nm: 656.27, w: 1 }], primary: 1 }) };
+  const asm = { id, name: 'Untitled design', bench: project.tab, ref: lens.id, rev: false, design: startDesign(kind), cond: normCond({ aperture: { kind: 'epd', v: 10 }, fields: [{ deg: 0, w: 1 }, { deg: 5, w: 1 }], waves: [{ nm: 486.13, w: 1 }, { nm: 587.56, w: 2 }, { nm: 656.27, w: 1 }], primary: 1 }) };
   project.assemblies = (project.assemblies || []).concat([asm]);
   setSelection([stop, lens]);
   changed(true);

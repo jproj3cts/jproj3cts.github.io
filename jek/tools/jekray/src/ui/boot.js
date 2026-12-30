@@ -221,7 +221,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   const blankFirst = !!(shared || short || cloudArriving);
   if (!project) demoProject();
   // a designer or JEKrf with nothing kept: no example bench, an empty one (a designer's new design: opticShow, below)
-  if (PAGE_MODE !== 'ray' && !restored && !blankFirst) { project.elements = []; project.suppressed = []; project.parked = []; project.fibres = []; project.assemblies = []; project.name = DESIGNER ? 'New design' : 'Untitled bench'; }
+  if (PAGE_MODE !== 'ray' && !restored && !blankFirst) { project.elements = []; project.suppressed = []; project.parked = []; project.fibres = []; project.assemblies = []; project.name = DESIGNER ? (PAGE_MODE === 'rfd' ? 'New design' : 'Untitled design') : 'Untitled bench'; }
   nameInput.value = project.name;
   if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026', !restored);
   renderBenchTabs();

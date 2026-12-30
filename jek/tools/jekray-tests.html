@@ -17407,7 +17407,7 @@ const TESTS = [
           hidden: !shown('btnExportData') && !shown('btnImportStl') && !shown('btnPacks'), file: P.format === 'jekoptic' && /^o[a-z0-9]{8,}$/.test(P.uid) && (P.assemblies || []).length === 1,
         };
         const ok = r.title === 'Untitled design | Optics designer' && r.open && r.inHead && r.leave && r.words && r.hidden && r.file;
-        if (!ok) console.log('optic page', r);
+        if (!ok) console.log('optic page', JSON.stringify(r));
         return ok ? 1 : 0;
       } finally { f.remove(); }
     },
@@ -17440,8 +17440,16 @@ const TESTS = [
         r.fresh = radius() === 51.5;
         await undo(); r.back = radius() === 77;
         const n = D.querySelector('.rt-lname'); n.value = 'Air-spaced achromat'; n.dispatchEvent(new W.Event('input')); r.wide = n.scrollWidth <= n.clientWidth + 1;
-        const ok = r.still && r.one && r.fresh && r.back && r.wide;
-        if (!ok) console.log('designer table and undo', r, a, b, radius());
+        // a menu above the table: not opened by coming up under a pointer that has not moved (its choices would take a click meant
+        // for the table), opened by one that rests on its button; and a wavelength before the primary taken away leaves the primary
+        const wrap = [...D.querySelectorAll('#lensWs .rt-dropup')].find(w => /Insert an element/.test(w.textContent)), btn = wrap.firstChild, menu = wrap.querySelector('.rt-dropmenu');
+        const pe = (el, t, o) => el.dispatchEvent(new W.PointerEvent(t, { pointerType: 'mouse', bubbles: /move/.test(t), ...o }));
+        pe(wrap, 'pointerenter'); pe(btn, 'pointerenter'); pe(btn, 'pointermove', { movementX: 0, movementY: 0 }); await wait(500); const shut = menu.hidden;
+        pe(btn, 'pointermove', { movementX: 3, movementY: 1 }); await wait(500); r.rests = shut && !menu.hidden; pe(wrap, 'pointerleave'); await wait(300);
+        const cond = () => W.JEKray.serialize().assemblies[0].cond, nm = () => cond().waves[cond().primary].nm, p0 = nm();
+        D.querySelector('#lensWs [aria-label="Remove wavelength 1"]').click(); await wait(150); r.primary = cond().waves.length === 2 && nm() === p0;
+        const ok = r.still && r.one && r.fresh && r.back && r.wide && r.rests && r.primary;
+        if (!ok) console.log('designer table and undo', JSON.stringify(r), a, b, radius());
         return ok ? 1 : 0;
       } finally { f.remove(); }
     },

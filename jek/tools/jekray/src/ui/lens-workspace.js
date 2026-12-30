@@ -125,7 +125,7 @@ function shell() {
   // the bench's own keys stay on the bench: here Esc goes back, and undo and redo act on the design
   sec.addEventListener('keydown', e => {
     const k = String(e.key || '').toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !(e.target.tagName === 'INPUT' && e.target.value === e.target.defaultValue);      // (a box come to and not typed in: Undo is the design's)
-    if (WS) WS.tabbed = k === 'tab';
+    if (WS) WS.tabTo = k === 'tab' ? tabGoal(e.target, e.shiftKey) : null;
     if (k === 'escape') { if (closePop()) { e.stopPropagation(); return; } if (OPTIC) return; e.preventDefault(); leave(); }
     else if (OPTIC && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); afterUndo(); }
@@ -230,11 +230,6 @@ function drawWs() {
   const inCond = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#lensWs .rt-lcond')) || WS.condEdit; WS.condEdit = false;
   const was = WS.shownTab === WS.tab && WS.shownAsm === asm.id ? { top: topOf(), left: tables().map(w => w.scrollLeft) } : null;
   WS.shownTab = WS.tab; WS.shownAsm = asm.id;
-  // (Tab from an entry goes to the next box: the one it had come to, found again among those of its name)
-  const foc = document.activeElement, named = () => [...sec.querySelectorAll('input, select, button')].filter(e => e.getAttribute('aria-label') === WS.focus.label && e.tagName === WS.focus.tag);
-  WS.focus = WS.tabbed && foc && sec.contains(foc) && foc.getAttribute('aria-label') ? { label: foc.getAttribute('aria-label'), tag: foc.tagName } : null;
-  if (WS.focus) WS.focus.n = named().indexOf(foc);
-  WS.tabbed = false;
   sec.replaceChildren();
   const name = h('input', { class: 'rt-lname', type: 'text', value: asm.name, size: nameSize(asm.name), 'aria-label': 'Design name', title: 'The design’s name: click to change it', spellcheck: 'false' });
   // (as wide as the name as it is typed; Return finishes it)
@@ -275,7 +270,12 @@ function drawWs() {
     if (!inCond && was.top !== null && top !== null && was.top < H && Math.abs(top - was.top) > 0.5) body.scrollTop = scroll + top - was.top;
     tables().forEach((w, i) => { if (was.left[i]) w.scrollLeft = was.left[i]; });
   }
-  if (WS.focus) { const e = named()[WS.focus.n]; if (e) { e.focus(); if (e.select) e.select(); } }
+  // Tab from an entry goes on to the next box: the one it was making for (tabGoal) went with the old table, so its like is found in
+  // this one, once the browser has done with the key
+  if (WS.tabTo) {
+    const { label, tag, n } = WS.tabTo; WS.tabTo = null;
+    setTimeout(() => { const e = WS && document.activeElement === document.body && tabStops(sec.querySelector('.rt-lbody')).filter(x => x.tagName === tag && x.getAttribute('aria-label') === label)[n]; if (e) { e.focus({ preventScroll: false }); if (e.select) e.select(); } }, 0);
+  }
 }
 
 /* a change: undoable, solved, written to the parts, shown */
@@ -384,7 +384,7 @@ function conditionsCard(asm, F) {
     card.append(h('div', { class: 'rt-lrow' }, pr,
       wsNumInput(w.nm, v => condEdit(cc => { cc.waves[i].nm = v; }), { label: 'Wavelength ' + (i + 1) }),
       wsNumInput(w.w, v => condEdit(cc => { cc.waves[i].w = v; }), { label: 'Wavelength ' + (i + 1) + ' weight' }),
-      c.waves.length > 1 ? h('button', { class: 'rt-lx', type: 'button', 'aria-label': 'Remove wavelength ' + (i + 1), onclick: () => condEdit(cc => { cc.waves.splice(i, 1); if (cc.primary >= cc.waves.length) cc.primary = cc.waves.length - 1; }) }, '×') : h('span', { class: 'rt-lx' })));
+      c.waves.length > 1 ? h('button', { class: 'rt-lx', type: 'button', 'aria-label': 'Remove wavelength ' + (i + 1), onclick: () => condEdit(cc => { cc.waves.splice(i, 1); if (i < cc.primary) cc.primary--; if (cc.primary >= cc.waves.length) cc.primary = cc.waves.length - 1; }) }, '×') : h('span', { class: 'rt-lx' })));
   });
   const wb = h('div', { class: 'rt-lrow' });
   if (c.waves.length < ASM_WAVES_MAX) wb.append(h('button', { class: 'rt-link', type: 'button', onclick: () => condEdit(cc => { cc.waves.push({ nm: Math.round(Math.max(...cc.waves.map(w => w.nm)) + 50), w: 1 }); }) }, 'Add a wavelength'));
@@ -430,7 +430,11 @@ export function layoutData(asm, P, F) {
     const f = S.fr[i], Q = f.R;
     return [f.o[1] + Q[4] * y + Q[5] * zl, f.o[2] + Q[7] * y + Q[8] * zl];
   };
-  const prof = (k, hmax) => { const s = P.surfaces[k], pts = []; for (let q = 0; q <= 24; q++) { const y = -hmax + 2 * hmax * q / 24, zz = wsSag(s, y); pts.push([y, isFinite(zz) ? zz : 0]); } return pts; };
+  // heights across a face, closer together toward its edge where a steep one turns fastest; its sag there (at the very edge of a
+  // hemisphere, whose sag rounding can put out of reach, that of a point just inside)
+  const across = r => Array.from({ length: 49 }, (_, q) => (q === 24 ? 0 : -r * Math.cos(Math.PI * q / 48)));
+  const sagAt = (s, y) => { const v = wsSag(s, y); if (isFinite(v)) return v; const u = wsSag(s, y * (1 - 1e-9)); return isFinite(u) ? u : 0; };
+  const prof = (k, hmax) => { const s = P.surfaces[k], pts = []; for (const y of across(hmax)) pts.push([y, sagAt(s, y)]); return pts; };
   const semiOf = s => isFinite(s.semi) && s.semi > 0 ? s.semi : 10;
   let i = 0;
   while (i < P.surfaces.length) {
@@ -453,15 +457,15 @@ export function layoutData(asm, P, F) {
     const ks = stacks.map(st => st.m[0]);
     const stProf = st => {
       const semi = Math.max(...st.m.map(k => semiOf(P.surfaces[k]))), edges = [...new Set(st.m.flatMap(k => [P.surfaces[k].semi, P.surfaces[k].obs || 0].filter(r => r > 0 && r < semi)))];
-      const ys = []; for (let q = 0; q <= 24; q++) ys.push(-semi + 2 * semi * q / 24); for (const r of edges) for (const sg of [1, -1]) ys.push(sg * (r - 1e-6), sg * (r + 1e-6)); ys.sort((p, q) => p - q);
+      const ys = across(semi); for (const r of edges) for (const sg of [1, -1]) ys.push(sg * (r - 1e-6), sg * (r + 1e-6)); ys.sort((p, q) => p - q);
       const wide = st.m.reduce((p, q) => (semiOf(P.surfaces[q]) > semiOf(P.surfaces[p]) ? q : p));
-      return ys.map(y => { const r = Math.abs(y), k = st.m.filter(q => r >= (P.surfaces[q].obs || 0) - 1e-9 && r <= P.surfaces[q].semi + 1e-9).sort((a, b) => stackOrder({ semi: P.surfaces[a].semi, hole: P.surfaces[a].obs }, { semi: P.surfaces[b].semi, hole: P.surfaces[b].obs }))[0] ?? wide, zz = wsSag(P.surfaces[k], y); return [y, isFinite(zz) ? zz : 0, k]; });
+      return ys.map(y => { const r = Math.abs(y), k = st.m.filter(q => r >= (P.surfaces[q].obs || 0) - 1e-9 && r <= P.surfaces[q].semi + 1e-9).sort((a, b) => stackOrder({ semi: P.surfaces[a].semi, hole: P.surfaces[a].obs }, { semi: P.surfaces[b].semi, hole: P.surfaces[b].obs }))[0] ?? wide, zz = sagAt(P.surfaces[k], y); return [y, isFinite(zz) ? zz : 0, k]; });
     };
     const ps = stacks.map(stProf);
     for (let j = 0; j < sp.n; j++) {
       const k = i + j, s = P.surfaces[k];
       if (!s.mirror) continue;
-      const zz = y => { const v = wsSag(s, y); return isFinite(v) ? v : 0; };
+      const zz = y => sagAt(s, y);
       const seg = (lo, hi) => { const pts = []; for (let q = 0; q <= 12; q++) { const y = lo + (hi - lo) * q / 12; pts.push(at(k, y, zz(y))); } return pts; };
       const r1 = s.semi, r0 = s.obs || 0; (out.zones || (out.zones = [])).push(seg(r0, r1), seg(-r1, -r0));
     }
@@ -613,6 +617,16 @@ function tabsBar() {
   return h('div', { class: 'rt-ltabbar' }, tabsRow(), on ? h('div', { class: 'rt-lrun', role: 'status' }, 'Optimising… ', stopButton('Stop', () => optStop('Stopped.'))) : '');
 }
 
+/* what Tab stops at in the workspace's lower part, in order, and the one it goes to from a box there: { label, tag, n }, the
+   n-th of that name */
+const tabStops = el => [...el.querySelectorAll('input, select, button, a[href]')].filter(e => !e.disabled && e.tabIndex >= 0 && e.offsetParent);
+function tabGoal(from, back) {
+  const sec = from && from.closest && from.closest('.rt-lbody'); if (!sec) return null;
+  const all = tabStops(sec), to = all[all.indexOf(from) + (back ? -1 : 1)]; if (!to) return null;
+  const label = to.getAttribute('aria-label');
+  return { label, tag: to.tagName, n: all.filter(x => x.tagName === to.tagName && x.getAttribute('aria-label') === label).indexOf(to) };
+}
+
 /* where a part just put in has gone: what it stands after, and how far, to be typed over */
 function saidPut(el) {
   if (!WS || !el || !el.id) return;
@@ -632,7 +646,12 @@ function dropUp(label, title, kinds, pick) {
   const away = e => { if (!wrap.contains(e.target)) close(); };
   // the menu opens while the pointer is over its button or itself, and goes when it leaves (a moment's grace to cross the gap); a click or Enter opens it for keyboards and touch
   let leaving = 0;
-  wrap.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { clearTimeout(leaving); open(); } });
+  // (it opens once the pointer has rested on the button a moment, not as it passes over, or when a box above it closes: the menu
+  // covers the table, and a click meant for the table would choose from it)
+  let resting = 0;
+  btn.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && menu.hidden && (e.movementX || e.movementY)) { clearTimeout(resting); resting = setTimeout(open, 250); } });
+  btn.addEventListener('pointerleave', () => clearTimeout(resting));
+  wrap.addEventListener('pointerenter', () => clearTimeout(leaving));
   wrap.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !clicked) leaving = setTimeout(close, 220); });
   for (const [key, text, why] of kinds) menu.append(h('button', { type: 'button', role: 'menuitem', title: why || null, onclick: () => { close(); pick(key); } }, text));
   // a click opens it and keeps it open (one the pointer has just opened stays: the click is no reason to shut it); a second click shuts it
@@ -1438,9 +1457,13 @@ function openPop(btn, P, D, key, q, i) {
   };
   const apply = fn => { closePop(); edit((PP, asm) => { const dd = designOf(asm); fn(dd); }); };
   // below the button, or above it when there is no room below
+  let above = null;
   const place = () => { if (!pop) return; const r = btn.getBoundingClientRect(), ph = pop.offsetHeight;
     pop.style.left = Math.max(8, Math.min(window.innerWidth - 300, r.left - 120)) + 'px';
-    pop.style.top = (r.bottom + 6 + ph > window.innerHeight - 8 && r.top - 6 - ph >= 8 ? r.top - 6 - ph : Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 8 - ph))) + 'px'; };
+    // (on the side it opened on, as long as it fits there: choosing another kind does not move the buttons across the row)
+    const under = r.bottom + 6 + ph <= window.innerHeight - 8, over = r.top - 6 - ph >= 8;
+    above = above === true && over ? true : above === false && under ? false : !under && over;
+    pop.style.top = (above ? r.top - 6 - ph : Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 8 - ph))) + 'px'; };
   sel.addEventListener('change', () => { fill(); place(); });
   fill();
   pop = h('div', { class: 'rt-lpop', role: 'dialog', 'aria-label': 'Solve or pickup' }, sel, body, h('div', { class: 'rt-lrow' }, ok, h('button', { class: 'rt-btn', type: 'button', onclick: closePop }, 'Cancel')));

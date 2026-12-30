@@ -15389,6 +15389,8 @@ function asmPrescription(asm, els) {
     }
     let cum = 0;
     const faceZ = [0]; if (pathed) for (const g of (flip ? e.gaps.slice().reverse() : e.gaps)) faceZ.push(faceZ[faceZ.length - 1] + g);
+    // (a face or a gap met again points to its first meeting by its place in the whole design, not in the lens)
+    if (pathed && surfaces.length) for (const s of S2) { if (s.link) s.link = Object.assign({}, s.link, { i: s.link.i + surfaces.length }); if (s.glink !== undefined) s.glink += surfaces.length; }
     S2.forEach((s, k) => {
       if (s.cum !== undefined) { cum = faceZ[s.cum]; delete s.cum; }
       else if (k) cum += G2[k - 1];
@@ -64083,7 +64085,7 @@ function shell() {
   // the bench's own keys stay on the bench: here Esc goes back, and undo and redo act on the design
   sec.addEventListener('keydown', e => {
     const k = String(e.key || '').toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !(e.target.tagName === 'INPUT' && e.target.value === e.target.defaultValue);      // (a box come to and not typed in: Undo is the design's)
-    if (WS) WS.tabbed = k === 'tab';
+    if (WS) WS.tabTo = k === 'tab' ? tabGoal(e.target, e.shiftKey) : null;
     if (k === 'escape') { if (closePop()) { e.stopPropagation(); return; } if (OPTIC) return; e.preventDefault(); leave(); }
     else if (OPTIC && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); afterUndo(); }
@@ -64188,11 +64190,6 @@ function drawWs() {
   const inCond = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#lensWs .rt-lcond')) || WS.condEdit; WS.condEdit = false;
   const was = WS.shownTab === WS.tab && WS.shownAsm === asm.id ? { top: topOf(), left: tables().map(w => w.scrollLeft) } : null;
   WS.shownTab = WS.tab; WS.shownAsm = asm.id;
-  // (Tab from an entry goes to the next box: the one it had come to, found again among those of its name)
-  const foc = document.activeElement, named = () => [...sec.querySelectorAll('input, select, button')].filter(e => e.getAttribute('aria-label') === WS.focus.label && e.tagName === WS.focus.tag);
-  WS.focus = WS.tabbed && foc && sec.contains(foc) && foc.getAttribute('aria-label') ? { label: foc.getAttribute('aria-label'), tag: foc.tagName } : null;
-  if (WS.focus) WS.focus.n = named().indexOf(foc);
-  WS.tabbed = false;
   sec.replaceChildren();
   const name = h('input', { class: 'rt-lname', type: 'text', value: asm.name, size: nameSize(asm.name), 'aria-label': 'Design name', title: 'The design’s name: click to change it', spellcheck: 'false' });
   // (as wide as the name as it is typed; Return finishes it)
@@ -64233,7 +64230,12 @@ function drawWs() {
     if (!inCond && was.top !== null && top !== null && was.top < H && Math.abs(top - was.top) > 0.5) body.scrollTop = scroll + top - was.top;
     tables().forEach((w, i) => { if (was.left[i]) w.scrollLeft = was.left[i]; });
   }
-  if (WS.focus) { const e = named()[WS.focus.n]; if (e) { e.focus(); if (e.select) e.select(); } }
+  // Tab from an entry goes on to the next box: the one it was making for (tabGoal) went with the old table, so its like is found in
+  // this one, once the browser has done with the key
+  if (WS.tabTo) {
+    const { label, tag, n } = WS.tabTo; WS.tabTo = null;
+    setTimeout(() => { const e = WS && document.activeElement === document.body && tabStops(sec.querySelector('.rt-lbody')).filter(x => x.tagName === tag && x.getAttribute('aria-label') === label)[n]; if (e) { e.focus({ preventScroll: false }); if (e.select) e.select(); } }, 0);
+  }
 }
 
 /* a change: undoable, solved, written to the parts, shown */
@@ -64342,7 +64344,7 @@ function conditionsCard(asm, F) {
     card.append(h('div', { class: 'rt-lrow' }, pr,
       wsNumInput(w.nm, v => condEdit(cc => { cc.waves[i].nm = v; }), { label: 'Wavelength ' + (i + 1) }),
       wsNumInput(w.w, v => condEdit(cc => { cc.waves[i].w = v; }), { label: 'Wavelength ' + (i + 1) + ' weight' }),
-      c.waves.length > 1 ? h('button', { class: 'rt-lx', type: 'button', 'aria-label': 'Remove wavelength ' + (i + 1), onclick: () => condEdit(cc => { cc.waves.splice(i, 1); if (cc.primary >= cc.waves.length) cc.primary = cc.waves.length - 1; }) }, '×') : h('span', { class: 'rt-lx' })));
+      c.waves.length > 1 ? h('button', { class: 'rt-lx', type: 'button', 'aria-label': 'Remove wavelength ' + (i + 1), onclick: () => condEdit(cc => { cc.waves.splice(i, 1); if (i < cc.primary) cc.primary--; if (cc.primary >= cc.waves.length) cc.primary = cc.waves.length - 1; }) }, '×') : h('span', { class: 'rt-lx' })));
   });
   const wb = h('div', { class: 'rt-lrow' });
   if (c.waves.length < ASM_WAVES_MAX) wb.append(h('button', { class: 'rt-link', type: 'button', onclick: () => condEdit(cc => { cc.waves.push({ nm: Math.round(Math.max(...cc.waves.map(w => w.nm)) + 50), w: 1 }); }) }, 'Add a wavelength'));
@@ -64388,7 +64390,11 @@ function layoutData(asm, P, F) {
     const f = S.fr[i], Q = f.R;
     return [f.o[1] + Q[4] * y + Q[5] * zl, f.o[2] + Q[7] * y + Q[8] * zl];
   };
-  const prof = (k, hmax) => { const s = P.surfaces[k], pts = []; for (let q = 0; q <= 24; q++) { const y = -hmax + 2 * hmax * q / 24, zz = wsSag(s, y); pts.push([y, isFinite(zz) ? zz : 0]); } return pts; };
+  // heights across a face, closer together toward its edge where a steep one turns fastest; its sag there (at the very edge of a
+  // hemisphere, whose sag rounding can put out of reach, that of a point just inside)
+  const across = r => Array.from({ length: 49 }, (_, q) => (q === 24 ? 0 : -r * Math.cos(Math.PI * q / 48)));
+  const sagAt = (s, y) => { const v = wsSag(s, y); if (isFinite(v)) return v; const u = wsSag(s, y * (1 - 1e-9)); return isFinite(u) ? u : 0; };
+  const prof = (k, hmax) => { const s = P.surfaces[k], pts = []; for (const y of across(hmax)) pts.push([y, sagAt(s, y)]); return pts; };
   const semiOf = s => isFinite(s.semi) && s.semi > 0 ? s.semi : 10;
   let i = 0;
   while (i < P.surfaces.length) {
@@ -64411,15 +64417,15 @@ function layoutData(asm, P, F) {
     const ks = stacks.map(st => st.m[0]);
     const stProf = st => {
       const semi = Math.max(...st.m.map(k => semiOf(P.surfaces[k]))), edges = [...new Set(st.m.flatMap(k => [P.surfaces[k].semi, P.surfaces[k].obs || 0].filter(r => r > 0 && r < semi)))];
-      const ys = []; for (let q = 0; q <= 24; q++) ys.push(-semi + 2 * semi * q / 24); for (const r of edges) for (const sg of [1, -1]) ys.push(sg * (r - 1e-6), sg * (r + 1e-6)); ys.sort((p, q) => p - q);
+      const ys = across(semi); for (const r of edges) for (const sg of [1, -1]) ys.push(sg * (r - 1e-6), sg * (r + 1e-6)); ys.sort((p, q) => p - q);
       const wide = st.m.reduce((p, q) => (semiOf(P.surfaces[q]) > semiOf(P.surfaces[p]) ? q : p));
-      return ys.map(y => { const r = Math.abs(y), k = st.m.filter(q => r >= (P.surfaces[q].obs || 0) - 1e-9 && r <= P.surfaces[q].semi + 1e-9).sort((a, b) => stackOrder({ semi: P.surfaces[a].semi, hole: P.surfaces[a].obs }, { semi: P.surfaces[b].semi, hole: P.surfaces[b].obs }))[0] ?? wide, zz = wsSag(P.surfaces[k], y); return [y, isFinite(zz) ? zz : 0, k]; });
+      return ys.map(y => { const r = Math.abs(y), k = st.m.filter(q => r >= (P.surfaces[q].obs || 0) - 1e-9 && r <= P.surfaces[q].semi + 1e-9).sort((a, b) => stackOrder({ semi: P.surfaces[a].semi, hole: P.surfaces[a].obs }, { semi: P.surfaces[b].semi, hole: P.surfaces[b].obs }))[0] ?? wide, zz = sagAt(P.surfaces[k], y); return [y, isFinite(zz) ? zz : 0, k]; });
     };
     const ps = stacks.map(stProf);
     for (let j = 0; j < sp.n; j++) {
       const k = i + j, s = P.surfaces[k];
       if (!s.mirror) continue;
-      const zz = y => { const v = wsSag(s, y); return isFinite(v) ? v : 0; };
+      const zz = y => sagAt(s, y);
       const seg = (lo, hi) => { const pts = []; for (let q = 0; q <= 12; q++) { const y = lo + (hi - lo) * q / 12; pts.push(at(k, y, zz(y))); } return pts; };
       const r1 = s.semi, r0 = s.obs || 0; (out.zones || (out.zones = [])).push(seg(r0, r1), seg(-r1, -r0));
     }
@@ -64571,6 +64577,16 @@ function tabsBar() {
   return h('div', { class: 'rt-ltabbar' }, tabsRow(), on ? h('div', { class: 'rt-lrun', role: 'status' }, 'Optimising… ', stopButton('Stop', () => optStop('Stopped.'))) : '');
 }
 
+/* what Tab stops at in the workspace's lower part, in order, and the one it goes to from a box there: { label, tag, n }, the
+   n-th of that name */
+const tabStops = el => [...el.querySelectorAll('input, select, button, a[href]')].filter(e => !e.disabled && e.tabIndex >= 0 && e.offsetParent);
+function tabGoal(from, back) {
+  const sec = from && from.closest && from.closest('.rt-lbody'); if (!sec) return null;
+  const all = tabStops(sec), to = all[all.indexOf(from) + (back ? -1 : 1)]; if (!to) return null;
+  const label = to.getAttribute('aria-label');
+  return { label, tag: to.tagName, n: all.filter(x => x.tagName === to.tagName && x.getAttribute('aria-label') === label).indexOf(to) };
+}
+
 /* where a part just put in has gone: what it stands after, and how far, to be typed over */
 function saidPut(el) {
   if (!WS || !el || !el.id) return;
@@ -64590,7 +64606,12 @@ function dropUp(label, title, kinds, pick) {
   const away = e => { if (!wrap.contains(e.target)) close(); };
   // the menu opens while the pointer is over its button or itself, and goes when it leaves (a moment's grace to cross the gap); a click or Enter opens it for keyboards and touch
   let leaving = 0;
-  wrap.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { clearTimeout(leaving); open(); } });
+  // (it opens once the pointer has rested on the button a moment, not as it passes over, or when a box above it closes: the menu
+  // covers the table, and a click meant for the table would choose from it)
+  let resting = 0;
+  btn.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && menu.hidden && (e.movementX || e.movementY)) { clearTimeout(resting); resting = setTimeout(open, 250); } });
+  btn.addEventListener('pointerleave', () => clearTimeout(resting));
+  wrap.addEventListener('pointerenter', () => clearTimeout(leaving));
   wrap.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !clicked) leaving = setTimeout(close, 220); });
   for (const [key, text, why] of kinds) menu.append(h('button', { type: 'button', role: 'menuitem', title: why || null, onclick: () => { close(); pick(key); } }, text));
   // a click opens it and keeps it open (one the pointer has just opened stays: the click is no reason to shut it); a second click shuts it
@@ -65396,9 +65417,13 @@ function openPop(btn, P, D, key, q, i) {
   };
   const apply = fn => { closePop(); edit((PP, asm) => { const dd = designOf(asm); fn(dd); }); };
   // below the button, or above it when there is no room below
+  let above = null;
   const place = () => { if (!pop) return; const r = btn.getBoundingClientRect(), ph = pop.offsetHeight;
     pop.style.left = Math.max(8, Math.min(window.innerWidth - 300, r.left - 120)) + 'px';
-    pop.style.top = (r.bottom + 6 + ph > window.innerHeight - 8 && r.top - 6 - ph >= 8 ? r.top - 6 - ph : Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 8 - ph))) + 'px'; };
+    // (on the side it opened on, as long as it fits there: choosing another kind does not move the buttons across the row)
+    const under = r.bottom + 6 + ph <= window.innerHeight - 8, over = r.top - 6 - ph >= 8;
+    above = above === true && over ? true : above === false && under ? false : !under && over;
+    pop.style.top = (above ? r.top - 6 - ph : Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 8 - ph))) + 'px'; };
   sel.addEventListener('change', () => { fill(); place(); });
   fill();
   pop = h('div', { class: 'rt-lpop', role: 'dialog', 'aria-label': 'Solve or pickup' }, sel, body, h('div', { class: 'rt-lrow' }, ok, h('button', { class: 'rt-btn', type: 'button', onclick: closePop }, 'Cancel')));
@@ -82936,8 +82961,8 @@ const partMaterials = el => el.materials.map(m => Object.assign({}, m, m.grad ? 
 function removeSurface(asm, P, i) {
   if (P.surfaces[i] && P.surfaces[i].link) return LINKED_MSG;
   const sps = surfaceParts(P), sp = sps[i];
-  if (!sp || sp.kind === 'stop') return 'The stop stays: it sets the aperture. Split the assembly to take it out.';
-  if (sp.kind === 'mirror') return 'The mirror stays: it folds the axis. Split the assembly to take it out.';
+  if (!sp || sp.kind === 'stop') return 'The stop stays: it sets the aperture. Give it a thickness of 0 to put it on the surface after it.';
+  if (sp.kind === 'mirror') return 'A mirror is not taken out here: the light\u2019s way turns at it. Undo takes back one just put in.';
   const elP = pathedRow(P, sps, i) && project.elements.find(e => e.id === sp.id);
   if (elP && elP.surfaces.length > 2) {
     // a lens the light is followed through: the surface taken off the part itself, the glass either side of it one
@@ -82953,7 +82978,7 @@ function removeSurface(asm, P, i) {
     nameByMakeup(elP.id);
     return true;
   }
-  if (sp.kind === 'window' || sp.n <= 2) {
+  if (sp.kind === 'window' || sp.n <= 2 || elP) {
     const lenses = P.parts.filter(p => p.kind === 'lens' || p.kind === 'window').length;
     if (lenses < 2 && !P.parts.some(p => p.kind === 'mirror')) return 'A design keeps at least one lens or mirror: insert the one you want first, then take this out.';
     const a = i - sp.j, b = a + sp.n - 1, id = sp.id;
@@ -98183,7 +98208,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.","The Optics designer says under its figures <b>when light is lost and why</b>: an edge that cuts it, a mirror in the way, a mirror that needs a hole, or a glass used outside the wavelengths it was measured at.","A <b>GRIN rod</b> put into a design keeps its index and its gradient, and a glass can be given as an index alone (1.608).","The <b>Optics designer reads telescopes from .zmx files</b>: mirrors, folds, tilted and decentred parts come in as they stand in the file. A Cassegrain used to come in as its primary alone.","In the Optics designer, <b>off-axis mirrors, mirrors with holes and fisheye lenses</b> trace as they should: an off-axis paraboloid focuses to a point, light passes a hole from behind, and rays are found out to 85°.","In the Optics designer, <b>Undo brings back a design</b> cleared by File › New design, each entry is one step, and the table keeps its place as you type. A telescope can be made of mirrors alone.","The Optics designer’s <b>spot diagram says when lenses block the beam</b>, how much and where; its largest radius takes in the edge of the pupil, and wavelengths are coloured in their own order.","Numbers pasted into the Optics designer with a <b>typeset minus or thousands commas</b> are read as they stand. A radius of −51.5 could come in as Flat.","A <b>design kept</b> by the Optics designer’s global search keeps its glasses with its radii, and Use puts both back.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….","A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.","<b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again.","JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],668],
+  ["1.1","12 October 2026",["In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.","The Optics designer says under its figures <b>when light is lost and why</b>: an edge that cuts it, a mirror in the way, a mirror that needs a hole, or a glass used outside the wavelengths it was measured at.","A <b>silvered lens</b> (a Mangin mirror) in a design with a stop in front of it had the wrong focal length: its way back out was not by its own front face. It can be taken out again too.","A <b>GRIN rod</b> put into a design keeps its index and its gradient, and a glass can be given as an index alone (1.608).","The <b>Optics designer reads telescopes from .zmx files</b>: mirrors, folds, tilted and decentred parts come in as they stand in the file. A Cassegrain used to come in as its primary alone.","In the Optics designer, <b>off-axis mirrors, mirrors with holes and fisheye lenses</b> trace as they should: an off-axis paraboloid focuses to a point, light passes a hole from behind, and rays are found out to 85°.","In the Optics designer, <b>Undo brings back a design</b> cleared by File › New design, each entry is one step, and the table keeps its place as you type. A telescope can be made of mirrors alone.","The Optics designer’s <b>spot diagram says when lenses block the beam</b>, how much and where; its largest radius takes in the edge of the pupil, and wavelengths are coloured in their own order.","Numbers pasted into the Optics designer with a <b>typeset minus or thousands commas</b> are read as they stand. A radius of −51.5 could come in as Flat.","A <b>design kept</b> by the Optics designer’s global search keeps its glasses with its radii, and Use puts both back.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….","A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.","<b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],669],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -104663,7 +104688,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   const blankFirst = !!(shared || short || cloudArriving);
   if (!project) demoProject();
   // a designer or JEKrf with nothing kept: no example bench, an empty one (a designer's new design: opticShow, below)
-  if (PAGE_MODE !== 'ray' && !restored && !blankFirst) { project.elements = []; project.suppressed = []; project.parked = []; project.fibres = []; project.assemblies = []; project.name = DESIGNER ? 'New design' : 'Untitled bench'; }
+  if (PAGE_MODE !== 'ray' && !restored && !blankFirst) { project.elements = []; project.suppressed = []; project.parked = []; project.fibres = []; project.assemblies = []; project.name = DESIGNER ? (PAGE_MODE === 'rfd' ? 'New design' : 'Untitled design') : 'Untitled bench'; }
   nameInput.value = project.name;
   if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026', !restored);
   renderBenchTabs();

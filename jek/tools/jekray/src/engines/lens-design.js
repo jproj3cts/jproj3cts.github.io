@@ -687,8 +687,8 @@ const partMaterials = el => el.materials.map(m => Object.assign({}, m, m.grad ? 
 export function removeSurface(asm, P, i) {
   if (P.surfaces[i] && P.surfaces[i].link) return LINKED_MSG;
   const sps = surfaceParts(P), sp = sps[i];
-  if (!sp || sp.kind === 'stop') return 'The stop stays: it sets the aperture. Split the assembly to take it out.';
-  if (sp.kind === 'mirror') return 'The mirror stays: it folds the axis. Split the assembly to take it out.';
+  if (!sp || sp.kind === 'stop') return 'The stop stays: it sets the aperture. Give it a thickness of 0 to put it on the surface after it.';
+  if (sp.kind === 'mirror') return 'A mirror is not taken out here: the light\u2019s way turns at it. Undo takes back one just put in.';
   const elP = pathedRow(P, sps, i) && project.elements.find(e => e.id === sp.id);
   if (elP && elP.surfaces.length > 2) {
     // a lens the light is followed through: the surface taken off the part itself, the glass either side of it one
@@ -704,7 +704,7 @@ export function removeSurface(asm, P, i) {
     nameByMakeup(elP.id);
     return true;
   }
-  if (sp.kind === 'window' || sp.n <= 2) {
+  if (sp.kind === 'window' || sp.n <= 2 || elP) {
     const lenses = P.parts.filter(p => p.kind === 'lens' || p.kind === 'window').length;
     if (lenses < 2 && !P.parts.some(p => p.kind === 'mirror')) return 'A design keeps at least one lens or mirror: insert the one you want first, then take this out.';
     const a = i - sp.j, b = a + sp.n - 1, id = sp.id;

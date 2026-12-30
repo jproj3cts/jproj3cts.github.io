@@ -125,6 +125,9 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Cloud conflicts and offline recovery against the test API
         run: node test/cloud-conflict.mjs --part=${{ matrix.part }}/3
+      - name: The Optics designer under a real mouse and keyboard
+        if: matrix.part == 1
+        run: node test/optic-hand.mjs
 
   jekray:
     needs: [jekray-node, jekray-node-tests, jekray-browser, jekray-cloud]

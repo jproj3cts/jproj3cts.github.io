@@ -734,6 +734,8 @@ export function asmPrescription(asm, els) {
     }
     let cum = 0;
     const faceZ = [0]; if (pathed) for (const g of (flip ? e.gaps.slice().reverse() : e.gaps)) faceZ.push(faceZ[faceZ.length - 1] + g);
+    // (a face or a gap met again points to its first meeting by its place in the whole design, not in the lens)
+    if (pathed && surfaces.length) for (const s of S2) { if (s.link) s.link = Object.assign({}, s.link, { i: s.link.i + surfaces.length }); if (s.glink !== undefined) s.glink += surfaces.length; }
     S2.forEach((s, k) => {
       if (s.cum !== undefined) { cum = faceZ[s.cum]; delete s.cum; }
       else if (k) cum += G2[k - 1];

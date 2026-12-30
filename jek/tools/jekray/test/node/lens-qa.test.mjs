@@ -230,3 +230,20 @@ test('OD-31: a GRIN rod put in a design keeps its index', () => {
   const m = D.designPrescription(a).materials.at(-1);
   assert.ok(m.glass !== 'custom' || m.n > 1.3, JSON.stringify(m)); assert.ok(m.grad && m.grad[0] < 0); assert.ok(el.id);
 });
+test('OD-40: a silvered lens after a stop: the light’s way back through it is by its own front, 196.1 mm for this Mangin, wherever the stop is', () => {
+  const mangin = { ...lensAt('L', 30, -200, -300), gaps: [6], x: 33 };
+  mangin.surfaces = [{ R: -200 }, { R: -300, coat: { mode: 'mirror', metal: 'ideal' } }];
+  for (const els of [[mangin], [stopAt('S', 0), mangin], [stopAt('S', 0), lensAt('W', 10, null, null), mangin]]) {
+    const { P, F } = look(load(els, star(10), 'L')), n = 1 + (E.lensSystem(P, 550, {}).n[P.surfaces.findIndex(s => s.from.id === 'L') + 1] - 1);
+    // by hand: in through the front, off the back, out through the front
+    let y = 1, u = 0; const cf = -1 / 200, cb = -1 / 300;
+    u = (u - (n - 1) * cf * y) / n; y += 6 * u; u += 2 * cb * y * 1; y += 6 * u; u = n * u - (1 - n) * -cf * y;
+    close(F.efl, -1 / u, 1e-6 * Math.abs(F.efl), els.length + ' parts');
+  }
+});
+test('OD-41: a silvered lens is taken out whole', () => {
+  const a = load([stopAt('S', 0), lensAt('W', 20, 51.5, -51.5), { ...lensAt('L', 60, -200, -300), surfaces: [{ R: -200 }, { R: -300, coat: { mode: 'mirror', metal: 'ideal' } }] }], star(5), 'W');
+  const P = D.designPrescription(a), i = P.surfaces.findIndex(s => s.from.id === 'L');
+  assert.equal(P.surfaces.filter(s => s.from.id === 'L').length, 3);
+  assert.equal(D.removeSurface(a, P, i), true); assert.equal(rowsOf(a), 'S W W');
+});

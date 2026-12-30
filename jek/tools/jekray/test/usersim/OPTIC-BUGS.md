@@ -73,12 +73,17 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 | OD-30 | medium | A secondary's shadow was put down to "the stop" or the primary; total reflection was called blocked; nothing by the table said rays were lost, that a mirror without a hole stood in the way, or that a glass was used outside its measured range | M47S, M50E, K42E, R49E, X45E, C44E, K43D | fixed: named, and said under the figures on every tab |
 | OD-31 | high | A GRIN rod put in from the menu had no index ("n = undefined"); choosing its glass dropped its gradient without a word; an index alone (1.608) was refused | X44S, K43D | fixed |
 | OD-32 | medium | An edit the light could not be followed through closed the designer and left the visitor on a bench | K45S | fixed: not kept, and why |
-| OD-33 | medium | Tab after an entry lost the place: the next Tab went to the top of the page | C48E | fixed; browser |
+| OD-33 | medium | Tab after an entry lost the place: the next Tab went to the top of the page | C48E | fixed at the second try (commit f162b38 says fixed, and was not: it had not been tried with a real key); `test/optic-hand.mjs` |
 | OD-34 | low | A stop typed to 0 came back as -2.220446 (e-16 out of sight) | X45E, R47D | fixed |
 | OD-35 | low | The MTF's sentence gave the nearest sample's value: 0.532 at 10 cycles/mm where the curve has 0.42 | X47S | fixed |
 | OD-36 | low | "Opened, with 1 change" on the designer's own file: a stop on its mirror | M47S, M50E | fixed |
 | OD-37 | low | The Airy circle was under the dots; a negative NA; a spot's box "— um" with no focus; F2 far down the glass list | F41E, X45E, R42E, X44S, C44E | fixed |
 | OD-38 | low | Nothing said where a part put in had gone, or that a typed gap had been shared out | K43D, C44E, T44E | fixed: said, with how to move it |
+| OD-40 | high | A silvered lens (a Mangin mirror) after a stop: its focal length 131 mm where it is 196.1. The light's way back out used the first row of the table for the lens's front | K44E | fixed |
+| OD-41 | high | Remove on a silvered lens took nothing out and quietly changed a gap or its thickness | K44E | fixed |
+| OD-42 | high | A click in the table put a GRIN rod into the design: as the solve box closed, the Insert menu opened under a pointer that had not moved | S46S, K43D | fixed: it opens for a pointer that rests on it; `test/optic-hand.mjs` |
+| OD-43 | medium | Taking away a wavelength before the primary made another one primary, and moved the focal length | K44E | fixed; browser |
+| OD-44 | low | A full ball lens was drawn as a spool with spikes; the solve box changed sides as a kind was chosen | S46S, K43D | fixed |
 | OD-39 | medium | The FFT PSF, the Airy radius and the "working" F-number of a very fast lens (f/1) are paraxial: 23% out against the rays' own cone; Huygens is right | R49E | open: see decisions |
 | FJ-3, FJ-4 | medium | Make the part's false 0% yield; the drawing's note left out what the light comes from | JEKfilm's QA | fixed |
 
@@ -94,7 +99,7 @@ Each made to happen again before it was entered. The check is `test/node/lens-qa
 9. A second light-order rule for three-mirror telescopes gathered from a bench without a source (OD-6).
 10. OD-39: what "working F-number" means (the paraxial ratio, or the marginal ray's own angle as other programs have it).
 11. "In this browser only" stays beside the name after the design is saved as a file (shared by all five apps; seen by seven visitors).
-12. The Insert menus open on pointing alone and cover the table above them: a click meant for a thickness put in a GRIN rod (K43D).
+12. The Insert menus still open on resting the pointer (a quarter of a second) and cover the table: keep that, or open them by a click alone.
 13. A right-click menu on a surface's row (insert before or after, remove): looked for by eight visitors.
 14. Taking a mirror or the stop out by Remove; making a mirror the stop.
 15. The Optimise button says it is Pro only at the last step, after the variables and merit are set up.

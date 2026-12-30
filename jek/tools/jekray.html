@@ -1520,6 +1520,13 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
     cursor: pointer;
   }
   .rt-tab.on { color: var(--jek-ink); border-bottom-color: var(--jek-cyan); }
+  /* a part's two sides, under its name: Setup (what it is set to) and Readout (what it reads) */
+  .rt-sides { display: grid; grid-template-columns: 1fr 1fr; margin: 0.35rem 0 0.7rem; border: 1px solid var(--jek-line); border-radius: 2px; overflow: hidden; }
+  .rt-side { padding: 0.4rem 0.5rem; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--jek-ink-soft); background: none; border: none; cursor: pointer; }
+  .rt-side:hover { color: var(--jek-ink); }
+  .rt-side.on { background: var(--rt-strong); color: var(--rt-on-strong); }
+  .rt-side:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--jek-cyan); }
+  .rt-mainfigs { margin-bottom: 0.8rem; }
   /* a view chosen inside a readout tab (the Diffraction tab's maps and plots): the same row of tabs */
   .rt-views { display: flex; flex-wrap: wrap; gap: 0 0.1rem; margin: 0 0 0.5rem; border-bottom: 1px solid var(--jek-line); }
   .rt-views { flex-wrap: nowrap; justify-content: space-between; }
@@ -3897,6 +3904,7 @@ const hooks = Object.assign(appHooks, {
   exerciseDraw() {}, exerciseTick() {}, exercisePanel() {}, exerciseStep() {},
   // the line under a part's name in its panel: what it reads now (ui/optimise.js partHeadline)
   partHeadline: () => '',
+  readTab: () => 'figs',                // which of a part's readout tabs opens with its Readout (ui/panels.js)
   // what the page is doing meanwhile
   playing: () => false,                 // a sweep is playing
   byHand: () => false,                  // a part is being moved by hand
@@ -33273,8 +33281,8 @@ function sweepHoldTick() {
   if (HOLD.plain && !HOLD.on) holdCheck(null);
   return HOLD.on || answering();
 }
-/* screens whose diffracted field is on show: their panel is open at the Diffraction tab */
-const openScreens = () => project.elements.filter(e => (e.type === 'screen' || e.type === 'mirror') && (vs(e).screenTab === 'plots' || vs(e).screenTab === 'trap') &&
+/* screens whose diffracted field is on show: their panel is open at the Diffraction tab, or at its figures in the diffracted field */
+const openScreens = () => project.elements.filter(e => (e.type === 'screen' || e.type === 'mirror') && (vs(e).screenTab === 'plots' || vs(e).screenTab === 'trap' || vs(e).screenTab === 'figs' && lightOf().field) &&
   (e.id === selectedId || pins.includes(e.id)));
 /* whether the sweeps given (those rendering or playing) have a field to be rendered ahead: the tab on show has one, or an
    open screen, on a tab joined to one of theirs. A sweep on a tab apart moves none of it, and plays without: the field on
@@ -33323,7 +33331,7 @@ function sweepFieldSaid() {
 /* the elements whose diffracted field a sweep's frames work out: every screen, and a mirror
    whose Diffraction tab is open (a bench has many mirrors, and few are read) */
 const fieldReadouts = () => {
-  const all = project.elements.filter(e => e.type === 'screen' || (e.type === 'mirror' && vs(e).screenTab === 'plots'));
+  const all = project.elements.filter(e => e.type === 'screen' || (e.type === 'mirror' && (vs(e).screenTab === 'plots' || vs(e).screenTab === 'figs')));
   // (the bench not showing the field: only the screens that show theirs, a Diffraction or Trap tab open or the pattern
   // painted on the face in 3D; the rest show the rays' hits, and are worked out when one is opened)
   if (lightOf().field) return all;
@@ -52211,7 +52219,7 @@ function drawMirrorBody(el, sel, f, s, pts) {
 
 function mirrorPanel(el) {
   // what arrives at its face: the rays, the diffracted field and a pulse, read as a screen reads them
-  if (readoutTabs(el, [['params', 'Mirror'], ['rays', 'Rays'], ['plots', 'Diffraction'], ['pulse', 'Pulse']])) return;
+  if (readoutTabs(el, [['figs', 'Figures'], ['plots', 'Diffraction'], ['rays', 'Rays'], ['pulse', 'Pulse']])) return;
   // (its sections are named by what they hold: a film beam splitter's alone by what it is)
   if (el.film) panel.append(h('h3', null, 'Film beam splitter'));
   if (el.retro) {
@@ -52769,7 +52777,7 @@ function drawGlow(el, f, surf) {
 }
 
 function screenPanel(el) {
-  if (readoutTabs(el, [['params', 'Screen'], ['rays', 'Rays'], ['aber', 'Aberrations'], ['plots', 'Diffraction'], ['pulse', 'Pulse'], ['trap', 'Trap'], ...(modReadouts('screen').length ? [['mods', 'Modules']] : [])])) return;
+  if (readoutTabs(el, [['figs', 'Figures'], ['plots', 'Diffraction'], ['rays', 'Rays'], ['aber', 'Aberrations'], ['pulse', 'Pulse'], ['trap', 'Trap'], ...(modReadouts('screen').length ? [['mods', 'Modules']] : [])])) return;
   screenParams(el);
 }
 
@@ -53945,7 +53953,7 @@ function particleParams(el) {
     'The particle and everything the light meets are in each other’s far field. Light that comes back to the particle is not scattered again, and two particles do not light each other.'], 'note', 'margin-top:0.5rem'));
 }
 function particlePanel(el) {
-  if (readoutTabs(el, [['params', 'Particle'], ['trap', 'Trap'], ['scatter', 'Scattering']])) return;
+  if (readoutTabs(el, [['trap', 'Trap'], ['scatter', 'Scattering']])) return;
   particleParams(el);
 }
 
@@ -54414,32 +54422,69 @@ function rowKeys(rows) {
 /* a photodiode's signal to noise, as its reading (or a fibre one's noise) has it: none with the output at its limit */
 const snrSaid = r => (r.snr !== null ? (+r.snr.toPrecision(4)) + ' dB' : r.sat ? 'none: at its limit' : 'n/a');
 function updateReadoutsIn(container, el) {
-  const box = container.querySelector('[data-readout]');
-  if (!box) return;
+  for (const box of container.querySelectorAll('[data-readout]')) fillReadout(box, el);
+}
+/* what the diffracted field says of the light on a screen or a mirror's face, for the first rows of its Readout and the line
+   under its name: { D } its figures, or { says } why there are none yet; null where the field has nothing to say here */
+function fieldSays(el) {
+  if (lightMode() !== 'field') return null;
+  const F = diffractionLater(el, true);
+  return F.D ? { D: F.D } : F.busy ? { says: F.held ? (playing.size ? 'read when the sweep is paused' : 'read when it is let go') : 'being worked out\u2026' } : null;
+}
+const FIELD_W = D => (D.wEdge ? 'Radius (1/e\u00b2)' : 'Beam radius w');
+function fieldMain(el, F) {
+  const from = ['Read from', 'the diffracted field'], D = F.D;
+  if (!D) return [from, ['Light', F.says]];
+  return [from, ['Power arriving', (+(100 * D.power).toPrecision(4)) + '%'],
+    ...(D.dark ? [['Spot', 'none: the beams cancel']] : D.symmetric ? [[FIELD_W(D), fmtLen(D.wx)]] : [[FIELD_W(D) + ', across', fmtLen(D.wx)], [FIELD_W(D) + ', up', fmtLen(D.wy)]])];
+}
+/* the same in one line, for the panel's Setup */
+function fieldLine(el, F) {
+  const D = F.D;
+  if (!D) return 'The field here is ' + F.says;
+  const r = v => fmtLen(v);
+  return (D.dark ? 'Dark: the beams cancel' : FIELD_W(D) + ' ' + (D.symmetric ? r(D.wx) : r(D.wx) + ' across, ' + r(D.wy) + ' up')) + ' \u00b7 ' + (+(100 * D.power).toPrecision(4)) + '% arriving';
+}
+/* a screen's or a mirror's figures are in two places: the main ones above the Readout's tabs, the rest on the tab Figures.
+   Where the field gives its own, the beams' figures of the same things are left out, and the rest say whose they are */
+const MAIN_ROW = /^(Light$|Read from|Power received|Power, all crossings|Spot$|Power without interference|RMS spot|Full width|Width \()/;
+const FIELD_HAS = /^(Beam radius w|w with |s : p|Circular|Linear at|Degree of pol|Fringe vis|Interference)/;
+function lightParts(kind, el, parts, dark) {
+  const F = fieldSays(el), rows = parts[0];
+  if (kind === 'main') return [F ? fieldMain(el, F) : dark ? rows : rows.filter(r => MAIN_ROW.test(r[0])), ''];
+  const rest = dark ? [] : rows.filter(r => !MAIN_ROW.test(r[0]) && !(F && FIELD_HAS.test(r[0])));
+  if (!rest.length) return [[], F ? 'The field\u2019s other figures are under its plots, on the Diffraction tab.' : ''];
+  const note = el.type === 'mirror' ? parts[1].replace(/\bscreen\b/g, 'mirror') : parts[1];
+  return F ? [[['Read from', 'the Gaussian beams'], ...rest], 'What the field does not give is read from the beams here; its other figures are under its plots, on the Diffraction tab. ' + note] : [rest, note];
+}
+function fillReadout(box, el) {
+  const kind = box.dataset.readout, lit = !!el && (kind === 'main' || kind === 'screen');
   const live = playing.size > 0;
-  let parts;
+  let parts, lightNow = null;
   // (the light on show is of another light model: nothing is read from it, and none of its rows kept)
   const other = waitsLight(el);
   if (other) parts = [[['Light', 'being traced\u2026']], ''];
   else if (!el) {
     parts = benchReadout();
-  } else if ((el.type === 'screen' || el.type === 'detector') && hooks.figWaits(el)) {
+  } else if (lit && hooks.figWaits(el)) {
+    parts = lightParts(kind, el, [[['Light', 'being worked out\u2026']], ''], true);
+  } else if (el.type === 'detector' && hooks.figWaits(el)) {
     parts = [[['Light', 'being worked out\u2026']], ''];
-  } else if (el.type === 'screen') {
-    const st = screenStats(el);
+  } else if (lit) {
+    const st = screenStats(el), stops = el.absorb || el.type === 'mirror';
     // what its figures are read from, as a detector says it: beams counted as beams, and rays only where rays land
-    const mode = lightMode(), beamsIn = mode !== 'rays', rayRow = n => [el.absorb ? 'Rays hitting' : 'Crossings recorded', String(n)];
+    const mode = lightMode(), beamsIn = mode !== 'rays', rayRow = n => [stops ? 'Rays hitting' : 'Crossings recorded', String(n)];
     // (a lamp has no beam in any light model: its rays are what is read, alone or beside the beams)
     const from = screenReadFrom(st).map(w => 'the ' + w).join(' and ');
-    const model = ['Read from', from + (mode === 'field' && from !== 'the rays' ? '; the Diffraction tab reads the field' : '')];
+    const model = ['Read from', from];
     let rows, lost = null;
     // (nothing arrives: nothing is read from anything)
     if (!st && tracing()) rows = [['Light', 'being traced\u2026']];
-    else if (!st) rows = [['Light', el.absorb && missedSide(el) === 'back' ? 'reaches its back, which stops it' : 'none reaches it'], beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
-    else if (st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
+    else if (!st) rows = [['Light', el.absorb && missedSide(el) === 'back' ? 'reaches its back, which stops it' : 'none reaches it'], beamsIn ? [stops ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
+    else if (st.empty) rows = [model, beamsIn ? [stops ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
     else {
-      rows = [model, ...(el.absorb && missedSide(el) === 'back' ? [['Light on its back', 'some, stopped there']] : []), ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
-        [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit' + countedFrom(countedRays(el))],
+      rows = [model, ...(el.absorb && missedSide(el) === 'back' ? [['Light on its back', 'some, stopped there']] : []), ...(st.beams ? [[stops ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
+        [stops ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit' + countedFrom(countedRays(el))],
         ...cavityRow(el), ...(st.beams && beamWasCut(el) ? [['Beam', 'cut on its way; its spread from the cut is in the diffracted field']] : []),
         ...(st.dark ? [['Spot', 'none: the beams cancel'], ['Power without interference', fmtMw(st.incMw)]] : [['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid, st.centroidV), ['RMS spot', fmtLen(st.rms)], [widthName(st), fmtLen(st.full)]]),
         ['Mean optical path', fmtLen(st.oplMean)]];
@@ -54488,6 +54533,7 @@ function updateReadoutsIn(container, el) {
       (st && st.mixed ? ' Path figures use the most common wavelength on this screen.' : '') +
       (lost ? ' The Gaussian beam\u2019s radius and waist leave out ' + lost.name + '\u2019s aberration, which matters here; the diffracted field has it.' +
         (lost.focus && Math.abs(lost.focus.at) > 1e-6 && Math.abs(lost.focus.at) < 1e5 ? ' With it the beam is narrowest about ' + fmtLen(+Math.abs(lost.focus.at).toPrecision(2)) + (lost.focus.at < 0 ? ' before' : ' past') + ' this screen, w about ' + fmtLen(+lost.focus.w.toPrecision(2)) + '.' : '') : '')];
+    lightNow = { dark: !st || !!st.empty };
   } else if (el.type === 'pic') {
     parts = PIC_UI.readout(el);                                                                   // PIC hook
   } else if (el.type === 'elec') {
@@ -54678,12 +54724,13 @@ function updateReadoutsIn(container, el) {
   } else if (el.type === 'chopper') {
     parts = ELEC.chopperReadout(el);                                                           // ELEC hook
   } else return;
-  if (el && !other && el.type !== 'elec') parts = ELEC.moreReadout(el, parts);                // ELEC hook
+  if (lit && lightNow) parts = lightParts(kind, el, parts, lightNow.dark);
+  if (el && !other && el.type !== 'elec' && kind !== 'main') parts = ELEC.moreReadout(el, parts);                // ELEC hook
   // (its field stopped at a source's cap on beam segments: how much of the light is not in the figures)
-  const cut = el && !other && lightMode() === 'field' && fieldLeftOut(el);
+  const cut = el && !other && !(lit && kind !== 'main') && lightMode() === 'field' && fieldLeftOut(el);
   if (cut) parts = [[...parts[0], ['Left out', leftOutWords(cut) + ': it comes by more beam segments than its field follows']], ...parts.slice(1)];
   // what the bench's light model does not read here says so, first
-  const no = el && !other && notRead(el);
+  const no = el && !other && !(lit && kind !== 'main') && notRead(el);
   if (no && !parts[0].some(r => r[1] === no)) parts = [[['Not read', no], ...parts[0]], ...parts.slice(1)];
   // and while it plays, a line that comes and goes (a reading only shown past a threshold) keeps
   // its place, blank, so the lines below it do not jump; nor does the box shrink and grow
@@ -54717,7 +54764,7 @@ function updateReadoutsIn(container, el) {
   if (live) box.style.minHeight = Math.max(box.offsetHeight, parseFloat(box.style.minHeight) || 0) + 'px';
   const open = box._open || (box._open = new Set()), keep = (key, on) => { if (on) open.add(key); else open.delete(key); }, keys = rowKeys(parts[0]);
   box.replaceChildren(h('dl', null, ...parts[0].flatMap(([a, b, late], i) => sayRow(a, b, late, open.has(keys[i]), on => keep(keys[i], on)))),
-    parts[2] ? h('details', { class: 'rt-about', open: open.has(''), ontoggle: e => keep('', e.target.open) }, h('summary', null, 'About these figures'), h('p', { class: 'note' }, parts[1])) : h('p', { class: 'note' }, parts[1]));
+    parts[2] ? h('details', { class: 'rt-about', open: open.has(''), ontoggle: e => keep('', e.target.open) }, h('summary', null, 'About these figures'), h('p', { class: 'note' }, parts[1])) : parts[1] ? h('p', { class: 'note' }, parts[1]) : '');
 }
 
 /* ---------- An RF lens: what it costs the beam, how well the beam fits it, and whether it prints ----------
@@ -55086,6 +55133,9 @@ function whoseLight(st) {
 function partHeadline(el) {
   if (!el) return '';
   if (waitsLight(el)) return 'Its light is being traced\u2026';
+  // (in the diffracted field a screen's and a mirror's line is the field's own, as its Readout has it)
+  const field = el.type === 'screen' || el.type === 'mirror' && !el.mmw ? fieldSays(el) : null;
+  if (field && !(field.D && !(field.D.power > 1e-14))) return fieldLine(el, field) + (field.D ? whenSaid(readingWhen()) : '');
   if (hooks.figWaits(el)) return 'Its light is being worked out\u2026';
   const v = k => metricRaw(el, k), t = (k, x) => (x !== null && isFinite(x) && metricByKey(k).per ? fmtMw(x) : metricText(k, x));      // (a power as the Readout has it)
   // (what a crossed polariser's rounding lets by is nothing)
@@ -55107,17 +55157,19 @@ function partHeadline(el) {
   const loop = el.type === 'detector' ? loopReading(el) : null;
   if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + whenSaid(readingWhen()) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
-  if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
+  const spot = () => {
+    const r = v('rms'), p = v('power'); if (r === null) return '';
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
     const lost = lightMode() !== 'rays' && screenStats(el).beam ? lostAberration(el) : null;
-    const says = t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) + countedFrom(countedRays(el)) : '');
-    // (in the diffracted field these are the beams' figures, not the field's, which the Diffraction tab has: said first)
     // (rays' powers add as powers, where by two paths of one laser they would interfere)
-    if (lightMode() !== 'field') return 'Spot ' + says + (lightMode() === 'rays' && twoPaths(el) ? '. Its power and spot add the paths as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '');
-    const from = screenReadFrom(screenStats(el)).join(' and ');
-    return from[0].toUpperCase() + from.slice(1) + ', not the field: spot ' + says + '. The field\u2019s figures: Diffraction tab'; }
+    return 'Spot ' + t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) + countedFrom(countedRays(el)) : '')
+      + (lightMode() === 'rays' && twoPaths(el) ? '. Its power and spot add the paths as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '')
+      + (lightMode() === 'field' ? ' \u00b7 from the ' + screenReadFrom(screenStats(el)).join(' and the ') : '');
+  };
+  if (el.type === 'screen') return spot() || 'No light reaches it';
   const whole = mostMisses(el);
   if (whole) return whole;
+  if (el.type === 'mirror' && !el.mmw) return spot();
   if (el.type === 'lens') { const f = v('efl'), b = v('bfl'); return f === null || !isFinite(f) ? '' : 'f ' + t('efl', f) + (b !== null && isFinite(b) ? ' \u00b7 BFL ' + t('bfl', b) : ''); }
   if (el.type === 'fibre') { const c = v('couple'), mw = v('fibremw'); return c === null ? 'No light on its end' : t('couple', c) + ' into the fibre' + whenSaid(readingWhen()) + (mw !== null ? ' \u00b7 ' + t('fibremw', mw) : ''); }
   // (a fibre photodetector's is in its Readout; where drives move its light, here too, with which moment it is of)
@@ -57424,7 +57476,26 @@ let refs = [];          // { node, sync() }, refreshed while dragging or animati
 /* Tabs and plot choices belong to each element, so two pinned screens can show different plots */
 const viewState = new Map();
 /* another bench opened: a tab its parts' namesakes gave way from (tabLeft, ui/panels.js) is not theirs to open again */
-function forgetTabsLeft() { for (const v of viewState.values()) v.tabLeft = null; }
+function forgetTabsLeft() { for (const v of viewState.values()) v.tabLeft = null; panelSide = null; }
+/* ---------- A part's two sides ----------
+   A part that reads the light has its panel in two: Setup (screenTab 'params': its name, place and settings, its colours
+   and holder) and Readout (any other screenTab: what it reads). The side last chosen by hand goes with the selection from
+   part to part; until one is, each part opens as it was left, or as its bench was saved. */
+let panelSide = null, freshPick = false;
+function sideForgotten() { panelSide = null; }
+const twoSided = el => el.type === 'screen' || el.type === 'mirror' || el.type === 'particle';
+function showSide(el, side) {
+  const V = vs(el), on = V.screenTab !== 'params';
+  if (side === 'read' && !on) V.screenTab = hooks.readTab(el, V.readTab);
+  else if (side === 'setup' && on) { V.readTab = V.screenTab; V.screenTab = 'params'; V.tabLeft = null; }
+}
+function sideSwitch(el) {
+  const on = vs(el).screenTab !== 'params', mine = panel === mainPanel;
+  const go = side => () => { if (mine) panelSide = side; showSide(el, side); renderPanel(); };
+  const b = (side, text, lit, title) => h('button', { class: 'rt-side' + (lit ? ' on' : ''), type: 'button', 'data-keep': '', 'aria-pressed': String(lit), title, onclick: go(side) }, text);
+  return h('div', { class: 'rt-sides', role: 'group', 'aria-label': 'What the panel shows' },
+    b('setup', 'Setup', !on, 'Its name, place and settings'), b('read', 'Readout', on, 'What it reads of the light that reaches it'));
+}
 function vs(el) {
   if (!viewState.has(el.id)) viewState.set(el.id, { screenTab: 'params', rayView: 'power', diffView: 'map' });
   return viewState.get(el.id);
@@ -58233,8 +58304,9 @@ function renderPanel() {
   if (benchShows) { renderInto(benchBox, null); holdScroll(benchBox, benchScroll); }
   // (another part's panel starts at its top; the same one's keeps its place)
   const now = pickKey();
-  if (now !== mainFor) { mainFor = now; mainPanel._hold = null; mainPanel.scrollTop = 0; }
+  if (now !== mainFor) { mainFor = now; freshPick = true; mainPanel._hold = null; mainPanel.scrollTop = 0; }
   if (mainShows) renderInto(mainPanel, sel);
+  freshPick = false;
   mainPanel.classList.toggle('rt-tall', sheetTall);
   // newly selected on a phone: kept clear of the sheet
   if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); if (opens && !phone) showBesidePanel(selection().length ? selection().map(e => e.id) : [sel.id]); requestRender(); }
@@ -58523,7 +58595,9 @@ function renderPanelBody(el) {
   }
 
   if (el.suppressed) { suppressedPanel(el); return; }
-  const asTable = tablePart(el);
+  const asTable = tablePart(el), sided = twoSided(el);
+  if (sided && freshPick && panelSide && panel === mainPanel) showSide(el, panelSide);
+  const reading = sided && vs(el).screenTab !== 'params';
   // (a readout tab, Rays, Diffraction, Pulse…, starts with its own view: no Name row there)
   const onSub = asTable && (el.type === 'spectrometer' ? (vs(el).specTab || 'spectrum') === 'spectrum' : !!vs(el).screenTab && vs(el).screenTab !== 'params');
   const type = typeLabel(el);
@@ -58542,6 +58616,7 @@ function renderPanelBody(el) {
   pinTitle(title, el.id, () => selectEl(el));
   panel.append(title);
   if (locked) panel.append(h('div', { class: 'rt-locknote' }, 'Locked as designed in ' + des.name + '. Open the padlock to edit here, or open its lens design.'));
+  if (sided) panel.append(sideSwitch(el));
   const asm = assumedBox(el);
   if (asm) panel.append(asm);
   if (!onSub) {
@@ -58556,13 +58631,13 @@ function renderPanelBody(el) {
   bindSync(title.firstChild, () => sayText(title.firstChild, el.name));
   // what it reads now, in one line (a detector's mW, a screen's spot, a lens's focal length), kept up to date
   const head = h('p', { class: 'rt-headline', 'aria-live': 'polite' });
-  bindSync(head, () => { const t = hooks.partHeadline(el); sayText(head, t); setProp(head, 'hidden', !t); setProp(head, 'title', whenTip(t)); });
-  panel.append(head);
+  if (!reading) bindSync(head, () => { const t = hooks.partHeadline(el); sayText(head, t); setProp(head, 'hidden', !t); setProp(head, 'title', whenTip(t)); });
+  if (!reading) panel.append(head);                  // (its Readout says it in full)
   if (el.type === 'elec' && el.kind === 'servo') ELEC_UI.servoHead(el, head);               // ("Watch it lock" beside it)
   ELEC_UI.ownDrive(el);
   if (el.type === 'elec') ELEC_UI.instrument(el);           // a scope's or an analyser's screen, before all that sets it
   // a lens, mirror or window on its own: straight into lens design, right under its name
-  const dz = panel === mainPanel && !el.retro ? designOneRow(el) : null;   // (a corner cube is three mirrors, not a surface of a lens design)
+  const dz = panel === mainPanel && !reading && !el.retro ? designOneRow(el) : null;   // (a corner cube is three mirrors, not a surface of a lens design)
   // (in a table panel it goes with the part's other actions, at the foot)
   if (dz && !asTable) panel.append(h('div', { class: 'rt-inline', style: 'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0.35rem;margin:0.35rem 0 0.6rem' }, dz));
   if (!onSub) panel.append(h('h3', null, 'Position'));
@@ -58621,10 +58696,10 @@ function renderPanelBody(el) {
   if (el.mod) modPanel(el);                                                                   // a mod's part
   // the part's own sections (a horn's stand in for a source's or a detector's; a mod's for its part's)
   if (U && !(horn && (el.type === 'source' || el.type === 'detector')) && !(el.mod && U.noModPanel)) U.panel(el);
-  if (matesOf(el).length) matesPanel(el);                                                    // its mates (ui/mate3d.js)
-  if (el.type !== 'elec' && el.type !== 'draw') ELEC_UI.opticPanel(el);                                 // ELEC hook
+  if (!reading && matesOf(el).length) matesPanel(el);                                                    // its mates (ui/mate3d.js)
+  if (!reading && el.type !== 'elec' && el.type !== 'draw') ELEC_UI.opticPanel(el);                                 // ELEC hook
   // its own line and fill colour on the bench and in exported pictures, folded until wanted (a drawing has its own)
-  if (el.type !== 'draw') panel.append(h('h3', { 'data-shut': '' }, 'Colours'), coloursRows([el]));
+  if (!reading && el.type !== 'draw') panel.append(h('h3', { 'data-shut': '' }, 'Colours'), coloursRows([el]));
   // the cavities it is in, as they come, go and change (the panel is not drawn again for them while it is typed in)
   const inCavs = h('div', { style: 'display:contents' }); let cavsWere = '';
   panel.append(inCavs);
@@ -58636,13 +58711,13 @@ function renderPanelBody(el) {
       h('button', { class: 'rt-btn', type: 'button', onclick: () => { selectOne(null); setBenchTab('cavity'); renderPanel(); requestRender(); } }, 'Show'))));
   });
 
-  { const H = held || (el.group && panel === mainPanel ? holderOf(el) : null); if (H ? H.optic === el : panel === mainPanel && !el.group) holderSection(el, H && H.optic === el ? H : null); }
+  if (!reading) { const H = held || (el.group && panel === mainPanel ? holderOf(el) : null); if (H ? H.optic === el : panel === mainPanel && !el.group) holderSection(el, H && H.optic === el ? H : null); }
   if (asTable) tabulate(panel, el);
   sectionise(panel, el.type);
   // (a table panel's: the three the same size, a third of the row each; the design's button keeps its words for a screen
   // reader and its tooltip, and shows the short of them)
   if (dz && asTable) { dz.dataset.short = /^Open/.test(dz.textContent) ? 'Open design\u2026' : 'Design\u2026'; }
-  panel.append(h('div', { class: 'rt-actions' + (asTable ? ' rt-actions-even' : '') },
+  if (!reading) panel.append(h('div', { class: 'rt-actions' + (asTable ? ' rt-actions-even' : '') },
     dz && asTable ? dz : null,
     h('button', { class: 'rt-btn', 'data-keep': '', onclick: () => (held ? duplicateSel() : duplicate(el)) }, 'Duplicate'),
     h('button', { class: 'rt-btn danger', onclick: () => (held ? removeEls(selection()) : removeEl(el)) }, 'Delete'),
@@ -58913,14 +58988,24 @@ function tabWhy(el) {
 /* The tabs of an element that reads the light arriving at it (a screen, a mirror's face):
    its own settings first, then the readouts. Draws the open readout and returns true, or
    false to leave the settings to the caller. */
+function readTab(el, was) {
+  const why = tabWhy(el);
+  if (was && !why[was]) return was;
+  return el.type === 'particle' ? (why.trap && !why.scatter ? 'scatter' : 'trap') : why.plots ? 'figs' : 'plots';
+}
+/* the first rows of a part's Readout, above its tabs: what is read, and how much of it (the rest is on the tab Figures) */
+function readoutMain() { return h('div', { class: 'rt-readout rt-mainfigs', 'data-readout': 'main' }); }
 function readoutTabs(el, stabs) {
+  if (vs(el).screenTab === 'params') return false;
+  const figs = stabs[0][0] === 'figs';
+  if (figs) panel.append(readoutMain());
   const tabs = h('div', { class: 'rt-tabs' });
   // every tab is always there; one with nothing to show here is greyed, and says why
-  if (!stabs.some(([k]) => k === vs(el).screenTab)) vs(el).screenTab = 'params';
+  if (!stabs.some(([k]) => k === vs(el).screenTab)) vs(el).screenTab = stabs[0][0];
   // (one that had something to show gives way to the first when the light model is changed to one that has nothing for it;
   // opened by hand with nothing in it, it stays and says why. S: the tab last seen open, the model it was seen in, whether it had
   // something there, and the trace that said so: until the bench is traced in the new model, what it says is the old one's)
-  const S = vs(el), gone = () => {
+  const S = vs(el), base = stabs[0][0], gone = () => {
     const m = lightMode(), has = !tabWhy(el)[S.screenTab];
     if (S.tabSeen === S.screenTab && S.tabLight !== m) { if (S.tabHad && !has) return true; if (S.tabTrace === lastTrace) return false; }
     Object.assign(S, { tabSeen: S.screenTab, tabLight: m, tabHad: has, tabTrace: lastTrace });
@@ -58928,22 +59013,23 @@ function readoutTabs(el, stabs) {
   };
   // (tabLeft: the tab given way so, opened again once it has something to show, unless another is chosen by hand meanwhile)
   const back = () => S.tabLeft && !tabWhy(el)[S.tabLeft];
-  if (gone()) { S.tabLeft = S.screenTab; S.screenTab = 'params'; gone(); }
-  else if (S.screenTab !== 'params') S.tabLeft = null;
+  if (S.screenTab !== base && gone()) { S.tabLeft = S.screenTab; S.screenTab = base; gone(); }
+  else if (S.screenTab !== base) S.tabLeft = null;
   else if (back()) { S.screenTab = S.tabLeft; S.tabLeft = null; gone(); }
   const btns = {};
   for (const [key, label] of stabs) {
-    btns[key] = h('button', { class: 'rt-tab' + (vs(el).screenTab === key ? ' on' : ''), type: 'button',
+    btns[key] = h('button', { class: 'rt-tab' + (vs(el).screenTab === key ? ' on' : ''), type: 'button', 'data-keep': '',
       onclick: () => { vs(el).screenTab = key; vs(el).tabLeft = null; renderPanel(); } }, label);
     tabs.append(btns[key]);
   }
   bindSync(tabs, () => {
     const why = tabWhy(el);
     for (const [k, w] of Object.entries(why)) if (btns[k]) { btns[k].classList.toggle('empty', !!w); btns[k].title = w; }
-    if (gone() || back()) setTimeout(renderPanel);
+    if (S.screenTab !== base && S.screenTab !== 'params' && gone() || S.screenTab === base && back()) setTimeout(renderPanel);
   });
   panel.append(tabs);
   const tab = vs(el).screenTab;
+  if (tab === 'figs') { panel.append(readoutBox('screen'), h('div', { class: 'rt-actions' }, acctMark(h('button', { class: 'rt-btn', onclick: () => exportScreen(el) }, 'Export data (CSV)'), 'export a ' + el.type + '\u2019s data'))); return true; }
   if (tab === 'plots') { screenPlots(el); return true; }
   if (tab === 'rays') { rayPlots(el); return true; }
   if (tab === 'aber') { aberSection(el); return true; }
@@ -58987,9 +59073,6 @@ function screenParams(el) {
   }
   panel.append(h('p', { style: 'margin-top:0.6rem' }, 'The screen records rays arriving on its ticked face, and with the box ticked stops them there; its back stops light too, and records none. Untick the box to sample a beam without blocking it, which is how to measure a cavity: light then passes from either side. Its length is how far it reaches across the bench, which sets what it catches and the span of its plots.' +
     (el.R ? ' The radius curves it: negative puts the centre of curvature on the side the light comes from (a retina, or a surface curved round a focus so every point is the same distance from it), positive bulges towards the light (a curved image field).' : ' Make it curved for a retina, a curved image field or a surface the same distance from a focus all round.')));
-  panel.append(h('div', { class: 'rt-readout', 'data-readout': 'screen' }));
-  panel.append(h('div', { class: 'rt-actions' },
-    acctMark(h('button', { class: 'rt-btn', onclick: () => exportScreen(el) }, 'Export data (CSV)'), 'export a screen\u2019s data')));
 }
 
 const RAY_PLOTS = [
@@ -86566,7 +86649,9 @@ function strehlAhead(el, key) {
 /* The same for the panels, computed a slice at a time; the last answer stands meanwhile.
    Each open screen has its own job, taken in turn, so pinned screens do not starve each other. */
 const popScreenState = { jobs: new Map(), timer: null };
-function diffractionLater(el) {
+/* (figs: the main figures alone are read (a panel's line, its Readout's first rows): no Strehl ratio or trap is asked for,
+   and nothing new while the bench is moved by hand or a sweep plays without this part's steps rendered: held) */
+function diffractionLater(el, figs) {
   const job = popScreenPrep(el);
   if (!job) return { D: null, busy: false };
   // (a sweep plays while its field still renders: no screen shows any of it until every step's is there)
@@ -86574,10 +86659,11 @@ function diffractionLater(el) {
   const c = popScreenCache.get(el.id);
   const F = hooks.frames(), fr = F && F.screens.get(job.key);
   // (figures kept without their trap give way to the same step's rendered since with it)
-  if (c && c.key === job.key && !(c.D && c.D.trapLeft && fr && !fr.trapLeft)) { strehlLater(el, job.key, c.D); screenTrapLater(el, job.key, c.D); return { D: c.D, busy: false }; }
-  if (fr) { popScreenCache.set(el.id, { key: job.key, D: fr }); strehlLater(el, job.key, fr); screenTrapLater(el, job.key, fr); return { D: fr, busy: false }; }
+  if (c && c.key === job.key && !(c.D && c.D.trapLeft && fr && !fr.trapLeft)) { if (figs) return { D: c.D, busy: false }; strehlLater(el, job.key, c.D); screenTrapLater(el, job.key, c.D); return { D: c.D, busy: false }; }
+  if (fr) { popScreenCache.set(el.id, { key: job.key, D: fr }); if (figs) return { D: fr, busy: false }; strehlLater(el, job.key, fr); screenTrapLater(el, job.key, fr); return { D: fr, busy: false }; }
   if (TEST_MODE) return { D: diffraction(el), busy: false };
   if (hooks.sweepJob()) return { D: c ? c.D : null, busy: true };     // the sweep's renderer is on it
+  if (figs && (hooks.playing() || hooks.byHand())) return { D: null, busy: true, held: true };
   const S = popScreenState, J0 = S.jobs.get(el.id);
   if (hooks.fieldWorker()) {
     // One field at a time per screen: while the bench keeps changing (a sweep playing, a
@@ -86586,7 +86672,7 @@ function diffractionLater(el) {
     if (!J0) {
       const J = { key: job.key, el, worker: true, face0: faceAsked() ? -1 : faceFieldGen };
       S.jobs.set(el.id, J);
-      strehlAhead(el, job.key);
+      if (!figs) strehlAhead(el, job.key);
       hooks.fwRequest('screen', 'screen:' + el.id, { id: el.id, noStrehl: true }).then(o => {
         if (S.jobs.get(el.id) !== J) return;
         S.jobs.delete(el.id);
@@ -97761,7 +97847,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….","A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.","<b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again.","JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder.","A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.","The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.","A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.","A <b>laser in its holder stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. One in no holder, or with its Body set to None, still lets light past.","The <b>diffracted field in 3D on a light table</b> runs from orange to deep purple, deeper where there is more light. Its brightest was a cream that the table hid.","If <b>3D turns slowly</b> on your computer and you have not picked a setting, it changes to Fast (View › 3D graphics) and says so, with a button to go back. The light is the same.","Seven examples with a tight focus or a faint beam, the dipole trap among them, open with the field on a <b>logarithmic scale</b>, so all of the beam shows.","<b>White light in 3D</b> is grey on a light table until something parts its colours, as it is in 2D. The dispersing prism example drew it cyan.","The <b>Aberrations</b> plot leaves the laser’s mount where it is. Each time it was drawn the mount was left a little further from the laser, and the bench was saved so. In the lens aberrations example the laser stood beside its mount."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],659],
+  ["1.1","12 October 2026",["The panel of a screen, a mirror or a particle is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part.","In the <b>diffracted field</b> a screen’s and a mirror’s main figures are now the field’s own. They were the Gaussian beams’: behind a double slit the panel gave a spot of 252 µm where the field is 4 mm across.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out.","Opening a bench whose lens stands in a kinematic mount no longer warns that the lens and its <b>own mount</b> sit at the same place.","A first visit opens on a <b>working laser scanner</b>, in 3D and moving, in place of the welcome box (in 2D on a computer with no graphics card). It is an example too: Laser scanner, under Diffraction and imaging. The tour and the exercises are in the Help menu.","A bench can be <b>a set size</b>: Settings › Bench size has common breadboard and table sizes, and Custom… for your own. The table is drawn at that size in 2D and 3D, instead of growing round the parts.","The Bench settings window is gone. <b>Snap, Hardware, Field intensity, Follow weak reflections and Lay new links square</b> are in the Settings menu itself, and Interactions per ray and Power floor are under Accuracy › Custom….","A <b>beam a lens has widened or narrowed</b> is cut by mounts and imported parts at the width it has where it meets them. Their shadows were worked out from its width at the laser, so a widened beam could go straight through one.","<b>Sweeps play more smoothly</b> while their light is still being worked out: two of the computer’s cores are left to the page, and a mount that has not visibly moved is not drawn again.","JEKray, JEKion, JEKfilm and JEKcad have the <b>same menu icons</b>, and Open from Files… has its folder.","A new example, <b>Green cavity lock</b>: a 1 W Nd:YAG laser doubled to 532 nm in a PPKTP crystal, and the green locked to a cavity with 20 MHz sidebands, a mixer and a servo on the laser’s tuning.","The <b>Young’s double slit</b> and <b>Poisson’s spot</b> examples show their patterns on the screen in 3D, and Fox–Li opens on the logarithmic scale, so the light between its mirrors shows. All three have closer pictures in the gallery.","A <b>sweep plays more smoothly in 2D</b> on a bench with many mounts: one that stands still is no longer drawn again at every step.","A <b>laser in its holder stops light</b>, as a real one does. Light that came back to a plain laser module went on through its tube. One in no holder, or with its Body set to None, still lets light past.","The <b>diffracted field in 3D on a light table</b> runs from orange to deep purple, deeper where there is more light. Its brightest was a cream that the table hid.","If <b>3D turns slowly</b> on your computer and you have not picked a setting, it changes to Fast (View › 3D graphics) and says so, with a button to go back. The light is the same.","Seven examples with a tight focus or a faint beam, the dipole trap among them, open with the field on a <b>logarithmic scale</b>, so all of the beam shows."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],661],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -104206,7 +104292,7 @@ installHooks({
   requestRender, renderPanel, renderPanelsRound, syncPanel, showActivityNow, cavityLater, toast,
   benchStyleShown: () => requestAnimationFrame(() => benchStyleShown()),
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
-  playing: () => playing.size > 0, byHand: () => midDrag(), sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
+  readTab, playing: () => playing.size > 0, byHand: () => midDrag(), sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
   figWaits, fieldWorker, fwRequest, fwDrop, accuracySet: fwFieldsDrop, fwMismatch, fwGiveUp, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
@@ -104477,7 +104563,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     shownCavity() { const [k, v] = [...cavSolved.entries()].pop() || []; return v && v.res ? { k, P: v.res.at(v.delta).P, Plock: v.res.Plock, delta: v.delta, dLock: v.res.dLock, others: (v.others || []).length, current: v.trace === lastTrace } : null; },
     // select an element by name, and optionally which tab of a screen's panel to show
     // (nothing named, select(null) or select(): the selection cleared, as Escape clears it)
-    select(name, tab) { if (name === null || name === undefined) { selectOne(null); renderPanel(); requestRender(); return true; } const el = this.byName(name); if (!el) return false; if (tab) vs(el).screenTab = tab; traceScene(); selectOne(el.id); renderPanel(); requestRender(); return true; },
+    select(name, tab) { if (name === null || name === undefined) { selectOne(null); renderPanel(); requestRender(); return true; } const el = this.byName(name); if (!el) return false; if (tab) { vs(el).screenTab = tab; sideForgotten(); } traceScene(); selectOne(el.id); renderPanel(); requestRender(); return true; },
     // vapour cells: a line's transitions, and what a cell does at a frequency (Hz), with pumps { nu, I W/m^2 }
     atomLines: (atom, line) => atomLines(atom, line).map(a => ({ iso: a.iso, Fg: a.Fg, Fe: a.Fe, nu: a.nu, S: a.S, share: a.share, Isat: a.Isat, A: a.A })),
     cellAt(name, nu, pumps, q) { return cellResponse(this.byName(name), nu, pumps || null, q); },

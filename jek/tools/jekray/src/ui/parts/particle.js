@@ -73,7 +73,7 @@ function particleParams(el) {
     'The particle and everything the light meets are in each other’s far field. Light that comes back to the particle is not scattered again, and two particles do not light each other.'], 'note', 'margin-top:0.5rem'));
 }
 function particlePanel(el) {
-  if (readoutTabs(el, [['params', 'Particle'], ['trap', 'Trap'], ['scatter', 'Scattering']])) return;
+  if (readoutTabs(el, [['trap', 'Trap'], ['scatter', 'Scattering']])) return;
   particleParams(el);
 }
 

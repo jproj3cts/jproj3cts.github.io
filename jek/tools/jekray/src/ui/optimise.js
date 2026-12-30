@@ -1,3 +1,4 @@
+import { fieldLine, fieldSays } from './readouts.js';
 import { runKept } from './drives.js';
 import { swBusyNow, sweepsListChanged, sweepsSync } from './sweeps-window.js';
 import { fmtFixed, fmtFs, fmtFs2, fmtLen, fmtMw } from '../core/format.js';
@@ -224,6 +225,9 @@ function whoseLight(st) {
 export function partHeadline(el) {
   if (!el) return '';
   if (waitsLight(el)) return 'Its light is being traced\u2026';
+  // (in the diffracted field a screen's and a mirror's line is the field's own, as its Readout has it)
+  const field = el.type === 'screen' || el.type === 'mirror' && !el.mmw ? fieldSays(el) : null;
+  if (field && !(field.D && !(field.D.power > 1e-14))) return fieldLine(el, field) + (field.D ? whenSaid(readingWhen()) : '');
   if (hooks.figWaits(el)) return 'Its light is being worked out\u2026';
   const v = k => metricRaw(el, k), t = (k, x) => (x !== null && isFinite(x) && metricByKey(k).per ? fmtMw(x) : metricText(k, x));      // (a power as the Readout has it)
   // (what a crossed polariser's rounding lets by is nothing)
@@ -245,17 +249,19 @@ export function partHeadline(el) {
   const loop = el.type === 'detector' ? loopReading(el) : null;
   if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' on it' + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + whenSaid(readingWhen()) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
-  if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
+  const spot = () => {
+    const r = v('rms'), p = v('power'); if (r === null) return '';
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
     const lost = lightMode() !== 'rays' && screenStats(el).beam ? lostAberration(el) : null;
-    const says = t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) + countedFrom(countedRays(el)) : '');
-    // (in the diffracted field these are the beams' figures, not the field's, which the Diffraction tab has: said first)
     // (rays' powers add as powers, where by two paths of one laser they would interfere)
-    if (lightMode() !== 'field') return 'Spot ' + says + (lightMode() === 'rays' && twoPaths(el) ? '. Its power and spot add the paths as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '');
-    const from = screenReadFrom(screenStats(el)).join(' and ');
-    return from[0].toUpperCase() + from.slice(1) + ', not the field: spot ' + says + '. The field\u2019s figures: Diffraction tab'; }
+    return 'Spot ' + t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) + countedFrom(countedRays(el)) : '')
+      + (lightMode() === 'rays' && twoPaths(el) ? '. Its power and spot add the paths as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '')
+      + (lightMode() === 'field' ? ' \u00b7 from the ' + screenReadFrom(screenStats(el)).join(' and the ') : '');
+  };
+  if (el.type === 'screen') return spot() || 'No light reaches it';
   const whole = mostMisses(el);
   if (whole) return whole;
+  if (el.type === 'mirror' && !el.mmw) return spot();
   if (el.type === 'lens') { const f = v('efl'), b = v('bfl'); return f === null || !isFinite(f) ? '' : 'f ' + t('efl', f) + (b !== null && isFinite(b) ? ' \u00b7 BFL ' + t('bfl', b) : ''); }
   if (el.type === 'fibre') { const c = v('couple'), mw = v('fibremw'); return c === null ? 'No light on its end' : t('couple', c) + ' into the fibre' + whenSaid(readingWhen()) + (mw !== null ? ' \u00b7 ' + t('fibremw', mw) : ''); }
   // (a fibre photodetector's is in its Readout; where drives move its light, here too, with which moment it is of)

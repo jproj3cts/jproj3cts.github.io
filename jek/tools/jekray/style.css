@@ -387,6 +387,13 @@
     cursor: pointer;
   }
   .rt-tab.on { color: var(--jek-ink); border-bottom-color: var(--jek-cyan); }
+  /* a part's two sides, under its name: Setup (what it is set to) and Readout (what it reads) */
+  .rt-sides { display: grid; grid-template-columns: 1fr 1fr; margin: 0.35rem 0 0.7rem; border: 1px solid var(--jek-line); border-radius: 2px; overflow: hidden; }
+  .rt-side { padding: 0.4rem 0.5rem; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--jek-ink-soft); background: none; border: none; cursor: pointer; }
+  .rt-side:hover { color: var(--jek-ink); }
+  .rt-side.on { background: var(--rt-strong); color: var(--rt-on-strong); }
+  .rt-side:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--jek-cyan); }
+  .rt-mainfigs { margin-bottom: 0.8rem; }
   /* a view chosen inside a readout tab (the Diffraction tab's maps and plots): the same row of tabs */
   .rt-views { display: flex; flex-wrap: wrap; gap: 0 0.1rem; margin: 0 0 0.5rem; border-bottom: 1px solid var(--jek-line); }
   .rt-views { flex-wrap: nowrap; justify-content: space-between; }

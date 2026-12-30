@@ -280,14 +280,24 @@ function tabWhy(el) {
 /* The tabs of an element that reads the light arriving at it (a screen, a mirror's face):
    its own settings first, then the readouts. Draws the open readout and returns true, or
    false to leave the settings to the caller. */
+export function readTab(el, was) {
+  const why = tabWhy(el);
+  if (was && !why[was]) return was;
+  return el.type === 'particle' ? (why.trap && !why.scatter ? 'scatter' : 'trap') : why.plots ? 'figs' : 'plots';
+}
+/* the first rows of a part's Readout, above its tabs: what is read, and how much of it (the rest is on the tab Figures) */
+function readoutMain() { return h('div', { class: 'rt-readout rt-mainfigs', 'data-readout': 'main' }); }
 export function readoutTabs(el, stabs) {
+  if (vs(el).screenTab === 'params') return false;
+  const figs = stabs[0][0] === 'figs';
+  if (figs) panel.append(readoutMain());
   const tabs = h('div', { class: 'rt-tabs' });
   // every tab is always there; one with nothing to show here is greyed, and says why
-  if (!stabs.some(([k]) => k === vs(el).screenTab)) vs(el).screenTab = 'params';
+  if (!stabs.some(([k]) => k === vs(el).screenTab)) vs(el).screenTab = stabs[0][0];
   // (one that had something to show gives way to the first when the light model is changed to one that has nothing for it;
   // opened by hand with nothing in it, it stays and says why. S: the tab last seen open, the model it was seen in, whether it had
   // something there, and the trace that said so: until the bench is traced in the new model, what it says is the old one's)
-  const S = vs(el), gone = () => {
+  const S = vs(el), base = stabs[0][0], gone = () => {
     const m = lightMode(), has = !tabWhy(el)[S.screenTab];
     if (S.tabSeen === S.screenTab && S.tabLight !== m) { if (S.tabHad && !has) return true; if (S.tabTrace === lastTrace) return false; }
     Object.assign(S, { tabSeen: S.screenTab, tabLight: m, tabHad: has, tabTrace: lastTrace });
@@ -295,22 +305,23 @@ export function readoutTabs(el, stabs) {
   };
   // (tabLeft: the tab given way so, opened again once it has something to show, unless another is chosen by hand meanwhile)
   const back = () => S.tabLeft && !tabWhy(el)[S.tabLeft];
-  if (gone()) { S.tabLeft = S.screenTab; S.screenTab = 'params'; gone(); }
-  else if (S.screenTab !== 'params') S.tabLeft = null;
+  if (S.screenTab !== base && gone()) { S.tabLeft = S.screenTab; S.screenTab = base; gone(); }
+  else if (S.screenTab !== base) S.tabLeft = null;
   else if (back()) { S.screenTab = S.tabLeft; S.tabLeft = null; gone(); }
   const btns = {};
   for (const [key, label] of stabs) {
-    btns[key] = h('button', { class: 'rt-tab' + (vs(el).screenTab === key ? ' on' : ''), type: 'button',
+    btns[key] = h('button', { class: 'rt-tab' + (vs(el).screenTab === key ? ' on' : ''), type: 'button', 'data-keep': '',
       onclick: () => { vs(el).screenTab = key; vs(el).tabLeft = null; renderPanel(); } }, label);
     tabs.append(btns[key]);
   }
   bindSync(tabs, () => {
     const why = tabWhy(el);
     for (const [k, w] of Object.entries(why)) if (btns[k]) { btns[k].classList.toggle('empty', !!w); btns[k].title = w; }
-    if (gone() || back()) setTimeout(renderPanel);
+    if (S.screenTab !== base && S.screenTab !== 'params' && gone() || S.screenTab === base && back()) setTimeout(renderPanel);
   });
   panel.append(tabs);
   const tab = vs(el).screenTab;
+  if (tab === 'figs') { panel.append(readoutBox('screen'), h('div', { class: 'rt-actions' }, acctMark(h('button', { class: 'rt-btn', onclick: () => exportScreen(el) }, 'Export data (CSV)'), 'export a ' + el.type + '\u2019s data'))); return true; }
   if (tab === 'plots') { screenPlots(el); return true; }
   if (tab === 'rays') { rayPlots(el); return true; }
   if (tab === 'aber') { aberSection(el); return true; }
@@ -354,9 +365,6 @@ export function screenParams(el) {
   }
   panel.append(h('p', { style: 'margin-top:0.6rem' }, 'The screen records rays arriving on its ticked face, and with the box ticked stops them there; its back stops light too, and records none. Untick the box to sample a beam without blocking it, which is how to measure a cavity: light then passes from either side. Its length is how far it reaches across the bench, which sets what it catches and the span of its plots.' +
     (el.R ? ' The radius curves it: negative puts the centre of curvature on the side the light comes from (a retina, or a surface curved round a focus so every point is the same distance from it), positive bulges towards the light (a curved image field).' : ' Make it curved for a retina, a curved image field or a surface the same distance from a focus all round.')));
-  panel.append(h('div', { class: 'rt-readout', 'data-readout': 'screen' }));
-  panel.append(h('div', { class: 'rt-actions' },
-    acctMark(h('button', { class: 'rt-btn', onclick: () => exportScreen(el) }, 'Export data (CSV)'), 'export a screen\u2019s data')));
 }
 
 const RAY_PLOTS = [

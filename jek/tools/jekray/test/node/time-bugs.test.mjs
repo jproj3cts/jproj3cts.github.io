@@ -19,9 +19,14 @@ const lens = { id: 'N', type: 'lens', name: 'Lens', x: 40, y: 0, angle: 0, diame
 const withLens = (f, light) => { const p = file('modulated-beam'); p.elements.push(JSON.parse(JSON.stringify(lens)), { id: 'S', type: 'screen', name: 'Screen', x: 80, y: 0, angle: 180, length: 25, absorb: false }); p.elements.find(e => e.id === 'G').f = f; if (light) p.light = { rays: false, envelope: false, field: false, [light]: true }; return p; };
 const seen = (t, rate, f) => { CLOCK.on = new Map(ELEC.driveAll().map(g => [g.id, null])); CLOCK.rate = rate; CLOCK.slow = rate !== 1; setClockT(t / rate); try { E.TRACE.traceScene(); return f(); } finally { CLOCK.on = null; CLOCK.rate = 1; CLOCK.slow = false; setClockT(0); E.TRACE.traceScene(); } };
 function readout(id) {
-  const box = { childNodes: [], style: {}, replaceChildren() {} };
-  try { RO.updateReadoutsIn({ querySelector: () => box }, by(id)); } catch (err) { if (!box._sig) throw err; }
-  const [rows, note] = JSON.parse(box._sig);
+  // (a screen's and a mirror's are in two: the main figures above the Readout's tabs, the rest on the tab Figures)
+  const el = by(id), kinds = el.type === 'screen' || el.type === 'mirror' && !el.mmw ? ['main', 'screen'] : [el.type], rows = [], notes = [];
+  for (const kind of kinds) {
+    const box = { childNodes: [], style: {}, dataset: { readout: kind }, replaceChildren() {} };
+    try { RO.updateReadoutsIn({ querySelectorAll: () => [box] }, el); } catch (err) { if (!box._sig) throw err; }
+    const [r, n] = JSON.parse(box._sig); rows.push(...r); if (n) notes.push(n);
+  }
+  const note = notes.join(' ');
   return { rows, note, get: n => (rows.find(r => r[0].startsWith(n)) || [])[1] };
 }
 const J0 = x => { let s = 0; for (let i = 0; i < 2000; i++) s += Math.cos(x * Math.sin(Math.PI * (i + 0.5) / 2000)) / 2000; return s; };

@@ -17,8 +17,6 @@ How to keep it:
 
 - **JEKray's side of the coating faults, FJ-1 to 18** (owner's QA session, `claude/intelligent-brahmagupta-h1s4f4`, 30 Dec 2026): built, being tested; what is left of them is at the top of
   `jek/tools/jekfilm/test/usersim/FOR-JEKRAY-QA.md`. A face sent to the Coating designer carries a token in the bench's file (`forCoat`), which is how it is found again.
-- **Drawn light, RB-6 and RB-11 of the reel ledger** (owner's QA session, `claude/intelligent-brahmagupta-h1s4f4`): built and waiting for the owner's word for main. Settled (owner, 30 Dec 2026):
-  a laser under threshold is drawn faint, against 1 mW at the least; a particle's scattered light stays visible, its strength following its colour. Once on main, mark both in the ledger.
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
   then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main, and since 30 Dec 2026 (4ec5558c)
   so is what the QA session made of it: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving

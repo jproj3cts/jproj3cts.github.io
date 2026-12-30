@@ -166,6 +166,8 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
+- **Parts in a pile are slow to trace** (30 Dec 2026): a wedged plate, a cube, mirrors and a crystal on top of each other split each beam at every pass, each way round a new
+  direction, and every share is worked out against all the cuts before it: 465 ms a trace, 5.8 s with the crystal (main 6b18287f). It ends, but on a page that adds parts to the pile it looks stuck.
 - **The 2D field on the graphics card**, on for everyone since 30 Dec 2026, has been tried on a software renderer alone since it was given its checks
   (`engines/field-card.js`): to be tried on a real card.
 - The browser check 'A polarisation sweep of a Mie particle: two solves…' passes with its group and fails on its own (`kept` 5 of 8 steps): it leans on what the checks

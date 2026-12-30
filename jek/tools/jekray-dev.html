@@ -135,23 +135,52 @@
             <button type="button" role="menuitem" id="btnZoomSel" data-icon="zoom">Zoom to selection<span class="k">Z</span></button>
             <div class="sep"></div>
             <button type="button" role="menuitemcheckbox" id="btnView3d" aria-checked="false" data-icon="check" hidden title="This tab in three dimensions (its free-space parts)">3D view</button>
-            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="view3dSub" hidden>In 3D
-            <div class="rt-menu rt-imenu" role="menu">
-            <button type="button" role="menuitem" id="btnFly3d" data-icon="fly" title="Full screen: W A S D and the mouse, Esc to land. In 2D, the 3D view opens first">Fly through the bench</button>
-            <button type="button" role="menuitemcheckbox" id="btnNames3d" aria-checked="false" data-icon="check" title="The parts' names over them in the 3D view">Names in 3D</button>
-            <button type="button" role="menuitemcheckbox" id="btnTrue3d" aria-checked="false" data-icon="check" title="In the 3D view, the diffracted field in the light's own colours (a prism's white light fanning out red to blue), where it is otherwise drawn by its brightness alone. Kept with the bench">True colour field in 3D</button>
-            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="back3dSub" title="What is behind the bench in 3D: a plain backdrop, or a photographed room out of focus">Background
-            <div class="rt-menu rt-imenu" role="menu" id="back3dMenu"></div>
-            </div>
-            </div>
-            </div>
-            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="gfx3dSub" hidden title="How finely the 3D view is drawn, to suit your computer. The light worked out, and every reading, is the same in all three">3D graphics
-            <div class="rt-menu rt-imenu" role="menu" id="gfx3dMenu"></div>
-            </div>
+            <button type="button" role="menuitem" id="btnFly3d" data-icon="fly" title="Full screen: W A S D and the mouse, Esc to land. In 2D, the 3D view opens first">Fly through</button>
             <div class="sep"></div>
-            <button type="button" role="menuitemcheckbox" id="btnShowPanel" aria-checked="false" data-icon="check" title="The Bench panel, the selected part's and the pinned ones. Unticked, they stay away whatever you pick, until you tick this again or press Show panels at the bench's edge">Panels</button>
+            <button type="button" role="menuitemcheckbox" id="btnShowPanel" aria-checked="false" data-icon="check" title="The Bench panel, the selected part's and the pinned ones. Unticked, they stay away whatever you pick, until you tick this again or press Show panels at the bench's edge">Side panels</button>
+            <button type="button" role="menuitemcheckbox" id="btnRailToggle" aria-checked="true" data-icon="check" title="The parts to add, along the bench's edge. Kept in this browser">Parts rail</button>
+          </div>
+        </div>
+        <div class="rt-more rt-phonegone">
+          <button class="rt-btn rt-mbar" id="btnDisplay" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="displayMenu" title="How the bench is drawn. None of it changes what the parts read">Display</button>
+          <div class="rt-menu rt-imenu" id="displayMenu" role="menu" hidden>
+            <div class="rt-mhead" role="presentation">Bench</div>
+            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="themeItem">Theme
+              <div class="rt-menu rt-imenu" role="menu" id="themeMenu"></div>
+            </div>
+            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="namesSub" title="The parts' names, on the bench and in 3D">Names
+              <div class="rt-menu rt-imenu" role="menu" id="namesMenu">
+                <button type="button" role="menuitemcheckbox" id="btnNames" aria-checked="true" data-icon="check" title="The parts' names on the 2D bench">On the 2D bench</button>
+                <button type="button" role="menuitemcheckbox" class="rt-in3d" id="btnNames3d" aria-checked="false" data-icon="check" title="The parts' names over them in the 3D view">In 3D</button>
+                <button type="button" role="menuitemcheckbox" id="btnNamesFixed" aria-checked="false" data-icon="check" title="Parts' names the same size on the screen at any zoom, rather than a size on the bench (exports and figures keep their own sizes)">A fixed size on screen</button>
+                <button type="button" role="menuitem" id="btnNamesUp" data-icon="blank" data-stay title="Parts' names bigger on the bench, at every zoom">Larger</button>
+                <button type="button" role="menuitem" id="btnNamesDown" data-icon="blank" data-stay title="Parts' names smaller on the bench, at every zoom">Smaller</button>
+              </div>
+            </div>
+            <button type="button" role="menuitemcheckbox" id="btnHoles" aria-checked="true" data-icon="check">Grid holes</button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnDisplay" data-icon="beam" title="How the bench is drawn: the names, the theme, the grid holes, the parts rail and the fading of weak light">Display…</button>
+            <div class="rt-mhead" role="presentation">Light</div>
+            <button type="button" role="menuitemcheckbox" id="btnLightFade" aria-checked="true" data-icon="check" title="Each ray and beam outline as bright as the power it carries, against the brightest source on the bench. Off: against its own source, and never gone. Sources equally strong look the same either way, but for light under a ten-thousandth">Fade weak rays and beams</button>
+            <button type="button" role="menuitem" data-icon="blank" id="btnRayLook" hidden title="Fading trails, glow and width, for figures and recordings (an experimental feature)">How the rays look…</button>
+            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="fieldScaleSub" hidden title="How the diffracted field drawn on the bench between the parts runs from dark to bright. A screen’s map has a Map scale of its own, on its Diffraction tab">Field intensity
+              <div class="rt-menu rt-imenu" role="menu" id="fieldScaleMenu">
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="lin">Linear</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="log">Logarithmic, 30 dB</button>
+                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="log60">Logarithmic, 60 dB</button>
+              </div>
+            </div>
+            <button type="button" role="menuitemcheckbox" class="rt-in3d" id="btnTrue3d" aria-checked="false" data-icon="check" title="In the 3D view, the diffracted field in the light's own colours (a prism's white light fanning out red to blue), where it is otherwise drawn by its brightness alone. Kept with the bench">Field in true colour</button>
+            <div class="sep rt-in3d"></div>
+            <div class="rt-mhead rt-in3d" role="presentation">3D view</div>
+            <div class="rt-sub rt-in3d" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="style3dSub" title="How the 3D view looks: the parts as they are, or a line drawing on paper">Style
+              <div class="rt-menu rt-imenu" role="menu" id="style3dMenu"></div>
+            </div>
+            <div class="rt-sub rt-in3d" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="back3dSub" title="What is behind the bench in 3D: a plain backdrop, or a photographed room out of focus">Background
+              <div class="rt-menu rt-imenu" role="menu" id="back3dMenu"></div>
+            </div>
+            <div class="rt-sub rt-in3d" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="gfx3dSub" title="How finely the 3D view is drawn, to suit your computer. The light worked out, and every reading, is the same in all three">Quality
+              <div class="rt-menu rt-imenu" role="menu" id="gfx3dMenu"></div>
+            </div>
           </div>
         </div>
         <div class="rt-more rt-phonegone">
@@ -161,18 +190,11 @@
             <button type="button" role="menuitemradio" id="btnLightRays" aria-checked="false" data-icon="check" title="The light as rays: each carries its power, with no phase, so two paths of one laser to a detector are not added. Every reading is the rays’">Rays</button>
             <button type="button" role="menuitemradio" id="btnLightEnv" aria-checked="true" data-icon="check" title="The light as Gaussian beams, drawn by their 1/e² edge; every reading is the beams’, added as fields where they come from one laser. A lamp or an LED is rays, added as power">Gaussian beams</button>
             <button type="button" role="menuitemradio" id="btnLightField" aria-checked="false" data-icon="check" title="The light as its diffracted field, worked out on a grid (slower). Every part reads the field; a screen’s Readout is still of the Gaussian beams, and its Diffraction tab has the field’s figures. A lamp or an LED is rays, added as power">Diffracted field (slower)</button>
-            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="fieldScaleSub" hidden title="How the diffracted field drawn on the bench between the parts runs from dark to bright. A screen’s map has a Map scale of its own, on its Diffraction tab">Field intensity
-              <div class="rt-menu rt-imenu" role="menu" id="fieldScaleMenu">
-                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="lin">Linear</button>
-                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="log">Logarithmic, 30 dB</button>
-                <button type="button" role="menuitemradio" aria-checked="false" data-icon="check" data-v="log60">Logarithmic, 60 dB</button>
-              </div>
-            </div>
-            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" id="fieldOnSep" hidden title="Where the 2D diffracted field is worked out (an experimental feature gives the choice)">Field rendering
+            <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="blank" id="fieldOnSep" title="Where the 2D diffracted field is worked out, for what is drawn and played. Yours, kept in this browser">Field rendering
               <div class="rt-menu rt-imenu" role="menu">
-                <button type="button" role="menuitemradio" id="btnFieldOnCpu" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the processor (an experimental feature gives the choice)">The processor</button>
-                <button type="button" role="menuitemradio" id="btnFieldOnCard" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the graphics card, for what is drawn and played">The graphics card</button>
-                <button type="button" role="menuitemradio" id="btnFieldOnAuto" aria-checked="false" data-icon="check" hidden title="The graphics card where it is likely quicker: not a software renderer, nor a sweep’s steps on a grid under 512, which the processor’s cores share already">Whichever is quicker</button>
+                <button type="button" role="menuitemradio" id="btnFieldOnAuto" aria-checked="false" data-icon="check" title="The graphics card where it is likely quicker: not a software renderer, nor a sweep’s steps on a grid under 512, which the processor’s cores share already">Whichever is quicker</button>
+                <button type="button" role="menuitemradio" id="btnFieldOnCard" aria-checked="false" data-icon="check">Graphics card</button>
+                <button type="button" role="menuitemradio" id="btnFieldOnCpu" aria-checked="false" data-icon="check" title="The 2D diffracted field on the processor">Processor</button>
               </div>
             </div>
             <div class="sep"></div>
@@ -274,22 +296,11 @@
             <span class="rt-menunote">JEKray <span id="appVersion"></span> &middot; &copy; 2025&ndash;2026 JEK Systems</span>
           </div>
         </div>
-        <!-- the items a window holds now (Display…, About JEKray…, the Export picture), and those one
+        <!-- the items a window holds now (About JEKray…, the Export picture), and those one
              item stands for: still found by Search commands, under their data-path, and clicked by the windows -->
         <div class="rt-menu rt-imenu" id="menuPool" role="menu" hidden>
           <button data-path="Tools › Optics designer" type="button" role="menuitem" id="btnNewLens" data-ws="lens" data-icon="new" title="An assembly to design: a stop and a singlet to start from, in the Optics designer">Optics designer, new…</button>
           <button data-path="Tools › Optics designer" type="button" role="menuitem" id="btnLensOfSel" data-ws="lens" data-icon="open" title="The selected lenses, mirrors and stops, on one axis, designed as one in the Optics designer">Optics designer, of the selection</button>
-          <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnLightFade" aria-checked="true" data-icon="check" title="Each ray and beam outline as bright as the power it carries, against the brightest source on the bench. Off: against its own source, and never gone. Sources equally strong look the same either way, but for light under a ten-thousandth">Fade weak rays and beams</button>
-          <button data-path="View › Display" type="button" role="menuitem" id="btnNamesUp" data-icon="blank" title="Parts' names bigger on the bench, at every zoom">Larger names</button>
-          <button data-path="View › Display" type="button" role="menuitem" id="btnNamesDown" data-icon="blank" title="Parts' names smaller on the bench, at every zoom">Smaller names</button>
-          <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnNames" aria-checked="true" data-icon="check" title="The parts' names on the 2D bench (Names in 3D is in the View menu)">Names on the bench</button>
-          <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnNamesFixed" aria-checked="false" data-icon="check" title="Parts' names the same size on the screen at any zoom, rather than a size on the bench (exports and figures keep their own sizes)">A fixed size on screen</button>
-          <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnHoles" aria-checked="true" data-icon="check">Grid holes on the bench</button>
-          <button data-path="View › Display" type="button" role="menuitemcheckbox" id="btnRailToggle" aria-checked="true" data-icon="check">Parts rail on the bench</button>
-          <button data-path="View › Display" type="button" role="menuitem" data-icon="beam" id="btnRayLook" hidden title="Fading trails, glow and width, for figures and recordings (an experimental feature)">How the rays look…</button>
-          <div data-path="View › Display" class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="theme" id="themeItem">Theme
-          <div class="rt-menu rt-imenu" role="menu" id="themeMenu"></div>
-          </div>
           <button data-path="Help" type="button" role="menuitem" id="btnUsing" data-icon="info">Using the bench…</button>
           <button data-path="Help › About JEKray" type="button" role="menuitem" id="btnCite" data-icon="quote">Cite JEKray</button>
           <a data-path="Help › About JEKray" role="menuitem" href="jekray-licence.html" data-icon="pdf">Licence</a>
@@ -342,6 +353,7 @@
               <button type="button" role="menuitem" data-click="btnFile" data-icon="open">File…</button>
               <button type="button" role="menuitem" data-click="btnEdit" data-icon="paste">Edit…</button>
               <button type="button" role="menuitem" data-click="btnView" data-icon="eye">View…</button>
+              <button type="button" role="menuitem" data-click="btnDisplay" data-icon="theme">Display…</button>
               <button type="button" role="menuitem" data-click="btnSettings" data-icon="sliders">Settings…</button>
               <button type="button" role="menuitem" data-click="btnTools" data-icon="flask">Tools…</button>
               <button type="button" role="menuitem" data-click="btnSweeps" data-icon="wave">Sweeps…</button>
@@ -388,7 +400,7 @@
         <div class="rt-coords" id="coords"></div>
         <button type="button" class="rt-sidetab" id="btnSideTab" aria-pressed="false" aria-label="Bench panel" title="The bench: its parts list and readout"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg></button>
         <button type="button" class="rt-sweeptab" id="btnSweepTab" aria-pressed="false" aria-controls="sweepsDock" aria-label="Sweeps" title="Sweeps: every swept setting, scans, the optimiser and tolerances"><svg class="chev" viewBox="0 0 16 10" aria-hidden="true"><path d="M3 7L8 2.5L13 7"/></svg></button>
-        <button type="button" class="rt-panelsback" id="btnPanelsBack" hidden title="Bring back the panels that View › Panels put away"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg>Show panels</button>
+        <button type="button" class="rt-panelsback" id="btnPanelsBack" hidden title="Bring back the panels that View › Side panels put away"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg>Show panels</button>
         <div class="rt-drop">Drop a .zmx, .stl, .jekray or .jekpack file</div>
         <div class="rt-toast" id="toast" role="status"></div>
       </div>

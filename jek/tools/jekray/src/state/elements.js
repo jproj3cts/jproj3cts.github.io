@@ -205,7 +205,7 @@ export function normLight(L, els) {
     // light drawn by the power it carries against the bench's brightest source (rays and envelopes, 2D and 3D): on
     // unless the bench turns it off, so every bench, old or new, has it (ui/render.js powerFade)
     byPower: L ? L.byPower !== false : true,
-    // the 3D view's diffracted field in the light's own colours (View › In 3D › True colour field in 3D): kept only when on
+    // the 3D view's diffracted field in the light's own colours (Display › Field in true colour): kept only when on
     ...(L && L.field3d === 'colour' ? { field3d: 'colour' } : {}),
     // while sweeps play, fading trails of the frames before: kept only when on
     ...(L && L.trail === true ? { trail: true } : {}),
@@ -797,7 +797,7 @@ export function loadProject(data) {
   if (isFinite(data.labelMm) && data.labelMm > 0) p.labelMm = clamp(+data.labelMm, 1e-6, 1e4);     // parts' names, mm high
   if (data.labelHide === true) p.labelHide = true;
   if (data.labelFixed === true) { p.labelFixed = true; p.labelPx = isFinite(data.labelPx) ? clamp(Math.round(+data.labelPx), 6, 40) : 12; }   // or px on the screen
-  // the bench's colour and its holes (View › Display… › Theme)
+  // the bench's colour and its holes (Display › Theme)
   const st = data.style && typeof data.style === 'object' ? data.style : {};
   p.style = {};
   if (typeof st.bg === 'string' && /^#[0-9a-f]{6}$/i.test(st.bg)) p.style.bg = st.bg.toLowerCase();

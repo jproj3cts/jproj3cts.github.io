@@ -18,16 +18,18 @@ import { PART_USES, partCalled } from './part-uses.js';
    gallery opens them). */
 /* the everyday words for a menu's item, by its id or the Edit menu's name for it: searched, not shown */
 const CMD_USES = {
-  btnMeasure: 'distance length ruler angle how far', btnDisplay: 'hide show names labels text theme', btnNamesUp: 'labels text', btnNamesDown: 'labels text', btnNamesFixed: 'labels text',
-  btnNames3d: 'hide show labels', btnFly3d: 'walk first person camera 3d', btnLightRays: 'light model ray tracing', btnLightEnv: 'light model beam envelope', btnLightField: 'light model waves wave optics diffraction interference fringes',
+  btnMeasure: 'distance length ruler angle how far', themeItem: 'display', btnNames: 'hide show labels', btnNamesUp: 'labels text', btnNamesDown: 'labels text', btnNamesFixed: 'labels text',
+  btnTrue3d: 'true colour field in 3d', style3dSub: 'in 3d look drawing', back3dSub: 'in 3d room', gfx3dSub: '3d graphics speed', btnHoles: 'on the bench', btnRailToggle: 'display on the bench',
+  btnNames3d: 'hide show labels names in 3d', btnFly3d: 'the bench walk first person camera 3d', btnLightRays: 'light model ray tracing', btnLightEnv: 'light model beam envelope', btnLightField: 'light model waves wave optics diffraction interference fringes',
   btnPlayAll: 'animate animation move run', btnSweepsWin: 'animate animation move vary', btnScan: 'graph plot against', btnOptimise: 'best improve', btnTol: 'errors monte carlo', btnExportVideo: 'animate animation movie film',
   btnFit: 'show all everything zoom', btnZoomSel: 'find centre', btnView3d: 'perspective', btnShowPanel: 'side panel properties list of parts readout hide show close', btnNotes: 'text description', btnSnaps: 'earlier versions history recover restore backup', btnCloudHist: 'history of this bench earlier versions compare restore',
   btnLightFade: 'faint brightness', btnHelp: 'keys hotkeys', btnExportPicture: 'image screenshot', dup: 'copy again another', del: 'remove', rot: 'turn spin', undo: 'back', viewAddPart: 'insert new', group: 'join together', ungroup: 'separate',
 };
 /* why an item greyed is, and what would let it be used */
-const CMD_WHY = { editUndo: 'nothing to undo', editRedo: 'nothing to redo', paste: 'copy a part first', group: 'select two or more parts first', ungroup: 'select a group first', btnPlayAll: 'nothing is swept yet', btnSync: 'nothing is swept yet' };
+const CMD_WHY = { editUndo: 'nothing to undo', editRedo: 'nothing to redo', paste: 'copy a part first', group: 'select two or more parts first', ungroup: 'select a group first', btnPlayAll: 'nothing is swept yet', btnSync: 'nothing is swept yet',
+  btnNames: 'for the bench in 2D', btnNamesFixed: 'for the bench in 2D', btnNamesUp: 'for the bench in 2D', btnNamesDown: 'for the bench in 2D', btnTrue3d: 'line art always draws it so' };
 const cmdWhy = n => CMD_WHY[n.id || n.dataset.edit] || (n.dataset.edit ? 'select a part first' : '');
-const CMD_MENUS = ['fileMenu', 'editMenu', 'viewMenu', 'settingsMenu', 'toolsMenu', 'sweepsMenu', 'helpMenu', 'menuPool'];
+const CMD_MENUS = ['fileMenu', 'editMenu', 'viewMenu', 'displayMenu', 'settingsMenu', 'toolsMenu', 'sweepsMenu', 'helpMenu', 'menuPool'];
 let cmdDlg = null, cmdHits = [], cmdAt = 0;
 
 // an item's own words: without its shortcut, its dot, its icon or a submenu's items
@@ -41,13 +43,14 @@ export function commandList() {
   for (const b of document.querySelectorAll('#editMenu [data-edit]')) b.disabled = !editCan(b.dataset.edit);
   for (const k of ['Undo', 'Redo']) document.getElementById('edit' + k).disabled = document.getElementById('btn' + k).disabled;
   const out = [];
-  const walk = (menu, path) => {
+  // (off: why a greyed submenu's items cannot be used now; uses: its own everyday words, which find its items too)
+  const walk = (menu, path, off = '', uses = '') => {
     for (const n of menu.children) {
       if (n.hidden) continue;
-      if (n.classList.contains('rt-sub')) { walk(n.querySelector(':scope > .rt-menu'), (n.dataset.path ? n.dataset.path.split(' \u203a ') : path).concat(cmdWords(n))); continue; }
+      if (n.classList.contains('rt-sub')) { walk(n.querySelector(':scope > .rt-menu'), (n.dataset.path ? n.dataset.path.split(' \u203a ') : path).concat(cmdWords(n)), n.getAttribute('aria-disabled') === 'true' ? n.title : off, (uses + ' ' + (CMD_USES[n.id] || '')).trim()); continue; }
       if (!n.matches('button, a') || n.dataset.click === 'btnCmd') continue;
       const k = n.querySelector('.k');
-      out.push({ node: n, label: cmdWords(n), path: n.dataset.path ? n.dataset.path.split(' \u203a ') : path, key: k ? k.textContent : '', off: !!n.disabled, why: n.disabled ? cmdWhy(n) : '', uses: CMD_USES[n.id || n.dataset.edit] || '',
+      out.push({ node: n, label: cmdWords(n), path: n.dataset.path ? n.dataset.path.split(' \u203a ') : path, key: k ? k.textContent : '', off: !!n.disabled || !!off, why: off || (n.disabled ? cmdWhy(n) : ''), uses: (uses + ' ' + (CMD_USES[n.id || n.dataset.edit] || '')).trim(),
         need: n.classList.contains('rt-proneed') ? 'Pro' : n.classList.contains('rt-acctneed') ? 'Free account' : '' });
     }
   };

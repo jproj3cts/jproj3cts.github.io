@@ -243,6 +243,7 @@ const POP_STEP_BUDGET = 128 * 2 ** 20;                       // bytes of field a
 let popCoarseN = 0, popCoarseWas = 0;
 export function setPopCoarse(n) { popCoarseN = n > 0 ? n : 0; popCoarseWas = 0; }
 export const popCoarseHit = () => popCoarseWas;
+export const popCoarseNow = () => popCoarseN;
 function popGridOf(src, eng) {
   if (eng !== '2d' || !popCoarseN || !(src.popN > popCoarseN)) return src.popN;
   popCoarseWas = Math.max(popCoarseWas, src.popN);
@@ -780,11 +781,11 @@ function* popRunOne(beams, srcs, opts = {}) {
     for (const item of items) {
       // (slices kept from a run of the same light are drawn as they are: see popSliceCache)
       const sk = sliceKey(item, opts.per), kept = sk ? sliceGet(sk) : undefined;
-      if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice(), kept.Yi.slice());
+      if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice(), kept.Yi.slice(), kept.top);
       else {
         popSlices([item], opts.per);
         const D = item.lead.draw;
-        if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), Yi: D.Yi.slice(), lin: D.lin.slice(), gs: D.gs.slice() });
+        if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), Yi: D.Yi.slice(), lin: D.lin.slice(), gs: D.gs.slice(), top: D.top });
       }
       at.drawn++;
       busy += performance.now() - t0; yield; t0 = performance.now();

@@ -13,8 +13,8 @@ import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
 import { cavNone, cavSolved, findCavities } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
-import { runLeftOut, runSaid, fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popRunStop, popSources, popSourcesJoined, runShare, runTold, setPopCoarse } from '../engines/beam-tree.js';
-import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
+import { runLeftOut, runSaid, fieldSlim, legAlong, popCoarseHit, popKeyOf, popPerFor, popRun, popRunCard, popRunStop, popSources, popSourcesJoined, runShare, runTold, setPopCoarse } from '../engines/beam-tree.js';
+import { cardRun, cardSays } from '../engines/field-card.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox, volPlan } from '../engines/volume.js';
 import { litFaces, popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
@@ -52,17 +52,6 @@ function stepTrace(ids) {
   if (keep) figsFor(ids);
   const T = keep ? surfsNoted(lastTrace) : null;
   return T ? structuredClone({ rest: traceKeyRestNow(), T, ms: lastTraceMs, V: [...VSRC.values()], loop: loopGive() }) : null;
-}
-/* Whether this job's fields go to the graphics card (args.card, the page's choice: 'card', or 'auto', whichever is
-   likely quicker): a promise. Never for a job that wants the fields themselves (the 3D view's volume). On 'auto' a
-   software renderer is passed over (slower than the processor), and so is a sweep's step on a grid under 512: the
-   steps are spread over the processor's cores already, which a small grid's card does not beat. */
-async function cardFor(args, srcs, step) {
-  const m = args && args.card;
-  if ((m !== 'card' && m !== 'auto') || args.vol || !srcs.length) return false;
-  if (!(await fieldGpuStart())) return false;
-  if (m === 'card') return true;
-  return !fieldGpuInfo().soft && !(step && popGridMax(srcs) < 512);
 }
 const TOLD = new Set(['bench', 'step', 'screen']);
 export function workerMain() {
@@ -123,13 +112,14 @@ export function workerMain() {
         nRun = 0;
         // (a slice at a time, a cancel heard between them: a place a drag has passed is let go of as the hand lets go, and
         // this worker, with the steps it keeps, goes straight on to the place where it did)
-        const R = await popRunStop(shownBeams(), srcs, { card: !!(args && args.card) && await cardFor(args, srcs, false), draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) },
-          async () => { await tick(); return cancelled.delete(id); });
+        const opts = { draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) };
+        // (the 3D view's volume wants the fields themselves, which the card's runs do not keep)
+        const R = await cardRun(args && !args.vol ? args.card : '', srcs, false, shownBeams(), opts, card => popRunStop(shownBeams(), srcs, { ...opts, card }, async () => { await tick(); return cancelled.delete(id); }));
         if (!R) { self.postMessage({ id, ok: true, out: null, cav: fwPackCavities(before) }); return; }
         const took = performance.now() - tRun;           // (the run alone, not the wait, the trace or a fibre tip's: what the page learns its speed from)
         // (a run on the card, or of many sources a lot at a time, has no fields to give a close-up or the 3D view: those ask for a run of their own)
         if (!R.slim) bench = { key, R };
-        out = { key, took, R: fwPackRun(R, transfer, false, !!(args && args.slim) || !!R.card), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null, card: R.card || null, gpu: args && args.card ? fieldGpuInfo() : undefined };
+        out = { key, took, R: fwPackRun(R, transfer, false, !!(args && args.slim) || !!R.card), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null, card: R.card || null, gpu: args && args.card ? await cardSays() : undefined };
       } else if (kind === 'screen') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(J.beams, J.srcs, { keep: J.keep }), { noStrehl: !!(args && args.noStrehl) })) } : { key: null, D: null };
@@ -191,8 +181,10 @@ export function workerMain() {
         let had = !!have && (!key || haveB);
         const sameB = !!key && !args.force && (haveB || (sent.bench === key && sent.vol === vk));
         let R = null;
-        if (key && !sameB && args.card) R = (await cardFor(args, srcs, true)) ? await popRunCard(shownBeams(), srcs, { draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) }) : popRun(shownBeams(), srcs, { draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) });
-        else if (key && !sameB) R = popRun(shownBeams(), srcs, { draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) });
+        if (key && !sameB) {
+          const opts = { draw: true, light: !args?.vol, per: popPerFor(shownBeams(), srcs) };
+          R = args.card && !args.vol ? await cardRun(args.card, srcs, true, shownBeams(), opts, card => (card ? popRunCard : popRun)(shownBeams(), srcs, opts)) : popRun(shownBeams(), srcs, opts);
+        }
         if (key && !sameB) { sent.bench = key; sent.vol = vk; }
         // (args.close: the page zoomed in to the close-up, its picture for this step; made before the run is packed)
         const cq = key && !haveB && !coarse ? args.close : null, close = cq ? closeupImage((R && !R.slim && !args.vol ? R : popRun(shownBeams(), srcs, {})).segs, cq.view, cq.step, cq.log) : null;

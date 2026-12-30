@@ -755,7 +755,9 @@ export function popSliceImage(lin, gs, rgb, dec) {
 /* A group's drawing from its slices (the columns lin, their gains gs, where along ts and how wide Ys): the image at the
    bench's intensity scale in the beam's colour, and how bright the whole is. Slices kept from an earlier run of the same
    light (popSliceCache in beam-tree.js) are drawn by this alone. */
-export function popSliceDraw(item, ts, Ys, lin, gs, Yi) {
+/* (top: the most light on any slice, its irradiance by the square of how wide it is drawn: next to nothing where the bench
+   plane is a dark line of the beam, whose slices are rounding alone) */
+export function popSliceDraw(item, ts, Ys, lin, gs, Yi, top) {
   const sg = item.lead, grouped = item.members.length > 1;
   const probe = mkCanvas(1, 1).getContext('2d');
   probe.fillStyle = sg.b.colour;
@@ -766,7 +768,7 @@ export function popSliceDraw(item, ts, Ys, lin, gs, Yi) {
   // a lone branch as bright as the power it carries; a group column by column, from
   // the power its fields add up to, so a dark port is dark
   // as bright as the light it carries: one pass's share, times what a cavity built it up by
-  sg.draw = { ts, Ys, Yi: Yi || Ys.map(Y => 0.5 * Y), cv, lin, gs, rgb, dec: log, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
+  sg.draw = { ts, Ys, Yi: Yi || Ys.map(Y => 0.5 * Y), cv, lin, gs, rgb, dec: log, top, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
 }
 /* where a group (or a lone segment) is sliced along its lead */
 /* One segment's drawing from several moments': each column the sum of theirs, each with its own strength, over the widest of
@@ -935,11 +937,11 @@ export function popSlices(items, perIn) {
         dcols.push(col);
       }
     }
-    // kept linear, as the light is: the intensity scale (Light › Field intensity) is how it is drawn (popSliceImage), so
+    // kept linear, as the light is: the intensity scale (Display › Field intensity) is how it is drawn (popSliceImage), so
     // a change of scale draws the same field again and every frame a sweep rendered still holds
     const lin = new Float32Array(dts.length * POP_ROWS), gs = new Float32Array(dts.length);
     dcols.forEach((col, c) => { gs[c] = clamp(dgs[c], 0.03, 1); lin.set(col, c * POP_ROWS); });
-    popSliceDraw(item, dts, dYs, lin, gs, dYi);
+    popSliceDraw(item, dts, dYs, lin, gs, dYi, cuts.reduce((a, c, k) => Math.max(a, c.Imax * Ys[k] * Ys[k]), 0));
   }
 }
 

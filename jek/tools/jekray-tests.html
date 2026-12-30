@@ -2568,16 +2568,34 @@ const TESTS = [
     },
   },
   {
-    name: 'View offers where the field is worked out',
-    why: 'with the choice set, View shows the processor, the graphics card and whichever is quicker, the one chosen ticked; without it none of the three',
+    name: 'Settings \u203a Field rendering has whichever is quicker, the graphics card and the processor, the one in use ticked, the card greyed where there is none',
+    why: 'it was an experimental feature, out of sight until switched on. The three are there with no feature on, none hidden, and the experimental list no longer has it. The choice made is ticked. A browser with a card can pick it (1 when all hold)',
     want: 1, tol: 0, unit: '',
-    run: J => {
-      const doc = rigDoc(), st = () => ['Cpu', 'Card', 'Auto'].map(k => doc.getElementById('btnFieldOn' + k));
-      const hid = st().every(b => b.hidden) ? 'hidden' : 'shown';
+    run: async J => {
+      const doc = rigDoc(), st = () => ['Auto', 'Card', 'Cpu'].map(k => doc.getElementById('btnFieldOn' + k)), sub = doc.getElementById('fieldOnSep');
+      const there = !!sub.closest('#settingsMenu') && !sub.hidden && st().every(b => b && !b.hidden) && !J.experimental().list.includes('gpu');
       J.fieldOn('card');
-      const s = st().some(b => b.hidden) ? 'some hidden' : st().map(b => b.id.slice(10).toLowerCase() + ':' + b.getAttribute('aria-checked')).join(' ');
+      const s = st().map(b => b.getAttribute('aria-checked')).join(), can = st()[1].disabled === !rigWin().navigator.gpu;
       J.fieldOn(null);
-      return s + ' | ' + hid === 'cpu:false card:true auto:false | hidden' ? 1 : 0;
+      const ok = there && s === 'false,true,false' && can; if (!ok) console.warn(JSON.stringify([there, s, can]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A graphics card that fails, or is wrong without a word, has its field worked out by the processor instead, and is left alone after a second time',
+    why: 'the Michelson on 128 points, asked for on the card. A sound card: checked against the processor once, and its field taken. One whose device goes part way through, and one whose light comes back in the wrong places: the field is the processor\u2019s to the last bit each time, the third is not tried on the card at all, and the page is told why. The card is used again after (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = offMounts(JSON.parse(getDemo('michelson')));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const good = await J.fieldCardTrust('', 2);
+      if (good.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite\u2019s browser'); return 1; }
+      const lost = await J.fieldCardTrust('lost', 3), wrong = await J.fieldCardTrust('wrong', 3), again = await J.fieldCardTrust('', 1);
+      const took = r => r.out.every(o => o.card && o.proved && o.worst < 2e-5 && o.fails === 0) && !r.says.bad, gave = r => r.out.every(o => !o.card && o.worst === 0) && r.out.map(o => o.fails).join() === '1,2,2' && !!r.says.bad;
+      const ok = took(good) && gave(lost) && gave(wrong) && /processor/.test(wrong.says.bad) && took(again);
+      if (!ok) console.warn(JSON.stringify({ good, lost, wrong, again }));
+      return ok ? 1 : 0;
     },
   },
   { group: 'Diffraction and MTF', light: 'field' },
@@ -7375,13 +7393,13 @@ const TESTS = [
   { group: 'Working with several elements' },
   {
     name: 'A window\u2019s rows keep the layout they opened with when a panel is drawn behind it',
-    why: 'the Theme list of Display\u2026 jumped to a line of its own, so a click meant for the next row landed elsewhere (1 when all hold)',
+    why: 'a window\u2019s list (the Theme list of the Display window there was) jumped to a line of its own, so a click meant for the next row landed elsewhere (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
       J.load(bench('rows', [src({ name: 'A', x: -20, rays: 3 }), { type: 'lens', name: 'L', x: 0, y: 0 }]));
-      D.getElementById('btnDisplay').click(); await wait(80);
-      const w = () => Math.round(D.getElementById('rtDisplayTheme').getBoundingClientRect().width), was = w();
+      D.getElementById('btnAccCustom').click(); await wait(80);
+      const w = () => Math.round(D.querySelector('#infoBody select').getBoundingClientRect().width), was = w();
       J.select('L'); await wait(60); const now = w();
       D.getElementById('infoDialog').close();
       if (!(was > 0 && was === now)) console.log('rows', was, now);
@@ -11142,8 +11160,8 @@ const TESTS = [
     },
   },
   {
-    name: 'The menus: Settings holds the light and the accuracy, View › Display… ticks as the items it stands for, Search commands still finds what moved, Optics designer… designs the selection or starts one',
-    why: 'Settings › Rays sets the light model; View › Display… shows Grid holes ticked, and unticking it there takes the holes off the bench; Search commands finds Grid holes under View › Display and Versions kept in this browser under File, by its old name too, and it and Cloud history have an icon each; File › Export › Picture of the bench… opens its window (1 when all hold)',
+    name: 'The menus: Settings holds the light and the accuracy, Display how the bench is drawn, greying what line art has no use for, Search commands still finds what moved, Optics designer… designs the selection or starts one',
+    why: 'Settings › Rays sets the light model; Display has the theme, the names, the holes and the light’s looks, and shows its 3D settings in 3D alone; Grid holes is ticked, and unticking it takes the holes off the bench; Larger leaves the menu open, to be pressed again; in 3D the 2D bench’s names are greyed, and in line art Background and Field in true colour are, each saying why; Search commands finds Grid holes under Display, by “on the bench” too, and Versions kept in this browser under File, by its old name too, and it and Cloud history have an icon each; File › Export › Picture of the bench… opens its window (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       J.load(bench('menus', [src({ name: 'A', gauss: true, w0: 1 }), screen({ name: 'Sc', x: 80 })]));
@@ -11152,20 +11170,31 @@ const TESTS = [
         const inSettings = ['btnLightRays', 'btnAccFine', 'benchSizeSub', 'snapSub', 'hardwareSub', 'btnGhosts', 'btnSquare', 'btnExp'].every(id => doc.getElementById(id).closest('#settingsMenu'));
         doc.getElementById('btnLightRays').click(); await wait(30);
         const rays = J.light().rays === true && !J.light().gauss;
-        doc.getElementById('btnDisplay').click(); await wait(50);
-        const tick = [...doc.querySelectorAll('#infoBody label')].find(l => /Grid holes/.test(l.textContent)).querySelector('input');
-        const was = tick.checked; tick.click(); await wait(50);
-        const holesOff = was && J.serialize().style && J.serialize().style.holes === false;
-        doc.getElementById('btnHoles').click(); await wait(20);           // back as it was
-        dlg.close();
+        const D = id => doc.getElementById(id), menu = D('displayMenu'), seen = n => n.getClientRects().length > 0;
+        const inDisplay = ['themeItem', 'btnNames', 'btnNames3d', 'btnNamesFixed', 'btnNamesUp', 'btnNamesDown', 'btnHoles', 'btnLightFade', 'btnRayLook', 'fieldScaleSub', 'btnTrue3d', 'style3dSub', 'back3dSub', 'gfx3dSub'].every(id => D(id).closest('#displayMenu'))
+          && ['btnFit', 'btnZoomSel', 'btnView3d', 'btnFly3d', 'btnShowPanel', 'btnRailToggle'].every(id => D(id).parentElement.id === 'viewMenu');
+        D('btnDisplay').click(); await wait(50);
+        const flat = seen(D('themeItem')) && seen(D('btnHoles')) && !seen(D('style3dSub')) && !seen(D('gfx3dSub')) && !D('btnNames').disabled;
+        const size = J.project().labelMm; D('btnNamesUp').click(); const again = !menu.hidden && J.project().labelMm > (size || 0); D('btnNamesDown').click();
+        const was = D('btnHoles').getAttribute('aria-checked') === 'true'; D('btnHoles').click(); await wait(50);
+        const holesOff = was && menu.hidden && J.serialize().style && J.serialize().style.holes === false && D('btnHoles').getAttribute('aria-checked') === 'false';
+        D('btnHoles').click(); await wait(20);           // back as it was
+        let solid = false, art = false;
+        await J.view3d.set(true); await wait(200);
+        try {
+          D('btnDisplay').click(); solid = ['style3dSub', 'back3dSub', 'gfx3dSub', 'btnTrue3d'].every(id => seen(D(id))) && D('btnNames').disabled && !D('btnNames3d').disabled && !D('btnTrue3d').disabled && D('back3dSub').getAttribute('aria-disabled') !== 'true';
+          J.view3d.style('line'); D('back3dSub').focus(); art = D('btnTrue3d').disabled && /Line art/.test(D('btnTrue3d').title) && D('back3dSub').getAttribute('aria-disabled') === 'true' && /Line art/.test(D('back3dSub').title) && !seen(D('back3dMenu'));
+          D('style3dSub').focus(); art = art && seen(D('style3dMenu'));
+          J.view3d.style('realistic'); art = art && !D('btnTrue3d').disabled && !/Line art/.test(D('back3dSub').title);
+        } finally { J.view3d.style('realistic'); doc.body.click(); await J.view3d.set(false); }
         doc.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
         const cd = doc.getElementById('cmdDialog'), input = cd.querySelector('input');
         const find = q => { input.value = q; input.dispatchEvent(new W.Event('input')); return [...cd.querySelectorAll('li[role="option"]')].map(li => li.querySelector('.rt-cmdpath').textContent + ' | ' + li.querySelector('.rt-cmdname').textContent); };
-        const found = find('dark').includes('View › Display › Theme | Dark') && find('grid holes').includes('View › Display | Grid holes on the bench') && ['earlier versions', 'kept in this browser'].every(q => find(q).includes('File | Versions kept in this browser…')) && doc.getElementById('btnCloudHist').textContent === 'Cloud history…' && ['btnCloudHist', 'btnSnaps'].every(id => doc.querySelectorAll('#fileMenu [data-icon="' + doc.getElementById(id).dataset.icon + '"]').length === 1);
+        const found = find('dark').includes('Display › Theme | Dark') && find('grid holes on the bench').includes('Display | Grid holes') && find('names in 3d').includes('Display › Names | In 3D') && find('3d graphics').includes('Display › Quality | Fast') && ['earlier versions', 'kept in this browser'].every(q => find(q).includes('File | Versions kept in this browser…')) && doc.getElementById('btnCloudHist').textContent === 'Cloud history…' && ['btnCloudHist', 'btnSnaps'].every(id => doc.querySelectorAll('#fileMenu [data-icon="' + doc.getElementById(id).dataset.icon + '"]').length === 1);
         cd.close();
         doc.getElementById('btnExportPicture').click(); await wait(50);
         const pic = dlg.open && doc.getElementById('infoTitle').textContent === 'Picture of the bench' && !!doc.getElementById('rtPicGo');
-        if (!(inSettings && rays && holesOff && found && pic)) throw new Error(JSON.stringify({ inSettings, rays, holesOff, found, pic }));
+        if (!(inSettings && inDisplay && flat && again && solid && art && rays && holesOff && found && pic)) throw new Error(JSON.stringify({ inSettings, inDisplay, flat, again, solid, art, rays, holesOff, found, pic }));
         return 1;
       } finally { if (dlg.open) dlg.close(); }
     },
@@ -12550,7 +12579,7 @@ const TESTS = [
     },
   },
   {
-    name: 'View › 3D graphics draws the 3D view faster or finer, View › In 3D › Background puts a room behind it, and each is remembered',
+    name: 'Display › Quality draws the 3D view faster or finer, Display › Background puts a room behind it, and each is remembered',
     why: 'a mirror on its mount: the menu has Fast, Fine and Finest, Fine ticked as it starts, or Fast on a computer with no graphics card; Fast draws one pixel to one of the page’s with no reflection in the table, Finest at least two with a shadow map of 4096, and Fine is as it was; the camera and the light traced stay as they were through all of them; the setting picked is kept in this browser. Background has five, Plain ticked, and keeps the one picked (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
@@ -12577,6 +12606,82 @@ const TESTS = [
       } finally {
         V.graphics(start); await V.set(false);
         for (const [k, v] of was) if (v === null) LS.removeItem(k); else LS.setItem(k, v);
+      }
+    },
+  },
+  {
+    name: 'Display › Style draws the 3D view as line art: paper, solid parts outlined in ink by their kind, the light in its own colour, on either theme, and is remembered',
+    why: 'a laser, a mirror, a lens and an imported box, the box in front of the beam. Realistic is ticked as it starts. In line art the corner of the view is the paper, the box is near paper inside and slate at its edges and hides the beam behind it, the light is strongly red, the mirror’s ink is blue; the dark theme gives a dark paper; a part is still picked by a click and shows its handles; the light traced is the same; the choice is kept, with a tick to see in the menu, and JEKray.view3d.style sets it too; Realistic again is as it was, dot for dot',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), W = D.defaultView, LS = W.localStorage, wait = ms => new Promise(r => setTimeout(r, ms)), was = LS.getItem('jek-3d-style'), theme0 = D.documentElement.dataset.rtTheme || 'light', theme = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click(), got = {};
+      const on = () => [...D.getElementById('style3dMenu').children].filter(b => b.getAttribute('aria-checked') === 'true').map(b => b.dataset.style).join(), pick = k => D.querySelector('#style3dMenu [data-style="' + k + '"]').click();
+      const cv = () => [...D.querySelectorAll('canvas')].filter(c => c.offsetParent && c.clientWidth > 200).sort((a, b) => b.clientWidth * b.clientHeight - a.clientWidth * a.clientHeight).find(c => c.getContext('webgl2'));
+      // the view as drawn, copied as soon as it is
+      const frame = async () => { for (let i = 0; i < 60; i++) { V.look(...eye); await new Promise(r => W.requestAnimationFrame(r)); if (!(V.style().left > 0)) break; } await wait(150); const c = cv(), o = D.createElement('canvas'); o.width = c.clientWidth; o.height = c.clientHeight; const g = o.getContext('2d', { willReadFrequently: true }); V.look(...eye); V.drawMs(1); g.drawImage(c, 0, 0, o.width, o.height); return g.getImageData(0, 0, o.width, o.height); };
+      const eye = [[30, -260, 130], [30, 0, 75]], at = (F, x, y) => { const i = 4 * (Math.round(y) * F.width + Math.round(x)); return [...F.data.slice(i, i + 3)]; };
+      const box = () => { const v = [0, 1].flatMap(x => [0, 1].flatMap(y => [0, 1].map(z => [x * 20, y * 10, z * 90]))), T = [[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]], f = new Float32Array(T.flat().flatMap(k => v[k])); return { data: btoa(String.fromCharCode(...new Uint8Array(f.buffer))), n: 12 }; };
+      J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -80, y: 0, angle: 0, wavelength: 633, width: 1, rays: 3 }, { type: 'lens', id: 'L', name: 'L', x: 75, y: 0 }, { type: 'mirror', id: 'M', name: 'M', x: 120, y: 0, angle: 200, length: 25.4 }, { type: 'stl', id: 'B', name: 'B', x: 20, y: -40, z: 75, angle: 0, mesh: box() }] });
+      try {
+        V.style('realistic'); await V.set(true); await wait(300);
+        got.starts = on() === '' && V.style().is === 'realistic' && [...D.getElementById('style3dMenu').children].map(b => b.textContent).join() === 'Realistic,Line art';
+        const real = await frame(), beams = J.traceInfo().rays; pick('line'); await wait(200);
+        const F = await frame(), st = V.style(), B = V.screenOf('B'), L = V.screenOf('L');
+        got.kept = on() === 'line' && LS.getItem('jek-3d-style') === 'line' && st.is === 'line' && st.solid > 0 && st.clear === 1 && st.edges >= 12 + 24 && J.traceInfo().rays === beams;
+        // (the choice in use has a tick to see, the others none, in all three of the 3D view's menus)
+        const ticks = id => [...D.getElementById(id).children].map(b => { const i = b.querySelector('svg.ic'); return !!i && !!i.querySelector('path').getAttribute('d') && W.getComputedStyle(i).visibility !== 'hidden' && W.getComputedStyle(i).opacity !== '0' && W.getComputedStyle(i).display !== 'none'; });
+        got.ticks = ['style3dMenu', 'back3dMenu', 'gfx3dMenu'].every(id => JSON.stringify(ticks(id)) === JSON.stringify([...D.getElementById(id).children].map(b => b.getAttribute('aria-checked') === 'true')));
+        got.inks = ['lens', 'mirror', 'mount', 'source'].every(k => st.inks.includes(k));
+        const near = (a, b, t) => a.every((v, i) => Math.abs(v - b[i]) <= t), paper = at(F, 5, F.height - 5);
+        got.paper = near(paper, [247, 246, 242], 2); got.solid = Math.min(...at(F, B.x, B.y)) > 215;
+        // across the box: ink at its two sides, and none of the beam's red between them
+        let ink = 0, red = 0; for (let x = B.x - 60; x < B.x + 60; x++) { const c = at(F, x, B.y); if (Math.max(...c) < 190 && c[2] >= c[0]) ink++; }
+        for (let x = B.x - 6; x < B.x + 6; x++) { const c = at(F, x, B.y); if (c[0] - c[2] > 40) red++; }
+        got.box = ink >= 2 && red === 0; got.ink = ink;
+        let beam = 0, blue = 0; for (let i = 0; i < F.data.length; i += 4) { const [r, g, b] = F.data.slice(i, i + 3); if (r > 200 && g < 110 && b < 110) beam++; if (b - r > 45 && r < 120) blue++; }
+        got.light = beam > 40; got.blue = blue > 40;
+        V.pointer('pointerdown', L.x, L.y); V.pointer('pointerup', L.x, L.y); await wait(200); got.picked = !!V.handleScreen('lift'); const P = await frame(); let marked = 0; for (let i = 0; i < P.data.length; i += 4) if (Math.abs(P.data[i] - F.data[i]) + Math.abs(P.data[i + 2] - F.data[i + 2]) > 60) marked++; got.marked = marked > 40;
+        V.pointer('pointerdown', 8, F.height - 60); V.pointer('pointerup', 8, F.height - 60);
+        theme('dark'); await wait(200); const N = await frame(); got.dark = Math.max(...at(N, 5, N.height - 5)) < 40 && Math.max(...at(N, B.x, B.y)) < 70;
+        theme(theme0); await wait(200); V.style('realistic'); await wait(200); const back = await frame(); let off = 0; for (let i = 0; i < back.data.length; i++) if (Math.abs(back.data[i] - real.data[i]) > 3) off++;
+        got.back = off < 200 && on() === '' && LS.getItem('jek-3d-style') === null; got.off = off;
+        V.style('line'); got.script = on() === 'line';
+        const bad = Object.values(got).includes(false); if (bad) console.warn('line art', JSON.stringify({ got, st, paper, beam, blue, marked, B, L }));
+        return bad ? 0 : 1;
+      } finally {
+        theme(theme0); V.style('realistic'); await V.set(false); if (was) LS.setItem('jek-3d-style', was);
+      }
+    },
+  },
+  {
+    name: 'Line art draws every part on every parts bar, leaves out edges too small to see, and its PNG is the paper, the size of the view',
+    why: 'each part put on a bench of its own kind and looked at in line art: none is without a body in the drawing. Zoomed far out, a mount’s short edges are left out and its long ones are not; the picture saved has the paper in its corner, ink in it, and as many dots as the view',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d, D = rigDoc(), W = D.defaultView, LS = W.localStorage, was = LS.getItem('jek-3d-style'), bad = [], got = {}, wait = ms => new Promise(r => setTimeout(r, ms));
+      const A = W.HTMLAnchorElement.prototype, click = A.click, theme0 = D.documentElement.dataset.rtTheme || 'light', theme = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click();
+      J.experimental(true);
+      try {
+        theme('light'); J.load(fnet([], [])); V.style('line'); await V.set(true);
+        for (const P of ['free', 'fibre', 'elec', 'rf']) {
+          const all = []; await V.set(false);
+          for (const q of J.palette(P)) { J.load(fnet([], [])); J.add(q); for (const e of J.serialize().elements) all.push({ ...e, id: 'p' + all.length, name: q + ' ' + all.length, x: 150 * (all.length % 8), y: 150 * Math.floor(all.length / 8) }); }
+          J.load(fnet(all, [])); await V.set(true);
+          V.fit && V.fit(); V.drawMs(1); const s = V.style(); got[P] = [all.length, s.solid]; if (s.bare.length || !(s.solid >= 0.5 * all.length)) bad.push(P + ': ' + s.bare.join());
+        }
+        J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 160 }, { type: 'stl', id: 'B', name: 'B', x: 0, y: 60, z: 75, mesh: (() => { const T = []; for (let i = 0; i < 64; i++) { const a = i * Math.PI / 32, b = (i + 1) * Math.PI / 32, p = (r, f, z) => [r * Math.cos(f), r * Math.sin(f), z]; for (const [r, z] of [[40, 0], [2, 60]]) T.push(p(r, a, z), p(r, b, z), p(r, b, z + 50), p(r, a, z), p(r, b, z + 50), p(r, a, z + 50), [0, 0, z], p(r, b, z), p(r, a, z), [0, 0, z + 50], p(r, a, z + 50), p(r, b, z + 50)); } const f = new Float32Array(T.flat()); let s = ''; for (const c of new Uint8Array(f.buffer)) s += String.fromCharCode(c); return { data: btoa(s), n: f.length / 9 }; })() }] });
+        await V.set(true); await wait(200);
+        const at = d => { V.look([0, -d, 0.6 * d], [0, 30, 75]); for (let i = 0; i < 40; i++) { V.drawMs(1); if (!V.style().left) break; } return V.style().edges; };
+        got.near = at(200); got.far = at(4000); if (!(got.near >= 256 && got.far >= 128 && got.far < got.near)) bad.push('edges');
+        at(300); let pic = null; A.click = function () { pic = this.href; }; D.querySelector('[data-export="png"][data-view]').click(); for (let i = 0; i < 60 && !pic; i++) await wait(50);
+        const im = new Image(); im.src = pic; await im.decode(); const cv = [...D.querySelectorAll('canvas')].filter(c => c.offsetParent && c.clientWidth > 200).find(c => c.getContext('webgl2'));
+        const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, e = 4 * (c.width * (c.height - 5) + 4); let ink = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 150) ink++;
+        got.size = [im.width, im.height, cv.width, cv.height]; got.corner = [...d.slice(e, e + 3)]; got.ink = ink;
+        if (im.width !== cv.width || im.height !== cv.height || Math.abs(got.corner[0] - 247) > 2 || Math.abs(got.corner[2] - 242) > 2 || ink < 100) bad.push('picture');
+        if (bad.length) console.warn('line art, parts', JSON.stringify({ bad, got }));
+        return bad.length ? 0 : 1;
+      } finally {
+        A.click = click; J.experimental(false); theme(theme0); V.style('realistic'); await V.set(false); if (was) LS.setItem('jek-3d-style', was);
       }
     },
   },
@@ -12827,15 +12932,15 @@ const TESTS = [
     },
   },
   {
-    name: 'The menu bar: File, Edit, View, Settings, Tools, Sweeps and Help, each opening its own menu; Edit’s items do what their keys do',
-    why: 'seven menu buttons in that order, each opening its menu and closing the others; with nothing selected, Edit’s Cut, Copy and Delete are greyed and Select all is not; with a lens selected, Duplicate makes a second lens, Copy then Paste a third, Delete removes the selection, and Undo puts it back (1 when all hold)',
+    name: 'The menu bar: File, Edit, View, Display, Settings, Tools, Sweeps and Help, each opening its own menu; Edit’s items do what their keys do',
+    why: 'eight menu buttons in that order, each opening its menu and closing the others; with nothing selected, Edit’s Cut, Copy and Delete are greyed and Select all is not; with a lens selected, Duplicate makes a second lens, Copy then Paste a third, Delete removes the selection, and Undo puts it back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), wait = async (f, n = 80) => { for (let k = 0; k < n && !f(); k++) await new Promise(r => setTimeout(r, 25)); return f(); };
       const names = [...D.querySelectorAll('.rt-menubar .rt-mbar')].map(b => b.textContent.trim());
-      const order = names.join() === 'File,Edit,View,Settings,Tools,Sweeps,Help';
+      const order = names.join() === 'File,Edit,View,Display,Settings,Tools,Sweeps,Help';
       let opens = true;
-      for (const [b, m] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnSettings', 'settingsMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu']]) {
+      for (const [b, m] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnDisplay', 'displayMenu'], ['btnSettings', 'settingsMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu']]) {
         D.getElementById(b).click();
         const shown = [...D.querySelectorAll('.rt-menubar .rt-imenu[role="menu"]')].filter(x => !x.hidden && !x.closest('.rt-sub')).map(x => x.id);
         opens = opens && shown.join() === m;
@@ -12892,7 +12997,7 @@ const TESTS = [
     },
   },
   {
-    name: 'View › Theme: Light (warm paper) by default, Dark the breadboard, and the viewer’s theme wins over a colour a bench was saved with',
+    name: 'Display › Theme: Light (warm paper) by default, Dark the breadboard, and the viewer’s theme wins over a colour a bench was saved with',
     why: 'the page opens Light, the bench #f6f4ef; Dark makes it #2c3439 and the whole page dark (its ink, its fields, the browser’s controls); a bench saved with a white background opens in the Dark theme still; Light puts the paper back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
@@ -13077,7 +13182,7 @@ const TESTS = [
       D.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
       const dlg = D.getElementById('cmdDialog'), input = dlg.querySelector('input');
       const find = q => { input.value = q; input.dispatchEvent(new W.Event('input')); return [...dlg.querySelectorAll('li[role="option"]')].map(li => li.querySelector('.rt-cmdpath').textContent + ' | ' + li.querySelector('.rt-cmdname').textContent + (li.querySelector('.rt-cmdwhy') ? ' | ' + li.querySelector('.rt-cmdwhy').textContent : '')); };
-      const want = [['532', /^On the bench › Source \| Green$/], ['1064', /^On the bench › Source \| Green$/], ['hide names', /Display…$/], ['labels', /Display…$/], ['measure distance', /^Tools \| Measure$/], ['second screen', /^Add a part.*\| .*[Ss]creen/],
+      const want = [['532', /^On the bench › Source \| Green$/], ['1064', /^On the bench › Source \| Green$/], ['hide names', /^Display › Names \| On the 2D bench$/], ['labels', /^Display › Names \| Larger$/], ['measure distance', /^Tools \| Measure$/], ['second screen', /^Add a part.*\| .*[Ss]creen/],
         ['waves', /Diffracted field/], ['animate', /Play all/], ['turn', /Rotate 90/], ['rotate', /Rotate 90.* \| select a part first$/], ['2D', /^View \| 2D view \| the bench is in 2D now$/]];
       const bad = want.filter(([q, re]) => !find(q).some(t => re.test(t))).map(([q]) => q + ': ' + find(q).slice(0, 4).join('; '));
       const fold = find('fold mirror')[0], none = !find('zzzz').length;
@@ -19042,7 +19147,7 @@ const TESTS = [
   },
   {
     name: 'In 3D the Fit button stays in the bar at laptop widths, and the help until the view is first turned',
-    why: 'pages 1100 to 1360 px wide, where the bar gives up icons for the bench\u2019s name: in 3D Fit went with them (SP-162); it is there, and Measure goes. The help stays through a click on a part and goes once the view is turned, for good; it went at the first press (1 when all hold)',
+    why: 'pages 961 to 1360 px wide: the whole bar is in the window, its name readable, and as tall at each (a pixel less moved the 2D view). From 1100, where the bar gives up icons for the bench\u2019s name: in 3D Fit went with them (SP-162); it is there, and Measure goes. The help stays through a click on a part and goes once the view is turned, for good; it went at the first press (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const V = J.view3d, P = V.pointer, D = rigDoc(), W = rigWin(), rig = document.getElementById('rig'), was = rig.style.width, wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
@@ -19050,7 +19155,7 @@ const TESTS = [
       try {
         W.localStorage.removeItem('jek-3d-turned');       // (as someone who has not turned a view yet)
         await V.set(true); const fit = D.querySelector('.rt-quick [data-click="btnFit"]'), ruler = D.querySelector('.rt-quick [data-click="btnMeasure"]'), bar = fit.closest('.rt-bar'); let short = 0;
-        for (const w of [1100, 1200, 1280, 1360]) { rig.style.width = w + 'px'; await wait(250); if (bar.classList.contains('rt-shorter')) { short++; out.push(ruler.offsetWidth === 0); } out.push(fit.offsetWidth > 0 && fit.getBoundingClientRect().right <= bar.querySelector('.rt-right').getBoundingClientRect().left); }
+        for (const w of [961, 1040, 1100, 1200, 1280, 1360]) { rig.style.width = w + 'px'; await wait(250); out.push(bar.querySelector('.rt-right').getBoundingClientRect().right <= w && bar.scrollWidth <= bar.clientWidth + 1 && D.getElementById('projName').offsetWidth >= 50, Math.abs(bar.getBoundingClientRect().height - 31) < 0.1); if (w < 1100) continue; if (bar.classList.contains('rt-shorter')) { short++; out.push(ruler.offsetWidth === 0); } out.push(fit.offsetWidth > 0 && fit.getBoundingClientRect().right <= bar.querySelector('.rt-right').getBoundingClientRect().left); }
         out.push(short > 0);
         const hint = D.querySelector('.rt-v3dhint'), up = () => !hint.classList.contains('faded'), s = V.screenOf('M');
         P('pointerdown', s.x, s.y); P('pointerup', s.x, s.y, { buttons: 0 }); await wait(60); out.push(up());
@@ -19097,8 +19202,8 @@ const TESTS = [
     },
   },
   {
-    name: 'Fly through the bench is in View \u203a In 3D, and Ctrl+K finds it, from 2D as well',
-    why: 'flying was only a small icon in the bar while in 3D (SP-185): \u201cfly\u201d typed in the command search in 2D finds it, under View \u203a In 3D, and the item opens the 3D view and flies (1 when all hold)',
+    name: 'Fly through is in the View menu, and Ctrl+K finds it, from 2D as well',
+    why: 'flying was only a small icon in the bar while in 3D (SP-185): \u201cfly\u201d typed in the command search in 2D finds it, under View, and the item opens the 3D view and flies (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const V = J.view3d, D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -19106,9 +19211,9 @@ const TESTS = [
       try {
         D.getElementById('btnCmd').click(); const box = D.querySelector('#cmdDialog input'); box.value = 'fly'; box.dispatchEvent(new W.Event('input'));
         const top = D.querySelector('#cmdList li').textContent; D.getElementById('cmdDialog').close();
-        const it = D.getElementById('btnFly3d'); if (!it || !it.closest('#view3dSub') || V.on()) return 0;
+        const it = D.getElementById('btnFly3d'); if (!it || !it.closest('#viewMenu') || V.on()) return 0;
         it.click(); for (let i = 0; i < 200 && !V.flying(); i++) await wait(50);
-        const ok = /Fly through the bench/.test(top) && /In 3D/.test(top) && V.on() && V.flying();
+        const ok = /Fly through/.test(top) && /View/.test(top) && V.on() && V.flying();
         if (!ok) console.log('fly', JSON.stringify([top, V.on(), V.flying()]));
         return ok ? 1 : 0;
       } finally { V.fly(false); await V.set(false); }
@@ -20499,8 +20604,8 @@ const TESTS = [
     },
   },
   {
-    name: 'Light in the Settings menu: the light model, one of three; Fade weak rays and beams in View › Display…; How the rays look… with the experimental features; True colour field in 3D in the View menu, kept with the bench',
-    why: 'Settings has Rays, Gaussian beams and Diffracted field (one chosen), Field intensity while the field is on, Snap, Hardware and Follow weak reflections, each setting the bench and ticked as it stands; there is no Bench settings window. Fade weak rays and beams is View › Display…’s (the bench’s light.byPower). Unticked, light.byPower is false, and the View menu’s tick of the same name says so; the View menu’s Show the rays takes the rays off and the window, opened again, agrees. The Bench panel has none of them, and a Bench settings… button. The View menu’s How the rays look… is not shown until the experimental feature is on, and a bench with a ray width set keeps it either way. In 3D, View › True colour field in 3D sets the bench’s light.field3d to “colour” (saved with it), the key says the field is in the light’s own colours, and a three-colour beam’s volume has a segment of each colour. 1 when all hold',
+    name: 'Light in the Settings menu: the light model, one of three; Fade weak rays and beams in Display, with Field intensity; How the rays look… with the experimental features; Field in true colour in 3D, kept with the bench',
+    why: 'Settings has Rays, Gaussian beams and Diffracted field (one chosen), Snap, Hardware and Follow weak reflections, each setting the bench and ticked as it stands; there is no Bench settings window. Display has Field intensity while the field is on, and Fade weak rays and beams (the bench’s light.byPower): unticked, light.byPower is false. The Bench panel has none of them, and a Bench settings… button. Display’s How the rays look… is not shown until the experimental feature is on, and a bench with a ray width set keeps it either way. In 3D, Display › Field in true colour sets the bench’s light.field3d to “colour” (saved with it), the key says the field is in the light’s own colours, and a three-colour beam’s volume has a segment of each colour. 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc();
@@ -20515,18 +20620,16 @@ const TESTS = [
         const moved = !doc.querySelector('#benchPanel label.rt-check') && !doc.querySelector('#benchPanel select') && !doc.getElementById('benchSetOpen');
         const dlg = doc.getElementById('infoDialog'), P = J.project(), say = id => { const b = doc.querySelector('#' + id + ' [aria-checked="true"]'); return b && b.dataset.v; };
         const pick = (id, v) => doc.querySelector('#' + id + ' [data-v="' + v + '"]').click();
-        doc.getElementById('btnSettings').click(); const scaleShown = !doc.getElementById('fieldScaleSub').hidden; pick('fieldScaleMenu', 'log'); pick('snapMenu', '5'); doc.getElementById('btnGhosts').click();
+        doc.getElementById('btnDisplay').click(); const scaleShown = !doc.getElementById('fieldScaleSub').hidden && !!doc.querySelector('#displayMenu #fieldScaleMenu'); pick('fieldScaleMenu', 'log'); pick('snapMenu', '5'); doc.getElementById('btnGhosts').click();
         const whole = !doc.getElementById('btnBenchSet') && scaleShown && say('fieldScaleMenu') === 'log' && J.light().scale === 'log' && say('snapMenu') === '5' && J.serialize().snap === 5 && J.serialize().ghosts === true && doc.getElementById('btnGhosts').getAttribute('aria-checked') === 'true';
         J.undo(); J.undo(); J.undo();
         const fields = [J.serialize().snap, J.serialize().ghosts, J.light().scale].join(), order = fields === '1,false,lin'; doc.body.click();
-        // (the fade is View › Display…'s)
+        // (the fade is the Display menu's)
         dlg.close(); doc.getElementById('btnDisplay').click(); await new Promise(r => setTimeout(r, 30));
-        const fade = [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Fade weak rays and beams').querySelector('input');
-        const on0 = fade.checked; fade.click(); await new Promise(r => setTimeout(r, 30));
-        const mi = id => doc.getElementById(id).getAttribute('aria-checked');
+        const mi = id => doc.getElementById(id).getAttribute('aria-checked'), fade = doc.getElementById('btnLightFade');
+        const on0 = mi('btnLightFade') === 'true' && fade.getClientRects().length > 0; fade.click(); await new Promise(r => setTimeout(r, 30));
         const off = J.light().byPower === false && mi('btnLightFade') === 'false' && on0;
-        [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Fade weak rays and beams').querySelector('input').click(); await new Promise(r => setTimeout(r, 30));
-        dlg.close();
+        fade.click(); await new Promise(r => setTimeout(r, 30));
         // the Settings menu's light model is the same setting
         doc.getElementById('btnLightRays').click();
         const viaMenu = J.light().rays === true && J.light().field === false && mi('btnLightRays') === 'true' && mi('btnLightFade') === 'true' && mi('btnLightField') === 'false';
@@ -23075,7 +23178,7 @@ const TESTS = [
     },
   },
   {
-    name: 'Panels put away with View › Panels stay away until asked for: Show panels stands at the bench’s edge meanwhile',
+    name: 'Panels put away with View › Side panels stay away until asked for: Show panels stands at the bench’s edge meanwhile',
     why: 'put away, then another part clicked, dragged, and picked from the parts list’s own call: no panel comes out, and Show panels is on the bench, clear of the overview map, the 2D and 3D buttons and the parts rail, named for a screen reader and reached by the keyboard. Pressed, the picked part’s panel is out and the button gone. The menu’s Colours…, a tour, and another bench each bring them back; a × closes one panel, and the next part picked opens its own (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
@@ -23103,7 +23206,7 @@ const TESTS = [
     },
   },
   {
-    name: 'View › Panels puts the panels away with the selection kept, and brings them back, or the one its × closed; the settings that follow a number changed light up',
+    name: 'View › Side panels puts the panels away with the selection kept, and brings them back, or the one its × closed; the settings that follow a number changed light up',
     why: 'Side panel in View did nothing unless the Bench panel had been closed by its × (US-107); the waist, the beam width and the divergence changed one another without a word (US-90) (1 when all hold)',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
@@ -25181,21 +25284,20 @@ const TESTS = [
     },
   },
   {
-    name: 'In 3D, Display has the switch for the names there, and greys the 2D bench’s; the card about saving is not marked by a drag',
+    name: 'In 3D, Display › Names has the switch for the names there, and greys the 2D bench’s; the card about saving is not marked by a drag',
     why: 'the last visits on a laptop: Smaller names pressed four times in 3D and Names on the bench unticked, with nothing changed and nothing said; a drag begun as the card came up turned the page’s words red. 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
-      const box = async () => { D.getElementById('btnDisplay').click(); for (let i = 0; i < 40 && !D.getElementById('infoDialog').open; i++) await wait(50); await wait(50); }, set = () => D.getElementById('rtDisplayNames2d');
+      const flat = ['btnNames', 'btnNamesFixed', 'btnNamesUp', 'btnNamesDown'].map(id => D.getElementById(id)), in3 = D.getElementById('btnNames3d'), shown = n => W.getComputedStyle(n).display !== 'none', tick = () => in3.getAttribute('aria-checked');
       J.load({ format: 'jekray', version: 1, elements: [{ type: 'mirror', id: 'm3', name: 'M', x: 0, y: 0, angle: 0 }] });
-      await box(); out.push(!set().disabled, !/Names in 3D/.test(D.getElementById('infoDialog').textContent)); D.getElementById('infoDialog').close();
+      await wait(50); out.push(flat.every(b => !b.disabled && b.closest('#namesMenu')), !shown(in3));
       await J.view3d.set(true); await wait(300);
       try {
-        await box(); out.push(set().disabled);
-        const row = () => [...D.querySelectorAll('#infoDialog label')].find(l => /Names in 3D/.test(l.textContent)).querySelector('input'), was = row().checked;
-        row().click(); await wait(100); out.push(row().checked !== was, D.getElementById('btnNames3d').getAttribute('aria-checked') === String(!was)); row().click(); await wait(100);
-        D.getElementById('infoDialog').close();
-      } finally { J.view3d.set(false); await wait(200); }
+        out.push(flat.every(b => b.disabled), shown(in3));
+        const was = tick(), n0 = J.view3d.stats().names; in3.click(); await wait(100); out.push(tick() !== was, J.view3d.stats().names !== n0); in3.click(); await wait(100); out.push(tick() === was);
+      } finally { await J.view3d.set(false); await wait(200); }
+      out.push(flat.every(b => !b.disabled));
       const c = D.createElement('div'); c.className = 'rt-welcome rt-nudge'; D.getElementById('stage').append(c); out.push(W.getComputedStyle(c).userSelect === 'none'); c.remove();
       if (!out.every(Boolean)) console.log('display', JSON.stringify(out));
       return out.every(Boolean) ? 1 : 0;

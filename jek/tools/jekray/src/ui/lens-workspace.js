@@ -127,14 +127,21 @@ function shell() {
   // (an entry is taken once: its own box begins the Undo step that would otherwise take it again from inside, a relative one twice over)
   sec.addEventListener('change', e => typedDone(e.target), true);
   // the bench's own keys stay on the bench: here Esc goes back, and undo and redo act on the design
-  sec.addEventListener('keydown', e => {
+  const keys = e => {
     const k = String(e.key || '').toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && !(e.target.tagName === 'INPUT' && e.target.value === e.target.defaultValue);      // (a box come to and not typed in: Undo is the design's)
     if (WS) WS.tabTo = k === 'tab' ? tabGoal(e.target, e.shiftKey) : null;
-    if (k === 'escape') { if (closePop()) { e.stopPropagation(); return; } if (OPTIC) return; e.preventDefault(); leave(); }
+    if (k === 'escape') { if (closePop()) { e.stopPropagation(); return; } if (typing && e.target.tagName === 'INPUT') { e.target.value = e.target.defaultValue; typedDone(e.target); if (e.target.select) e.target.select(); e.preventDefault(); e.stopPropagation(); return; } if (OPTIC) return; e.preventDefault(); leave(); }
     else if (OPTIC && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); afterUndo(); }
+    // Escape gives up what is being typed; the arrows go along the row of tabs
+    else if (!e.ctrlKey && !e.metaKey && !e.altKey && (k === 'arrowleft' || k === 'arrowright') && e.target.getAttribute('role') === 'tab') {
+      const T = [...e.target.parentElement.querySelectorAll('[role=tab]')], n = T[(T.indexOf(e.target) + (k === 'arrowright' ? 1 : T.length - 1)) % T.length]; e.preventDefault(); n.focus(); n.click();
+    }
     e.stopPropagation();
-  });
+  };
+  sec.addEventListener('keydown', keys);
+  // (with nothing in focus the keys are the designer's still, while it is open)
+  document.addEventListener('keydown', e => { if (WS && !sec.hidden && e.target === document.body && !document.querySelector('dialog[open]') && String(e.key).toLowerCase() !== 'tab') keys(e); });
   ['keyup', 'copy', 'cut', 'paste'].forEach(t => sec.addEventListener(t, e => e.stopPropagation()));
   wsPress(sec);
   document.body.append(sec);
@@ -149,6 +156,7 @@ function afterUndo() {
   const a = (project.assemblies || []).find(x => x.id === WS.asm.id);
   if (!a || !asmMembers(a).length) { WS = null; document.getElementById('lensWs').hidden = true; document.body.classList.remove('rt-lens-open'); if (!(OPTIC && assemblies().length)) toast('The design was undone'); if (OPTIC) opticShow(); return; }
   WS.asm = a; designOf(a);
+  WS.asp = WS.ff = WS.ph = null;                    // (rows of terms opened and not yet typed in go with the step that opened them)
   if (OPTIC) nameFile(a.name);
   renderWs();
 }
@@ -163,14 +171,20 @@ function leave() {
 let rendering = false, deferRender = false, renderTimer = 0;
 // the theme changed: the workspace drawn again, its charts in the new ink (the coating workspace's wiring calls it)
 export function wsRetheme() { if (WS) renderWs(); }
+/* what is in focus, by its name and which of that name it is: found again in the page drawn anew, so Return, Undo or a tab
+   chosen leaves the keyboard where it was */
+const focusName = e => e.tagName + '|' + (e.getAttribute('aria-label') || e.textContent);
+const focusLike = e => [...document.querySelectorAll('#lensWs ' + e.tagName.toLowerCase())].filter(x => focusName(x) === focusName(e));
+function focusKept() {
+  const a = document.activeElement; if (!a || !a.closest || !a.closest('#lensWs') || a.id === 'lensWs' || WS.tabTo) return () => {};
+  const n = focusLike(a).indexOf(a);
+  return () => { if (document.activeElement !== document.body) return; const e = focusLike(a)[n]; if (e && !e.disabled) { e.focus({ preventScroll: true }); if (e.select) e.select(); } };
+}
 function renderSoon() {
   clearTimeout(renderTimer);
   renderTimer = setTimeout(() => {
     renderTimer = 0;
-    const a = document.activeElement, lab = a && a.closest && a.closest('#lensWs') && a.getAttribute('aria-label');
     renderWs();
-    const n = lab && [...document.querySelectorAll('#lensWs [aria-label]')].find(x => x.getAttribute('aria-label') === lab);
-    if (n) { n.focus(); if (n.select) n.select(); }
   }, 0);
 }
 /* a field's change: ignored while the page is being drawn again (a field taken away fires its own) */
@@ -179,8 +193,10 @@ function renderWs() {
   if (!WS) return;
   if (deferRender) { renderSoon(); return; }
   clearTimeout(renderTimer); renderTimer = 0;
+  const back = focusKept();
   rendering = true;
   try { drawWs(); } finally { rendering = false; }
+  back();
 }
 /* the tab chosen, as a card */
 function tabCard(asm, P, F) {
@@ -766,7 +782,7 @@ function dataCard(asm, P) {
     const t = el.surfaces[j]; let first = j; while (first > 0 && el.gaps[first - 1] === 0) first--;
     const c = t.coat || { mode: 'bare' }, cname = c.mode === 'mirror' ? (c.metal && c.metal !== 'ideal' ? ({ Al: 'Aluminium', Ag: 'Silver', Au: 'Gold' }[c.metal] || c.metal) + ' mirror' : 'Mirror') : c.mode === 'bare' ? 'Bare glass' : c.mode === 'ar' ? 'AR coated' : 'Coated';
     tb.append(h('tr', { class: 'unmet', title: 'The light the design follows never meets this surface: it is edited on the bench' },
-      h('td', { class: 'n' }, String(num)), h('td', { class: 'nm' }, el.name + ' ' + (j + 1) + (first !== j ? ' (on ' + (first + 1) + ')' : ''), h('span', { class: 'rt-lsub' }, ' not on the light\u2019s path')),
+      h('td', { class: 'n' }, String(num)), h('td', { class: 'nm' }, el.name + ', face ' + (j + 1) + (first !== j ? ' (on ' + (first + 1) + ')' : ''), h('span', { class: 'rt-lsub' }, ' not on the light\u2019s path')),
       h('td', { class: 'mono ro' }, fmtR(t.R)), h('td', { class: 'mono ro' }, j < el.gaps.length ? (el.gaps[j] === 0 ? 'stacked' : wsFmt(el.gaps[j], 6)) : ''), h('td', { class: 'mono ro' }, j < el.materials.length && el.gaps[j] !== 0 ? matLabel(el.materials[j]) : ''),
       h('td', { class: 'ro' }, cname), h('td', { class: 'mono ro' }, wsFmt(t.semi || el.diameter / 2, 5)), h('td', { class: 'mono ro' }, t.hole ? wsFmt(t.hole, 4) : '0'), h('td', { class: 'mono ro' }, t.k ? wsFmt(t.k, 5) : ''), ...PQ.map(() => h('td'))));
   };
@@ -844,7 +860,7 @@ function dataCard(asm, P) {
       // the part's own clear radius and hole (a stacked surface's: before its stack cuts it to its ring), typed or varied
       const ownC = getV(P, { q: 'c', i }), ownH = getV(P, { q: 'h', i });
       ctd.append(ownCell('c', i, ownC, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= ownH) return 'The clear radius reaches past the hole: more than ' + wsFmt(ownH, 4) + ' mm.'; const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; const own = PP.surfaces[i].own; if (own) own.max = Math.max(own.max || 0, v); setV(PP, { q: 'c', i }, v); }), 'Clear radius of surface ' + (i + 1), '4.2rem', P, D));
-      htd.append(ownCell('h', i, ownH, v => edit(PP => { if (!(v >= 0)) return 'A hole radius is 0 or more.'; if (v >= ownC) return 'The hole reaches the edge: less than ' + wsFmt(ownC, 4) + ' mm.'; setV(PP, { q: 'h', i }, v); }), 'Hole radius of surface ' + (i + 1), '3.6rem', P, D));
+      htd.append(ownCell('h', i, ownH, v => edit(PP => { if (!(v >= 0)) return 'A hole radius is 0 or more.'; if (v > 0 && sp.kind === 'lens' && !lensPathed(getEl(sp.id))) return 'A hole in one face of a solid lens changes nothing: it is for a mirror, a mirror-coated face, or a face with another stacked on it.'; if (v >= ownC) return 'The hole reaches the edge: less than ' + wsFmt(ownC, 4) + ' mm.'; setV(PP, { q: 'h', i }, v); }), 'Hole radius of surface ' + (i + 1), '3.6rem', P, D));
       // where the stack cuts it to less than its own, the ring it is met over
       if (s.own && (Math.abs(s.semi - ownC) > 1e-9 || Math.abs((s.obs || 0) - ownH) > 1e-9)) ctd.title = 'Met from ' + wsFmt(s.obs || 0, 4) + ' to ' + wsFmt(s.semi, 4) + ' mm: the rest of it is under another surface stacked on the face';
     } else if (sp.kind === 'lens') ctd.append(wsNumInput(s.semi, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) }));
@@ -908,7 +924,9 @@ function dataCard(asm, P) {
     dropUp('Insert a surface', 'A surface of the kind chosen, after the one selected: inside a lens it splits the glass (a cemented doublet); after its back, it adds glass behind',
       SURFACE_KINDS.filter(k => k[0] !== 'same'), kind => {
         if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
-        checkpoint(); const r = insertSurface(asm, designPrescription(asm), sel, kind); if (r !== true) { toast(r, true); return; } WS.sel = sel + 1; changed(true); renderWs();
+        checkpoint(); const n0 = designPrescription(asm), last = sel >= 0 && (sp => sp && sp.kind === 'lens' && sp.j === sp.n - 1)(surfaceParts(n0)[sel]), r = insertSurface(asm, n0, sel, kind); if (r !== true) { toast(r, true); return; } WS.sel = sel + 1; changed(true); renderWs();
+        const P1 = designPrescription(asm), g = P1.materials[sel], t1 = P1.gaps[sel];
+        if (g) toast(last ? 'The new surface is a further face of the lens: ' + wsFmt(t1, 4) + ' mm of ' + (g.glass || 'glass') + ' added behind it.' : 'The new surface splits the glass, ' + wsFmt(t1, 4) + ' mm in.');
       }),
     h('button', { class: 'rt-btn', type: 'button', title: SURFACE_KINDS.find(k => k[0] === 'same')[2] + ', after it', onclick: () => {
       if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
@@ -917,6 +935,7 @@ function dataCard(asm, P) {
     h('button', { class: 'rt-btn', type: 'button', title: 'A flat, bare surface stacked on the one selected, at the same vertex: it takes the centre of the face, the one selected holed to where it reaches. Each applies between its hole and its clear radius', onclick: () => {
       if (sel < 0) { toast('Select a surface of a lens first: the new one shares its vertex.', true); return; }
       checkpoint(); const r = stackSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
+      toast('A flat surface now stands in the middle of the face selected, which is holed to where it reaches.');
     } }, 'Stack a surface'),
     dropUp('Insert an element', 'An element of the kind chosen, after the part selected (in front of the first surface with the object selected; at the end with nothing selected)',
       ELEMENT_KINDS, kind => {
@@ -1352,7 +1371,7 @@ function limitsCard(asm, prob, V, running) {
   const L = designOf(asm).lims || {}, x = optValues(prob), at = atLimits(prob, V, x), tb = h('tbody');
   const setLim = (id, side, txt) => edit((PP, a) => {
     const dd = designOf(a), all = Object.assign({}, dd.lims || {}), cur = Object.assign({}, all[id] || {}), t = String(txt).trim();
-    if (t === '') delete cur[side]; else { const n = parseNum(t); if (n === null) return 'Not a number: ' + t; cur[side] = n; }
+    if (t === '') delete cur[side]; else { const n = parseNum(t); if (n === null) return 'Not a number: ' + t; cur[side] = n; if (cur.lo > cur.hi) return 'The least (' + wsFmt(cur.lo) + ') is more than the greatest (' + wsFmt(cur.hi) + '): the limits are as they were.'; }
     all[id] = cur;
     const L2 = normLims(all), R = PP && limitBad(prob.P, id, L2 && L2[id]);
     if (R) return R;
@@ -1364,7 +1383,7 @@ function limitsCard(asm, prob, V, running) {
     const box = side => can ? h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum', value: isFinite(m[side]) ? wsFmt(m[side]) : '', placeholder: 'none', 'aria-label': (side === 'lo' ? 'Least ' : 'Greatest ') + name, disabled: running ? '' : null,
       onchange: e => setLim(id, side, e.target.value) }) : h('span', { class: 'rt-lsub' }, '\u2014');
     tb.append(h('tr', { class: at[j] ? 'on' : '' }, h('td', null, name), h('td', { class: 'mono' }, foundVal({ k: v.k, part: v.part || null }, x[j])), h('td', null, box('lo')), h('td', null, box('hi')),
-      h('td', { class: 'rt-lsub' }, at[j] ? 'at its limit' : '')));
+      h('td', { class: 'rt-lsub' }, at[j] ? (x[j] < m.lo - 1e-6 * Math.abs(m.lo) || x[j] > m.hi + 1e-6 * Math.abs(m.hi) ? 'outside its limits' : 'at its limit') : '')));
   });
   const det = h('details', { class: 'rt-llims' }, h('summary', null, 'Limits on the variables' + (Object.keys(L).length ? ' (' + Object.keys(L).length + ' set)' : '')),
     h('div', { class: 'rt-ltwrap' }, h('table', { class: 'rt-ltable' }, h('thead', null, h('tr', null, ...['Variable', 'Now', 'Least', 'Greatest', ''].map(t => h('th', { scope: 'col' }, t)))), tb)),

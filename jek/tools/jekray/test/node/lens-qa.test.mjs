@@ -317,3 +317,9 @@ test('OD-55: a Huygens PSF whose window holds the whole spot does not say it is 
   }
   assert.equal(seen.size, 2);
 });
+test('OD-62: a mirror coating on the lens a design is read from turns the light back: parts beyond it are not reached, parts before it are', () => {
+  const back = x => { const a = load([lensAt('A', 0, 80, -80), lensAt('B', x, 50, -50)], star(8), 'A'); ST.project.elements[0].surfaces[1].coat = { mode: 'mirror', metal: 'Al' }; a.seq = ['A', 'B']; return a; };
+  const no = back(20); assert.ok(!A.asmCheck(A.asmMembers(no), A.asmWay(no)).ok, 'a lens behind the mirror');
+  const yes = back(-20), C = A.asmCheck(A.asmMembers(yes), A.asmWay(yes)); assert.deepEqual([C.ok, C.order], [true, ['A', 'B']]);
+  const P = D.designPrescription(yes); assert.ok(P.gaps.every(g => g > 0), P.gaps.join()); close(P.gaps[2], 17, 1e-9, 'the way back to it');
+});

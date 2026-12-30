@@ -89,5 +89,15 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   await put('Radius', 0, '20'); const a = await bad(); await put('Clear radius', 0, '6'); await put('Clear radius', 1, '6'); const c = await bad();
   say('7 a lens too wide for its faces is said, whatever its clear radii', a.some(t => /cross before its rim/.test(t)) && c.some(t => /diameter is 25.4 mm, wider/.test(t)), [a, c]);
 }
+{
+  // the keyboard alone: Return keeps the box, the shortcuts work after one another, Escape gives an entry up, the arrows go along the tabs
+  const p = await page(), at = () => p.evaluate(() => { const a = document.activeElement; return a.getAttribute('aria-label') || a.textContent.slice(0, 30); }), box = l => p.locator(`#lensWs input[aria-label*="${l}"]`).first(), val = l => box(l).inputValue(), out = [];
+  await box('Radius').focus(); const label = await at(), was = await val('Radius'), key = async (...ks) => { for (const k of ks) { await p.keyboard.press(k); await p.waitForTimeout(350); } }, type = async v => { await p.keyboard.press('Control+A'); await p.keyboard.type(v); };
+  await type('70'); await key('Enter'); out.push(await at() === label && await val('Radius') === '70');
+  await key('Control+z'); out.push(await val('Radius') === was); await key('Control+y'); out.push(await val('Radius') === '70'); await key('Control+z'); out.push(await val('Radius') === was);
+  await box('Radius').focus(); await type('99'); await key('Escape', 'Tab'); out.push(await val('Radius') === was);
+  const tab = p.getByRole('tab', { name: 'Merit', exact: true }); await tab.focus(); await key('Enter'); out.push(await at() === 'Merit'); await key('ArrowRight'); out.push(await at() === 'Optimise the design' && await p.getByRole('tab', { name: 'Optimise the design' }).getAttribute('aria-selected') === 'true');
+  say('8 the keyboard alone', out.every(Boolean), out);
+}
 await b.close(); srv.close();
 process.exit(failed ? 1 : 0);

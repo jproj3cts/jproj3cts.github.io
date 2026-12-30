@@ -453,7 +453,9 @@ function asmWalkAs(els, opts, seq, other) {
   });
   // on from the reference: a mirror sends the axis off its face
   const refN = asmKind(ref) === 'mirror' ? (ref.offset && ref.R ? mirrorSection(ref, D, 1).n : v2(ref.angle)) : null;
-  const fwd = walkAxis(at0, refN ? refl2(D, refN) : D, pool, 1, passF, turned, seq && seq.slice(seq.indexOf(ref) + 1));
+  // (and a lens whose mirrored faces send the light back, off the face it leaves by)
+  const rf = ref.type === 'lens' ? lensFoldOf(ref, dot2(partAxis(ref), D) < 0) : null, rt = rf && rf.folds ? dot2([ref.x - at0[0], ref.y - at0[1]], D) - rf.T / 2 + rf.exitAlong : null;
+  const fwd = walkAxis(rt === null ? at0 : [at0[0] + D[0] * rt, at0[1] + D[1] * rt], refN ? refl2(D, refN) : rt === null ? D : [-D[0], -D[1]], pool, 1, passF, turned, seq && seq.slice(seq.indexOf(ref) + 1));
   // (a mirror passed from behind that the axis never came round to: it faces the wrong way)
   { const lost = [...passB, ...passF].map(q => q.e).find(e => pool.has(e)); if (lost) return no(name(lost) + ' faces away from the light along the axis: it must face the light it reflects.'); }
   // (a lens lying across the axis that no fold brought the axis round to)

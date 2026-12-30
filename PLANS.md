@@ -111,13 +111,7 @@ How to keep it:
   4.2 mW/cm² and fails the check. Beams must share a polarisation axis (parallel linear, or circular along the cell);
   crossed linear needs coherences (the density matrix, later) and keeps today's model, the readout saying so. Cost:
   tables over the beams' intensities, worked out in the worker.
-- **Overhauls 3 to 5** (owner, noted after overhauls 1 and 2):
-  - 3: a screen's readout tabs follow the bench's light model.
-    Settled (owner, 30 Dec 2026): a tab the bench's light has nothing for stays, greyed; the main figures are always read from the bench's own light
-    model (US-54: on Young's double slit the headline gives 252 µm RMS from the Gaussian beams where the field's 1/e² radius is 4.05 mm); it covers every part it should.
-    The owner finds that a part's panel does double duty, settings and readouts in one. Agreed (owner, 30 Dec 2026): two tabs at its top, Setup and Readout.
-    Built on `claude/intelligent-brahmagupta-h1s4f4` (the owner's QA session) for every part with a reading, with Scan this… and the diffracted field's own measures
-    first in Scan, Optimise and Tolerance: for the owner to try before main. Delete once it lands.
+- **Overhauls 4 and 5** (owner, noted after overhauls 1 and 2):
   - 4: a source's kind chosen first (laser beam, ray fan, lamp or LED), its settings following.
   - 5: saving and keeping routes.
   Each needs its own plan agreed with the owner before building.

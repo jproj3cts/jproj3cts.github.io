@@ -388,3 +388,16 @@ test('decision 1: the smallest-spot solve puts the image where the weighted RMS 
   const lsa = -r[1] * r[5] / r[4]; close((D.imageSolved(Q, b.cond, { kind: 'spot' }) - Q.image) / lsa, 2 / 3, 0.003, 'of the longitudinal aberration');
   assert.deepEqual(A.normDesign({ solves: { 't:image': { kind: 'spot' }, 'R:L.0': { kind: 'spot' } } }).solves, { 't:image': { kind: 'spot' } });
 });
+test('decision 2: a design started empty (its stop alone) or from a concave mirror: known for what it is, kept through a file, and lenses go into the empty one', () => {
+  const a = load([stopAt('S', 0, 10), lensAt('L', 8, 51.5, -51.5)], star(10, [0, 2])), G = () => ST.project.elements.filter(e => e.group === 'g');
+  D.startAs(a, 'mirror'); assert.equal(D.startOf(a), 'mirror'); let { F } = look(a);
+  close(F.efl, 100, 1e-6, 'its focal length'); close(LA.spotDiagram(LA.anaSystems(a, D.designPrescription(a)), 0, 21).rms, 0, 1e-9, 'a star on its axis');
+  D.startAs(a, 'empty'); assert.equal(D.startOf(a), 'empty'); assert.deepEqual(G().map(e => e.type), ['stop']); assert.deepEqual(a.cond.fields.map(f => f.deg), [0, 2]);
+  assert.ok(A.asmCheck(G(), A.asmWay(a)).ok); assert.equal(look(a).F.efl, Infinity);
+  EL.loadProject(JSON.parse(JSON.stringify(EL.serialize()))); const b = ST.project.assemblies[0]; assert.ok(b, 'kept'); assert.equal(D.startOf(b), 'empty');
+  assert.notEqual(typeof D.insertSinglet(b, D.designPrescription(b), 0, 'singlet'), 'string'); const P = D.designPrescription(b); assert.equal(P.surfaces.length, 3); P.surfaces[1].R = 50; D.commitDesign(b, P);
+  close(look(b).F.efl, 50 / (EL && look(b).F.S.n[1 + 1] - 1), 1e-6, 'and work'); assert.equal(D.startOf(b), null);
+  // a stop alone is no assembly to make on a bench
+  assert.equal(A.asmCheck([ST.project.elements.find(e => e.type === 'stop')], {}).ok, false);
+  for (const k of Object.keys(D.LENS_STARTS)) { D.startAs(b, k); assert.equal(D.startOf(b), k); }
+});

@@ -410,7 +410,8 @@ function asmWalkAs(els, opts, seq, other) {
   if (bad) return { ok: false, why: name(bad) + ' can’t be in an assembly: only lenses, mirrors, stops and windows on one axis can (leave out sources, screens and the rest).' };
   if (els.some(e => e.bench !== els[0].bench)) return { ok: false, why: 'The parts are on different tabs.' };
   const lenses = els.filter(e => asmKind(e) !== 'stop');
-  if (!lenses.length) return { ok: false, why: 'An assembly needs at least one lens, mirror or window.' };
+  // (a design begun empty is its stop alone, which is then its reference)
+  if (!lenses.length && !(opts.ref && els.some(e => e.id === opts.ref))) return { ok: false, why: 'An assembly needs at least one lens, mirror or window.' };
   // a cylindrical lens: its power in the bench's plane or out of it, as its shape says (not rolled about its axis)
   const cyl = els.find(e => e.type === 'lens' && e.cyl && e.roll);
   if (cyl) return { ok: false, why: name(cyl) + ' is a cylindrical lens rolled about its axis: in an assembly a cylinder’s power is in the bench’s plane or out of it, as its Shape sets.' };
@@ -435,7 +436,7 @@ function asmWalkAs(els, opts, seq, other) {
     for (const m of lenses.slice().sort((a, b) => (a.R ? 0 : 1) - (b.R ? 0 : 1))) { const r = asmCheck(els, Object.assign({}, opts, { ref: m.id })); if (r.ok) return r; first = first || r; }
     return first;
   }
-  const ref = opts.ref ? els.find(e => e.id === opts.ref) || refl[0] || lenses[0] : refl[0] || lenses[0];
+  const ref = (opts.ref && els.find(e => e.id === opts.ref)) || refl[0] || lenses[0];
   // which way the light runs along the reference's axis: away from a source on it, else the way most lenses face
   const a0 = ref.angle, own = ref.id === opts.ref, d0 = v2(a0 + (asmKind(ref) === 'mirror' ? 180 : 0) + (own && isFinite(opts.turn) ? opts.turn : 0));
   const o0 = own && isFinite(opts.off) ? +opts.off : 0, at0 = [ref.x + lperp(d0)[0] * o0, ref.y + lperp(d0)[1] * o0];

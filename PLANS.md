@@ -80,9 +80,12 @@ How to keep it:
   and 70, each with a plan agreed first. The statuses are on `claude/reel-bug-ledger`.
 
 ## Decided, not started
-- **Build sheet** (owner, 30 Dec 2026; wanted, and the first of the two). A bench as what it takes to build it: a shopping list of the
-  optics, mounts and posts, and a table plan with hole positions and beam heights. A plan and a mock-up to be agreed before building.
-- **Noise budget** (owner, 30 Dec 2026; wanted, after the build sheet). For a detector or a locked cavity, the shot, electronic, laser and
+- **Build sheet** (owner, 30 Dec 2026; pinned until the company has more physical products). A bench as what it takes to build it: File › Export ›
+  Build sheet, a PDF of the table plan (lettered and numbered holes, each post, base and the hole its screw goes in) and the shopping list, also as a
+  CSV. Mocked up on the Michelson from what stock holders already keep (`stock.len`, `stock.hold`, `stock.axis`; `BASE_SLOT` in `core/holders.js`): the
+  slot reaches a hole 20 to 41 mm from the post, so there is one for any post, but five of its six bases have to turn 5 to 22° to meet theirs.
+  Proposed, not settled: a button that turns the bases so, part numbers for mounts and posts alone ("such as"), no prices, downloads for Pro.
+- **Noise budget** (owner, 30 Dec 2026; wanted). For a detector or a locked cavity, the shot, electronic, laser and
   vibration noise against frequency on one plot, and which of them sets the limit. Its plan to be agreed first.
 
 - **What JEKray's third QA campaign, modulation and time, left** (landed 28 Dec 2026; reset point `pre-qa-campaign-3`, main at `c0ddb16b`: never push to it,

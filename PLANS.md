@@ -204,6 +204,9 @@ would open a new tab beside the bench they are meant for.
     CI's software-drawn orbit still had tasks of 211 to 225 ms.)
   - "Dragging a part, typing a value and playing a sweep keep the page free" (Smoothness): a drag's press did not land
     (`moved: false`), seen on `claude/accuracy` and `claude/servo-loop`, and on `qa-campaign` (run 51348986081; passed here, its longest task 53 ms).
+    Also a long task over its 200 ms limit: on two cores here, main 469e51fb's longest on fabry-perot is 148 to 239 ms, six runs (30 Dec 2026).
+  - "In Slow motion a zoom draws the moment on show… (TB-56)" (Smoothness) failed about one run in three here on two cores, on main
+    469e51fb as on `claude/happy-mayer-l3lfbs`, and once on CI (30 Dec 2026).
   - "3D turned on as the field arrives keeps the workers; a screen's face pattern…" (Sweep store) failed once on CI (branch run
     51678351941, 24 Dec 2026: `built:2`, 7 scene updates in 49 frames); the same commit passed on main's run. Likely, not proved: a
     slow runner has not drawn every step's light when the count starts, as `quiet()` waits for traces to stop, not for the light.

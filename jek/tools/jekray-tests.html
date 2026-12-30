@@ -24654,7 +24654,8 @@ const TESTS = [
       // (traceInfo: count is every trace taken up, background twice those of them the worker made)
       const t1 = J.traceInfo(), sent = (t1.background - t0.background) / 2, here = t1.count - t0.count - sent;
       ev('pointerup', x0, y0, { buttons: 0 }); J.sweepPause(); await J.settled(60000);
-      const read = () => JSON.stringify(J.dataItems(['readouts', 'screens', 'beams']), (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)), shown = read(); J.trace(); const same = shown === read();
+      const read = () => JSON.stringify(J.dataItems(['readouts', 'screens', 'beams']), (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)), shown = read(); J.trace(); const full = read(), same = shown === full;
+      if (!same) { let q = 0; while (shown[q] === full[q]) q++; console.warn('dragged as sweeps play, the first reading that differs: ' + shown.slice(Math.max(0, q - 200), q + 60) + ' for ' + full.slice(Math.max(0, q - 20), q + 60)); }
       const ok = same && (!slow || (here <= 3 && sent >= 3 && swept.size >= 8 && dragged.size >= 8));
       if (!ok || !slow) console.log('dragged as sweeps play, ' + (slow ? '' : 'not slow: ') + lines + ' lines: traced on the page ' + here + ', by the worker ' + sent + ', places of the swept lens ' + swept.size + ', of the dragged one ' + dragged.size + ', readings as a full trace’s ' + same + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
       return ok;

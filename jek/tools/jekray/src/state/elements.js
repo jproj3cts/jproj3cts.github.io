@@ -45,6 +45,7 @@ export function normMirror(m) {
   if (m.R !== undefined || m.k !== undefined) { out.R = (m.R === null || m.R === undefined || m.R === '' || !isFinite(m.R) || +m.R === 0) ? null : +m.R; out.k = num(m.k, 0); }
   return zone === 'none' && out.R === undefined ? undefined : out;
 }
+const faceToken = t => typeof t === 'string' && /^f[a-z0-9]{4,12}$/.test(t);
 export function normSurface(s) {
   s = s || {};
   const R = (s.R === null || s.R === undefined || s.R === '' || !isFinite(s.R) || s.R === 0) ? null : +s.R;
@@ -57,6 +58,7 @@ export function normSurface(s) {
     semi: (isFinite(s.semi) && s.semi > 0) ? +s.semi : null,
     hole: isFinite(s.hole) && s.hole > 0 ? +s.hole : 0,     // a hole about the axis, this radius: no surface there, so the light meets the next surface of the stack, or goes on
     coat: normCoat(s.coat),
+    ...(faceToken(s.forCoat) ? { forCoat: s.forCoat } : {}),      // sent to the Coating designer (io/film-coats.js): the face it is for, wherever it goes
     // a Fresnel face: the curved face cut into rings this wide (mm), each with the face's slope, brought back to its base
     ...(isFinite(s.fresnel) && +s.fresnel > 0 ? { fresnel: Math.min(100, Math.max(0.05, +s.fresnel)) } : {}),
   };
@@ -65,6 +67,7 @@ export function normElement(e) {
   if (e && (e.type === 'lamp' || e.type === 'lamp2d')) e = Object.assign({}, e, { type: 'source', lamp: true, lampFlat: e.type === 'lamp2d' || e.lampFlat === true });     // a Lamp (or Circular lamp) written as its own type
   const o = normElementBase(e);
   if (!o) return null;
+  if (faceToken(e.forCoat)) o.forCoat = e.forCoat;
   ELEC.normExtra(e, o);                                                                      // ELEC hook: an optical part's electrical settings
   if (o.mmw) applyRf(o);                                  // a horn sets its own beam
   if (o.type === 'source' && o.fibre) applyFibre(o);     // a fibre launch sets its own beam

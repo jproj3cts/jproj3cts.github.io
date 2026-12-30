@@ -55,6 +55,7 @@ const clock = t => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', mi
 /* what was put on the face last, and whether it is what is here */
 export function onFaceWords(on, mark) {
   const v = on.v ? ' (version ' + on.v + ')' : '';
+  if (on.off) return 'No longer on the face: it was put on at ' + clock(on.at) + v + ', and JEKray has taken it off or changed it since. ';
   return on.mark === mark ? 'On the face: this coating as it is now' + v + ', put on at ' + clock(on.at) + '. ' : 'On the face: this coating as it was at ' + clock(on.at) + v + '. It has changed here since. ';
 }
 /* the face's glass is not the one designed on here: what the coating reflects on each, at λ₀ and the smallest angle judged */
@@ -85,15 +86,15 @@ function forShown() {
   put.disabled = !!to.asking;
   say(at('filmOnFace'), to.on ? onFaceWords(to.on, markNow()) : '');
   say(at('filmOtherGlass'), otherGlass(film, to.sub));
-  say(at('filmForWords'), to.why || (to.on ? '' : designWhy('save to the cloud') ? 'It takes the bench open in JEKray. Closed since? Save it (File › Save as .coat) and choose A coating from a file (.coat)… in that face’s Coating list. With JEKrayPro, Save to cloud… puts it on the face and keeps it linked.'
+  say(at('filmForWords'), to.why || (to.on ? '' : designWhy('save to the cloud') ? 'It takes the bench open in JEKray. Closed since? Open the bench there again, or save this (File › Save as .coat) and choose A coating from a file (.coat)… in that face’s Coating list. With JEKrayPro, Save to cloud… puts it on the face and keeps it linked.'
     : 'Or save it to the cloud (File › Save to cloud…) and it goes onto that face linked to this coating.'));
 }
-/* whether the JEKray page that sent the face here is still that page: closed, or loaded again since (its faces are known by
-   the page alone). Only when it can be told: that tab opened this one */
+/* whether the JEKray page that sent the face here is still that page: closed, or loaded again since (the face carries its own
+   mark on its bench, so it is found again if that bench is the one open). Only when it can be told: that tab opened this one */
 function benchTab(came) {
   try { const w = window.opener; return !w ? '' : w.closed || !/jekray/.test(w.location.pathname) ? 'closed' : w.performance.timeOrigin > came ? 'again' : ''; } catch (err) { return ''; }
 }
-const NOT_THERE = { closed: 'No bench with that face is open in JEKray: its tab has been closed.', again: 'That bench has been opened again in JEKray since, and no longer knows which face this is for.', '': 'No bench with that face is open in JEKray, or it has been opened again since.' };
+const NOT_THERE = { closed: 'No bench with that face is open in JEKray: its tab has been closed.', again: 'JEKray has been loaded again since, and the bench open in it does not have that face.', '': 'No bench with that face is open in JEKray.' };
 /* the coating as it stands onto the JEKray face it is for: a copy, sent to the page with that bench open, which answers.
    No answer in PUT_WAIT ms: the bench is not open (one that wakes later leaves it), and a .coat file is the way */
 const PUT_WAIT = 2500;
@@ -329,6 +330,12 @@ export function openSpace(at = 'files') {
   const w = window.open(SPACE_URL + '#' + at, 'jeksuite'); if (w) w.focus();
 }
 export function wireCloud() {
+  // JEKray says when a coating put on a face is no longer there (an Undo, another chosen), and when it is back
+  if (!TEST_MODE && !EMBED && typeof BroadcastChannel === 'function') new BroadcastChannel('jek-film').addEventListener('message', e => {
+    const m = e.data || {};
+    if (!m.face || typeof m.on !== 'boolean') return;
+    for (const to of facesFor.values()) if (to.face === m.face && to.on) { to.on.off = !m.on; forShown(); faceKeep(); }
+  });
   wireSavedLine({ saver, viewer: viewsOnly, name: () => film.name, room: () => keeper.room(), toCloud: savesToCloud });
   linkRestore(); faceRestore();
   window.addEventListener('pagehide', faceKeep); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') faceKeep(); });

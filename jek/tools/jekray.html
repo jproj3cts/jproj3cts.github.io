@@ -3949,6 +3949,8 @@ const hooks = Object.assign(appHooks, {
   accuracySet() {},
   // the bench linked to a cloud bench, or unlinked (io/cloud.js cloudLink): what goes with it (io/film-coats.js)
   cloudLinked() {},
+  // the bench changed: a face the Coating designer put a coating on may have lost it (io/film-coats.js)
+  facesChanged() {},
   // a screen's figures, or a photodiode's, are being worked out in the worker, or are asked of it now (page/workers.js): not to be read yet
   figWaits: () => false,
   // mods run in their sandbox on the page
@@ -16587,11 +16589,28 @@ const PRISM = {
       material: 'e.g. {"glass": "N-BK7"}.', coat: 'coating on its faces.', wedge: 'degrees, a window only: the angle between its two faces (its back one turned); 0 when left out.', coatBack: 'a window only: a coating of its back face\u2019s own, the one facing away from angle; left out, as coat.', sampler: 'true, a window only: a beam sampler. Its front face\u2019s reflection (the face towards angle) is always followed; without it a window\u2019s weak reflections are followed only with the bench\u2019s ghosts on.', lenslets: 'a window only: a microlens array. { pitch (mm), R (mm: each lenslet\u2019s radius, over 0 a bump, under it a dimple), k (its conic) }: its front face, the one towards angle, is the same small lens over and over on square cells with no gap between them. An array on its own keeps a Gaussian beam as one beam: use rays or the diffracted field to see its spots.', make: 'optional, a window only: what it is made to, as a lens\u2019s "make" (its two faces).' },
   },
 };
-/* Lens: A lens of any number of surfaces (singlet, doublet, asphere, diffractive, cylinder, axicon) in real glass. */
+/* A plate beam splitter's two coatings on N-BK7 at 45 degrees, for nm: four layers of titania and silica that reflect half of
+   unpolarised light (s more than p, as any plate of films does), their thicknesses found by the Coating designer's own search
+   for the films' indices at nm, from a start (in waves) that suits 632.8 nm; and a layer of MgF2, a quarter of a wave thick at
+   that slant. Kept by wavelength: the search takes up to a tenth of a second */
+const PLATE_COATS = new Map();
+function plateCoat(kind, nm) {
+  const split = kind === 'split', key = kind + nm;
+  if (!PLATE_COATS.has(key)) {
+    const film = (mat, waves) => { const n = layerN({ mat }, nm); return { mat, n, d: waves ? waves * nm / n : nm / (4 * Math.sqrt(n * n - 0.5)) }; };
+    const spec = { target: split ? 'split' : 'ar', R: 50, sub: { glass: 'N-BK7' }, design: nm, lo: +(0.98 * nm).toFixed(1), hi: +(1.02 * nm).toFixed(1), angles: 'band', theta0: 45, theta: 45 };
+    let layers = split ? [film('TiO2', 0.1772), film('SiO2', 0.2578), film('TiO2', 0.3821), film('SiO2', 0.5239)] : [film('MgF2')];
+    if (split) layers = coatOptimise(layers, coatSpec({ ...spec, n0: 1, ns: refIndex({ glass: 'N-BK7' }, nm), pol: 'avg' })).layers;
+    PLATE_COATS.set(key, { mode: 'stack', design: nm, layers: layers.map(L => ({ ...L, d: +L.d.toFixed(3) })), label: split ? '50:50 at 45\u00b0' : 'AR at 45\u00b0', film: { spec } });
+  }
+  return normCoat(PLATE_COATS.get(key));
+}
+
+/* Lens: A lens of any number of surfaces (singlet, doublet, asphere, diffractive, cylinder, axicon) in real glass, a window or a plate. */
 const LENS = {
   type: 'lens', label: 'Lens',
-  picker: [{ key: 'lens', short: 'Lens' }, { key: 'diverging', short: 'Diverging lens' }, { key: 'asphere', short: 'Asphere' }, { key: 'diffractive', short: 'Diffractive lens' }, { key: 'grinrod', short: 'GRIN rod lens' }, { key: 'cylinder', short: 'Cylindrical lens' }, { key: 'axicon', short: 'Axicon' }],
-  keys: ['lens', 'diverging', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon'],
+  picker: [{ key: 'lens', short: 'Lens' }, { key: 'diverging', short: 'Diverging lens' }, { key: 'asphere', short: 'Asphere' }, { key: 'diffractive', short: 'Diffractive lens' }, { key: 'grinrod', short: 'GRIN rod lens' }, { key: 'cylinder', short: 'Cylindrical lens' }, { key: 'axicon', short: 'Axicon' }, { key: 'window', short: 'Window', long: 'Window (a flat plate of glass)' }, { key: 'platesplit', short: 'Plate beam splitter', long: 'Plate beam splitter (50:50 at 45\u00b0)' }],
+  keys: ['lens', 'diverging', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon', 'window', 'platesplit'],
   make(x, y, kind) {
     switch (kind) {
       case 'lens':
@@ -16619,6 +16638,15 @@ const LENS = {
       case 'axicon':
         return { type: 'lens', name: nextName('Axicon'), x, y, diameter: 25.4,
           surfaces: [{ R: null, odd: [Math.tan(10 * deg)] }, { R: null }], gaps: [5], materials: [{ glass: 'Fused silica' }] };
+      case 'window':
+        return { type: 'lens', name: nextName('Window'), x, y, diameter: 25.4, surfaces: [{ R: null }, { R: null }], gaps: [5], materials: [{ glass: 'N-BK7' }] };
+      case 'platesplit': {
+        // a flat plate at 45 degrees to the light, sending half of it up the bench from its first face: that face coated to
+        // split, its back against reflection, both for the bench's light and as designed coatings (Design a coating… goes on from them)
+        const nm = +(benchNms().find(v => v >= 300 && v <= 3000) || 633).toFixed(4);
+        return { type: 'lens', name: nextName('Plate beam splitter'), x, y, angle: -45, diameter: 25.4,
+          surfaces: [{ R: null, coat: plateCoat('split', nm) }, { R: null, coat: plateCoat('ar', nm) }], gaps: [3], materials: [{ glass: 'N-BK7' }] };
+      }
     }
   },
   norm(e, base) {
@@ -17506,8 +17534,8 @@ const FREE_GROUPS = [['Sources', ['source', 'lamp']],
   ['Detectors', ['detector', 'photodiode', 'balanced', 'qpd', 'spectrometer', 'ccd', 'ccdline', 'wfs']],
   ['Mirrors', ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'dichroic', 'retro']],
   ['Lenses', ['lens', 'diverging', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon']],
-  ['Splitting and polarisation', ['cube', 'pellicle', 'sampler', 'waveplate', 'halfwave', 'polariser', 'crystal', 'faraday', 'isolator']],
-  ['Shaping and filtering', ['stop', 'block', 'mask', 'filter', 'grating', 'prism', 'mla']],
+  ['Splitting and polarisation', ['cube', 'platesplit', 'pellicle', 'sampler', 'waveplate', 'halfwave', 'polariser', 'crystal', 'faraday', 'isolator']],
+  ['Shaping and filtering', ['stop', 'block', 'mask', 'filter', 'grating', 'prism', 'window', 'mla']],
   ['Active and atomic', ['gain', 'cell', 'nlc', 'particle']],
   ['Modulators', ['aom', 'eom', 'chopper']],
   ['Tabs', ['link', 'fibre', 'collimator']]];
@@ -17538,7 +17566,9 @@ const uid = () => 'e' + Math.random().toString(36).slice(2, 9);
 
 const PRISM_SHAPES = { right: 'Right-angle prism', equilateral: 'Equilateral prism', window: 'Window', dove: 'Dove prism', penta: 'Pentaprism', amici: 'Amici roof prism', pellin: 'Pellin\u2013Broca prism', polygon: 'Polygon (its corners)' };
 const DOVE_RATIO = 4.224;              // a Dove prism's length over its height, for N-BK7 (as catalogue ones are)
-const typeLabel = el => el.mod ? modName(el) : el.type === 'source' && el.lamp ? 'Lamp' : el.type === 'mirror' && el.retro ? 'Retroreflector' : el.type === 'mirror' && el.film && el.film.um ? 'Pellicle' : el.type === 'prism' && el.sampler ? 'Beam sampler' : el.type === 'prism' && el.lenslets ? 'Microlens array' : el.type === 'ccd' && el.arr ? 'Wavefront sensor' : el.type === 'lens' && el.mmw ? 'RF lens' : el.grin ? 'GRIN lens' : el.mmw && !el.mmw.part ? (el.type === 'source' ? 'Feed horn' : 'Receiving horn') : el.type === 'draw' ? DRAW_SHAPES[el.shape] : el.type === 'chopper' ? 'Optical chopper' : el.type === 'fcomp' ? (el.kind === 'pd' && el.balanced ? 'Balanced photodetector' : el.kind === 'pd' && el.diode ? 'Fibre photodiode' : el.led ? 'Fibre-coupled LED' : el.kind === 'amp' && el.soa ? 'Semiconductor optical amplifier' : el.kind === 'split' ? (el.combine ? 'Combiner, ' + el.ways + '\u00d71' : 'Splitter, 1\u00d7' + el.ways) : FC[el.kind].label) : el.type === 'detector' && el.balanced ? 'Balanced photodetector' : el.type === 'detector' && el.diode ? 'Photodiode' : el.type === 'pic' ? PIC.label(el) : el.type === 'elec' ? ELEC.label(el) : el.type === 'lens' ? lensKind(el) : el.type === 'prism' ? PRISM_SHAPES[el.shape]
+/* a lens whose every face is flat and carries nothing that bends light: a window, a plate beam splitter */
+const flatPlate = el => !el.graded && !el.mmw && el.surfaces.every(s => s.R === null && !s.k && !s.a2 && !s.F && !s.fresnel && !(s.A || []).some(v => v) && !(s.ph || []).some(v => v));
+const typeLabel = el => el.mod ? modName(el) : el.type === 'source' && el.lamp ? 'Lamp' : el.type === 'mirror' && el.retro ? 'Retroreflector' : el.type === 'mirror' && el.film && el.film.um ? 'Pellicle' : el.type === 'prism' && el.sampler ? 'Beam sampler' : el.type === 'prism' && el.lenslets ? 'Microlens array' : el.type === 'ccd' && el.arr ? 'Wavefront sensor' : el.type === 'lens' && el.mmw ? 'RF lens' : el.type === 'lens' && flatPlate(el) ? 'Flat plate' : el.grin ? 'GRIN lens' : el.mmw && !el.mmw.part ? (el.type === 'source' ? 'Feed horn' : 'Receiving horn') : el.type === 'draw' ? DRAW_SHAPES[el.shape] : el.type === 'chopper' ? 'Optical chopper' : el.type === 'fcomp' ? (el.kind === 'pd' && el.balanced ? 'Balanced photodetector' : el.kind === 'pd' && el.diode ? 'Fibre photodiode' : el.led ? 'Fibre-coupled LED' : el.kind === 'amp' && el.soa ? 'Semiconductor optical amplifier' : el.kind === 'split' ? (el.combine ? 'Combiner, ' + el.ways + '\u00d71' : 'Splitter, 1\u00d7' + el.ways) : FC[el.kind].label) : el.type === 'detector' && el.diode ? 'Photodiode' : el.type === 'pic' ? PIC.label(el) : el.type === 'elec' ? ELEC.label(el) : el.type === 'lens' ? lensKind(el) : el.type === 'prism' ? PRISM_SHAPES[el.shape]
   : el.type === 'crystal' ? CRYSTAL_SHAPES[el.shape] : el.type === 'filter' ? (el.ftype === 'mesh' ? 'Metal mesh filter' : FILTER_TYPES[el.ftype] + ' filter') : TYPE_LABEL[el.type];
 
 /* ---------- Suppressed parts ----------
@@ -17661,7 +17691,9 @@ function normCoat(c) {
     if (c.src && typeof c.src === 'object' && /^[A-Za-z0-9_-]{1,40}$/.test(String(c.src.id))) out.src = { id: String(c.src.id), v: Math.max(1, Math.round(num(c.src.v, 1))) };
     // the substrate the JEKfilm coating was designed on (its name and index at the design wavelength): the face's note
     // says so when this face's glass differs (ui/panels.js filmNote)
-    if (c.sub && typeof c.sub === 'object' && isFinite(+c.sub.n) && +c.sub.n >= 1) out.sub = { name: String(c.sub.name || '').slice(0, 40), n: clamp(+c.sub.n, 1, 10) };
+    if (c.sub && typeof c.sub === 'object' && isFinite(+c.sub.n) && +c.sub.n >= 1) out.sub = { name: String(c.sub.name || '').slice(0, 40), n: clamp(+c.sub.n, 1, 10), ...(isFinite(+c.sub.from) && +c.sub.from > 1 ? { from: clamp(+c.sub.from, 1, 10) } : {}) };
+    // designed for light leaving the denser side: its layers, listed there from that side, are turned round here, where a face lists them from the thinner
+    if (c.turned === true) out.turned = true;
     // what a JEKfilm coating was designed to (its spec, make limits and tolerance settings, not its layers: those are the
     // face's own copy), so the part's drawing and Make the part give its coating specification; kept as given, bounded
     if (c.film && typeof c.film === 'object' && !Array.isArray(c.film)) {
@@ -18568,25 +18600,29 @@ function* coatOptimising(layers, spec, opts) {
 }
 /* a JEKfilm coating (a .jekfilm's data) as a face's coating: its stack at its design wavelength, named; src, when
    given ({ id, v }: the cloud coating and its version), links the face to it. The substrate and the angles judged are
-   the design's; the face keeps its own glass. */
-function coatFromFilm(d, src) {
+   the design's; the face keeps its own glass. turned: it was designed for light leaving the denser side (n0 above the
+   substrate's index), and a face lists its layers from the thinner side, so they are turned round. */
+function coatFromFilm(d, src, turned) {
   d = d && typeof d === 'object' ? d : {};
   const spec = d.spec && typeof d.spec === 'object' ? d.spec : {};
   const design = clampN(spec.design, 100, 1e9, 550), layers = (Array.isArray(d.layers) ? d.layers : []).filter(L => L && isFinite(+L.n) && isFinite(+L.d)).slice(0, 200).map(L => normLayerMat({ n: Math.max(1, +L.n), d: Math.max(0, +L.d), ...(METAL_NK[L.metal] ? { metal: L.metal } : {}) }, L, design));
-  return { mode: 'stack', design, layers, label: String(d.name || 'Coating').slice(0, 120), ...(src && src.id ? { src: { id: String(src.id), v: +src.v || 1 } } : {}) };
+  return { mode: 'stack', design, layers: turned ? layers.reverse() : layers, ...(turned ? { turned: true } : {}), label: String(d.name || 'Coating').slice(0, 120), ...(src && src.id ? { src: { id: String(src.id), v: +src.v || 1 } } : {}) };
 }
 /* a JEKfilm coating designed on another glass than this face's: both indices at its design wavelength and what that
-   costs, R square on from air as designed and on this glass (shown when they differ by more than 0.005) */
-function filmSubCost(coat, nFace) {
-  if (!coat || !coat.sub || !isFinite(nFace) || Math.abs(nFace - coat.sub.n) <= 0.005) return null;
-  const R = ns => cabs2(stackAmp(coat.layers, 1, ns, 1, coat.design, 's'));
-  return { design: R(coat.sub.n), here: R(nFace) };
+   costs, R square on as designed and on this face, from the thinner side (nThin: air unless given, a cemented face's
+   thinner glass; the design's is sub.from). Shown when either side differs by more than 0.005 */
+function filmSubCost(coat, nFace, nThin = 1) {
+  if (!coat || !coat.sub || !isFinite(nFace) || !isFinite(nThin)) return null;
+  const from = coat.sub.from || 1;
+  if (Math.abs(nFace - coat.sub.n) <= 0.005 && Math.abs(nThin - from) <= 0.005) return null;
+  const R = (n0, ns) => cabs2(stackAmp(coat.layers, n0, ns, 1, coat.design, 's'));
+  return { design: R(from, coat.sub.n), here: R(nThin, nFace) };
 }
 /* the stack as a part's coating (state/project.js normCoat takes it): a single RF matching layer keeps the label the
    quote and the manufacturable check look for */
 function coatToStack(layers, spec, label) {
   const one = layers.length === 1 && spec.target === 'rf';
-  return { mode: 'stack', design: Math.round(spec.design), layers: layers.map(L => layerOf({ ...L, n: +L.n }, +L.d)), ...(one ? { label: 'Matching layer' } : label ? { label: String(label).slice(0, 120) } : {}) };
+  return { mode: 'stack', design: spec.target === 'rf' ? Math.round(spec.design) : +(+spec.design).toFixed(4), layers: layers.map(L => layerOf({ ...L, n: +L.n }, +L.d)), ...(one ? { label: 'Matching layer' } : label ? { label: String(label).slice(0, 120) } : {}) };
 }
 /* ==========================================================================
    One face: what it does to light's two polarisations
@@ -18751,8 +18787,20 @@ function mirrorCoatAmps(coat, ci, nm, back) {
   const s = Math.sqrt(Math.max(0, 1 - ci * ci)) / ns;
   return faceAmps({ coat }, ns, 1, Math.sqrt(Math.max(0, 1 - s * s)), nm);
 }
-/* an opaque coating: one with a metal film in it, which passes nothing worth following */
-const coatOpaque = coat => !!(coat && ((coat.mode === 'stack' && coat.layers && coat.layers.some(L => L.metal && L.d >= 40)) || coat.mode === 'mirror'));
+/* an opaque coating at nm: one with a metal film in it that passes under a thousandth, square on (a protected metal's
+   150 nm; 45 nm of gold passes a fifth, and is met as any other stack from both sides). Such a mirror's back is ground, so the light
+   from behind is stopped there. Its answers are kept by the coating's layers: the tracer asks at every meeting */
+const opaqueKept = new WeakMap();
+function coatOpaque(coat, nm = 550) {
+  if (!coat || coat.mode === 'mirror') return !!coat;
+  if (coat.mode !== 'stack' || !coat.layers || !coat.layers.some(L => L.metal)) return false;
+  const key = coat.layers.map(L => (L.metal || L.mat || '') + L.n + ',' + L.d).join();
+  let k = opaqueKept.get(coat);
+  if (!k || k.key !== key || k.at.size > 500) opaqueKept.set(coat, k = { key, at: new Map() });
+  let yes = k.at.get(nm);
+  if (yes === undefined) k.at.set(nm, yes = cabs2(mirrorCoatAmps(coat, 1, nm, false).ts) < 1e-3);
+  return yes;
+}
 /* a mirror's power reflectance and transmittance square on, at nm: its coating's, or as set by hand */
 function mirrorRT(el, nm) {
   if (el.film) { const F = filmAmps(el.film, 1, nm); return { R: cabs2(F.rs), T: cabs2(F.ts) }; }
@@ -18825,6 +18873,7 @@ function normMirror(m) {
   if (m.R !== undefined || m.k !== undefined) { out.R = (m.R === null || m.R === undefined || m.R === '' || !isFinite(m.R) || +m.R === 0) ? null : +m.R; out.k = num(m.k, 0); }
   return zone === 'none' && out.R === undefined ? undefined : out;
 }
+const faceToken = t => typeof t === 'string' && /^f[a-z0-9]{4,12}$/.test(t);
 function normSurface(s) {
   s = s || {};
   const R = (s.R === null || s.R === undefined || s.R === '' || !isFinite(s.R) || s.R === 0) ? null : +s.R;
@@ -18837,6 +18886,7 @@ function normSurface(s) {
     semi: (isFinite(s.semi) && s.semi > 0) ? +s.semi : null,
     hole: isFinite(s.hole) && s.hole > 0 ? +s.hole : 0,     // a hole about the axis, this radius: no surface there, so the light meets the next surface of the stack, or goes on
     coat: normCoat(s.coat),
+    ...(faceToken(s.forCoat) ? { forCoat: s.forCoat } : {}),      // sent to the Coating designer (io/film-coats.js): the face it is for, wherever it goes
     // a Fresnel face: the curved face cut into rings this wide (mm), each with the face's slope, brought back to its base
     ...(isFinite(s.fresnel) && +s.fresnel > 0 ? { fresnel: Math.min(100, Math.max(0.05, +s.fresnel)) } : {}),
   };
@@ -18845,6 +18895,7 @@ function normElement(e) {
   if (e && (e.type === 'lamp' || e.type === 'lamp2d')) e = Object.assign({}, e, { type: 'source', lamp: true, lampFlat: e.type === 'lamp2d' || e.lampFlat === true });     // a Lamp (or Circular lamp) written as its own type
   const o = normElementBase(e);
   if (!o) return null;
+  if (faceToken(e.forCoat)) o.forCoat = e.forCoat;
   ELEC.normExtra(e, o);                                                                      // ELEC hook: an optical part's electrical settings
   if (o.mmw) applyRf(o);                                  // a horn sets its own beam
   if (o.type === 'source' && o.fibre) applyFibre(o);     // a fibre launch sets its own beam
@@ -26747,11 +26798,11 @@ function traceSceneAsPosed() {
           // reflected light would not cancel on resonance.
           const sg = cosd >= 0 ? 1 : -1, as = sg * Math.sqrt(Rms) * metalA, ap = sg * Math.sqrt(Rmp) * metalA;
           if (mF) {
-            // its coating's own reflection and transmission; a metal film passes nothing worth following, and from behind
-            // its light is absorbed in the metal
-            if (cosd >= 0 && coatOpaque(s.el.coat)) { ended(s.el, w); break; }
+            // its coating's own reflection and transmission; an opaque metal film passes nothing worth following, and from behind
+            // the light is stopped at its ground back
+            if (cosd >= 0 && coatOpaque(s.el.coat, nm)) { ended(s.el, w); break; }
             branch(mF.rs[0], mF.rs[1], mF.rp[0], mF.rp[1], { ts: mF.ts, tp: mF.tp });
-            if (coatOpaque(s.el.coat)) break;
+            if (coatOpaque(s.el.coat, nm)) break;
           } else if (Rms >= 1 && Rmp >= 1) {
             if (cosd >= 0 && s.kind === 'mirror' && !s.el.film) { ended(s.el, w); break; }           // back of a full mirror absorbs
             ldx -= 2 * cosd * nx; ldy -= 2 * cosd * ny; ldz -= 2 * cosd * nz;
@@ -55690,7 +55741,9 @@ function fillReadout(box, el) {
   } else if (el.type === 'lens') {
     const { wls, lit } = partNms(el), hit = lit ? wls : [];
     const rows = [];
-    for (const nm of wls.slice(0, 4)) {
+    // (a flat plate has no focal length to give at each colour)
+    if (flatPlate(el)) rows.push(['Focal length', 'none: its faces are flat']);
+    else for (const nm of wls.slice(0, 4)) {
       const p = paraxial(el, nm);
       rows.push(['EFL at ' + fmtWl(nm), fmtLen(p.efl)], ['BFL', fmtLen(p.bfl)]);
     }
@@ -55699,7 +55752,7 @@ function fillReadout(box, el) {
     const n0 = el.materials.filter(m => m.glass !== 'AIR').map(m => (m.glass === 'custom' ? 'A glass of' : matLabel(m)) + ' n = ' + refIndex(m, wls[0]).toFixed(4)).join('; ');
     const approx = el.materials.some(m => !glassKey(m.glass) && !m.table && m.glass !== 'custom' && m.glass !== 'AIR');
     if (el.mmw) parts = rfLensReadout(el, wls, rows);                       // an RF lens: its loss, its beam, its print
-    if (!parts) parts = [rows, 'Paraxial values' + (el.cyl === 'out' ? ' in the bench plane, where this cylinder has no power' : el.cyl === 'plane' ? ', in the bench plane; out of it this cylinder has none' : '') + '. ' + n0 + ' at ' + fmtWl(wls[0]) + '.' + (approx ? ' Index approximated from the file\u2019s nd and Vd.' : '') +
+    if (!parts) parts = [rows, (flatPlate(el) ? 'Its glass' : 'Paraxial values') + (el.cyl === 'out' ? ' in the bench plane, where this cylinder has no power' : el.cyl === 'plane' ? ', in the bench plane; out of it this cylinder has none' : '') + '. ' + n0 + ' at ' + fmtWl(wls[0]) + '.' + (approx ? ' Index approximated from the file\u2019s nd and Vd.' : '') +
       (el.source ? ' Imported from ' + el.source + '.' : '') + unlit];
   } else if (el.type === 'mask' && el.grin) {
     parts = grinReadout(el);
@@ -59110,7 +59163,11 @@ function selectBox(options, get, set, opts = {}) {
   if (opts.aria) sel.setAttribute('aria-label', opts.aria);
   for (const [v, t] of options) sel.append(h('option', { value: v }, t));
   sel.value = get();
-  sel.addEventListener('change', () => { checkpoint(); const names = namesWere(), rows = rowsWere(sel); set(sel.value); namesFollow(names); changed(opts.rebuild !== false); rowsFollowed(rows); });
+  sel.addEventListener('change', () => {
+    // (a choice that asks elsewhere first changes nothing yet: the list goes back to what stands, and what comes is its own step of Undo)
+    if (opts.asks && opts.asks(sel.value)) { const v = sel.value; sel.value = get(); set(v); return; }
+    checkpoint(); const names = namesWere(), rows = rowsWere(sel); set(sel.value); namesFollow(names); changed(opts.rebuild !== false); rowsFollowed(rows);
+  });
   return sel;
 }
 
@@ -60378,25 +60435,33 @@ function screenPlots(el) {
 
 /* a surface's coating, the list alone (the lens's face table) */
 function coatingSelect(el, holder, label) {
-  return selectBox(coatingOptions(el, true, holder), () => coatingValue(el, holder), v => setCoating(el, holder, v), { aria: label || 'Coating' });
+  return selectBox(coatingOptions(el, true, holder), () => coatingValue(el, holder), v => setCoating(el, holder, v), { aria: label || 'Coating', asks: coatAsks });
 }
+/* what is chosen in another window, or fetched: nothing changes until it comes (ui/panel.js selectBox) */
+const coatAsks = v => v === 'design' || v === 'filmfile' || v.startsWith('film:');
 function coatingOptions(el, short, holder) {
   return [['bare', short ? 'Uncoated' : el.mmw ? 'Uncoated face (its own reflection)' : 'Uncoated (about 4% a face)'], ['ar', 'AR coated'], ['band', 'Coated over a band'],
-    ['custom', 'Custom reflectance'], ['stack', 'Thin-film stack'], ['mirror', 'Mirror coating'], ['hr', short ? 'Dielectric HR' : 'Dielectric HR (over a band)'], ...(el.mmw ? [['match', short ? 'Matching layer' : 'Matching layer (\u03bb/4 at the bench frequency)']] : []),
+    ['custom', 'Custom reflectance'], ...ownFilm(holder), ['stack', 'Thin-film stack'], ['mirror', 'Mirror coating'], ['hr', short ? 'Dielectric HR' : 'Dielectric HR (over a band)'], ...(el.mmw ? [['match', short ? 'Matching layer' : 'Matching layer (\u03bb/4 at the bench frequency)']] : []),
     ['design', el.mmw ? 'Design a matching layer\u2026' : 'Design a coating\u2026'], ...(hooks.keptCoatings ? hooks.keptCoatings().map(k => ['kept:' + k.id, '\u2605 ' + k.name]) : []),
     // JEKfilm's coatings: those in the bench's cloud folder, the one this face is linked to, and a .jekfilm file
     ...filmOptions(holder), ...(hooks.filmFileOn ? [['filmfile', 'A coating from a file (.coat)\u2026']] : [])];
 }
+/* a face's own copy of a designed coating, by its name (no link: put on from the designer, or from a file) */
+const filmCopy = c => !!(c && c.mode === 'stack' && !c.src && c.film && c.label);
+const ownFilm = holder => (filmCopy(holder && holder.coat) ? [['filmcopy', '\u25c6 ' + holder.coat.label + ' (a copy)']] : []);
 /* the ◆ entries: each JEKfilm coating in the cloud bench's folder, and the face's own linked one if it is elsewhere */
 function filmOptions(holder) {
   const list = hooks.filmFolder ? hooks.filmFolder() : [], src = holder && holder.coat && holder.coat.src;
   const out = list.map(f => ['film:' + f.id, '\u25c6 ' + f.name + ' (Coating designer)']);
+  // (one taken off a face here this visit is still to be had, where the bench has no folder to list it from)
+  for (const f of hooks.filmLeft ? hooks.filmLeft() : []) if (!list.some(x => x.id === f.id) && !(src && src.id === f.id)) out.push(['film:' + f.id, '\u25c6 ' + f.name + ' (Coating designer)']);
   if (src && !list.some(f => f.id === src.id)) out.push(['film:' + src.id, '\u25c6 ' + (holder.coat.label || 'Coating') + ' (Coating designer)']);
   return out;
 }
-const coatingValue = (el, holder) => (holder.coat.src ? 'film:' + holder.coat.src.id : holder.coat.label === 'Matching layer' && el.mmw ? 'match' : holder.coat.mode === 'band' && holder.coat.label === 'Dielectric HR' ? 'hr' : holder.coat.mode);
+const coatingValue = (el, holder) => (holder.coat.src ? 'film:' + holder.coat.src.id : filmCopy(holder.coat) ? 'filmcopy' : holder.coat.label === 'Matching layer' && el.mmw ? 'match' : holder.coat.mode === 'band' && holder.coat.label === 'Dielectric HR' ? 'hr' : holder.coat.mode);
 function setCoating(el, holder, v) {
-  const keep = holder.coat;
+  const keep = holder.coat || {};
+  if (v === 'filmcopy') return;
   // the coating design workspace, on this face; a coating kept by name there, written here
   // RF's matching layer in JEKray's own coating workspace; an optical face's coating in JEKfilm, which sends it back to this face
   if (v === 'design') { const from = { el, holder, label: el.name + (el.type === 'lens' ? ', surface ' + (el.surfaces.indexOf(holder) + 1) : '') }; if (el.mmw) { if (hooks.openCoatDesign) hooks.openCoatDesign(from); } else if (hooks.designInFilm) hooks.designInFilm(from); return;
@@ -60404,6 +60469,7 @@ function setCoating(el, holder, v) {
   // a JEKfilm coating: from the cloud folder (fetched, then put on), or from a file; the face linked to one already keeps it
   if (v.startsWith('film:')) { if (!(keep.src && 'film:' + keep.src.id === v) && hooks.useFilmOn) hooks.useFilmOn(holder, v.slice(5)); return; }
   if (v === 'filmfile') { if (hooks.filmFileOn) hooks.filmFileOn(holder); return; }
+  if (hooks.filmOff) hooks.filmOff(keep);
   if (v === 'match') { holder.coat = matchLayer(refIndex((el.materials || [])[0] || { glass: 'HDPE' }, benchNms()[0]), benchNms()[0]); return; }
   // a mirror coating (ideal, or a metal's reflectance), or a dielectric high reflector over a band (bare glass outside it)
   if (v === 'mirror') { holder.coat = normCoat({ mode: 'mirror', metal: keep.metal || 'ideal' }); return; }
@@ -60419,25 +60485,24 @@ function setCoating(el, holder, v) {
 function mirrorCoatRows(el) {
   const nm = benchNms()[0], hr = () => normCoat({ mode: 'stack', design: Math.round(nm), label: 'Dielectric mirror', layers: withFilms(coatPreset('hr', Math.round(nm)), Math.round(nm)) });
   const prot = () => { const c = el.coat; if (!c || c.src || c.mode !== 'stack') return null; const m = Object.keys(PROTECTED).find(k => PROTECTED[k] === c.label); return m ? 'prot:' + m : null; };
-  const opts = [['hand', 'Set by hand'], ...Object.entries(PROTECTED).map(([m, n]) => ['prot:' + m, n]), ['hr', 'Dielectric HR (over a band)'], ['stack', 'Thin-film stack'],
-    ['design', 'Design a coating\u2026'], ...filmOptions(el.coat ? el : null), ...(hooks.filmFileOn ? [['filmfile', 'A coating from a file (.coat)\u2026']] : [])];
+  const opts = [['hand', 'Set by hand'], ...Object.entries(PROTECTED).map(([m, n]) => ['prot:' + m, n]), ['hr', 'Dielectric HR (over a band)'], ...ownFilm(el), ['stack', 'Thin-film stack'],
+    ['design', 'Design a coating\u2026'], ...filmOptions(el), ...(hooks.filmFileOn ? [['filmfile', 'A coating from a file (.coat)\u2026']] : [])];
   const get = () => (!el.coat ? 'hand' : prot() || coatingValue(el, el));
   const set = v => {
+    if (!coatAsks(v) && hooks.filmOff) hooks.filmOff(el.coat);
     if (v === 'hand') { delete el.coat; return; }
     if (v.startsWith('prot:')) { el.coat = normCoat(protectedCoat(v.slice(5))); return; }
     if (v === 'stack') { el.coat = hr(); return; }
-    // (a coating to come from elsewhere starts from a dielectric mirror at the bench's wavelength, which it then replaces)
-    if (!el.coat) el.coat = hr();
     setCoating(el, el, v);
   };
   const pc = v => (100 * v >= 99.995 ? '100' : (100 * v).toFixed(100 * v >= 99 ? 2 : 1));
   const seen = benchNms()[0], at = c => { const F = mirrorCoatAmps(el.coat, c, seen, false); return [cabs2(F.rs), cabs2(F.rp), cabs2(F.ts), cabs2(F.tp)]; };
   return [
-    { name: 'Coating', choose: opts, get, set, title: 'What its face is coated with. Set by hand: a reflectance and what it passes, the same at every wavelength and angle. A protected metal or a dielectric mirror: traced from its layers on glass, so what it reflects changes with the wavelength, the angle and the polarisation.' },
+    { name: 'Coating', choose: opts, get, set, opts: { asks: coatAsks }, title: 'What its face is coated with. Set by hand: a reflectance and what it passes, the same at every wavelength and angle. A protected metal or a dielectric mirror: traced from its layers on glass, so what it reflects changes with the wavelength, the angle and the polarisation.' },
     ...(el.coat ? [
-      { name: 'Reflects, square on', unit: '%', read: () => pc(at(1)[0]), title: 'At the bench\u2019s first wavelength, ' + Math.round(seen) + ' nm, from its layers.' },
+      { name: 'Reflects at ' + fmtWl(seen), unit: '%', read: () => pc(at(1)[0]), title: 'Square on, at the bench\u2019s first wavelength, from its layers.' },
       { name: 'At 45\u00b0, s / p', unit: '%', read: () => { const r = at(Math.SQRT1_2); return pc(r[0]) + ' / ' + pc(r[1]); }, title: 'Light polarised across the plane of incidence (s) and in it (p), met at 45\u00b0, at ' + Math.round(seen) + ' nm.' },
-      { name: 'Passes, square on', unit: '%', read: () => { const r = at(1); return pc((r[2] + r[3]) / 2); }, title: 'What goes through into the glass; the rest of what is not reflected is absorbed in the coating.' },
+      { name: 'Passes at ' + fmtWl(seen), unit: '%', read: () => { const r = at(1); return pc((r[2] + r[3]) / 2); }, title: 'Square on. What goes through into its glass; the rest of what is not reflected is absorbed in the coating. The glass\u2019s back face is taken as anti-reflection coated, so nothing is lost there: a plain back would send about 4% back.' },
     ] : [
       { name: 'Reflectance', path: 'reflect', unit: '%', dflt: 100 },
       { name: 'Passes through', path: 'transmit', unit: '%', dflt: null, opts: { placeholder: 'the rest', blank: null }, title: 'What is neither reflected nor passed is absorbed. Blank: all that is not reflected passes.' },
@@ -60450,7 +60515,7 @@ const mirrorCoatDetail = el => (el.coat ? coatingRows(el, el, null, { noSelect: 
 function coatingRows(el, holder, label, opts = {}) {
   const box = h('div', null);
   const rows = h('div', { class: 'rt-rows', style: opts.noSelect ? '' : 'margin-top:0.6rem' });
-  if (!opts.noSelect) rows.append(selectField(label || 'Coating', coatingOptions(el, false, holder), () => coatingValue(el, holder), v => setCoating(el, holder, v), { wide: holder.coat.mode === 'bare' || !!holder.coat.src }));
+  if (!opts.noSelect) rows.append(selectField(label || 'Coating', coatingOptions(el, false, holder), () => coatingValue(el, holder), v => setCoating(el, holder, v), { wide: holder.coat.mode === 'bare' || !!holder.coat.src || filmCopy(holder.coat), asks: coatAsks }));
   if (holder.coat.mode === 'ar' || holder.coat.mode === 'custom') rows.append(param('Reflectance (%)', el, coatPath(el, holder) + '.R'));
   if (holder.coat.mode === 'mirror') {
     rows.append(selectField('Metal', Object.entries(MIRROR_METALS), () => holder.coat.metal, v => { holder.coat = normCoat(Object.assign({}, holder.coat, { metal: v })); }));
@@ -60488,27 +60553,35 @@ function indexNote(coat) {
   const nms = benchNms(), N = indexNotes(coat.layers, nms.length ? [{ word: 'the light on this bench', lo: Math.min(...nms), hi: Math.max(...nms) }] : []), say = (t, cls) => h('p', { class: 'note' + (cls || ''), style: 'margin-top:0.4rem' }, t);
   return [...N.beyond.map(t => say(t, ' rt-filmbeyond')), ...(N.fixed ? [say(N.fixed, ' rt-filmfixed')] : []), ...(N.sources.length ? [say('Published films. ' + N.sources.join(' ') + ' A coater\u2019s own films will differ.', ' rt-filmsource')] : [])];
 }
+/* the two glasses a cemented surface inside a lens stands between, in order; null for a face against air */
+function innerGlasses(el, holder) {
+  const i = el.type === 'lens' ? el.surfaces.indexOf(holder) : -1, m = el.materials || [], a = m[i - 1], b = m[i];
+  return i > 0 && a && b && a.glass !== 'AIR' && b.glass !== 'AIR' ? [a, b] : null;
+}
 function filmSubNote(el, holder) {
-  const c = holder.coat, g = faceGlass(el, holder);
+  const c = holder.coat, inner = innerGlasses(el, holder), at = m => refIndex(m, c.design);
+  const [thin, g] = inner ? (at(inner[0]) <= at(inner[1]) ? inner : [inner[1], inner[0]]) : [null, faceGlass(el, holder)];
   if (!c.sub || !g) return null;
-  const nFace = refIndex(g, c.design), cost = filmSubCost(c, nFace);
+  const nFace = at(g), nThin = thin ? at(thin) : 1, cost = filmSubCost(c, nFace, nThin), from = c.sub.from || 1;
   if (!cost) return null;
   const pc = v => (100 * v < 0.01 ? (100 * v).toExponential(1) : (+(100 * v).toPrecision(3)).toString()) + ' %';
   return h('p', { class: 'note rt-filmsub', style: 'margin-top:0.4rem' },
-    'Designed on ' + (c.sub.name || 'a substrate') + ' (n ' + c.sub.n.toFixed(4) + '); this face is ' + matLabel(g) + ' (n ' + nFace.toFixed(4) + '). ' +
+    'Designed on ' + (c.sub.name || 'a substrate') + ' (n ' + c.sub.n.toFixed(4) + ')' + (from > 1.005 ? ' in a medium of n ' + from.toFixed(4) : '') + '; this face is ' + matLabel(g) + ' (n ' + nFace.toFixed(4) + ')' + (thin ? ' against ' + matLabel(thin) + ' (n ' + nThin.toFixed(4) + ')' : '') + '. ' +
     'R at ' + c.design + ' nm, square on: ' + pc(cost.design) + ' as designed, ' + pc(cost.here) + ' on this glass.');
 }
 
 /* a face linked to a JEKfilm coating: where it came from, its version, and the ways on (its layers are edited in
    JEKfilm; Thin-film stack in the list makes them this face's own to edit here) */
 function filmNote(holder) {
-  const c = holder.coat, f = (hooks.filmFolder ? hooks.filmFolder() : []).find(x => x.id === c.src.id);
+  const c = holder.coat, f = hooks.filmHead ? hooks.filmHead(c.src.id) : null;
   const newer = f && f.version > c.src.v;
   return h('div', { class: 'note rt-filmnote', style: 'margin-top:0.4rem' },
     c.layers.length + (c.layers.length === 1 ? ' layer' : ' layers') + ' at ' + c.design + ' nm, from the coating “' + (c.label || 'coating') + '”, version ' + c.src.v + (newer ? ' (version ' + f.version + ' is saved)' : '') + '. ',
     newer ? h('button', { class: 'rt-link', type: 'button', onclick: () => { if (hooks.updateFilms) hooks.updateFilms([{ id: f.id, name: f.name, from: c.src.v, to: f.version, holders: [holder] }]); } }, 'Update this face') : null,
     newer ? ' ' : null,
-    h('button', { class: 'rt-link', type: 'button', onclick: () => { if (hooks.openFilm) hooks.openFilm(c.src.id); } }, 'Open in the Coating designer'));
+    h('button', { class: 'rt-link', type: 'button', onclick: () => { if (hooks.openFilm) hooks.openFilm(c.src.id); } }, newer ? 'Open version ' + f.version + ' in the Coating designer' : 'Open in the Coating designer'),
+    newer ? ' ' : null,
+    newer ? h('button', { class: 'rt-link', type: 'button', title: 'A copy of the version this face has', onclick: () => { if (hooks.openFilm) hooks.openFilm(c.src.id, c.src.v); } }, 'Open this face\u2019s version ' + c.src.v) : null);
 }
 function stackRows(el, holder) {
   const base = coatPath(el, holder);
@@ -60542,7 +60615,7 @@ function stackRows(el, holder) {
     });
     const row = h('div', { class: 'rt-rows rt-layer' },
       h('div', { class: 'rt-f' }, h('label', { for: sel.id }, 'Layer ' + (k + 1) + ' material'), sel),
-      param('Thickness (nm)', el, base + '.layers.' + k + '.d'),
+      param('Thickness (nm)', el, base + '.layers.' + k + '.d', { fmt: v => String(+(+v).toFixed(2)) }),
       h('div', { class: 'rt-inline wide' },
         L.metal ? null : h('button', { class: 'rt-link', type: 'button', onclick: () => { checkpoint(); L.d = qwot(layerN(L, coat.design), coat.design); changed(true); } }, 'Quarter wave'),
         h('button', { class: 'rt-link', type: 'button', onclick: () => { checkpoint(); coat.layers.splice(k, 1); changed(true); } }, 'Remove')));
@@ -62309,7 +62382,7 @@ function cwLayers(layers, spec) {
     if (!v) return;
     cwEdit(() => {
       const d = spec.design;
-      CW.layers = v === 'bb3' ? [{ n: 1.38, d: qwot(1.38, d) }, { n: 2.10, d: qwot(2.10, d) / 2 }, { n: 1.63, d: qwot(1.63, d) }]
+      CW.layers = v === 'bb3' ? [{ n: 1.38, d: qwot(1.38, d) }, { n: 2.10, d: 2 * qwot(2.10, d) }, { n: 1.63, d: qwot(1.63, d) }]
         : v === 'match' ? [{ n: Math.sqrt(spec.ns), d: qwot(Math.sqrt(spec.ns), d) }] : coatPreset(v, d);
     });
   }, 'A preset stack');
@@ -62641,7 +62714,7 @@ function faceCoatName(c) {
 /* a face's JEKfilm coating as a coating document (normFilm), when the face keeps what it was designed to (coat.film) */
 function coatFilmDoc(c) {
   if (!c || c.mode !== 'stack' || !c.film) return null;
-  return normFilm(Object.assign({}, c.film, { name: c.label || c.film.name, layers: c.layers }));
+  return normFilm(Object.assign({}, c.film, { name: c.label || c.film.name, layers: c.turned ? c.layers.slice().reverse() : c.layers }));
 }
 /* each drawn face of a part, in the order drawn: its index on the part (a part turned round is drawn as the light meets
    it) and its coating */
@@ -62848,7 +62921,7 @@ function drawSheet(g, D, meta) {
     D.toleranced ? 'Surface form (3/A(B)): A fringes of power and B of irregularity at 632.8 nm over the clear aperture. Centring (4/): surface tilt in arcminutes.' : 'No tolerances are set in the design’s tolerance settings.',
     ...(D.made ? ['Scratch-dig to MIL-PRF-13830B over the clear aperture. Chamfers: protective, at 45°, no wider than given.' + (D.diaTol ? ' Diameter +0/−' + dfmt(D.diaTol) + '.' : '')] : [])];
   // a JEKfilm coating: marked (λ) (λ in a circle, ISO 10110-9) on its face, its requirements as its specification gives them
-  for (const f of D.films || []) notes.push('* S' + f.surface + ' (λ) “' + f.doc.name + '”: ' + f.note.slice(1, -1).join('; ') + '. ' + f.note[f.note.length - 1] + '. See its coating specification.');
+  for (const f of D.films || []) notes.push('* S' + f.surface + ' (λ) “' + f.doc.name + '”' + (/, light from .*(?=:$)/.exec(f.note[0]) || [''])[0] + ': ' + f.note.slice(1, -1).join('; ') + '. ' + f.note[f.note.length - 1] + '. See its coating specification.');
   D.surfaces.forEach(s => {
     if (!(s.A.length || s.a2 || s.odd)) return;
     const terms = [];
@@ -63018,7 +63091,7 @@ async function partFiles(D, o) {
   files.push({ name: safeFileName(D.name + ' - part specification') + '.pdf', data: await bytes(await pdfDoc([partSpecRec(D, films, o)], D.name + ' part specification', o)) });
   for (const f of films) {
     if (!f.doc) continue;
-    const spec = filmSpec(f.doc), tol = f.doc.layers.length ? filmTolerance(f.doc.layers, spec, f.doc.tol) : null;
+    const spec = filmSpec(f.doc), tol = f.doc.layers.length && specKnown(spec) ? filmTolerance(f.doc.layers, spec, f.doc.tol) : null;
     const yld = tol ? filmYield(tol.stacks, f.doc, spec, f.doc.make) : null;
     files.push({ name: coatFileName(D.name, f), data: await bytes(await pdfDoc(filmSpecRecs(VecCtx, f.doc, { date: o.date, tol, yield: yld }), f.doc.name + ' coating specification', o)) });
   }
@@ -67211,6 +67284,7 @@ function flipLens(el) {
     R: s.R === null ? null : -s.R, k: s.k, a2: -s.a2, A: s.A.map(v => -v),
     odd: s.odd ? s.odd.map(v => -v) : undefined, semi: s.semi,
     ...(s.F ? { F: ffTurn(s.F, -1, -1) } : {}), ...(s.ph ? { ph: s.ph.slice() } : {}), ...(s.coat ? { coat: s.coat } : {}),
+    ...(s.hole ? { hole: s.hole } : {}), ...(s.fresnel ? { fresnel: s.fresnel } : {}), ...(s.forCoat ? { forCoat: s.forCoat } : {}),
   }));
   el.gaps = el.gaps.slice().reverse();
   el.materials = el.materials.slice().reverse();
@@ -88649,7 +88723,7 @@ function partNm(el) {
    states a value the part has. */
 
 // the words the program's names are made of, the opening bench's and the examples'
-const OWN = new Set(('laser lens mirror prism window screen stop aperture iris slit source lamp fan collimated amplifier fibre er perfect probe pump ' +
+const OWN = new Set(('laser lens mirror prism window plate beam splitter screen stop aperture iris slit source lamp fan collimated amplifier fibre er perfect probe pump ' +
   'collimating focusing folding cylindrical spherical parabolic biconvex biconcave plano-convex plano-concave meniscus photodiode detector filter ' +
   'dichroic long-pass short-pass band-pass cell rb cs k rod sphere silica crystal mgo:ppln ppln ppktp cube grating particle hene nd:yag').split(' '));
 /* the lines of the lasers a name can give, nm: at another wavelength it is a laser, and no more is said */
@@ -89842,6 +89916,7 @@ const partsMeta = ids => Object.fromEntries([...ids].map(getEl).filter(Boolean).
 
 function changed(rebuildPanel) {
   hooks.boxChanged();
+  hooks.facesChanged();
   sweepsHandDone();
   if (rebuildPanel) renderPanel(); else syncPanel();
   sweepBenchEdited();                                    // a field sweep's frames kept unless the light changed
@@ -94486,7 +94561,7 @@ function exportCad(asm, kind) {
    ("focus", "split", "measure power") as well as by its name. Not shown, only searched. Every part in
    every palette has an entry (test/node/part-uses.test.mjs checks). */
 const USE_LASER = 'light source laser emit beam illuminate pump';
-const USE_DETECT = 'detector measure power intensity signal sensor photodiode photocurrent readout';
+const USE_DETECT = 'detector measure power meter intensity signal sensor photodiode photocurrent readout';
 const USE_SPLIT = 'split divide combine merge tap interferometer beamsplitter';
 const USE_POL = 'polarisation polarization linear analyser analyzer extinction';
 const USE_AMP = 'amplify amplifier gain boost';
@@ -94512,8 +94587,10 @@ const PART_USES = {
   grinrod: 'focus collimate gradient index graded grin lens fibre coupling',
   cylinder: 'focus line one axis astigmatic anamorphic correct elliptical beam',
   axicon: 'bessel beam ring cone line focus long focus',
+  window: 'window flat glass plate slide optical flat protect vacuum port sampler pick off displace shift',
+  platesplit: USE_SPLIT + ' plate dichroic partial reflector 45 degrees 50:50 half mirror sampler',
   cube: USE_SPLIT + ' cube plate pbs polarising',
-  prism: 'disperse refract bend deviate spectrum rainbow wavelength separate',
+  prism: 'window flat glass plate disperse refract bend deviate spectrum rainbow wavelength separate',
   halfwave: 'rotate polarisation retarder half wave hwp lambda/2 power control',
   waveplate: 'rotate polarisation retarder half wave quarter wave circular',
   polariser: USE_POL + ' polarizer polariser block',
@@ -95189,6 +95266,8 @@ const PART_ICONS = {
   'filter': icG('M13 4h6v24h-6z') + icA('M2 16h28') + icB('M2 10.5h11M2 21.5h11'),
   'grating': icP('M20 4h4v24h-4l-3-4h3l-3-4h3l-3-4h3l-3-4h3l-3-4z') + icA('M2 20h14L6 6') + icB('M16 20L13 4'),
   'prism': icG('M16 5l11 20H5z') + icA('M1 20l9.5-5h11l9 2') + icB('M21.5 15l8 7'),
+  'window': icG('M13 4h6v24h-6z') + icA('M2 11h28M2 21h28'),
+  'platesplit': icG('M9.5 25L7 22.5L22.5 7L25 9.5z') + icA('M2 16h11.5V2M18.5 16H30'),
   'mla': icG('M12 4q-6 4 0 8q-6 4 0 8q-6 4 0 8h4V4z') + icA('M1 8h7M1 16h7M1 24h7M16 5.5L29 8L16 10.5M16 13.5L29 16L16 18.5M16 21.5L29 24L16 26.5'),
   'gain': icG('M7 12h18v9H7z') + icP('M12 3v5.5M10 6.5l2 2 2-2M20 3v5.5M18 6.5l2 2 2-2') + icA('M1 16.5h6M25 14h6M25 16.5h6M25 19h6'),
   'cell': icG('M7 9h18a2.5 7 0 0 1 0 14H7a2.5 7 0 0 1 0-14z') + icA('M1 16h30') + [[9, 12.5], [13, 19.5], [15, 12], [19, 19.8], [21.5, 12.8], [24, 19]].map(q => icO(q[0], q[1], 1, 'ink')).join(''),
@@ -98448,7 +98527,9 @@ function wireCloud() {
 const filmFolder = { benchId: null, ws: null, folder: null, list: [] };      // the bench's folder (workspace, folder id) and its coatings: [{ id, name, version }]
 const JEKFILM_TAB = '/jek/tools/jekfilm.html';
 let filmUpdateAsked = new Set();                             // 'id@version' already offered this visit
-const filmFaces = new Map();                                 // a face sent to JEKfilm to design for: token → { elId, i, label }
+const filmFaces = new Map();                                 // a face this page sent to JEKfilm to design for: token → { elId, i, shape, label, put (its coating as last put on, benchText), on }
+const filmHeads = new Map();                                 // a linked coating that is not in the bench's folder: id → { id, name, version }, as the cloud last had it
+const filmLeft = new Map();                                  // the linked coatings taken off a face this visit, to choose again: id → { id, name, at (the bench) }
 /* every coating on the bench's parts, with what holds it: [{ holder, coat }] (a lens's faces, a window's, a cube's…) */
 function benchCoats() {
   const out = [], seen = new Set();
@@ -98465,7 +98546,7 @@ function benchCoats() {
 async function loadFilmFolder(link) {
   link = link === undefined ? cloud : link;
   Object.assign(filmFolder, { benchId: link ? link.id : null, ws: null, folder: null, list: [] });
-  if (!link || !accountsOn() || !account) { hooks.renderPanel(); return filmFolder.list; }
+  if (!link || !accountsOn() || !account) { hooks.renderPanel(); lookLinked(); return filmFolder.list; }
   try {
     const meta = await api('/v1/benches/' + link.id);
     const out = await api('/v1/workspaces/' + meta.workspace_id + '/benches?tool=jekfilm&folder=' + encodeURIComponent(meta.folder_id || ''));
@@ -98475,8 +98556,27 @@ async function loadFilmFolder(link) {
       .sort((a, b) => a.name.localeCompare(b.name));
   } catch (err) { /* offline, or no longer ours: the faces keep their copies */ }
   hooks.renderPanel();
-  filmUpdates();
+  filmUpdates(); lookLinked();
   return filmFolder.list;
+}
+/* the cloud's version of a coating, as last heard: the folder's, or one looked up by itself */
+const filmHead = id => filmFolder.list.find(f => f.id === id) || filmHeads.get(id) || null;
+/* the linked coatings that are not in the bench's folder (a bench not in the cloud has none), each asked of the cloud, once
+   the bench now opening is on the page; and offered if they have moved on */
+async function lookLinked() {
+  await new Promise(r => setTimeout(r, 0));
+  if (!accountsOn() || !account) return;
+  const ids = [...new Set(benchCoats().map(c => c.coat.src && c.coat.src.id).filter(id => id && !filmFolder.list.some(f => f.id === id)))].slice(0, 20);
+  const got = await Promise.all(ids.map(id => api('/v1/benches/' + id).catch(() => null)));
+  for (const b of got) if (b && b.tool === 'jekfilm') filmHeads.set(b.id, { id: b.id, name: b.name, version: b.version || 1 });
+  if (got.some(Boolean)) { hooks.renderPanel(); filmUpdates(); }
+}
+/* the page looked at again: what was saved, or put back to an earlier version in Files, while it was away (a look a minute at most) */
+let lookedAt = 0;
+function lookAgainAtFilms() {
+  if (document.visibilityState !== 'visible' || Date.now() - lookedAt < 60000 || !benchCoats().some(c => c.coat.src)) return;
+  lookedAt = Date.now();
+  if (cloud) loadFilmFolder(); else lookLinked();
 }
 /* the substrate a JEKfilm coating was designed on, by name and index at its design wavelength ({ glass } or { n }) */
 function filmSubOf(d, design) {
@@ -98487,7 +98587,9 @@ function filmSubOf(d, design) {
 }
 /* a .jekfilm's content as a face's coating, its design substrate kept */
 function filmFaceCoat(d, src) {
-  const c = coatFromFilm(d, src), sub = filmSubOf(d, c.design);
+  // (light leaving the denser side: its layers turned round, and the glass is what the light comes from)
+  const s = filmSpec(normFilm(d)), turned = s.n0 > s.ns, c = coatFromFilm(d, src, turned), of = filmSubOf(d, c.design);
+  const sub = turned ? { name: '', n: s.n0, from: s.ns } : of && s.n0 > 1 ? { ...of, from: s.n0 } : of;
   // and what it was designed to, for the part's coating specification (state/project.js normCoat keeps it)
   return normCoat({ ...c, ...(sub ? { sub } : {}), film: { spec: d.spec, make: d.make, tol: d.tol } });
 }
@@ -98534,15 +98636,15 @@ function filmFileOn(holder, done) {
   input.addEventListener('cancel', () => { input.remove(); end(); });
   input.click();
 }
-/* a linked coating opened in JEKfilm, in its tab */
-function openFilm(id) {
-  const w = window.open(JEKFILM_TAB + '#cloud=' + id, 'jekfilm'); if (w) w.focus();
+/* a linked coating opened in JEKfilm, in its tab: as the cloud has it, or (v) a copy of that version */
+function openFilm(id, v) {
+  const w = window.open(JEKFILM_TAB + '#cloud=' + id + (v ? '@' + v : ''), 'jekfilm'); if (w) w.focus();
 }
 /* the faces whose coating's cloud version has moved on: [{ id, name, from, to, holders }] */
 function filmStale() {
-  const byId = new Map(filmFolder.list.map(f => [f.id, f])), out = new Map();
+  const out = new Map();
   for (const { holder, coat } of benchCoats()) {
-    const f = coat.src && byId.get(coat.src.id);
+    const f = coat.src && filmHead(coat.src.id);
     if (!f || !(f.version > coat.src.v)) continue;
     const e = out.get(f.id) || { id: f.id, name: f.name, from: coat.src.v, to: f.version, holders: [] };
     e.from = Math.min(e.from, coat.src.v); e.holders.push(holder); out.set(f.id, e);
@@ -98576,61 +98678,147 @@ function filmUpdates() {
   dlg.showModal();
   return stale;
 }
+/* the materials either side of a face, in the order the light at angle 0 meets them (null for air): a lens's surface has
+   the gap before it and the gap after, any other part air before its own material */
+function faceSides(el, holder) {
+  const i = el.surfaces ? el.surfaces.indexOf(holder) : -1, solid = m => (m && m.glass !== 'AIR' ? m : null);
+  if (i < 0) return [null, el.type === 'mirror' ? MIRROR_SUB : solid(el.material) || { glass: 'N-BK7' }];
+  return [i > 0 ? solid(el.materials[i - 1]) : null, solid(el.materials[i])];
+}
+/* the angle a mirror meets the strongest light at, degrees (0 when none reaches it) */
+function mirrorMeets(el) {
+  const f = frame(el), half = (el.length || 25.4) / 2 + 1e-6;
+  let best = 0, deg = 0;
+  const met = (x, y, dx, dy, w) => {
+    const [lx, ly] = toLocal(f, x, y), [ux] = toLocalDir(f, dx, dy), l = Math.hypot(dx, dy);
+    if (Math.abs(lx) > 0.05 || Math.abs(ly) > half || !(l > 0) || !(w > best)) return;
+    best = w; deg = Math.acos(Math.min(1, Math.abs(ux) / l)) * 180 / Math.PI;
+  };
+  for (const b of lastTrace.beams || []) if (b.bench === el.bench && isFinite(b.dx) && isFinite(b.len)) met(b.x0 + b.dx * b.len, b.y0 + b.dy * b.len, b.dx, b.dy, b.w);
+  if (!best) for (const r of lastTrace.rays || []) if (r.bench === el.bench) for (let k = 2; k + 1 < r.pts.length; k += 2) met(r.pts[k], r.pts[k + 1], r.pts[k] - r.pts[k - 2], r.pts[k + 1] - r.pts[k - 1], r.w);
+  return +deg.toFixed(1);
+}
+/* what the Coating designer starts from for a face: what stands on it, with what it was designed to where the face keeps
+   that; else an anti-reflection coating (a mirror: a reflector, at the angle it meets the light), between what is either side of the face */
+function filmSeed(el, holder, label) {
+  const coat = holder.coat, stack = coat && coat.mode === 'stack', nm = benchNms().find(v => v >= 200 && v <= 20000) || 550;
+  const design = stack && coat.design ? coat.design : +nm.toFixed(4), kept = stack ? coatFilmDoc(coat) : null, mirror = el.type === 'mirror';
+  const [m0, m1] = faceSides(el, holder), one = m1 || m0 || { glass: 'N-BK7' }, n = m => +refIndex(m, design).toFixed(5), subOf = m => ({ glass: glassKey(m.glass) || m.glass, n: n(m) });
+  // a cemented face from its first glass into its second; any other from the air into its glass, or as its coating was designed: out of it
+  const out = !(m0 && m1) && kept && coat.turned, spec = m0 && m1 ? { sub: subOf(m1), n0: n(m0) } : out ? { sub: { n: 1 }, n0: n(one) } : { sub: subOf(one), n0: 1 };
+  const deg = mirror && !kept ? mirrorMeets(el) : 0;
+  const goal = kept ? kept.spec : { target: mirror ? 'hr' : 'ar', design, lo: Math.max(100, Math.round(design * 0.85)), hi: Math.round(design * 1.15), ...(deg ? { angles: 'band', theta0: deg, theta: deg } : {}) };
+  // a face lists its layers from the thinner side, the designer from where the light comes
+  const ns = spec.sub.n, mid = Math.sqrt(spec.n0 * ns);
+  // (between two glasses, a quarter wave of the index half way between them, by ratio: the single layer that matches the two)
+  const layers = stack ? coat.layers : m0 && m1 ? [{ n: +mid.toFixed(4), d: +qwot(mid, design).toFixed(3) }] : withFilms(coatPreset(mirror ? 'hr' : 'mgf2', design), design);
+  return { format: 'jekfilm', version: 1, name: kept && kept.name ? kept.name : label + ' coating', ...(kept ? { make: kept.make, tol: kept.tol } : {}),
+    spec: { ...goal, ...spec, design }, layers: spec.n0 > ns ? layers.slice().reverse() : layers };
+}
+/* a face as its shape alone, for one that has lost its token (faceOf) */
+const faceFigure = s => JSON.stringify([s.R, s.k, s.A, s.odd, s.F, s.ph, s.semi, s.hole]);
 /* JEKfilm opened to design a coating, in its tab: on its own (from = null), or for a face ({ el, holder, label }),
    starting from the face's glass, the bench's wavelength and the face's stack, and offering the bench's folder to save
    it in. Put on the face there (a copy), or saved to the cloud (linked to it), the coating comes back onto the face
-   (wireFilmCoats hears it, by the face's token). */
+   (wireFilmCoats hears it, by the face's token). The token is written on the face itself (forCoat), so it is found wherever
+   the face goes: the part turned round, a surface put in before it, the bench closed and opened again. Nothing else of the bench changes. */
 function designInFilm(from) {
   track('designer', 'film-from-jekray');
   const el = from && from.el, holder = from && from.holder;
-  const nm = benchNms().find(v => v >= 200 && v <= 20000) || 550, coat = holder && holder.coat;
   let hash = 'new';
   if (el && holder) {
-    // the substrate: the face's glass on the glass side (a lens), or the part's own material
-    const i = el.surfaces ? el.surfaces.indexOf(holder) : -1;
-    const m = i >= 0 ? ((el.materials[i] && el.materials[i].glass !== 'AIR' ? el.materials[i] : el.materials[i - 1]) || { glass: 'N-BK7' }) : (el.material || { glass: 'N-BK7' });
-    const key = glassKey(m.glass), design = coat && coat.mode === 'stack' && coat.design ? coat.design : Math.round(nm);
-    const token = 'f' + Math.random().toString(36).slice(2, 10);
-    filmFaces.set(token, { uid: project.uid, elId: el.id, i, label: from.label || el.name });
-    const seed = { format: 'jekfilm', version: 1, name: (from.label || el.name) + ' coating',
-      spec: { target: 'ar', sub: { glass: key || m.glass, n: +refIndex(m, design).toFixed(5) }, design, lo: Math.max(100, Math.round(design * 0.85)), hi: Math.round(design * 1.15) },
-      layers: coat && coat.mode === 'stack' ? coat.layers : withFilms(coatPreset('mgf2', design), design) };
-    const pass = { seed, face: token, label: from.label || el.name, ws: filmFolder.ws, folder: filmFolder.folder };
+    const label = from.label || el.name, i = el.surfaces ? el.surfaces.indexOf(holder) : -1;
+    const token = holder.forCoat || 'f' + Math.random().toString(36).slice(2, 10);
+    holder.forCoat = token;
+    filmFaces.set(token, { elId: el.id, i, shape: i >= 0 ? faceFigure(holder) : '', count: i >= 0 ? el.surfaces.length : 0, at: placeNow(), label, put: null, on: null });
+    if (!TEST_MODE && !EMBED && keepHere()) autosaveNow();
+    const pass = { seed: filmSeed(el, holder, label), face: token, label, ws: filmFolder.ws, folder: filmFolder.folder };
     hash = 'design=' + btoa(unescape(encodeURIComponent(JSON.stringify(pass)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
   const w = window.open(JEKFILM_TAB + '#' + hash, 'jekfilm'); if (w) w.focus();
   return hash;
 }
-/* a face sent to JEKfilm, found again (the part may have been replaced by an undo since: found by its id, on that bench) */
-function faceOf(f) {
-  if (f.uid && project.uid !== f.uid) return null;
+/* a face sent to JEKfilm, found by the token written on it: { el, holder }, or null. A copy of its part carries the token too,
+   and the one it was asked for comes first. An Undo to before it was asked for has no token: then the face at its place, if it is that
+   shape, and no other face of the part could be it the other way round */
+function faceOf(token) {
+  const f = filmFaces.get(token), all = [];
+  for (const el of project.elements) for (const holder of el.surfaces || [el]) if (holder.forCoat === token) all.push({ el, holder });
+  if (all.length) return (f && all.find(q => q.el.id === f.elId)) || all[0];
+  if (!f || f.at !== placeNow()) return null;
   const el = getEl(f.elId);
-  return !el ? null : f.i >= 0 ? (el.surfaces && el.surfaces[f.i]) || null : el;
+  if (!el) return null;
+  if (f.i < 0) return { el, holder: el };
+  const S = el.surfaces || [], s = S[f.i], turned = q => faceFigure({ ...q, R: q.R === null ? null : -q.R, A: (q.A || []).map(v => -v), odd: q.odd && q.odd.map(v => -v) });
+  if (!s || S.length !== f.count || faceFigure(s) !== f.shape || S.some((q, k) => k !== f.i && turned(q) === f.shape)) return null;
+  return { el, holder: s };
+}
+/* a face's name now (its part may have been turned round, or named anew, since) */
+const faceLabel = q => q.el.name + (q.el.surfaces ? ', surface ' + (q.el.surfaces.indexOf(q.holder) + 1) : '');
+const coatText = c => (c ? JSON.stringify([c.mode, c.design, c.layers]) : '');
+/* the bench changed: the Coating designer told when a coating it put on is no longer on its face (an Undo, another chosen
+   there, the part deleted), and when it is back */
+let filmChan = null;
+function facesChanged() {
+  if (!filmChan) return;
+  for (const [token, f] of filmFaces) {
+    if (!f.put) continue;
+    const q = faceOf(token), on = !!q && coatText(q.holder.coat) === f.put;
+    if (on !== f.on) { f.on = on; filmChan.postMessage({ face: token, on }); }
+  }
+}
+/* the coating from JEKfilm onto its face */
+function putThere(q, token, m) {
+  const had = filmFaces.get(token); if (had) had.put = null;
+  if (!filmDocOn(q.holder, m.coat, m.name)) return false;
+  const label = faceLabel(q), f = had || { elId: q.el.id, i: -1, shape: '', count: 0, at: 0, label };
+  q.holder.forCoat = token;
+  filmFaces.set(token, { ...f, label, put: coatText(q.holder.coat), on: true });
+  toast('“' + q.holder.coat.label + '” is on ' + label + ', from the Coating designer'); track('designer', 'film-use');
+  return true;
 }
 /* the page's wiring: the folder listed with each cloud link, and JEKfilm's saves in another tab heard */
 function wireFilmCoats() {
-  Object.assign(hooks, { cloudLinked: link => { if (!link || link.id !== filmFolder.benchId) loadFilmFolder(link); }, filmFolder: () => filmFolder.list, useFilmOn, filmFileOn, filmDocOn, openFilm, updateFilms, designInFilm });
+  Object.assign(hooks, { cloudLinked: link => { if (!link || link.id !== filmFolder.benchId) loadFilmFolder(link); }, filmFolder: () => filmFolder.list, useFilmOn, filmFileOn, filmDocOn, openFilm, updateFilms, designInFilm, facesChanged, filmHead,
+    filmLeft: () => [...filmLeft.values()].filter(f => f.at === placeNow()), filmOff: coat => { if (coat && coat.src) filmLeft.set(coat.src.id, { id: coat.src.id, name: coat.label || 'Coating', at: placeNow() }); } });
   // a cloud bench restored with the page: its folder listed once the account is known
-  whenAccount(() => { if (cloud && filmFolder.benchId !== cloud.id) loadFilmFolder(); });
+  whenAccount(() => { if (cloud && filmFolder.benchId !== cloud.id) loadFilmFolder(); else if (!cloud) lookLinked(); });
   if (EMBED || typeof BroadcastChannel !== 'function') return;
   // JEKfilm says when it saves a coating: a coating of this folder moves on, and the faces linked to it are offered it
-  const ch = new BroadcastChannel('jek-film');
+  const ch = filmChan = new BroadcastChannel('jek-film'), answered = new Set();
+  document.addEventListener('visibilitychange', lookAgainAtFilms);
   ch.addEventListener('message', e => {
     const m = e.data || {};
-    // the coating as it stands there, for a face here (its Put it on the face): a copy, and an answer, unless it has given up waiting
+    if (m.took) { answered.add(m.took); return; }
+    if (m.put && !m.coat) { if (m.ok) answered.add(m.put); return; }
+    // the coating as it stands there, for a face here (its Put it on the face): a copy, and an answer, unless it has given up
+    // waiting. The page that sent the face answers at once; another with that bench open (it was closed and opened again) gives it time to first,
+    // and a page that knows the face but no longer has it says so last
     if (m.put && m.coat) {
-      const f = filmFaces.get(m.face), holder = f && Date.now() < m.by ? faceOf(f) : null;
-      if (!f || !(Date.now() < m.by)) return;
-      const ok = !!holder && filmDocOn(holder, m.coat, m.name);
-      ch.postMessage({ put: m.put, ok });
-      if (ok) { toast('“' + holder.coat.label + '” is on ' + f.label + ', from the Coating designer'); track('designer', 'film-use'); }
+      const mine = filmFaces.has(m.face), wait = mine && faceOf(m.face) ? 0 : mine ? 900 : 300 + 300 * Math.random();
+      const go = () => {
+        if (!(Date.now() < m.by) || answered.has(m.put)) return;
+        const q = faceOf(m.face);
+        if (!q && !mine) return;
+        ch.postMessage({ put: m.put, ok: !!q && putThere(q, m.face, m) });
+      };
+      if (wait) setTimeout(go, wait); else go();
       return;
     }
     if (!m.id || !(m.version > 0)) return;
     // the coating designed for a face here: on that face now
-    const f = m.face && filmFaces.get(m.face), holder = f && faceOf(f);
-    if (holder) { filmFaces.delete(m.face); useFilmOn(holder, m.id); if (cloud && m.ws === filmFolder.ws && (m.folder || null) === filmFolder.folder) loadFilmFolder(); return; }
-    const known = filmFolder.list.find(x => x.id === m.id);
+    if (m.face && faceOf(m.face)) {
+      const go = () => {
+        const q = faceOf(m.face);
+        if (!q || answered.has(m.face + '@' + m.version)) return;
+        ch.postMessage({ took: m.face + '@' + m.version });
+        filmFaces.delete(m.face); delete q.holder.forCoat; useFilmOn(q.holder, m.id);
+        if (cloud && m.ws === filmFolder.ws && (m.folder || null) === filmFolder.folder) loadFilmFolder();
+      };
+      if (filmFaces.has(m.face)) go(); else setTimeout(go, 300 + 300 * Math.random());
+      return;
+    }
+    const known = filmHead(m.id);
     if (known) { Object.assign(known, { version: m.version, name: m.name || known.name }); filmUpdates(); }
     else if (cloud && m.ws && m.ws === filmFolder.ws && (m.folder || null) === filmFolder.folder) loadFilmFolder();
   });
@@ -99367,7 +99555,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A <b>Wavefront sensor</b>, in the Detectors group: a plate of microlenses over a camera’s pixels. Its panel shows the wavefront its spots say, with its tilt, radius, RMS and Zernike terms, and it can be a measure for the optimiser. A <b>Microlens array</b> on its own is in the Shaping and filtering group.","Fixed: a <b>freeform face’s own terms</b> were left out of the diffracted field, which saw the face without them. They are now in it, as they were for rays.","<b>New icons for every part</b> in Add and the parts bar’s lists: a line drawing of what each does to the light, in the bar’s own style, in place of a small picture of it on the bench.","A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.","A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.","A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.","The <b>2D diffracted field uses your graphics card</b> where that is quicker, in a browser with WebGPU: a 512 grid comes about three times sooner, a 1024 grid about five. It was an experimental feature. The card is checked against the processor first, and a field it fails is worked out by the processor. Settings › Field rendering has the choice.","A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.","<b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.","A <b>laser below threshold</b> looks dark. Its seed’s light, a microwatt or so, was the strongest on the bench and drawn as brightly as a working laser’s. It is drawn faint now.","A <b>particle’s scattered light</b> is drawn fainter in the colours it scatters less of. Red and blue were equally bright, though a small sphere scatters ten times as much at 400 nm as at 700 nm.","<b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.","In the <b>diffracted field</b>, Scan, Optimise and Tolerance open on the field’s own measures, so they agree with the part’s panel. They opened on the Gaussian beams’, which are still there and say so.","The panel of <b>every part that reads something</b> is in two: <b>Setup</b>, with its name, place and settings, and <b>Readout</b>, with what it reads. The panel stays on the side you chose as you go from part to part. A scope, an analyser, a lock-in and a servo keep their screen beside their knobs.","A <b>mesh filter’s</b> readout gives its frequency in GHz. At 150 GHz it said 1999 THz.","In the <b>diffracted field</b> a screen’s and a mirror’s main figures are now the field’s own. They were the Gaussian beams’: behind a double slit the panel gave a spot of 252 µm where the field is 4 mm across.","The <b>diffracted field in 3D</b> comes sooner on a bench slow to trace, and leaves the computer free to turn the view meanwhile. While a servo’s lock is still being worked out it takes less of the computer, so 3D opens sooner, and the view no longer stops for half a second as the light appears.","The <b>Bench panel’s figures</b> keep their places while a sweep turns a mirror. The focal length was listed twice, and every line under it moved up and down.","The <b>Green cavity lock</b> example stands on mounts, its parts spaced as a real bench needs. A 35 mm lens now puts 96% of the green light into the cavity’s own mode, where it was 80%.","A <b>thin crystal in a stock holder</b> stands on a pad of its own size, 5 mm clear of the platform. The light used to skim the platform past the crystal’s ends, which made a cavity round it slow to work out."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],675],
+  ["1.1","12 October 2026",["A <b>Wavefront sensor</b>, in the Detectors group: a plate of microlenses over a camera’s pixels. Its panel shows the wavefront its spots say, with its tilt, radius, RMS and Zernike terms, and it can be a measure for the optimiser. A <b>Microlens array</b> on its own is in the Shaping and filtering group.","Fixed: a <b>freeform face’s own terms</b> were left out of the diffracted field, which saw the face without them. They are now in it, as they were for rays.","<b>New icons for every part</b> in Add and the parts bar’s lists: a line drawing of what each does to the light, in the bar’s own style, in place of a small picture of it on the bench.","A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.","A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.","A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.","Two new parts: a <b>Window</b>, a flat plate of glass with a coating on each face, and a <b>Plate beam splitter</b>, which stands at 45° and splits light 50:50 at your laser’s wavelength.","A coating from the Coating designer goes back to <b>the face it was opened for</b>, even if the lens has been flipped or the bench closed since. After a flip it replaced the other face’s coating. If an Undo takes it off the face, the designer says so.","<b>Design a coating…</b> starts from the right place: a cemented face between its two glasses, a mirror as a high reflector at the angle its light meets it, and a face already coated with the target, band and limits it was designed to. The bench does not change until the coating comes back.","A coating <b>designed for light leaving glass</b> is put on a face the right way round. A 31% reflector came out at 4%. One already on a bench stays as it is until you put it on again.","A mirror with a <b>thin metal film</b>, 45 nm of gold for example, passes and reflects what its layers give, from both sides. It passed nothing, and stopped all the light from behind.","A face shows a <b>designed coating’s name</b>, and offers a newer version when the bench is not in the cloud too.","<b>Flip</b> keeps a lens face’s hole and its Fresnel rings. It dropped them.","The <b>2D diffracted field uses your graphics card</b> where that is quicker, in a browser with WebGPU: a 512 grid comes about three times sooner, a 1024 grid about five. It was an experimental feature. The card is checked against the processor first, and a field it fails is worked out by the processor. Settings › Field rendering has the choice.","A <b>Display</b> menu, beside View, holds how the bench is drawn: the theme, names, grid holes, fading and Field intensity (from Settings), with the 3D view’s style, background and Quality (once 3D graphics), each choice in use ticked. The Display window is gone, and View keeps where you look and what is open.","<b>Display › Style: Line art</b> draws the 3D bench as a line drawing on paper, for a figure or a slide: parts outlined in ink by what they are, glass a pale tint, the light as thin lines in its own colour. It has a dark paper in the Dark theme, and pictures and videos are saved in it.","A <b>laser below threshold</b> looks dark. Its seed’s light, a microwatt or so, was the strongest on the bench and drawn as brightly as a working laser’s. It is drawn faint now.","A <b>particle’s scattered light</b> is drawn fainter in the colours it scatters less of. Red and blue were equally bright, though a small sphere scatters ten times as much at 400 nm as at 700 nm.","<b>Scan this…</b>, under the main figures on a part’s Readout, opens Sweeps › Scan on that part and that reading.","In the <b>diffracted field</b>, Scan, Optimise and Tolerance open on the field’s own measures, so they agree with the part’s panel. They opened on the Gaussian beams’, which are still there and say so."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],682],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

@@ -53,6 +53,8 @@ export const PART_ICONS = {
   'filter': icG('M13 4h6v24h-6z') + icA('M2 16h28') + icB('M2 10.5h11M2 21.5h11'),
   'grating': icP('M20 4h4v24h-4l-3-4h3l-3-4h3l-3-4h3l-3-4h3l-3-4z') + icA('M2 20h14L6 6') + icB('M16 20L13 4'),
   'prism': icG('M16 5l11 20H5z') + icA('M1 20l9.5-5h11l9 2') + icB('M21.5 15l8 7'),
+  'window': icG('M13 4h6v24h-6z') + icA('M2 11h28M2 21h28'),
+  'platesplit': icG('M9.5 25L7 22.5L22.5 7L25 9.5z') + icA('M2 16h11.5V2M18.5 16H30'),
   'mla': icG('M12 4q-6 4 0 8q-6 4 0 8q-6 4 0 8h4V4z') + icA('M1 8h7M1 16h7M1 24h7M16 5.5L29 8L16 10.5M16 13.5L29 16L16 18.5M16 21.5L29 24L16 26.5'),
   'gain': icG('M7 12h18v9H7z') + icP('M12 3v5.5M10 6.5l2 2 2-2M20 3v5.5M18 6.5l2 2 2-2') + icA('M1 16.5h6M25 14h6M25 16.5h6M25 19h6'),
   'cell': icG('M7 9h18a2.5 7 0 0 1 0 14H7a2.5 7 0 0 1 0-14z') + icA('M1 16h30') + [[9, 12.5], [13, 19.5], [15, 12], [19, 19.8], [21.5, 12.8], [24, 19]].map(q => icO(q[0], q[1], 1, 'ink')).join(''),

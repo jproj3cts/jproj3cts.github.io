@@ -15,8 +15,8 @@ How to keep it:
 
 ## In progress
 
-- **Drawn light, RB-6 and RB-11 of the reel ledger** (owner's QA session, `claude/intelligent-brahmagupta-h1s4f4`): built and waiting for the owner's word for main. Settled (owner, 30 Dec 2026):
-  a laser under threshold is drawn faint, against 1 mW at the least; a particle's scattered light stays visible, its strength following its colour. Once on main, mark both in the ledger.
+- **JEKray's side of the coating faults, FJ-1 to 18** (owner's QA session, `claude/intelligent-brahmagupta-h1s4f4`, 30 Dec 2026): built, being tested; what is left of them is at the top of
+  `jek/tools/jekfilm/test/usersim/FOR-JEKRAY-QA.md`. A face sent to the Coating designer carries a token in the bench's file (`forCoat`), which is how it is found again.
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
   then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main, and since 30 Dec 2026 (4ec5558c)
   so is what the QA session made of it: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving
@@ -83,7 +83,7 @@ How to keep it:
   slot reaches a hole 20 to 41 mm from the post, so there is one for any post, but five of its six bases have to turn 5 to 22° to meet theirs.
   Proposed, not settled: a button that turns the bases so, part numbers for mounts and posts alone ("such as"), no prices, downloads for Pro.
 - **New parts** (owner, 30 Dec 2026), a part only where the bench cannot already be built from others: a delay stage and a beam expander were turned
-  down for that. The balanced photodetector, the pellicle and the beam sampler are built (branch `new-parts`, not on main yet; a
+  down for that. The balanced photodetector, the pellicle and the beam sampler are built (branch `microlens`, not on main yet; a
   coated 45:55 pellicle is not offered). An avalanche photodiode (gain, excess noise) is pinned (owner, 30 Dec 2026).
   A waveplate takes a voltage in (a liquid crystal retarder; no part of its own). A microlens array and wavefront sensor: built on `microlens`. A deformable mirror is pinned (owner, 30 Dec 2026). When it is taken up, in parts, each to main by itself:
   (a) a mirror's face with a shape of its own, met by the rays, the beam and the field alike (which gives any mirror a real one's surface errors);
@@ -168,8 +168,6 @@ would open a new tab beside the bench they are meant for.
 
 - **"A part dragged while sweeps play on a bench slow to trace"** (Smoothness) failed once in a full run (30 Dec 2026, `new-parts`): the readings after the drag were not a full trace's. Alone it passed 12 of 12 there and
   12 of 12 on main. The check now logs the first reading that differs.
-- **Parts in a pile are slow to trace** (30 Dec 2026): a wedged plate, a cube, mirrors and a crystal on top of each other split each beam at every pass, each way round a new
-  direction, and every share is worked out against all the cuts before it: 465 ms a trace, 5.8 s with the crystal (main 6b18287f). It ends, but on a page that adds parts to the pile it looks stuck.
 - **The 2D field on the graphics card**, on for everyone since 30 Dec 2026, has been tried on a software renderer alone since it was given its checks
   (`engines/field-card.js`): to be tried on a real card.
 - The browser check 'A polarisation sweep of a Mie particle: two solves…' passes with its group and fails on its own (`kept` 5 of 8 steps): it leans on what the checks
@@ -219,8 +217,9 @@ would open a new tab beside the bench they are meant for.
   says to work on it (CLAUDE.md).
 - **API tests over their 5 s on a slow CI machine** (28 Dec 2026): `links.test.js` twice, `isolation.test.js` once (main, 9150b2b9), each under 1 s as a rule; they pass
   when run again.
-- **JEKcad: "A dimension between two points goes with the pointer before anything is made…" (CB-146, CB-201)** failed twice on GitHub on 29 Dec 2026 (52e58c91, 821988a7) and passed between them,
-  with nothing of JEKcad's changed. Not looked into.
+- **A pile of parts with two beam splitters in it freezes the page** (found 30 Dec 2026): about forty parts standing on each other, a cube or a plate splitter twice among them, have light going to and fro
+  between the two until the trace's own limit (26,000 stretches of beam): 19 s with a cube and a plate, over a minute with two cubes, most of it in `hardShare` and `regionAt` (`engines/beam-cut.js`).
+  Laid out as a bench is, neither takes a tenth of a second. Not looked into: keeping a cut beam's shares as an uncut one's are (`regionShares`), or tracing in the page's worker when an added part makes it long.
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
   - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026): it looks at work while it goes on, and a quick machine may be done too
     soon. Not proved: it now logs what it saw. ("The bench’s bar counts a heavy field’s beam segments…" was that, proved by its log on 29 Dec 2026 and mended; again the same evening, as its second try had a finer grid, which a sweep's 128-point preview does not feel: it adds lenses now.)

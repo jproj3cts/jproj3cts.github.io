@@ -25,8 +25,20 @@ export function mirrorCoatAmps(coat, ci, nm, back) {
   const s = Math.sqrt(Math.max(0, 1 - ci * ci)) / ns;
   return faceAmps({ coat }, ns, 1, Math.sqrt(Math.max(0, 1 - s * s)), nm);
 }
-/* an opaque coating: one with a metal film in it, which passes nothing worth following */
-export const coatOpaque = coat => !!(coat && ((coat.mode === 'stack' && coat.layers && coat.layers.some(L => L.metal && L.d >= 40)) || coat.mode === 'mirror'));
+/* an opaque coating at nm: one with a metal film in it that passes under a thousandth, square on (a protected metal's
+   150 nm; 45 nm of gold passes a fifth, and is met as any other stack from both sides). Such a mirror's back is ground, so the light
+   from behind is stopped there. Its answers are kept by the coating's layers: the tracer asks at every meeting */
+const opaqueKept = new WeakMap();
+export function coatOpaque(coat, nm = 550) {
+  if (!coat || coat.mode === 'mirror') return !!coat;
+  if (coat.mode !== 'stack' || !coat.layers || !coat.layers.some(L => L.metal)) return false;
+  const key = coat.layers.map(L => (L.metal || L.mat || '') + L.n + ',' + L.d).join();
+  let k = opaqueKept.get(coat);
+  if (!k || k.key !== key || k.at.size > 500) opaqueKept.set(coat, k = { key, at: new Map() });
+  let yes = k.at.get(nm);
+  if (yes === undefined) k.at.set(nm, yes = cabs2(mirrorCoatAmps(coat, 1, nm, false).ts) < 1e-3);
+  return yes;
+}
 /* a mirror's power reflectance and transmittance square on, at nm: its coating's, or as set by hand */
 export function mirrorRT(el, nm) {
   if (el.film) { const F = filmAmps(el.film, 1, nm); return { R: cabs2(F.rs), T: cabs2(F.ts) }; }

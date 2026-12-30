@@ -47,6 +47,8 @@ export const hooks = Object.assign(appHooks, {
   accuracySet() {},
   // the bench linked to a cloud bench, or unlinked (io/cloud.js cloudLink): what goes with it (io/film-coats.js)
   cloudLinked() {},
+  // the bench changed: a face the Coating designer put a coating on may have lost it (io/film-coats.js)
+  facesChanged() {},
   // a screen's figures, or a photodiode's, are being worked out in the worker, or are asked of it now (page/workers.js): not to be read yet
   figWaits: () => false,
   // mods run in their sandbox on the page

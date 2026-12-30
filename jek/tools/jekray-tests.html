@@ -10810,10 +10810,11 @@ const TESTS = [
         for (const b of D.querySelectorAll('#picker [data-add]')) if (!kinds.includes(b.dataset.add) && b.dataset.add !== 'elec:custom') kinds.push(b.dataset.add);
       }
       D.getElementById('btnAddPart').click();
-      J.load(bench('every part', [{ type: 'detector', id: 'big', name: 'Wide PD', x: 0, y: -400, angle: 0, length: 30 }]));
-      // (each put in its own place as it is added: left in a pile, every beam is split by all of them at once, minutes a trace)
-      kinds.forEach((k, i) => { const e = J.byName(J.add(k)); e.x = 400 * ((i + 1) % 10); e.y = 400 * Math.floor((i + 1) / 10); });
-      const B = J.serialize(); B.elements.forEach((e, i) => { e.x = 400 * (i % 10); e.y = 400 * Math.floor(i / 10); }); J.load(B);
+      // (each added to a bench of its own, then all laid out apart: added to one bench they stand on each other, two beam
+      // splitters among them, and the light between those took minutes to trace)
+      const made = [{ type: 'detector', id: 'big', name: 'Wide PD', x: 0, y: -400, angle: 0, length: 30 }];
+      for (const k of kinds) { J.load(bench('one part', [])); J.add(k); const e = J.serialize().elements; if (e.length !== 1) throw new Error(k + ' put down ' + e.length + ' parts'); made.push({ ...e[0], id: 'k' + made.length }); }
+      const B = bench('every part', made); B.elements.forEach((e, i) => { e.x = 400 * (i % 10); e.y = 400 * Math.floor(i / 10); }); J.load(B);
       try {
         await J.view3d.set(true); await new Promise(r => setTimeout(r, 200));
         const S = J.view3d.stats(), n = J.serialize().elements.length, seen = Object.values(S.kinds).reduce((a, b) => a + b, 0);
@@ -16995,6 +16996,34 @@ const TESTS = [
   },
   { group: 'JEKfilm coatings on the faces' },
   {
+    name: 'A coating put on its face from the Coating designer follows the lens turned round, and an Undo that takes it off is told to the designer',
+    why: 'a biconvex lens’s surface 1 sent to the designer: nothing on the bench changes and there is no new step to undo; a coating put on from there is on surface 1, by its name; the lens flipped, the next one put on replaces it on surface 2 and leaves surface 1 bare; Undo puts the first back and says on the jek-film channel that the coating is off its face, Redo that it is on (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), wasOpen = W.open, said = [], ch = new W.BroadcastChannel('jek-film');
+      let hash = ''; W.open = url => { hash = String(url).split('#design=')[1] || ''; return { focus() {} }; };
+      ch.onmessage = e => said.push(e.data);
+      const until = async f => { for (let k = 0; k < 60 && !f(); k++) await new Promise(r => setTimeout(r, 50)); return f(); };
+      try {
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 632.8 }, { type: 'lens', name: 'Lens', x: 0, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 80 }, { R: -80 }], gaps: [5], materials: [{ glass: 'N-BK7' }] }] });
+        const faces = () => J.serialize().elements[1].surfaces.map(s => s.coat.label || s.coat.mode).join();
+        const put = async (face, name, d) => { const id = 'p' + name; ch.postMessage({ face, put: id, by: Date.now() + 2500, name, coat: { format: 'jekfilm', version: 1, name, spec: { design: 632.8, sub: { glass: 'N-BK7' } }, layers: [{ n: 1.38, d }] } }); return until(() => said.find(m => m.put === id)); };
+        J.openCoatDesign('Lens', 0);
+        const pass = JSON.parse(decodeURIComponent(escape(atob(hash.replace(/-/g, '+').replace(/_/g, '/'))))), still = faces() === 'bare,bare';
+        const a = await put(pass.face, 'One', 100), first = !!a && a.ok && faces() === 'One,bare';
+        J.select('Lens', 'params');
+        const shown = [...D.querySelectorAll('select')].some(s => s.selectedOptions[0] && /^◆ One \(a copy\)$/.test(s.selectedOptions[0].textContent));
+        [...D.querySelectorAll('button')].find(b => b.textContent === 'Flip').click();
+        const b = await put(pass.face, 'Two', 111), second = !!b && b.ok && faces() === 'bare,Two';
+        D.getElementById('btnUndo').click(); const off = await until(() => said.some(m => m.face === pass.face && m.on === false)), undone = faces() === 'bare,One';
+        D.getElementById('btnRedo').click(); const on = await until(() => said.some(m => m.face === pass.face && m.on === true)), redone = faces() === 'bare,Two';
+        const all = still && first && shown && second && off && undone && on && redone;
+        if (!all) console.log('coat follows its face', { still, first, shown, second, off, undone, on, redone, said });
+        return all ? 1 : 0;
+      } finally { W.open = wasOpen; ch.close(); }
+    },
+  },
+  {
     name: 'A designed coating from the bench’s cloud folder: offered in a face’s Coating list, put on as a linked copy, offered again when it is saved anew, and unlinked as a plain stack',
     why: 'with a V-coat in the bench’s folder (version 3), a lens face’s Coating list offers it as ◆; choosing it fetches it and puts its two layers at 1064 nm on the face, linked as { id, v: 3 }, with a note saying so in place of the layer editor, and a second saying it was designed on fused silica, not this N-BK7, and its reflectance both ways; the folder’s coating saved as version 5 makes the face stale, and updating brings it to version 5 (one step of Undo takes it back); Thin-film stack in the list keeps the layers but drops the link (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -17056,7 +17085,9 @@ const TESTS = [
         J.undo(); const back = c().mode === 'bare';
         const late = !(await send('p2', -10)) && !(await send('p3', 2000, 'fnobody')) && c().mode === 'bare';
         const again = (await send('p4', 2000)).ok === true && c().mode === 'stack';
-        J.load(bench('filmput2', [])); const gone = (await send('p5', 2000)).ok === false;
+        // (its no comes last, after any other page with that bench open has had time to take it)
+        J.load(bench('filmput2', [])); let no = await send('p5', 2000); for (let k = 0; k < 30 && !no; k++) { await wait(50); no = said.find(m => m.put === 'p5'); }
+        const gone = !!no && no.ok === false;
         const ok = on && back && late && again && gone;
         if (!ok) console.log('film put', JSON.stringify({ on, back, late, again, gone, said, c: J.serialize().elements.length ? c() : null }));
         return ok ? 1 : 0;

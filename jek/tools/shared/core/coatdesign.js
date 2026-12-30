@@ -159,23 +159,27 @@ export function* coatOptimising(layers, spec, opts) {
 }
 /* a JEKfilm coating (a .jekfilm's data) as a face's coating: its stack at its design wavelength, named; src, when
    given ({ id, v }: the cloud coating and its version), links the face to it. The substrate and the angles judged are
-   the design's; the face keeps its own glass. */
-export function coatFromFilm(d, src) {
+   the design's; the face keeps its own glass. turned: it was designed for light leaving the denser side (n0 above the
+   substrate's index), and a face lists its layers from the thinner side, so they are turned round. */
+export function coatFromFilm(d, src, turned) {
   d = d && typeof d === 'object' ? d : {};
   const spec = d.spec && typeof d.spec === 'object' ? d.spec : {};
   const design = clampN(spec.design, 100, 1e9, 550), layers = (Array.isArray(d.layers) ? d.layers : []).filter(L => L && isFinite(+L.n) && isFinite(+L.d)).slice(0, 200).map(L => normLayerMat({ n: Math.max(1, +L.n), d: Math.max(0, +L.d), ...(METAL_NK[L.metal] ? { metal: L.metal } : {}) }, L, design));
-  return { mode: 'stack', design, layers, label: String(d.name || 'Coating').slice(0, 120), ...(src && src.id ? { src: { id: String(src.id), v: +src.v || 1 } } : {}) };
+  return { mode: 'stack', design, layers: turned ? layers.reverse() : layers, ...(turned ? { turned: true } : {}), label: String(d.name || 'Coating').slice(0, 120), ...(src && src.id ? { src: { id: String(src.id), v: +src.v || 1 } } : {}) };
 }
 /* a JEKfilm coating designed on another glass than this face's: both indices at its design wavelength and what that
-   costs, R square on from air as designed and on this glass (shown when they differ by more than 0.005) */
-export function filmSubCost(coat, nFace) {
-  if (!coat || !coat.sub || !isFinite(nFace) || Math.abs(nFace - coat.sub.n) <= 0.005) return null;
-  const R = ns => cabs2(stackAmp(coat.layers, 1, ns, 1, coat.design, 's'));
-  return { design: R(coat.sub.n), here: R(nFace) };
+   costs, R square on as designed and on this face, from the thinner side (nThin: air unless given, a cemented face's
+   thinner glass; the design's is sub.from). Shown when either side differs by more than 0.005 */
+export function filmSubCost(coat, nFace, nThin = 1) {
+  if (!coat || !coat.sub || !isFinite(nFace) || !isFinite(nThin)) return null;
+  const from = coat.sub.from || 1;
+  if (Math.abs(nFace - coat.sub.n) <= 0.005 && Math.abs(nThin - from) <= 0.005) return null;
+  const R = (n0, ns) => cabs2(stackAmp(coat.layers, n0, ns, 1, coat.design, 's'));
+  return { design: R(from, coat.sub.n), here: R(nThin, nFace) };
 }
 /* the stack as a part's coating (state/project.js normCoat takes it): a single RF matching layer keeps the label the
    quote and the manufacturable check look for */
 export function coatToStack(layers, spec, label) {
   const one = layers.length === 1 && spec.target === 'rf';
-  return { mode: 'stack', design: Math.round(spec.design), layers: layers.map(L => layerOf({ ...L, n: +L.n }, +L.d)), ...(one ? { label: 'Matching layer' } : label ? { label: String(label).slice(0, 120) } : {}) };
+  return { mode: 'stack', design: spec.target === 'rf' ? Math.round(spec.design) : +(+spec.design).toFixed(4), layers: layers.map(L => layerOf({ ...L, n: +L.n }, +L.d)), ...(one ? { label: 'Matching layer' } : label ? { label: String(label).slice(0, 120) } : {}) };
 }

@@ -22,6 +22,8 @@ $$R$$ swings between nothing and about $$4r^2$$ as the thickness or the waveleng
 
 The rays, the Gaussian beams and the diffracted field all meet it with these amplitudes. What it reflects is a quarter wave from what it passes, so the two outputs of an interferometer made with pellicles add up to all the light.
 
+Its Readout is of the light on its face. In an interferometer's arm the light crosses it twice, and **Beams from behind** counts the beams that come back.
+
 The ring is 4.75 mm wide and 4.8 mm deep, behind the membrane. Light that misses the membrane stops on it, and at an angle its far edge cuts into a beam nearly as wide as the aperture.
 
 ## Settings

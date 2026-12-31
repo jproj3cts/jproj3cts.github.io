@@ -6,7 +6,7 @@ description: "The JEKray CCD sensor: a grid or a line of pixels that turns the l
 element: { palette: Free space, type: ccd }
 ---
 
-<p class="dx-lead">A sensor of pixels, as in a camera. It takes the light the bench puts on each pixel and gives one exposure as counts, with the noise a real sensor adds. <b>CCD sensor</b> is a grid of square pixels; <b>Line sensor</b> is one row of tall ones. It absorbs what reaches its face.</p>
+<p class="dx-lead">A sensor of pixels, as in a camera. It takes the light the bench puts on each pixel and gives one exposure as counts, with the noise a real sensor adds. <b>CCD sensor</b> is a grid of square pixels; <b>Line sensor</b> is one row of tall ones. It absorbs what reaches its face and its body.</p>
 
 The settings a new one starts with are a generic sensor, not any maker's. To model a particular sensor, type its pixel count, pitch, full well, dark current and read noise from its datasheet.
 
@@ -56,6 +56,10 @@ The panel's **Readout** shows one exposure. **Seed** picks the noise: the same s
 
 **Colour mosaic** puts a Bayer pattern of red, green and blue filters over the pixels, named by its top-left four pixels row by row (RGGB, BGGR, GRBG, GBRG). Each filter is a Gaussian passband, of a centre, a width (FWHM) and a peak transmission that you set, over the sensor's own quantum efficiency. The frame is still one count a pixel; **Show › Colour** puts the picture together, each pixel taking the two colours it lacks from the mean of its nearest neighbours that have them.
 
+### Its body
+
+The sensor stands in the front of a closed body, 5 mm wider than its pixels on each side and at least 28 mm across and tall, which reaches 24 mm behind its face. Light that misses the pixels stops on the body, from the front, the side or behind. The body turns, tips and rolls with the sensor, and is behind its face, so it takes nothing from the light the pixels read.
+
 ### In the 3D view
 
 The chip's face shows its pixels where they are wide enough on the page to see, at their true number and pitch, each in its filter's colour under a mosaic. Finer pixels show as the coloured sheen of a real chip: the pixels are a grating of their own pitch, which sends each colour of the room's light its own way, so the colours shift as the view turns and differ with the pitch.
@@ -79,6 +83,7 @@ A sensor has at most 4,194,304 pixels (2048 by 2048), and 8192 along either side
 ## Assumptions
 
 <div class="dx-warn" markdown="1">
+- Its body is a box of typical size, not a particular camera's, and absorbs all the light that lands on it.
 - Every pixel is alike: one quantum efficiency curve, dark current, full well and read noise for all of them, with no fixed pattern, hot pixels or dead ones.
 - The sensor has anti-blooming: charge past the full well is drained, so a saturated pixel does not spill into its neighbours, and there is no smear along the columns during read-out.
 - A pixel answers in proportion to the light up to its full well, and the converter's steps are even.

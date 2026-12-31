@@ -1,5 +1,6 @@
 import { diodesOf, isPair } from '../core/det-pair.js';
-import { fieldLine, fieldSays } from './readouts.js';
+import { pdLimit } from '../core/pd-model.js';
+import { fieldLine, fieldSays, lightShare } from './readouts.js';
 import { runKept } from './drives.js';
 import { swBusyNow, sweepsListChanged, sweepsSync } from './sweeps-window.js';
 import { fmtFixed, fmtFs, fmtFs2, fmtLen, fmtMw } from '../core/format.js';
@@ -266,7 +267,7 @@ export function partHeadline(el) {
   const v2 = d => metricRaw(d, 'dmw');
   const reads = { screen: ['power', x => x > 1e-12], detector: ['dmw', x => x > 1e-20], ccd: ['cmw', x => x > 1e-20], fibre: ['couple', x => x !== null] }[el.type];
   // (a balanced detector's light may be the same on both its diodes, and their difference nothing)
-  if (reads && (noSource() || !(isPair(el) ? diodesOf(el).some(d => reads[1](v2(d))) : reads[1](v(reads[0]))))) { const why = darkLine(el); if (why) return why; if (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el)) return NO_BEAM; }
+  if (reads && (noSource() || !(isPair(el) ? diodesOf(el).some(d => reads[1](v2(d))) : reads[1](v(reads[0]))))) { const why = darkLine(el) || (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el) ? NO_BEAM : ''); if (why) return why === NO_BEAM ? NO_BEAM + ' \u00b7 0 mW on it' : why; }
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   const no = el.type === 'detector' || el.type === 'ccd' ? notRead(el) : '';
   if (no) return 'Not read in Rays: ' + no[0].toLowerCase() + no.slice(1).replace(/: (rays carry no phase|read it with).*$/, (m, a) => a[0] === 'r' && a[1] === 'a' ? ', and rays carry no phase' : '');
@@ -280,14 +281,14 @@ export function partHeadline(el) {
   if (el.type === 'fibre' && facePending(el)) return 'Its light is being worked out\u2026';
   // (held by a servo's loop: read where that leaves the bench)
   const loop = el.type === 'detector' ? loopReading(el) : null;
-  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + (isPair(el) ? ', + less \u2212' : ' on it') + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
+  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); const pair = isPair(el), minus = s => s.replace(/^-/, '\u2212'); return mw === null ? 'No light on it' : (pair ? 'Difference (+ minus \u2212) ' + minus(t('dmw', mw)) : t('dmw', mw) + ' on it') + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + (pair ? 'output ' + minus(t('dvolt', V)) + '\u00a0V' : t('dvolt', V) + ' V out') + (sr.sat && !el.diode ? ', clipped at its ' + (pair ? '\u00b1' : '') + (+pdLimit(el).toPrecision(3)) + ' V limit' : '') : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + whenSaid(readingWhen()) + ' \u00b7 ' + t('cmw', w) + ' on its pixels' + (el.arr && wfsLost(el) ? '. ' + wfsLost(el) : ''); }
   const spot = () => {
     const r = v('rms'), p = v('power'); if (r === null) return '';
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
     const inBeams = lightMode() !== 'rays' && screenStats(el).beam, lost = inBeams ? lostAberration(el) : null, spots = inBeams && lightMode() === 'gauss' ? lostSpots(el) : '';
     // (rays' powers add as powers, where by two paths of one laser they would interfere)
-    return 'Spot ' + t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + (spots ? ', without the spots of ' + spots : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) + countedFrom(countedRays(el)) : '')
+    return 'Spot ' + t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + (spots ? ', without the spots of ' + spots : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + (p > 100.05 ? lightShare(el, p, whoseLight(screenStats(el))) : t('power', p) + ' of ' + whoseLight(screenStats(el))) + countedFrom(countedRays(el)) : '')
       + (lightMode() === 'rays' && twoPaths(el) ? '. Its power and spot add the paths as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '')
       + (lightMode() === 'field' ? ' \u00b7 from the ' + screenReadFrom(screenStats(el)).join(' and the ') : '');
   };

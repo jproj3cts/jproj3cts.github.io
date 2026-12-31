@@ -1,6 +1,7 @@
 import { facesOf } from '../core/det-pair.js';
 import { pdArea } from '../core/pd-model.js';
 import { detBox, detHoused } from '../core/det-housing.js';
+import { ccdBody } from '../parts/ccd.js';
 import { allParts, project } from '../state/project.js';
 import { VSRC, getEl, lightMode } from '../state/elements.js';
 import { hooks } from '../core/hooks.js';
@@ -26,9 +27,9 @@ export function noSource() {
 }
 /* how light passes a flat face it is not read on: 'back', from behind; 'edge', along it; '' neither. Each straight
    stretch of the light within the face's half width of its centre counts, as turned round, or square on, the face would
-   have met it; one that ends on the detector's own housing is taken on to the diode inside */
+   have met it; one that ends on the detector's own housing, or a camera's, is taken on to the diode or the pixels inside */
 export function missedSide(el) {
-  const T = lastTrace, { a: r, b: up } = pdArea(el), nx = Math.cos(el.angle * deg), ny = Math.sin(el.angle * deg), z = zOf(el), B = detHoused(el) ? detBox(el) : null, reach = B ? B.x1 - B.x0 + 1 : 0;
+  const T = lastTrace, { a: r, b: up } = pdArea(el), nx = Math.cos(el.angle * deg), ny = Math.sin(el.angle * deg), z = zOf(el), B = detHoused(el) ? detBox(el) : null, reach = B ? B.x1 - B.x0 + 1 : el.type === 'ccd' ? 1 - ccdBody(el)[0] : 0;
   let edge = false;
   if (!T || !(r > 0)) return '';
   // (from x, y at height h, along dx, dy rising uz a mm, for len mm)

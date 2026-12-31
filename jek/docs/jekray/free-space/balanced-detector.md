@@ -26,7 +26,9 @@ $$
 V = G\,(I_+ - k\,I_-), \qquad k = 1 - 10^{-\text{CMRR}/20}.
 $$
 
-Two diodes are never quite alike. $$k$$ is their mismatch, set by the common-mode rejection: of light that is the same on both, the photocurrent left is CMRR dB below either one's.
+Two diodes are never quite alike. $$k$$ is their mismatch, set by the common-mode rejection: of light that is the same on both, the photocurrent left is CMRR dB below either one's. The Readout gives what is left as the **Common-mode leak**, $$(1-k)\,I_-$$, so the photocurrent is the difference of the two and this. With light on one diode alone nothing is common to both, and there is none: with it on − alone, − reads low by its mismatch.
+
+The line under its name gives the difference of the light, + minus −, and the output, and says when the output is clipped at its limit. On the bench each diode's window has its + or − beside it.
 
 At the two outputs of an interferometer with total power $$P$$ and full contrast, the difference swings between $$+P$$ and $$-P$$, and is nothing at the middle of the fringe, whatever the power. A [servo](/jek/docs/jekray/electronics/servo/) wired to it holds the interferometer there.
 

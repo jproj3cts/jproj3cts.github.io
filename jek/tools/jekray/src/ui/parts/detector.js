@@ -6,7 +6,7 @@ import { detBox, detHoused } from '../../core/det-housing.js';
 import { V } from '../../state/project.js';
 import { frame, toWorld } from '../../core/mask.js';
 import { lastTrace } from '../../engines/trace.js';
-import { ctx, drawHorn, pathLocal, sx, sy } from '../render.js';
+import { ctx, drawHorn, housingInk, pathLocal, sx, sy } from '../render.js';
 import { modReadouts } from '../../engines/mods.js';
 import { signalSection } from '../instruments.js';
 import { panel, param, readRow, renderPanel, selectField, vs } from '../panel.js';
@@ -16,10 +16,18 @@ import { modReadoutSection } from '../../io/mods.js';
 
 /* Photodetector on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/detector.js */
 
+/* + or \u2212 beside a balanced one's diode, on the housing behind its window: upright on the page however the part is turned */
+function pairSign(el, d, plus) {
+  const [x, y] = toWorld(frame(d), -5.5, 0), X = sx(x), Y = sy(y), a = Math.min(7, 2.2 * V().scale), w = Math.max(1.4, 0.32 * a);
+  if (a < 2) return;                                                  // (too small on the page to tell)
+  ctx.fillStyle = housingInk(el); ctx.fillRect(X - a, Y - w / 2, 2 * a, w);
+  if (plus) { ctx.fillRect(X - w / 2, Y - a, w, a - w / 2); ctx.fillRect(X - w / 2, Y + w / 2, w, a - w / 2); }
+}
+
 function drawDetector(el, sel) {
   if (el.mmw && !el.mmw.part) return drawHorn(el, sel);
   // (a balanced one's two diodes, each where it stands)
-  if (isPair(el)) { for (const d of diodesOf(el)) drawDetector(d, sel); return; }
+  if (isPair(el)) { diodesOf(el).forEach((d, k) => { drawDetector(d, sel); pairSign(el, d, !k); }); return; }
   // (its housing is its body, drawn from above; here its active area, a strip inside the front face)
   const f = frame(el), L = el.length / 2, d = Math.min(detR(el) * 0.35, Math.max(1, 3 / V().scale));
   pathLocal(f, [[-d, -L], [0, -L], [0, L], [-d, L]], true);

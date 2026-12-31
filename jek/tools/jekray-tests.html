@@ -1620,7 +1620,7 @@ const TESTS = [
   },
   {
     name: 'A steering mirror stands where its drive puts it, is played when its drive is slow, and unticking Steered by signals takes its inputs and wires away',
-    why: 'a mirror steered by signals has turn and tip inputs for the circuits. A steering mirror at 2° per volt wired from a 1 V DC source: the bench shows it 2° from rest (its pose, and the beam off it turned 4°), its Angle still reads 135, its Turn has its unit, °/V, in the unit’s column, and its panel says "Now +2° turned". Driven at 0.5 Hz it is played: its pose changes from one moment to the next. Driven at 1 kHz it is not, and stands at the drive’s mean. Unticked, the mirror is a plain one again (no steer setting), the wire to its input is gone and the Turn box with it; a plain mirror on a bench with no electronics is offered no tick, and a retroreflector none either. 1 when all of that holds.',
+    why: 'a mirror steered by signals has turn and tip inputs for the circuits. A steering mirror at 2° per volt wired from a 1 V DC source: the bench shows it 2° from rest (its pose, and the beam off it turned 4°), its Angle still reads 135, its Turn has its unit, °/V, in the unit’s column, and its panel says "Now +2° turned". Driven at 0.5 Hz it is played: its pose changes from one moment to the next. Driven at 1 kHz it is not, and stands at the drive’s mean. Unticked, the mirror is a plain one again (no steer setting), the wire to its input is gone and the Turn box with it; a plain mirror on a bench with no electronics is offered the tick too, and a retroreflector none. 1 when all of that holds.',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -1659,8 +1659,7 @@ const TESTS = [
       const again = tick().checked && J.byName('Galvo').steer === true && J.byName('Galvo').steerK === 1;
       J.load({ format: 'jekray', version: 1, elements: [parts[0], { type: 'mirror', id: 'M', name: 'Plain', x: 100, y: 0, angle: 135 }] });
       J.select('Plain');
-      let none = !tick();
-      J.load({ format: 'jekray', version: 1, elements: [parts[0], { type: 'mirror', id: 'M', name: 'Cube', x: 100, y: 0, angle: 180, retro: true }, { type: 'elec', kind: 'dc', id: 'G', name: 'V', x: 40, y: 60, v: 1 }] });
+      let none = !!tick();      J.load({ format: 'jekray', version: 1, elements: [parts[0], { type: 'mirror', id: 'M', name: 'Cube', x: 100, y: 0, angle: 180, retro: true }, { type: 'elec', kind: 'dc', id: 'G', name: 'V', x: 40, y: 60, v: 1 }] });
       J.select('Cube');
       none = none && !tick() && labels().includes('Opening (mm)') && !labels().includes('Radius (mm)');
       if (!(dc && slow && quick && un && again && none)) console.log('steering mirror', JSON.stringify({ held, back, dc, slow, quick, un, again, none, off, seen, note: note(), pose: J.steerPose('Galvo') }));
@@ -6326,6 +6325,28 @@ const TESTS = [
     },
   },
   {
+    name: 'A wavefront sensor says what its boxes and its pictures mean, and holds its picture\u2019s scale while a sweep plays',
+    why: 'the light setting its exposure, the exposure reads auto, and is a box again once that is unticked; Gain and Pupil at 0 read auto; the Spots picture has a key; the Zernike column says its heights are at the edge; a lens swept towards the sensor: the picture\u2019s scale never falls, and Read at names the lens (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), P = () => D.getElementById('panel'), frames = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r))), ms = t => new Promise(r => setTimeout(r, t));
+      const row = t => [...P().querySelectorAll('.rt-pt-row')].find(q => q.querySelector('.rt-pt-name') && q.querySelector('.rt-pt-name').textContent.startsWith(t) && !/set by the light/.test(q.querySelector('.rt-pt-name').textContent));
+      J.load(bench('wfs', [src({ id: 'L', name: 'L', x: -200, y: 0, angle: 0, power: 1, width: 1, rays: 1, gauss: true, w0: 1 }), { type: 'lens', id: 'N', name: 'Lens', x: -100, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 206 }, { R: -206 }], gaps: [4], materials: [{ glass: 'N-BK7' }], sweeps: { x: { min: -150, max: -20, freq: 0.5, phase: 0, wave: 'triangle' } } }]));
+      const n = J.add('wfs'), el = () => J.byName(n); Object.assign(el(), { x: 0, y: 0, angle: 180, noise: false }); J.select(n, 'params'); await frames();
+      const auto = /auto/.test(row('Exposure').textContent) && !row('Exposure').querySelector('input'), blank = k => { const i = P().querySelector('input[data-path="' + k + '"]'); return i && i.value === '' && i.placeholder === 'auto'; }, boxes = blank('gain') && blank('arr.pupil');
+      el().arr.auto = false; J.select(null); J.select(n, 'params'); await frames(); const byHand = !!row('Exposure').querySelector('input'); el().arr.auto = true;
+      el().arr.show = 'spots'; J.select(null); J.select(n, 'frame'); await frames(); await frames(); const key = /centroid/.test(P().querySelector('.rt-lkeybar').textContent), peak = /at the edge/.test(P().textContent);
+      el().arr.show = 'map'; J.select(null); J.select(n, 'frame'); await frames();
+      const seen = []; let at = '';
+      J.sweepPlay('Lens', 'x');
+      for (let k = 0; k < 40; k++) { await ms(60); const m = /\+([\d.]+)/.exec(P().querySelector('.rt-lkeybar').textContent); if (m) seen.push(+m[1]); at = at || (/Read at(Lens x [\u2212\d.]+)/.exec(P().textContent) || [])[1]; }
+      J.sweepPause();
+      const held = seen.length > 5 && seen.slice(3).every((v, i) => v >= seen[i + 2]), ok = auto && boxes && byHand && key && peak && held && !!at;
+      if (!ok) console.log('wfs words', JSON.stringify({ auto, boxes, byHand, key, peak, held, at, seen }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A wavefront sensor\u2019s panel follows its settings as they are typed, and its buttons still work after',
     why: 'Pitch typed 0.2: Spot width and Lenslets are worked out again (5.12 mm of pixels hold 25 \u00d7 25 whole ones); Put the pixels at the focus moves them; the exposure\u2019s tick and Readout\u2019s Show take (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -9781,6 +9802,26 @@ const TESTS = [
       load({ driven: true }); await wait(80); const dot = await on('Plate');
       const ok = /Plate has no input.*Set by a signal/.test(plate) && /Mirror has no input.*Steered by signals/.test(mirror) && /^Lens has no input for a wire$/.test(lens.trim()) && empty === '' && none && /Plate\u2019s input itself/.test(dot);
       if (!ok) console.log('wire dropped', JSON.stringify({ plate, mirror, lens, empty, none, dot }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A part a signal can set says so on a bench with no electronics, and what it needs',
+    why: 'on a bench of optics alone a waveplate, a laser and a mirror each have their tick under Electronics, with a note that it needs a voltage and to add a DC source or signal generator; ticked, the note says to wire one to the input; with a DC source on the bench the note is gone and the tick stays; an EOM, which always has its input, says it too; a lens has no such heading (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), got = {};
+      const load = extra => J.load({ format: 'jekray', version: 1, name: 'n', elements: [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, wavelength: 633 }, { type: 'waveplate', id: 'Q', name: 'Plate', x: -60, y: 0, angle: 0, length: 30 }, { type: 'mirror', id: 'M', name: 'Mirror', x: 0, y: 0, angle: 0, length: 30 }, { type: 'eom', id: 'E', name: 'Eom', x: -30, y: 0, angle: 0 }, { type: 'lens', id: 'N', name: 'Lens', x: 60, y: 0, angle: 0, f: 50, length: 30 }, ...extra] });
+      const tick = () => { const l = [...doc.querySelectorAll('#panel label.rt-check')].find(x => /^(Set by a signal|External control|Steered by signals)/.test(x.textContent)); return l && l.querySelector('input'); };
+      const note = () => (doc.querySelector('#panel [data-needs=volts]') || {}).textContent || '';
+      const see = async n => { J.select(n); await wait(60); return { tick: !!tick(), note: note() }; };
+      load([]); await wait(80);
+      for (const n of ['Laser', 'Plate', 'Mirror', 'Eom', 'Lens']) got[n] = await see(n);
+      await see('Plate'); if (tick()) { tick().click(); await wait(120); } got.ticked = note(); got.driven = !!J.byName('Plate').driven;
+      load([{ type: 'elec', kind: 'dc', id: 'G', name: 'V', x: 0, y: 80, v: 1 }]); await wait(80); got.wired = await see('Plate');
+      const asks = g => g.tick && /needs a voltage. Tick it, then wire a DC source or a signal generator/.test(g.note);
+      const ok = ['Laser', 'Plate', 'Mirror'].every(n => asks(got[n])) && !got.Eom.tick && /voltage: wire a DC source/.test(got.Eom.note) && !got.Lens.tick && !got.Lens.note && got.driven && /voltage: wire a DC source/.test(got.ticked) && got.wired.tick && !got.wired.note;
+      if (!ok) console.log('needs volts', JSON.stringify(got));
       return ok ? 1 : 0;
     },
   },
@@ -22709,13 +22750,13 @@ const TESTS = [
   },
   {
     name: 'A stop says its share is read from the rays of an evenly lit source, and from the Gaussian beams of a laser',
-    why: 'an evenly lit beam on a 1 mm stop read Gaussian beams, with no Gaussian beam on the bench',
+    why: 'an evenly lit beam on a 1 mm stop read Gaussian beams, with no Gaussian beam on the bench; in the diffracted field a laser\u2019s share is read from the beams all the same, and it says so',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
       const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
       const said = async (light, o) => { J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: light === 'gauss', field: light === 'field' }, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0, wavelength: 633, width: 4, pattern: 'hex', rays: 11, w0: 2, ...o }, { type: 'stop', id: 'T', name: 'Stop', x: 0, y: 0, angle: 0, aperture: 1 }] }); J.trace(); J.select('Stop', 'figs'); await frames(3); return D.querySelector('#panel [data-readout]').textContent; };
-      const got = [await said('gauss', { gauss: false }), await said('field', { gauss: false }), await said('gauss', { gauss: true })];
-      const ok = got.slice(0, 2).every(t => /Read from\s*the rays\s*Power/.test(t) && /92\.31%/.test(t) && /one by one/.test(t)) && /Read from\s*the Gaussian beams\s*Power/.test(got[2]) && !/one by one/.test(got[2]);
+      const got = [await said('gauss', { gauss: false }), await said('field', { gauss: false }), await said('gauss', { gauss: true }), await said('field', { gauss: true })];
+      const ok = got.slice(0, 2).every(t => /Read from\s*the rays\s*Power/.test(t) && /92\.31%/.test(t) && /one by one/.test(t)) && /Read from\s*the Gaussian beams\s*Power/.test(got[2]) && !/one by one/.test(got[2]) && /Read from\s*the beams, not the field\s*Power/.test(got[3]);
       if (!ok) console.log('stop reads', JSON.stringify(got));
       return ok ? 1 : 0;
     },
@@ -23771,7 +23812,7 @@ const TESTS = [
   },
   {
     name: 'A mirror on a piezo keeps its piezo’s settings with its steering unticked, on a bench without electronics',
-    why: 'a mirror steered and on a piezo at 20 nm/V: “Steered by signals” unticked on its panel hid the piezo’s tick and settings, still in use (SP-227). They stay, and the mirror still has its piezo input; the piezo unticked too, the section goes: 1 when all hold',
+    why: 'a mirror steered and on a piezo at 20 nm/V: “Steered by signals” unticked on its panel hid the piezo’s tick and settings, still in use (SP-227). They stay, and the mirror still has its piezo input; the piezo unticked too, its settings go and its tick stays: 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -23780,7 +23821,7 @@ const TESTS = [
       const a = piezo(); tick('Steered').querySelector('input').click(); await wait(50);
       const b = piezo() && !!tick('On a piezo') && !J.byName('M').steer && J.byName('M').piezo;
       if (b) tick('On a piezo').querySelector('input').click(); await wait(50);
-      return a && b && !tick('On a piezo') && !J.byName('M').piezo ? 1 : 0;
+      return a && b && !piezo() && !!tick('On a piezo') && !J.byName('M').piezo ? 1 : 0;
     },
   },
   {

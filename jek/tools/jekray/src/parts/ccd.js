@@ -13,6 +13,9 @@ export const ccdHeight = el => ccdRows(el) * (el.line ? el.pixH : el.pitch) * 1e
 
 /* how far a wavefront sensor's pixels are behind its face, mm */
 export const arrDepth = el => (el.arr ? el.arr.t + el.arr.gap : 0);
+/* its body, [x0, x1, y0, y1, z0, z1] in its own frame, mm: a closed box, its front just behind the face the light is read on (a wavefront
+   sensor's: its lenslets'). Drawn (core/part-solids.js, the 3D view), held (core/holders.js), and met by the light (core/det-housing.js) */
+export const ccdBody = el => { const w = Math.max(ccdWidth(el) / 2 + 5, 14), h = Math.max(ccdHeight(el) / 2 + 5, 14); return [-24 - arrDepth(el), -0.3, -w, w, -h, h]; };
 
 /* a wavefront sensor's own settings: its plate of fused-silica lenslets, facing the light, over the pixels (engines/wfs.js), and how its
    counts are read. A new one's focus on the pixels at 633 nm */

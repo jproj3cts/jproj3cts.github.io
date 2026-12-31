@@ -25,6 +25,8 @@ export function fmtNum(v) {
   const s = +(+v).toPrecision(12);
   return String(Math.abs(s - v) <= 1e-15 * Math.abs(v) ? s : +(+v).toPrecision(8));
 }
+/* ...in a box, or beside one, a few characters wide: one under 1e-4 by its power of ten, as its noughts would be all that shows */
+export const fmtBox = v => (v && Math.abs(v) < 1e-4 ? (+fmtNum(v)).toExponential() : fmtNum(v));
 /* a value that moves in steps, to 5 figures or as many more as tell one step from the next */
 export function fmtStep(v, step) {
   const s = Math.abs(step), top = Math.max(Math.abs(v), s), more = s > 0 && isFinite(s) ? Math.floor(Math.log10(top)) - Math.floor(Math.log10(s)) + 1 : 0;

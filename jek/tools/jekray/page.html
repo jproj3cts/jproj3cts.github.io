@@ -74,7 +74,7 @@
           <div class="rt-menu rt-imenu" id="fileMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="btnNew" data-icon="new">New bench</button>
             <button type="button" role="menuitem" data-icon="flask" id="makeGuidedLab">Create a guided lab from this bench…</button>
-            <button type="button" role="menuitem" data-icon="flask" data-click="btnGuidedLabs">Guided Labs…</button>
+            <button type="button" role="menuitem" data-icon="flask" id="openGuidedLabs">Guided Labs…</button>
             <button type="button" role="menuitem" id="btnOpen" data-icon="open">Open…<span class="k">Ctrl+O</span></button>
             <button type="button" role="menuitem" id="btnOpenFiles" class="rt-cloud" data-icon="folder" hidden title="One of yours or your team’s in the cloud, chosen from its folders">Open from Files…</button>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="history" id="recentItem">Open recent
@@ -341,7 +341,6 @@
         </div>
         <div class="rt-group rt-right">
           <button class="rt-btn rt-tbl rt-getpro" id="btnGetPro" type="button" hidden title="JEKrayPro: plans and prices">Get Pro</button>
-          <button class="rt-btn rt-tbl" type="button" id="btnGuidedLabs" data-icon="flask" title="Guided Labs · Learn or create a lab" aria-label="Guided Labs"><span>Guided Labs</span></button>
           <button class="rt-btn rt-tbl" id="btnShare" data-icon="share" data-need="pro" data-what="share a link" title="Your share links, and a new one that opens this bench as it is now (a free account keeps three at once; JEKrayPro any number)">Share</button>
           <button class="rt-btn rt-tbl" id="btnSave" data-icon="save" data-need="account" data-what="save the bench as a file" title="Save the bench as a .jekray file (Ctrl+S)"><span class="rt-savedot" id="saveDot" title="Changed since it was opened or saved" hidden></span>Save</button>
           <button class="rt-btn rt-icon quiet rt-tbi" id="btnExamples" type="button" data-icon="gallery" aria-haspopup="dialog" title="Examples: benches to open and learn from" aria-label="Examples"><span class="rt-tbword">Examples</span></button>

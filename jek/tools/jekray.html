@@ -2748,25 +2748,26 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   canvas.rt-late { opacity: 0.45; }
   .rt-behind .rt-readout[data-readout], .rt-behind .rt-diffcv, .rt-behind .rt-difffigs { opacity: 0.5; }
 
-/* Guided Labs uses the native bench as-is. All slides and authoring stay in this dialog. */
-#labDialog.gl{width:min(1080px,94vw);max-width:94vw;max-height:94dvh;color:#18323e;background:#fffefa;padding:0;font:400 17px/1.45 var(--jek-sans);border-radius:12px;border:0;text-align:left;overflow:auto;box-shadow:0 24px 90px #0a192f55;color-scheme:light}
-#labDialog::backdrop{background:#102330ba;backdrop-filter:blur(6px)}
+/* Guided Labs: the slides, the library and the author's pages are one dialog; a lesson's bench is the bench itself between two
+   panels. In the app's own colours, light and dark. --gl-line, --gl-warm: the drawings' two inks. */
+#labDialog,#labLeft,#labRight,#labSurface{--gl-line:var(--jek-accent-ink);--gl-warm:var(--jek-orange)}
+#labDialog.gl{width:min(1080px,94vw);max-width:94vw;max-height:94dvh;color:var(--jek-ink);background:var(--jek-panel);padding:0;font:400 1rem/1.45 var(--jek-sans);border-radius:var(--jek-radius);border:1px solid var(--jek-line);text-align:left;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 #labDialog.gl[open]{display:flex;flex-direction:column}
 #labDialog *{box-sizing:border-box}
 #labDialog header,#labDialog .glfoot,#labDialog .row,#lessonBar{display:flex;align-items:center;gap:12px}
 #labDialog .row{flex-wrap:wrap}
-#labDialog header,#labDialog .glfoot{flex:none;padding:17px 32px;background:#fffefa;min-height:72px;margin:0}
-#labDialog header{border-bottom:1px solid #dce4e6}
-#labDialog .glfoot{border-top:1px solid #dce4e6}
-#labDialog header small{display:block;font-size:15px;color:#567079;max-width:56vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#labDialog header,#labDialog .glfoot{flex:none;padding:17px 32px;background:var(--jek-panel);min-height:72px;margin:0}
+#labDialog header{border-bottom:1px solid var(--jek-line)}
+#labDialog .glfoot{border-top:1px solid var(--jek-line)}
+#labDialog header small{display:block;font-size:15px;color:var(--jek-ink-soft);max-width:56vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #labDialog header .cat{height:48px;width:48px;flex:none}
 #labDialog .grow{flex:1}
-#labDialog button,#lessonBar button{flex:none;padding:9px 16px;min-height:34px;border-radius:6px;font:600 16px/1.15 var(--jek-sans);cursor:pointer}
-#labDialog button{background:#fffefa;color:#173540;border:1px solid #ccd8db}
-#labDialog button:hover{background:#edf5f4}
-#labDialog button:focus-visible{outline:3px solid #32b8c8;outline-offset:2px}
-#labDialog button.action,#lessonBar button.action{background:#006c75;color:white;border:1px solid #006c75}
-#labDialog button.action:hover,#lessonBar button.action:hover{background:#004f58}
+#labDialog button,#lessonBar button{flex:none;padding:9px 16px;min-height:34px;border-radius:var(--jek-radius);font:600 16px/1.15 var(--jek-sans);cursor:pointer}
+#labDialog button{background:var(--jek-panel);color:var(--jek-ink);border:1px solid var(--jek-line-2)}
+#labDialog button:hover{background:var(--jek-well)}
+#labDialog button:focus-visible{outline:none;box-shadow:var(--jek-focus);border-color:var(--jek-cyan)}
+#labDialog button.action,#lessonBar button.action{background:var(--rt-strong);color:var(--rt-on-strong);border:1px solid var(--rt-strong)}
+#labDialog button.action:hover,#lessonBar button.action:hover{background:var(--rt-strong-hover)}
 #labDialog .close,#lessonBar .close{font-size:24px;padding:0 9px;border-color:transparent}
 #labDialog .slide,#labDialog section{padding:clamp(26px,4vw,62px);overflow:auto;min-height:0}
 #labDialog .slide{display:grid;grid-template-columns:1fr 1.08fr;gap:5%;align-items:center;flex:1}
@@ -2774,39 +2775,36 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
 #labDialog .slide.noart{display:flex;justify-content:center}
 #labDialog .noart .copy{max-width:740px}
 #labDialog .copy{max-height:100%;overflow-wrap:anywhere}
-#labDialog .tag{color:#00737a;font:600 14px/1.3 var(--jek-mono,monospace);text-transform:uppercase;letter-spacing:.11em}
-#labDialog h1{font-size:clamp(32px,3.45vw,49px);line-height:1.06;letter-spacing:-.035em;margin:16px 0 24px;color:#152f3c;font-weight:600}
-#labDialog p{font:400 clamp(18px,1.52vw,23px)/1.46 var(--jek-sans);color:#344e58;white-space:pre-wrap;margin:0}
-#labDialog .equation{border-left:3px solid #df7037;color:#164752;padding:0 0 0 14px;margin-top:26px;font-weight:600;font-size:clamp(17px,1.5vw,22px);white-space:pre-wrap}
-#labDialog figure{margin:0;background:#edf5f4;border-radius:10px;color:#1a3f49;padding:15px;min-width:0}
+#labDialog h1{font-size:clamp(1.6rem,2.6vw,2.3rem);line-height:1.12;letter-spacing:-.01em;margin:0 0 18px;color:var(--jek-ink);font-weight:600}
+#labDialog p{font:400 clamp(1.05rem,1.35vw,1.25rem)/1.5 var(--jek-sans);color:var(--jek-ink-soft);white-space:pre-wrap;margin:0}
+#labDialog .equation{border-left:3px solid var(--jek-orange);color:var(--jek-ink);padding:0 0 0 14px;margin-top:26px;font-weight:600;font-size:clamp(17px,1.5vw,22px);white-space:pre-wrap}
+#labDialog figure{margin:0;background:var(--jek-well);border-radius:var(--jek-radius);color:var(--jek-ink);padding:15px;min-width:0}
 #labDialog figure svg{width:100%;display:block}
-#labDialog figcaption{margin:6px auto 0;font-size:16px;text-align:center;color:#3c626b}
-#labDialog .pages{flex:1;display:flex;justify-content:center;align-items:center;gap:12px;color:#50616b;font-variant-numeric:tabular-nums}
-#labDialog progress{width:clamp(50px,14vw,180px);height:7px;accent-color:#00737a}
+#labDialog figcaption{margin:6px auto 0;font-size:16px;text-align:center;color:var(--jek-ink-soft)}
+#labDialog .pages{flex:1;display:flex;justify-content:center;align-items:center;gap:12px;color:var(--jek-ink-soft);font-variant-numeric:tabular-nums}
+#labDialog progress{width:clamp(50px,14vw,180px);height:7px;accent-color:var(--jek-orange)}
 #labDialog .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:25px}
-#labDialog .cards article{border:1px solid #d7e1e0;padding:15px 15px 22px;border-radius:9px}
-#labDialog .cards h2{font-size:clamp(19px,1.85vw,26px);margin:18px 2px;overflow-wrap:anywhere;color:#173445;line-height:1.17}
+#labDialog .cards article{border:1px solid var(--jek-line);padding:15px 15px 22px;border-radius:var(--jek-radius)}
+#labDialog .cards h2{font-size:clamp(19px,1.85vw,26px);margin:18px 2px;overflow-wrap:anywhere;color:var(--jek-ink);line-height:1.17}
 #labDialog .thumb svg{height:min(21vh,200px)}
 #labDialog .thumb figcaption{display:none}
 #labDialog .library,#labDialog.library h1{margin-top:0}
 #labDialog.library section{padding:28px 38px 34px}
 #labDialog.library header{justify-content:space-between}
-#labDialog.library a{margin-left:auto;color:#006673;font-size:16px}
-#labDialog .error:not(:empty){background:#fff1da;padding:11px 24px;color:#8b3a15;flex:none}
+#labDialog.library a{margin-left:auto;color:var(--jek-accent-ink);font-size:16px}
+#labDialog .error:not(:empty){background:var(--rt-warm-bg);padding:11px 24px;color:var(--rt-warm-ink);flex:none}
 #labDialog .editing{display:grid;grid-template-columns:27% 1fr;gap:22px;padding:24px}
 #labDialog .editing nav{display:flex;flex-direction:column;gap:4px;overflow:auto;max-height:55vh}
-#labDialog nav button{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:left;border-color:transparent;border-radius:3px}
-#labDialog nav button.selected{background:#e4f1ef;color:#006873}
+#labDialog nav button{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:left;border-color:transparent;border-radius:var(--jek-radius)}
+#labDialog nav button.selected{background:var(--jek-well);color:var(--jek-accent-ink)}
 #labDialog label{display:block;font-size:15px;font-weight:600;flex:1}
-#labDialog :is(input,textarea,select){display:block;color:#16323e;background:white;border:1px solid #b5c6ca;padding:7px 10px;border-radius:4px;font:400 16px/1.3 var(--jek-sans);width:100%;margin:3px 0 10px;max-width:100%;resize:vertical}
+#labDialog :is(input,textarea,select){display:block;color:var(--jek-ink);background:var(--rt-surface);border:1px solid var(--jek-line-2);padding:7px 10px;border-radius:var(--jek-radius);font:400 16px/1.3 var(--jek-sans);width:100%;margin:3px 0 10px;max-width:100%;resize:vertical}
 #labDialog .form small{display:block;margin:6px 0 12px}
 #lessonBar{background:var(--jek-panel);border-bottom:1px solid var(--jek-line);padding:6px 14px;flex:none;font:600 16px/1.25 var(--jek-sans)}
 #lessonBar[hidden]{display:none}
 #lessonBar button{padding:6px 10px;font-size:15px}
 #lessonBar .instruction{flex:1;text-align:center;max-height:5rem;overflow:auto}
-#lessonBar .problem{color:#c66921}
-/* Keep the bench name and save status readable on laptops. File > Guided Labs stays available. */
-@media (max-width: 1500px) { .rt-bar #btnGuidedLabs { display: none; } }
+#lessonBar .problem{color:var(--rt-warm-ink2)}
 @media(max-width:760px),(max-height:520px){
  #labDialog .slide,#labDialog .cards,#labDialog .editing{display:block}
  #labDialog header,#labDialog .glfoot{padding:10px 12px;min-height:52px;gap:6px;flex-wrap:wrap}
@@ -2819,83 +2817,91 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
  #lessonBar{padding:4px;gap:4px;flex-wrap:wrap}
  #lessonBar .instruction{flex-basis:100%;order:-1;text-align:left;font-size:14px}
 }
-#labDialog.settings article{display:grid;grid-template-columns:18% 49% 33%;padding:18px 0;gap:0;border-top:1px solid #ccdadd}
+#labDialog.settings article{display:grid;grid-template-columns:18% 49% 33%;padding:18px 0;gap:0;border-top:1px solid var(--jek-line)}
 #labDialog.settings section{padding:24px 32px}
 #labDialog.settings h3{margin:7px 8px 0 0;font-size:17px;overflow-wrap:anywhere}
-#labDialog.settings .legend{border:none;padding-bottom:9px;color:#076c72;margin-top:12px;font-size:15px}
-#labDialog.settings label{display:flex;align-items:center;gap:8px;font-size:15px;color:#16323e;font-weight:500;margin:6px 0}
-#labDialog.settings input[type=checkbox]{width:17px;height:17px;accent-color:#007981;flex:none;margin:0}
+#labDialog.settings .legend{border:none;padding-bottom:9px;color:var(--jek-accent-ink);margin-top:12px;font-size:15px}
+#labDialog.settings label{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--jek-ink);font-weight:500;margin:6px 0}
+#labDialog.settings input[type=checkbox]{width:17px;height:17px;accent-color:var(--jek-accent);flex:none;margin:0}
 #labDialog.settings input[type=number]{width:84px;padding:5px;margin:0}
 #labDialog.settings .allow{display:flex;gap:10px;flex-wrap:wrap;padding:2px 10px 2px 0}
-#labDialog.settings .allow label:not(:first-child){font-size:13px;color:#5d7279}
+#labDialog.settings .allow label:not(:first-child){font-size:13px;color:var(--jek-ink-soft)}
 #labLeft,#labRight,#labSurface{display:none}
 .rt-app.studentLab .rt-toolbar,.rt-app.studentLab .rt-grid>:not(#stageCol,#labLeft,#labRight),.studentLab #stageCol>:not(#stage),.studentLab #stage>:not(#bench,#labSurface){display:none!important}
 .rt-app.studentLab .rt-grid{display:grid!important;position:relative;grid-template-columns:clamp(225px,19vw,290px) minmax(0,1fr) clamp(298px,25vw,420px)!important;grid-template-rows:minmax(0,1fr)!important;gap:0;flex:1;min-height:0}
 .rt-app.studentLab #stageCol{grid-column:2;grid-row:1;position:relative;min-width:0;overflow:hidden}
-.studentLab #labLeft,.studentLab #labRight{display:block;grid-row:1;min-width:0;min-height:0;overflow:auto;background:#fcfdfb;color:#1d3842;padding:20px 18px;box-sizing:border-box;font:400 15px/1.4 var(--jek-sans);overflow-wrap:anywhere}
-.studentLab #labLeft{grid-column:1;border-right:1px solid #d4dddd}
-.studentLab #labRight{grid-column:3;border-left:1px solid #d4dddd}
-.studentLab :is(#labLeft,#labRight) :is(h2,h3){color:#16333e;letter-spacing:-.015em;font:600 18px/1.2 var(--jek-sans);margin:0 0 10px}
+.studentLab #labLeft,.studentLab #labRight{display:block;grid-row:1;min-width:0;min-height:0;overflow:auto;background:var(--jek-panel);color:var(--jek-ink);padding:20px 18px;box-sizing:border-box;font:400 15px/1.4 var(--jek-sans);overflow-wrap:anywhere}
+.studentLab #labLeft{grid-column:1;border-right:1px solid var(--jek-line)}
+.studentLab #labRight{grid-column:3;border-left:1px solid var(--jek-line)}
+.studentLab :is(#labLeft,#labRight) :is(h2,h3){color:var(--jek-ink);letter-spacing:-.015em;font:600 18px/1.2 var(--jek-sans);margin:0 0 10px}
 .studentLab :is(#labLeft,#labRight) h2{font-size:23px}
-.studentLab :is(#labLeft,#labRight) small{color:#53737a;font-size:14px}
-.studentLab :is(#labLeft,#labRight) section{border-top:1px solid #d5e0df;margin-top:16px;padding-top:13px}
-.studentLab #labLeft section h3{color:#00767b;font-size:16px}
+.studentLab :is(#labLeft,#labRight) small{color:var(--jek-ink-soft);font-size:14px}
+.studentLab :is(#labLeft,#labRight) section{border-top:1px solid var(--jek-line);margin-top:16px;padding-top:13px}
+.studentLab #labLeft section h3{color:var(--jek-accent-ink);font-size:16px}
 .studentLab #labRight h3{margin-top:4px}
-.studentLab #labRight output{font-weight:600;font-size:clamp(19px,1.7vw,27px);font-variant-numeric:tabular-nums;color:#007780}
+.studentLab #labRight output{font-weight:600;font-size:clamp(19px,1.7vw,27px);font-variant-numeric:tabular-nums;color:var(--jek-accent-ink)}
 .studentLab #labRight canvas,.studentLab #labRight svg{display:block;width:100%}
-.studentLab #labRight .mini figure{margin:10px 0;background:#edf5f4;border-radius:8px;padding:5px}
-.studentLab #labRight figcaption{font-size:13px;text-align:center;color:#467078}
+.studentLab #labRight .mini figure{margin:10px 0;background:var(--jek-well);border-radius:var(--jek-radius);padding:5px}
+.studentLab #labRight figcaption{font-size:13px;text-align:center;color:var(--jek-ink-soft)}
 .studentLab #labRight[aria-busy=true] section{opacity:.6}
 .studentLab #labSurface{display:block;position:absolute;inset:0;z-index:10;touch-action:none;user-select:none;overflow:hidden}
 .studentLab #bench{pointer-events:none}
-#labLeft button,.studentLab .slot{cursor:pointer;background:#fff;border:1px solid #cbd8d7;color:#18393d;border-radius:7px;font:500 15px/1.3 var(--jek-sans)}
+#labLeft button,.studentLab .slot{cursor:pointer;background:var(--rt-surface);border:1px solid var(--jek-line-2);color:var(--jek-ink);border-radius:var(--jek-radius);font:500 15px/1.3 var(--jek-sans)}
 #labLeft .supply{display:flex;align-items:center;gap:8px;text-align:left;width:100%;min-height:66px;padding:10px;margin:12px 0;touch-action:none;user-select:none;cursor:grab}
-#labLeft .supply canvas{width:48px;height:auto;border-radius:4px}
-#labLeft .supply b{margin-left:auto;color:#007678}
-#labLeft .supply[aria-pressed=true],#labLeft button:enabled:hover{background:#e7f4f3;border-color:#00767b}
+#labLeft .supply canvas{width:48px;height:auto;border-radius:var(--jek-radius)}
+#labLeft .supply b{margin-left:auto;color:var(--jek-accent-ink)}
+#labLeft .supply[aria-pressed=true],#labLeft button:enabled:hover{background:var(--jek-well);border-color:var(--jek-accent-ink)}
 #labLeft .supply:disabled{opacity:.6;cursor:default}
 #labLeft .gl-clear{margin:16px 0 0;padding:8px 12px;font-size:14px}
 #labLeft .gl-control{margin:9px 0 13px}
 #labLeft .gl-control label{font-weight:500}
 #labLeft .gl-control div{display:flex;align-items:center;gap:10px;margin:4px 0}
-#labLeft input[type=number]{font:500 16px/1.35 var(--jek-sans);width:100%;min-width:0;padding:5px 9px;background:#fff;color:#173c44;border:1px solid #c0d0d2;border-radius:5px}
-#labLeft input[type=range]{display:block;width:100%;accent-color:#027780;cursor:pointer;margin:6px 0}
-#labLeft .gl-control span{min-width:32px;color:#566c73}
-#labSurface .slot{position:absolute;transform:translate(-50%,-50%);border:2px dashed #00858c;border-radius:50%;width:42px;height:42px;background:#d9f5f3aa;color:#08636c;padding:0}
-#labSurface .slot:enabled:hover{background:#99dfd8}
+#labLeft input[type=number]{font:500 16px/1.35 var(--jek-sans);width:100%;min-width:0;padding:5px 9px;background:var(--rt-surface);color:var(--jek-ink);border:1px solid var(--jek-line-2);border-radius:var(--jek-radius)}
+#labLeft input[type=range]{display:block;width:100%;accent-color:var(--jek-accent);cursor:pointer;margin:6px 0}
+#labLeft .gl-control span{min-width:32px;color:var(--jek-ink-soft)}
+#labSurface .slot{position:absolute;transform:translate(-50%,-50%);border:2px dashed var(--jek-sky);border-radius:50%;width:42px;height:42px;background:color-mix(in srgb,var(--jek-sky) 30%,transparent);color:var(--jek-accent-ink);padding:0}
+#labSurface .slot:enabled:hover{background:color-mix(in srgb,var(--jek-sky) 60%,transparent)}
 #labSurface .slot.filled{border-color:transparent;background:transparent}
-#labSurface .slot span,.studentLab .gl-scale,.studentLab .dimension{position:absolute;white-space:nowrap;font:500 14px/1.4 var(--jek-sans);background:#fffef9eb;color:#155257;padding:3px 7px;border-radius:5px}
+#labSurface .slot span,.studentLab .gl-scale,.studentLab .dimension{position:absolute;white-space:nowrap;font:500 14px/1.4 var(--jek-sans);background:var(--rt-over);color:var(--jek-accent-ink);padding:3px 7px;border-radius:var(--jek-radius)}
 #labSurface .slot span{left:50%;transform:translateX(-50%)}
 .studentLab .gl-scale{left:18px;top:16px;max-width:93%;white-space:normal;overflow-wrap:anywhere}
-.studentLab .dimension{box-sizing:border-box;text-align:center;padding:3px 0;border:1px solid #007b80;border-bottom:none;border-radius:0}
-#labCarry{position:fixed;z-index:100000;pointer-events:none;font:600 16px var(--jek-sans);color:white;background:#006c75;padding:10px 15px;border-radius:6px}
-.studentLab #lessonBar{background:#fff;border-bottom:1px solid #d4dddd;min-height:55px;color:#1b3640}
-.studentLab #lessonBar button:not(.action){color:#123944;background:#fff}
+.studentLab .dimension{box-sizing:border-box;text-align:center;padding:3px 0;border:1px solid var(--jek-accent-ink);border-bottom:none;border-radius:0}
+#labCarry{position:fixed;z-index:100000;pointer-events:none;font:600 16px var(--jek-sans);background:var(--rt-strong);color:var(--rt-on-strong);padding:10px 15px;border-radius:var(--jek-radius)}
+.studentLab #lessonBar{background:var(--rt-surface);border-bottom:1px solid var(--jek-line);min-height:55px;color:var(--jek-ink)}
+.studentLab #lessonBar button:not(.action){color:var(--jek-ink);background:var(--rt-surface)}
 @media(max-height:770px){.studentLab #labLeft,.studentLab #labRight{padding:10px 14px}.studentLab :is(#labLeft,#labRight) section{margin-top:10px;padding-top:9px}#labLeft .gl-control{margin:7px 0}}
 @media(max-width:940px){.rt-app.studentLab .rt-grid{grid-template-columns:192px minmax(320px,1fr) 252px!important;overflow:auto}.studentLab #labLeft,.studentLab #labRight{padding:10px}#labDialog.settings article{display:block}#labDialog.settings .legend{display:none}}
-.studentLab #labRight select{float:right;max-width:70px;min-width:56px;padding:2px 4px;font:500 14px var(--jek-sans);color:#11636c;border-radius:5px;border:1px solid #b8cdcd;background:#fff}
+.studentLab #labRight select{float:right;max-width:70px;min-width:56px;padding:2px 4px;font:500 14px var(--jek-sans);color:var(--jek-accent-ink);border-radius:var(--jek-radius);border:1px solid var(--jek-line-2);background:var(--rt-surface)}
 .studentLab #labRight h3{clear:both;padding-top:3px}
-.studentLab #labLeft .supply:disabled b{color:#00736d}
+.studentLab #labLeft .supply:disabled b{color:var(--jek-accent-ink)}
 @media(min-height:810px){.studentLab #labLeft .gl-control{margin-bottom:19px}}
-#labStudio{background:#eaf5f3;color:#184349;flex:none;border-bottom:1px solid #9dc5c5;padding:9px 16px;font:500 15px/1.35 var(--jek-sans)}
+#labStudio{background:var(--jek-well);color:var(--jek-ink);flex:none;border-bottom:1px solid var(--jek-line-2);padding:9px 16px;font:500 15px/1.35 var(--jek-sans)}
 #labStudio .st-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #labStudio b{font-size:18px;padding-right:6px}
-#labStudio button,#labStudio input{font:500 14px var(--jek-sans);padding:7px 11px;border:1px solid #b0cbca;border-radius:6px;color:#17434b;background:white;cursor:pointer}
-#labStudio button:hover{border-color:#00777d}
+#labStudio button,#labStudio input{font:500 14px var(--jek-sans);padding:7px 11px;border:1px solid var(--jek-line-2);border-radius:var(--jek-radius);color:var(--jek-ink);background:var(--rt-surface);cursor:pointer}
+#labStudio button:hover{border-color:var(--jek-accent-ink)}
 #labStudio input{cursor:text;min-width:120px;width:17vw;font-size:16px}
 #labStudio .grow{flex:1}
-#labStudio button[data-teach=slides],#labStudio button[data-teach=settings]{color:#fff;background:#006c73;border-color:#006c73}
+#labStudio button[data-teach=slides],#labStudio button[data-teach=settings]{color:var(--rt-on-strong);background:var(--rt-strong);border-color:var(--rt-strong)}
 #labStudio .st-help{font-size:14px;margin-top:6px}
-#labStudio .problem{color:#a63709}
-#labDialog.library .glfoot button:last-of-type{background:#00727a;color:white}
+#labStudio .problem{color:var(--rt-danger-ink)}
 .studentLab.flightLab .rt-grid{grid-template-columns:clamp(212px,17vw,268px) minmax(340px,1fr) clamp(336px,30vw,490px)!important;overflow:auto}
-.studentLab #labRight #flightScope svg{display:block;cursor:crosshair;background:#0b222d;border-radius:7px;margin:8px 0}
+.studentLab #labRight #flightScope svg{display:block;cursor:crosshair;background:#1b1f22;border-radius:var(--jek-radius);margin:8px 0}
 #flightScope .maskRow,#flightScope .timerRow{display:flex;gap:10px;margin:10px 0}
-#flightScope button{background:#e4f2f2;color:#145362;border:1px solid #c2d9d8;padding:8px 12px;border-radius:6px;cursor:pointer;font:600 15px var(--jek-sans);flex:1}
-#flightScope button:last-child{background:#fff1dd;color:#883e09;border-color:#edcea9}
-#flightScope .ft-help{font-size:14px;color:#3e6268;line-height:1.4;margin:6px 0}
+#flightScope button{background:var(--jek-well);color:var(--jek-ink);border:1px solid var(--jek-line-2);padding:8px 12px;border-radius:var(--jek-radius);cursor:pointer;font:600 15px var(--jek-sans);flex:1}
+#flightScope button:last-child{background:var(--rt-warm-bg);color:var(--rt-warm-ink)}
+#flightScope .ft-help{font-size:14px;color:var(--jek-ink-soft);line-height:1.4;margin:6px 0}
 #labRight table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
-#labRight td,#labRight th{padding:4px;border-bottom:1px solid #d2e2df;text-align:right}
+#labRight td,#labRight th{padding:4px;border-bottom:1px solid var(--jek-line);text-align:right}
+#labDialog.deck::before,#labDialog.library::before{content:"";flex:none;height:5px;background:linear-gradient(90deg,var(--jek-amber) 20%,var(--jek-orange) 0 40%,var(--jek-red) 0 60%,var(--jek-sky) 0 80%,var(--jek-cyan) 0)}
+#labDialog .draft{padding:10px 14px;margin:0 0 18px;border:1px solid var(--jek-line-2);background:var(--rt-warm-bg);color:var(--rt-warm-ink)}
+#labDialog .draft span{flex:1}
+/* on a phone the bench is above, its controls and readouts below it */
+@media(max-width:700px){
+ .rt-app.studentLab .rt-grid,.studentLab.flightLab .rt-grid{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:46dvh auto auto!important;overflow:auto}
+ .rt-app.studentLab #stageCol,.studentLab #labLeft,.studentLab #labRight{grid-column:1}
+ .rt-app.studentLab #stageCol{grid-row:1}.studentLab #labLeft{grid-row:2;border-right:0}.studentLab #labRight{grid-row:3;border-left:0;border-top:1px solid var(--jek-line)}
+}
 </style>
 </head>
 <body>
@@ -2916,7 +2922,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
           <div class="rt-menu rt-imenu" id="fileMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="btnNew" data-icon="new">New bench</button>
             <button type="button" role="menuitem" data-icon="flask" id="makeGuidedLab">Create a guided lab from this bench…</button>
-            <button type="button" role="menuitem" data-icon="flask" data-click="btnGuidedLabs">Guided Labs…</button>
+            <button type="button" role="menuitem" data-icon="flask" id="openGuidedLabs">Guided Labs…</button>
             <button type="button" role="menuitem" id="btnOpen" data-icon="open">Open…<span class="k">Ctrl+O</span></button>
             <button type="button" role="menuitem" id="btnOpenFiles" class="rt-cloud" data-icon="folder" hidden title="One of yours or your team’s in the cloud, chosen from its folders">Open from Files…</button>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="history" id="recentItem">Open recent
@@ -3183,7 +3189,6 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
         </div>
         <div class="rt-group rt-right">
           <button class="rt-btn rt-tbl rt-getpro" id="btnGetPro" type="button" hidden title="JEKrayPro: plans and prices">Get Pro</button>
-          <button class="rt-btn rt-tbl" type="button" id="btnGuidedLabs" data-icon="flask" title="Guided Labs · Learn or create a lab" aria-label="Guided Labs"><span>Guided Labs</span></button>
           <button class="rt-btn rt-tbl" id="btnShare" data-icon="share" data-need="pro" data-what="share a link" title="Your share links, and a new one that opens this bench as it is now (a free account keeps three at once; JEKrayPro any number)">Share</button>
           <button class="rt-btn rt-tbl" id="btnSave" data-icon="save" data-need="account" data-what="save the bench as a file" title="Save the bench as a .jekray file (Ctrl+S)"><span class="rt-savedot" id="saveDot" title="Changed since it was opened or saved" hidden></span>Save</button>
           <button class="rt-btn rt-icon quiet rt-tbi" id="btnExamples" type="button" data-icon="gallery" aria-haspopup="dialog" title="Examples: benches to open and learn from" aria-label="Examples"><span class="rt-tbword">Examples</span></button>
@@ -67850,7 +67855,7 @@ function drawDiff(cv, D, el, late) {
     c.beginPath(); c.moveTo(xr - wt - 24, ly); c.lineTo(xr - wt - 5, ly); c.stroke(); ly += 12;
   }
   c.setLineDash([]);
-  if (marker > xa && marker < xb) {
+  if (marker > 0 && marker > xa && marker < xb) {      // (a slit has no Airy radius)
     const t = 'Airy radius ' + fmtLen(marker), x = X(marker), left = x + 5 + c.measureText(t).width > A.l + A.w;
     c.textAlign = left ? 'right' : 'left'; c.fillText(t, x + (left ? -5 : 5), view === 'ee' ? A.t + A.h - 8 : ly);
     cv._mark = t;
@@ -100867,7 +100872,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["The Optics designer’s <b>clear radii follow the beam</b> until you type them, so a wider aperture no longer meets a lens too small for it. Press A beside one to let it follow again. Designs made before keep the radii they have.","A design in the Optics designer can <b>start empty or from a concave mirror</b>, beside the singlet and the doublet.","The Optics designer’s File menu <b>opens and saves .zmx files</b>, and saves the layout as a PNG, SVG or PDF.","In the Optics designer the image plane can be set where the <b>spots are smallest</b>, over every field and wavelength, beside the paraxial focus.","The Optics designer shows a telescope’s <b>angular magnification and exit pupil</b> when its light leaves parallel.","In the Optics designer’s table the <b>surfaces’ names stay in view</b> as it is scrolled sideways, and a row has a right-click menu.","<b>Use on a bench</b> gives a design an empty bench tab of its own, and the screen at its image moves with it as the design changes.","The Optics designer’s <b>optimiser stops when it has all but ended</b>: less than 0.1% off the merit in 200 cycles.","The Optics designer’s <b>working F-number</b> is from the real rays at the pupil’s edge, and with it the Airy radius, the FFT PSF and the MTF’s cutoff. At f/1 they could be 23% out. The paraxial F-number is shown beside it.","<b>Ctrl+O</b> opens JEKray’s own Open. The browser’s put the chosen file’s text in place of the page.","A <b>Wavefront sensor</b>, in the Detectors group: a plate of microlenses over a camera’s pixels. Its panel shows the wavefront its spots say, with its tilt, radius, RMS and Zernike terms, and it can be a measure for the optimiser. A <b>Microlens array</b> on its own is in the Shaping and filtering group.","Fixed: a <b>freeform face’s own terms</b> were left out of the diffracted field, which saw the face without them. They are now in it, as they were for rays.","Fixed: a screen’s <b>Strehl ratio</b> could be worked out from the wrong beams, or its figures not come at all, if the bench changed while they were being worked out on a browser without background workers.","<b>New icons for every part</b> in Add and the parts bar’s lists: a line drawing of what each does to the light, in the bar’s own style, in place of a small picture of it on the bench.","A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.","A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.","A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.","In the Optics designer an <b>analysis already open follows every change</b>. After a freeform term or a tilt alone was changed, the spot diagram, the MTF and the others went on showing the design as it was before.","The Optics designer can be worked <b>from the keyboard</b>: Return, Undo, the V buttons and a solve’s panel keep your place, Escape gives an entry up, and the arrows go along the tabs.","In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],718],
+  ["1.1","12 October 2026",["<b>Guided Labs</b>, under File: lessons that run on the bench, where a student places the parts, changes what the teacher allows and records readings. Double-slit interference and the speed of light are built in, and you can make your own and give it to students as a file.","The Optics designer’s <b>clear radii follow the beam</b> until you type them, so a wider aperture no longer meets a lens too small for it. Press A beside one to let it follow again. Designs made before keep the radii they have.","A design in the Optics designer can <b>start empty or from a concave mirror</b>, beside the singlet and the doublet.","The Optics designer’s File menu <b>opens and saves .zmx files</b>, and saves the layout as a PNG, SVG or PDF.","In the Optics designer the image plane can be set where the <b>spots are smallest</b>, over every field and wavelength, beside the paraxial focus.","The Optics designer shows a telescope’s <b>angular magnification and exit pupil</b> when its light leaves parallel.","In the Optics designer’s table the <b>surfaces’ names stay in view</b> as it is scrolled sideways, and a row has a right-click menu.","<b>Use on a bench</b> gives a design an empty bench tab of its own, and the screen at its image moves with it as the design changes.","The Optics designer’s <b>optimiser stops when it has all but ended</b>: less than 0.1% off the merit in 200 cycles.","The Optics designer’s <b>working F-number</b> is from the real rays at the pupil’s edge, and with it the Airy radius, the FFT PSF and the MTF’s cutoff. At f/1 they could be 23% out. The paraxial F-number is shown beside it.","<b>Ctrl+O</b> opens JEKray’s own Open. The browser’s put the chosen file’s text in place of the page.","A <b>Wavefront sensor</b>, in the Detectors group: a plate of microlenses over a camera’s pixels. Its panel shows the wavefront its spots say, with its tilt, radius, RMS and Zernike terms, and it can be a measure for the optimiser. A <b>Microlens array</b> on its own is in the Shaping and filtering group.","Fixed: a <b>freeform face’s own terms</b> were left out of the diffracted field, which saw the face without them. They are now in it, as they were for rays.","Fixed: a screen’s <b>Strehl ratio</b> could be worked out from the wrong beams, or its figures not come at all, if the bench changed while they were being worked out on a browser without background workers.","<b>New icons for every part</b> in Add and the parts bar’s lists: a line drawing of what each does to the light, in the bar’s own style, in place of a small picture of it on the bench.","A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.","A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.","A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.","In the Optics designer an <b>analysis already open follows every change</b>. After a freeform term or a tilt alone was changed, the spot diagram, the MTF and the others went on showing the design as it was before.","The Optics designer can be worked <b>from the keyboard</b>: Return, Undo, the V buttons and a solve’s panel keep your place, Escape gives an entry up, and the arrows go along the tabs."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],719],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -107292,6 +107297,76 @@ function wireSecondPress() {
   window.addEventListener('click', e => { if (e.detail === 2 && e.target.closest && e.target.closest(TURNS)) swallow(e); }, true);
   window.addEventListener('keydown', () => { eating = false; last = null; }, true);
 }
+/* ==========================================================================
+   Guided Labs: a lesson file read safely, and the sums its readings go through. Pure, so test/node/lessons.test.mjs
+   reads them without a page.
+   ========================================================================== */
+const LESSON_VERSION = 5;
+const LESSON_KINDS = ['custom', 'flight', 'slits'];
+const LESSON_ACTIONS = ['', 'practice', 'align', 'read', 'isolate'];
+const LESSON_ART = ['none', 'layout', 'waves', 'slit', 'geometry', 'laser', 'fringes', 'flight', 'pulse', 'analysis', 'result'];
+const LESSON_PAGES = 200, LESSON_PARTS = 2000;
+
+/* A lesson as it is used, made afresh from what a file says: only the fields a lesson has, each of its own kind, and
+   every part through JEKray's own reading of a part (normPart: normElement). A lesson file is passed from one person to
+   another, so nothing in it reaches the page as it was written. Throws, in words for the person opening it. */
+function cleanLesson(file, normPart) {
+  if (!file || typeof file !== 'object' || file.format !== 'jeklab') throw new Error('This is not a Guided Labs lesson (.jeklab).');
+  if (file.version > LESSON_VERSION) throw new Error('This lesson was made by a newer version of JEKray. Reload the page and try again.');
+  const bench = file.bench, words = (v, most) => (typeof v === 'string' ? v : '').slice(0, most);
+  if (file.version !== LESSON_VERSION || !LESSON_KINDS.includes(file.kind) || !words(file.title, 200).trim() ||
+    !bench || bench.format !== 'jekray' || !Array.isArray(bench.elements) || !bench.elements.length || !Array.isArray(file.pages) || !file.pages.length)
+    throw new Error('This lesson is incomplete. Ask whoever made it to export it again.');
+  if (file.pages.length > LESSON_PAGES || bench.elements.length > LESSON_PARTS) throw new Error('This lesson is too large to open.');
+  const elements = bench.elements.map(e => (e && typeof e === 'object' ? normPart(e) : null)).filter(Boolean);
+  if (!elements.length) throw new Error('This lesson has no parts that JEKray knows.');
+  const key = k => typeof k === 'string' && /^\d{1,4}\.[A-Za-z][\w.]{0,60}$/.test(k);
+  const lesson = {
+    format: 'jeklab', version: LESSON_VERSION, id: words(file.id, 60).replace(/[^\w-]/g, ''), kind: file.kind, title: words(file.title, 200),
+    // (a built-in lesson's bench is held to the built-in one, to the letter, by whoever asks for this)
+    bench: file.kind === 'custom' ? { ...bench, elements } : bench,
+    pages: file.pages.map(p => {
+      const q = p && typeof p === 'object' ? p : {};
+      return {
+        stage: Number.isInteger(q.stage) && q.stage >= 0 && q.stage <= 5 ? q.stage : 0,
+        title: words(q.title, 300), text: words(q.text, 20000), eq: words(q.eq, 2000),
+        art: LESSON_ART.includes(q.art) ? q.art : 'none', action: LESSON_ACTIONS.includes(q.action) ? q.action : '',
+        target: Number.isFinite(q.target) ? q.target : null,
+        ...(typeof q.equipment === 'string' ? { equipment: words(q.equipment, 200), autoName: words(q.autoName, 300) } : {}),
+      };
+    }),
+    controls: (Array.isArray(file.controls) ? file.controls : []).filter(c => c && key(c.key) && Number.isFinite(c.min) && Number.isFinite(c.max)).map(c => ({ key: c.key, min: c.min, max: c.max })),
+    pinned: (Array.isArray(file.pinned) ? file.pinned : []).filter(key),
+  };
+  if (file.pdf !== undefined) {
+    if (typeof file.pdf !== 'string' || !/^JVBERi0[A-Za-z0-9+/=]+$/.test(file.pdf)) throw new Error('The manual in this lesson is not a PDF.');
+    lesson.pdf = file.pdf;
+  }
+  return lesson;
+}
+
+/* The speed of light from delay (y, ns) against mirror position (L, mm): a straight line by least squares with a free
+   intercept, and the standard error of its slope. The light goes there and back, so v = 2 / slope (2e6 / m, in m/s). */
+function fitDelays(rows) {
+  const n = rows.length, mean = f => rows.reduce((s, r) => s + f(r), 0) / n;
+  const x = mean(r => r.L), t = mean(r => r.y), xx = mean(r => (r.L - x) ** 2);
+  if (n < 2 || !(xx > 0)) return null;
+  const m = mean(r => (r.L - x) * (r.y - t)) / xx, b = t - m * x;
+  const res = Math.sqrt(mean(r => (r.y - m * r.L - b) ** 2)), se = n > 2 ? res / Math.sqrt((n - 2) * xx) : NaN, v = 2e6 / m;
+  return { m, b, v, res, se, sv: Math.abs(v * se / m) };
+}
+
+/* Half the distance between the bright fringes either side of the middle one, from the light along a line across the
+   screen ({ x, I }); null where they are not resolved. Each peak is placed by the parabola through its three samples. */
+function fringeSpacing(cut) {
+  if (!cut) return null;
+  const { x, I } = cut, top = I.reduce((a, b) => Math.max(a, b), 0), peaks = [];
+  for (let j = 1; j + 1 < x.length; j++) if (I[j] > 0.08 * top && I[j] >= I[j - 1] && I[j] > I[j + 1])
+    peaks.push(x[j] + 0.5 * (x[j + 1] - x[j]) * (I[j - 1] - I[j + 1]) / (I[j - 1] - 2 * I[j] + I[j + 1]));
+  const n = peaks.reduce((a, b, j) => (Math.abs(b) < Math.abs(peaks[a]) ? j : a), 0);
+  if (!(peaks[n - 1] < 0 && peaks[n + 1] > 0)) return null;
+  return { left: peaks[n - 1], right: peaks[n + 1], y: (peaks[n + 1] - peaks[n - 1]) / 2 };
+}
 function wireGuidedLabs(){
 const $=id=>document.getElementById(id),dialog=$('labDialog'),bar=$('lessonBar');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -107317,14 +107392,6 @@ function flightPages(){
  slide(5,'Speed from the slope','A 1 mm shift changes the round trip by 2 mm. The speed follows from the slope. The fit error reflects scatter from the cursor grid alone. Real timing also depends on detector bandwidth, alignment and rail calibration.','result'));
  return pages
 }
-function fitFlight(rows){
- const n=rows.length,mean=f=>rows.reduce((s,r)=>s+f(r),0)/n;
- const x=mean(r=>r.L),t=mean(r=>r.y),xx=mean(r=>(r.L-x)**2);
- if(n<2||!(xx>0))return null;
- const m=mean(r=>(r.L-x)*(r.y-t))/xx,b=t-m*x;
- const res=Math.sqrt(mean(r=>(r.y-m*r.L-b)**2)),se=res/Math.sqrt((n-2)*xx),v=2e6/m;
- return {m,b,v,res,se,sv:Math.abs(v*se/m)}
-}
 function readPeaks(){
  const branches=pulseReport(piece(4))?.branches||[];
  if(branches.length!==2)return null;
@@ -107349,8 +107416,8 @@ function addScope(){
   const visible=active.visible,show=v=>Number.isFinite(v)?v.toFixed(2):'—';
   const X=v=>32+v*36;
   let svg='';
-  for(let j=0;j<=10;j++)svg+='<path d="M'+X(j)+' 22V179" stroke="#35505a"/><text x="'+X(j)+'" y="199">'+j+'</text>';
-  for(let j=0;j<=4;j++)svg+='<path d="M32 '+(179-j*38)+'h360" stroke="#35505a"/>';
+  for(let j=0;j<=10;j++)svg+='<path d="M'+X(j)+' 22V179" stroke="#3a4348"/><text x="'+X(j)+'" y="199">'+j+'</text>';
+  for(let j=0;j<=4;j++)svg+='<path d="M32 '+(179-j*38)+'h360" stroke="#3a4348"/>';
   peaks.forEach((p,i)=>{
    if(!visible[i])return;
    let pts='';
@@ -107359,12 +107426,12 @@ function addScope(){
     const val=p.power/Math.cosh(u)**2;
     pts+=X(t).toFixed(2)+','+(179-138*val).toFixed(2)+' '
    }
-   const col=i?'#ffaf66':'#54e2d2';
+   const col=i?'#ffb347':'#73b9ca';
    svg+='<polyline points="'+pts+'" fill="none" stroke="'+col+'" stroke-width="2.4"/>';
    if(Number.isFinite(a[i]))svg+='<path d="M'+X(a[i])+' 22V180" stroke="'+col+'" stroke-dasharray="5 4"/><text x="'+X(a[i])+'" y="17">'+(i?'B':'A')+'</text>'
   });
   box.innerHTML='<small>Fast photodiode</small><h3>Pulse timing</h3><div class="maskRow">'+(isolate?masks.map((v,j)=>'<label><input type="checkbox" data-arm="'+j+'" '+(visible[j]?'checked':'')+'> '+v+'</label>').join(''):'')+'</div>'+
-  '<svg viewBox="0 0 416 231" aria-label="Normalised optical pulses versus time"><g text-anchor="middle" font-size="15" fill="#e2f1f4">'+svg+'<text x="212" y="221">Time (ns)</text></g></svg>'+
+  '<svg viewBox="0 0 416 231" aria-label="Normalised optical pulses versus time"><g text-anchor="middle" font-size="15" fill="#e7e3db">'+svg+'<text x="212" y="221">Time (ns)</text></g></svg>'+
   '<small>Normalised optical envelope · 10 ps grid</small>'+
   (isolate?'<p class="ft-help">Isolate A and B in turn, then restore both traces. These switches filter the display.</p>':
   '<div class="timerRow">'+[0,1].map(i=>'<button type="button" data-snap="'+i+'">'+(i?'B':'A')+' &nbsp; '+show(a[i])+' ns</button>').join('')+'</div><output data-read="pair">Δt = '+(a.every(Number.isFinite)?show(a[1]-a[0]):'—')+' ns</output><p class="ft-help">Click each peak or use A and B to centre the cursors.</p>');
@@ -107540,39 +107607,26 @@ dialog.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();if(e.repeat)return;if(e.key==='ArrowLeft')back();else proceed()}
 });
 function dismiss(){if(active)end();else if(view==='settings')settingsDone();else if(editState)closeEdit();else dialog.close()}
-function cat(){return `<svg class="cat photon" viewBox="0 0 200 194" aria-label="Photon, the laboratory guide" role="img">
-<g stroke="#16363d" stroke-width="4" stroke-linejoin="round">
-<path d="M124 159Q178 183 168 137Q163 121 179 123" fill="none" stroke-width="15"/><path d="M124 159Q178 183 168 137Q163 121 179 123" stroke="#c7dfde" fill="none" stroke-width="8"/>
-<path fill="#c9dddc" d="M66 112 Q42 124 40 149Q44 167 57 154L75 137M128 117Q155 122 168 102Q180 112 170 126L140 144"/>
-<path d="M64 107Q42 183 85 177H116Q155 174 134 107Z" fill="#f4fbf8"/><path d="M62 160Q101 180 138 160 Q135 183 101 180Q65 184 62 160" fill="#aec7ca"/>
-<path d="M32 68L31 15Q33 4 44 11L86 35M116 34L160 10Q171 6 171 20L169 69" fill="#f4faf6"/>
-<path d="M43 49L42 23L68 38M134 38L160 22L158 51" fill="#ef965c" stroke="none"/>
-<rect x="22" y="31" width="156" height="99" rx="46" fill="#cfdfdd"/><rect x="22" y="27" width="156" height="94" rx="45" fill="#f7fcf6"/>
-<rect x="34" y="43" width="132" height="67" rx="32" fill="#102e3a"/>
-<g class="blink" fill="#83f4d0" stroke="none"><rect x="65" y="62" width="12" height="25" rx="6"/><rect x="123" y="62" width="12" height="25" rx="6"/></g>
-<path d="M90 84q5 7 10 0q5 7 10 0" stroke="#82eeca" fill="none" stroke-width="3" stroke-linecap="round"/><path d="M48 84h10m84 0h10" stroke="#ff9969" stroke-linecap="round"/>
-<circle cx="100" cy="147" r="10" fill="#68d6b9"/><path d="M96 147h8" stroke="#007564" stroke-width="3"/>
-</g></svg>`}
+function cat(){return '<img class="cat" src="/jek/assets/img/photon-education.svg" alt="">'}
 
-function download(name,content,type='application/json'){const link=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type}));link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function choose(ext,fn){const i=document.createElement('input');i.type='file';i.accept=ext;i.onchange=async()=>{try{const f=i.files[0];if(f){if(f.size>16000000)throw Error('Select a smaller file.');await fn(f)}}catch(e){errorMsg(e.message)}};i.click()}
-function pdf(l,save=false){let s=atob(l.pdf),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);if(save)return download('Lab-manual.pdf',a,'application/pdf');const url=URL.createObjectURL(new Blob([a],{type:'application/pdf'}));window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),180000)}
+function pdf(l){let s=atob(l.pdf),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);const url=URL.createObjectURL(new Blob([a],{type:'application/pdf'}));window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),180000)}
 
 function art(key,l,p={}){
  if(!key||key==='none')return '';
  const slit=l.kind==='slits',values=active?.rows||[];
  const wrap=(svg,caption='')=>'<figure><svg viewBox="0 0 500 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc(caption)+'">'+svg+'</svg>'+(caption?'<figcaption>'+esc(caption)+'</figcaption>':'')+'</figure>';
- const text=(x,y,t,size=16,fill='#193740',anchor='middle')=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'" text-anchor="'+anchor+'" font-size="'+size+'">'+esc(t)+'</text>';
- const path=(d,col='#177e83',w=2,more='')=>'<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="'+w+'" '+more+'/>';
+ const text=(x,y,t,size=16,fill='var(--jek-ink)',anchor='middle')=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'" text-anchor="'+anchor+'" font-size="'+size+'">'+esc(t)+'</text>';
+ const path=(d,col='var(--gl-line)',w=2,more='')=>'<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="'+w+'" '+more+'/>';
  const line=(x,y,X,Y,c,w,more)=>path('M'+x+' '+y+'L'+X+' '+Y,c,w,more);
- const dot=(x,y,c='#117989',r=5)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
- const teal='#007d86',orange='#d65b28',dark='#29444e',grey='#8ba5a9',dash='stroke-dasharray="5 6"';
+ const dot=(x,y,c='var(--gl-line)',r=5)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
+ const teal='var(--gl-line)',orange='var(--gl-warm)',dark='var(--jek-ink)',grey='var(--jek-line-2)',dash='stroke-dasharray="5 6"';
  const laser=(x,y)=>'<g transform="translate('+x+' '+y+')"><rect x="-78" y="-11" width="78" height="22" rx="2" fill="#586b71"/><path d="M-72 -7H-4" stroke="#a3b3b7" stroke-width="3"/><path d="M-5 -12V12" stroke="#33494d" stroke-width="6"/></g>';
  const apert=(x,y)=>path('M'+x+' '+(y-77)+'v44m0 14v38m0 14v44',dark,9);
  let s='';
  if(l.kind==='flight'&&key==='layout'){
   s+=laser(105,156)+line(105,156,447,156,orange,3)+line(203,56,203,253,teal,3);
-  s+='<rect x="186" y="139" width="34" height="34" fill="#b7dedd" fill-opacity=".7" stroke="#256776"/>'+path('M186 173L220 139',teal,3);
+  s+='<rect x="186" y="139" width="34" height="34" fill="var(--jek-sky)" fill-opacity=".45" stroke="var(--jek-ink)"/>'+path('M186 173L220 139',teal,3);
   s+=path('M172 52H234M448 125V187M175 255H231',dark,9);
   s+=text(64,119,'Laser')+text(164,202,'50/50 cube')+text(203,27,'Reference mirror')+text(220,98,'150 mm',15,teal,'start');
   s+=text(399,102,'Rail mirror')+text(202,296,'Fast photodiode')+path('M228 208v9H448v-9',teal)+text(352,244,'x = 400 mm',17,teal);
@@ -107581,11 +107635,11 @@ function art(key,l,p={}){
  if(key==='layout'){
   if(l.kind==='custom'){
    const es=kit(l),xx=es.map(e=>e.x),yy=es.map(e=>e.y),L=Math.min(...xx),R=Math.max(...xx),B=Math.min(...yy),T=Math.max(...yy),k=Math.min(350/(R-L||1),180/(T-B||1));
-   es.forEach((e,i)=>{const x=250+(e.x-(L+R)/2)*k,y=150-(e.y-(B+T)/2)*k;s+=dot(x,y,teal,9)+text(x,y+4,i+1,12,'white')+text(x,y+(i%2?-18:27),e.name||e.type,13)});
-   return wrap(s,'Top view · '+es.length+' components')
+   es.forEach((e,i)=>{const x=250+(e.x-(L+R)/2)*k,y=150-(e.y-(B+T)/2)*k;s+=dot(x,y,teal,9)+text(x,y+4,i+1,12,'var(--jek-panel)')+text(x,y+(i%2?-18:27),e.name||e.type,13)});
+   return wrap(s,'Top view · '+es.length+(es.length===1?' part':' parts'))
   }
   const X=p.target||l.bench.elements.at(-1).x,x=slit?200:114;
-  s+=(slit?'<path d="M110 141L200 118V182L110 159Z" fill="#e2521b" opacity=".18"/>'+path('M110 143L200 124M110 157L200 176',orange,1.5):line(110,150,426,150,orange,3))+laser(110,150)+(slit?apert(x,150):'')+path('M426 78V222',dark,11);
+  s+=(slit?'<path d="M110 141L200 118V182L110 159Z" fill="var(--gl-warm)" opacity=".18"/>'+path('M110 143L200 124M110 157L200 176',orange,1.5):line(110,150,426,150,orange,3))+laser(110,150)+(slit?apert(x,150):'')+path('M426 78V222',dark,11);
   s+=text(68,110,slit?'Laser':'Pulsed laser')+text(68,202,slit?'−100 mm':'0 mm');
   if(slit)s+=text(x,53,'Double slit')+text(x,251,'0 mm')+path('M426 100L200 124L426 150L200 176L426 200M200 124L426 200M200 176L426 100',orange,1.4);
   s+=text(422,55,'Screen')+text(422,251,X+' mm')+path('M'+x+' 268v12H426v-12',teal)+text((x+426)/2,306,'L = '+X+' mm',17,teal);
@@ -107595,7 +107649,7 @@ function art(key,l,p={}){
   if(key==='slit')return wrap(path('M118 28V92M118 116V204M118 228V292',dark,26)+path('M161 92h20v24h-20M263 104h20v112h-20',teal)+path('M96 104H300M96 216H300',grey,1,dash)+text(202,84,'a = 0.10 mm',17,teal)+text(302,166,'d = 0.50 mm',18,teal,'start'),'Two openings in one aperture')
   for(let x=12;x<145;x+=22)s+=line(x,30,x,290,teal,2);
   s+='<defs><clipPath id="glClip"><rect x="150" y="24" width="297" height="272"/></clipPath></defs><g clip-path="url(#glClip)">';
-  for(const y of [120,200])for(let r=12;r<385;r+=22)s+=path('M145 '+(y-r)+'a'+r+' '+r+' 0 0 1 0 '+(2*r),y===120?teal:'#5c88b4',1.7);
+  for(const y of [120,200])for(let r=12;r<385;r+=22)s+=path('M145 '+(y-r)+'a'+r+' '+r+' 0 0 1 0 '+(2*r),y===120?teal:'var(--jek-sky)',1.7);
   s+='</g>'+path('M145 24V112M145 128V192M145 208V296',dark,8);
   for(let i=-135;i<=135;i++)s+=line(455,160+i,477,160+i,orange,1.6,'opacity="'+Math.cos(Math.PI*(Math.hypot(310,i-40)-Math.hypot(310,i+40))/22)**2+'"');
   return wrap(s,'One wavefront · Two openings · Bright and dark bands')
@@ -107630,7 +107684,7 @@ function art(key,l,p={}){
  }
  if(!values.length)return '';
  if(l.kind==='flight'&&['analysis','result'].includes(key)){
-  const fit=fitFlight(values);
+  const fit=fitDelays(values);
   if(!fit)return '';
   const {m,b,v,res}=fit;
   if(key==='result')return wrap(text(250,75,'Speed from your cursor readings',20,teal)+text(250,147,fmt(v/1e8,4)+' × 10⁸ m/s',39,dark)+text(250,202,'Slope  '+fmt(m*1000,5)+' ps/mm',20,teal)+text(250,251,'Fit SE on speed  '+fmt(fit.sv/1e6,3)+' × 10⁶ m/s',18,dark),'Simulated free-space propagation');
@@ -107650,10 +107704,10 @@ function art(key,l,p={}){
   if(slit){
    s+=text(18,35,'Measured and ideal spacing',20,dark,'start');
    const columns=[['λ',40,'nm'],['d',110,'mm'],['a',180,'mm'],['L',250,'mm'],['Δy',345,'mm'],['λL/d',445,'mm']];
-   for(const [label,x,u] of columns)s+=text(x,85,label,19,teal)+text(x,107,u,14,grey);
+   for(const [label,x,u] of columns)s+=text(x,85,label,19,teal)+text(x,107,u,14,'var(--jek-ink-soft)');
    values.forEach((r,i)=>{
     const y=145+i*60;
-    s+=line(8,y-25,492,y-25,'#c8dbd9',1);
+    s+=line(8,y-25,492,y-25,'var(--jek-line)',1);
     [r.nm,r.d,r.a,r.L,r.y,r.ideal].forEach((val,j)=>s+=text(columns[j][1],y+8,fmt(val,j<4?5:4),17,j===4?teal:dark))
    });
    return wrap(s,'Δy from JEKray · λL/d from the small-angle model')
@@ -107662,26 +107716,28 @@ function art(key,l,p={}){
  return ''
 }
 function exportData(){
+ if(!accountGate('export your readings'))return;
  const {lab,rows}=active,slit=lab.kind==='slits';
  const head=slit?'L_mm,left_peak_mm,right_peak_mm,spacing_mm,ideal_mm,wavelength_nm,separation_mm,width_mm':'mirror_x_mm,reference_A_ns,rail_B_ns,delta_t_ns,fit_ns,residual_ns,slope_ns_per_mm,intercept_ns,speed_m_per_s,slope_se_ns_per_mm,speed_se_m_per_s';
- const fit=slit?null:fitFlight(rows);
- download(lab.kind+'.csv',[head,...rows.map((r,i)=>slit?[r.L,r.left,r.right,r.y,r.ideal,r.nm,r.d,r.a].join(','):[r.L,r.A,r.B,r.y,fit.m*r.L+fit.b,r.y-fit.m*r.L-fit.b,fit.m,fit.b,fit.v,fit.se,fit.sv].join(','))].join('\r\n'),'text/csv')
+ const fit=slit?null:fitDelays(rows);
+ downloadFile(lab.kind+'.csv',new Blob([[head,...rows.map((r,i)=>slit?[r.L,r.left,r.right,r.y,r.ideal,r.nm,r.d,r.a].join(','):[r.L,r.A,r.B,r.y,fit.m*r.L+fit.b,r.y-fit.m*r.L-fit.b,fit.m,fit.b,fit.v,fit.se,fit.sv].join(','))].join('\r\n')],{type:'text/csv'}))
 }
 
 function library(){
  hideWelcome();if(active){present();return}if(teacher){teacherAction('slides');return}if(editState){editor();return}
  reset();const list=examples.concat(personal);
- openCard('library','<header><b>JEKray</b>'+closeBtn(()=>dialog.close())+'</header><section><h1>Guided Labs</h1><div class="cards">'+list.map((l,i)=>
+ openCard('library','<header><b>JEKray</b>'+closeBtn(()=>dialog.close())+'</header><section><h1>Guided Labs</h1>'+
+ drafts.map(d=>'<div class="row draft"><span><b>'+esc(d.lab.title||'Untitled lab')+'</b> is not saved yet.</span>'+btn('Carry on',()=>resumeDraft(d))+btn('Discard',()=>{if(confirm('Discard this lab?')){forgetDraft(d.id);library()}})+'</div>').join('')+'<div class="cards">'+list.map((l,i)=>
  '<article><div class="thumb">'+art(l.kind==='slits'?'waves':l.kind==='flight'?'flight':'layout',l)+'</div><h2>'+esc(l.title)+'</h2><div class="row">'+next('Start',()=>begin(l))+(saved(l)?btn('Resume',()=>begin(l,saved(l))):'')+btn(i<2?'Adapt':'Edit',()=>edit(l,i<2))+'</div></article>').join('')+'</div></section><div class="glfoot">'+btn('Open .jeklab',importLab)+btn('Create lab',()=>create(false))+btn('Edit .jeklab',()=>importLab(true))+'<a href="mailto:sales@jeksys.net?subject=Guided%20Labs">Teaching support</a></div>')
 }
 function saved(l){try{return JSON.parse(localStorage.getItem('gl15-'+l.id))}catch{return null}}
 function persist(){
- if(!active||preview)return;
+ if(!active||preview||!keepHere())return;
  const {i,rows,lab,prepared}=active;
  try{localStorage.setItem('gl15-'+lab.id,JSON.stringify({i,rows,prepared,scene:prepared?serialize():active.scene||null}))}catch{}
 }
 function preserve(){
- if(cloud||cloudOpening)throw Error('Use a local bench to try Guided Labs.');
+ if(cloud||cloudOpening)throw Error('A bench from the cloud is open. Choose File › New bench first, then come back to Guided Labs.');
  if(original)return;
  original={dirty:unsaved,b:clone(serialize()),sel:selectedId,pins:pins.slice(),panelClosed,h:history.slice(),f:future.slice(),three:V3D.active()};
  useLessonBench(true);pauseAll();setPins([]);setPanelClosed(true);
@@ -107712,8 +107768,8 @@ function present(){
  const guide=p.action==='read'&&chosen(l).controls.find(c=>c.path==='x'&&p.target>=c.min&&p.target<=c.max);
  const note=p.eq||(guide?(l.kind==='flight'?'Suggested position  x = ':'Suggested distance  L = ')+p.target+' mm':'');
  openCard('deck','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(l.title)+'</small></div><span class="grow"></span>'+(l.pdf?btn('Manual',()=>pdf(l)):'')+closeBtn(()=>end())+'</header>'+
- '<main class="slide '+(picture?'':'noart')+'"><div class="copy"><div class="tag">'+esc(stages[p.stage])+'</div><h1>'+esc(p.title)+'</h1><p>'+esc(p.text)+'</p>'+(note?'<div class="equation">'+esc(note)+'</div>':'')+'</div>'+picture+'</main>'+
- '<div class="glfoot">'+(p.stage>=4&&active.rows.length?btn('CSV',exportData):'')+btn(i?'← Back':preview?'Editor':'Labs',back)+'<div class="pages"><span>'+(i+1)+' / '+l.pages.length+'</span><progress max="'+l.pages.length+'" value="'+(i+1)+'"></progress></div>'+next(act?'Open bench →':last?(preview?'Return to editor':'Finish'):'Next →',proceed)+'</div>');
+ '<main class="slide '+(picture?'':'noart')+'"><div class="copy"><h1>'+esc(p.title)+'</h1><p>'+esc(p.text)+'</p>'+(note?'<div class="equation">'+esc(note)+'</div>':'')+'</div>'+picture+'</main>'+
+ '<div class="glfoot">'+(p.stage>=4&&active.rows.length?btn('CSV',exportData):'')+btn(i?'← Back':preview?'Editor':'Labs',back)+'<div class="pages"><span>'+esc(stages[p.stage])+' · '+(i+1)+' of '+l.pages.length+'</span><progress max="'+l.pages.length+'" value="'+(i+1)+'"></progress></div>'+next(act?'Open bench →':last?(preview?'Return to editor':'Finish'):'Next →',proceed)+'</div>');
  persist()
 }
 function back(){if(active.i){active.i--;present()}else{end();if(!editState)library()}}
@@ -107790,8 +107846,8 @@ function drawTargets(){
  }
  surface.innerHTML=parts.map((e,n)=>{
   const x=sx(e.x),y=sy(e.y),placed=!piece(n)?.suppressed;
-  const label=l.kind==='custom'?'#'+(n+1):l.kind==='flight'?['−180 mm','0','400 mm','+150 mm','−150 mm'][n]:e.x+' mm';
-  return '<button type="button" class="slot '+(placed?'filled':'')+'" data-slot="'+n+'" style="left:'+x+'px;top:'+y+'px" aria-label="Position '+(n+1)+', '+e.x+' by '+e.y+' mm" '+(placed?'disabled':'')+'><span style="'+(l.kind==='flight'&&n===1?'left:70px;':'')+'top:'+(l.kind==='flight'&&n===1?12:n%2?-48:60)+'px">'+esc(label)+'</span></button>'
+  const label=l.kind==='custom'?'#'+(n+1):l.kind==='flight'?['−180 mm','0','400 mm','+150 mm','−150 mm'][n]:fmt(e.x)+' mm';
+  return '<button type="button" class="slot '+(placed?'filled':'')+'" data-slot="'+n+'" style="left:'+x+'px;top:'+y+'px" aria-label="Position '+(n+1)+', '+fmt(e.x)+' by '+fmt(e.y)+' mm" '+(placed?'disabled':'')+'><span style="'+(l.kind==='flight'&&n===1?'left:70px;':'')+'top:'+(l.kind==='flight'&&n===1?12:n%2?-48:60)+'px">'+esc(label)+'</span></button>'
  }).join('')+'<div class="gl-scale">Placement &nbsp; / &nbsp; '+(parts.length-remaining())+' of '+parts.length+'</div>'
 }
 function inventory(){
@@ -107881,14 +107937,6 @@ function queueReadings(){
  cancelPending();right.setAttribute('aria-busy','true');
  pending=setTimeout(()=>{if(studentOn())refreshReadings()},120)
 }
-function spacing(D){
- if(!D?.cutX)return null;
- const {x,I}=D.cutX,top=Math.max(...I),peaks=[];
- for(let j=1;j+1<x.length;j++)if(I[j]>.08*top&&I[j]>=I[j-1]&&I[j]>I[j+1])peaks.push(x[j]+.5*(x[j+1]-x[j])*(I[j-1]-I[j+1])/(I[j-1]-2*I[j]+I[j+1]));
- const n=peaks.reduce((a,b,j)=>Math.abs(b)<Math.abs(peaks[a])?j:a,0);
- if(!(peaks[n-1]<0&&peaks[n+1]>0))return null;
- return {left:peaks[n-1],right:peaks[n+1],y:(peaks[n+1]-peaks[n-1])/2}
-}
 function delay(e){
  const R=pulseReport(e);
  return R?.branches?.length===1&&R.branches[0].GD>0?R.branches[0].GD/1e6:null
@@ -107915,7 +107963,7 @@ function refreshReadings(){
    if(['map','psf','phase','mtf','gap'].includes(k)){
     if(!fields.has(e.id))fields.set(e.id,diffraction(e));
     const D=fields.get(e.id);
-    if(k==='gap'){v=spacing(D)?.y;u='mm'}
+    if(k==='gap'){v=fringeSpacing(D?.cutX)?.y;u='mm'}
     else if(D){
      const cv=document.createElement('canvas'),s=vs(e);
      cv.dataset.plot=k;
@@ -107956,7 +108004,7 @@ function completeTask(){
  if(slit){
   const source=piece(0),stop=piece(1);
   if(lightMode()!=='field')throw Error('The bench needs the diffracted field model.');
-  const peaks=spacing(diffraction(scr));
+  const peaks=fringeSpacing(diffraction(scr)?.cutX);
   if(!peaks)throw Error('Side peaks are unresolved. Try a narrower slit or a larger separation.');
   Object.assign(row,peaks,{nm:source.wavelength,d:stop.sep,a:stop.aperture,ideal:source.wavelength*1e-6*L/stop.sep})
  }else{
@@ -108063,14 +108111,15 @@ function previewCourse(l){
  preview=true;begin(l)
 }
 function exportCourse(l){
- valid(l);download('Lesson.jeklab',JSON.stringify(l));editState.dirty=false;
- if(teacher){teacher.initial=fingerprint();teacherHint('Course exported. Open .jeklab in Guided Labs to run the student version.')}
+ if(!accountGate('export a lab'))return;
+ valid(l);downloadFile(safeFileName(l.title)+'.jeklab',new Blob([JSON.stringify(l)],{type:'application/json'}));editState.dirty=false;forgetDraft(l.id);
+ if(teacher){teacher.initial=fingerprint();teacherHint('Exported. Students open the .jeklab file in Guided Labs.')}
 }
 function teacherAction(k){
  if(!teacher||active)return;
  if(k==='exit'){
   if((editState.dirty||teacher.initial!==fingerprint())&&!confirm('Leave this lab without saving the latest changes?'))return;
-  exitTeacher();editState=null;library();return
+  forgetDraft(editState.lab.id);exitTeacher();editState=null;library();return
  }
  if(k==='reuse'){
   if(project.elements.length&&!confirm('Replace this teaching layout with a copy of your original bench?'))return;
@@ -108101,9 +108150,9 @@ function editLayout(){
 }
 
 function edit(l,copy){editState={lab:clone(l),i:0,dirty:false};if(copy)editState.lab.id=newId();if(l.kind==='custom')create(false,editState.lab);else editor()}
-function closeEdit(){if(teacher){returnToBench();return}if(editState.dirty&&!confirm('Leave the editor without saving your changes?'))return;exitTeacher();editState=null;library()}
+function closeEdit(){if(teacher){returnToBench();return}if(editState.dirty&&!confirm('Leave the editor without saving your changes?'))return;forgetDraft(editState.lab.id);exitTeacher();editState=null;library()}
 function valid(l){
- if(l?.format!=='jeklab'||l.version!==5||!['custom','flight','slits'].includes(l.kind)||!l.title?.trim()||l.bench?.format!=='jekray'||!l.bench?.elements?.length||!Array.isArray(l.pages)||!l.pages.length||l.pages.length>200)throw Error('Choose a complete Guided Labs 1.5 course.');
+ if(l?.format!=='jeklab'||l.version!==5||!['custom','flight','slits'].includes(l.kind)||!l.title?.trim()||l.bench?.format!=='jekray'||!l.bench?.elements?.length||!Array.isArray(l.pages)||!l.pages.length||l.pages.length>200)throw Error('This lesson is incomplete. Give it a title and at least one slide.');
  if(!l.pages.every(p=>p.title?.trim()&&p.text?.trim()&&Number.isInteger(p.stage)&&stages[p.stage]&&['','practice','align','read','isolate'].includes(p.action)))throw Error('Give each slide a heading and a short explanation.');
  if(l.kind!=='custom'){
   const ex=examples.find(a=>a.kind===l.kind);
@@ -108111,8 +108160,7 @@ function valid(l){
   if(series(l)!==series(ex)||JSON.stringify(l.bench)!==JSON.stringify(ex.bench))throw Error('The template no longer matches its optical layout.');
  }
  validateSettings(l);
- if(l.pdf&&!/^JVBERi0[A-Za-z0-9+/=]+$/.test(l.pdf))throw Error('Invalid PDF.');
-}
+ }
 function editor(){
  if(teacher){teacher.previewBench=false;editState.toBench=false}
  reset();const {lab:l,i}=editState,p=l.pages[i],canDelete=l.pages.length>1&&(!p.action||p.action==='practice');
@@ -108127,16 +108175,57 @@ function editor(){
  dialog.querySelector('nav .selected')?.scrollIntoView({block:'nearest'});
  dialog.querySelectorAll('[data-key]').forEach(el=>el.oninput=()=>{const k=el.dataset.key;if(k==='course')l.title=el.value;else p[k]=k==='stage'?+el.value:el.value;editState.dirty=true;if(k==='title')dialog.querySelector('nav .selected').textContent=(i+1)+'  '+el.value})
 }
+// A lab being made is kept in this browser every two seconds while it changes, apart from the labs saved: the bench as it
+// stands beside the lab, whose settings belong to the bench it was last read from (syncBench). Closing it, saving it or
+// exporting it ends the draft; a reload leaves it, and the library offers it again.
+let drafts=[],draftKept='';
+function keepDraft(){
+ if(!editState||active||!db||!keepHere())return;
+ if(!editState.dirty&&!(teacher&&teacher.initial!==fingerprint()))return;
+ const lab=editState.lab,bench=teacher?clone(serialize()):null,now=JSON.stringify([{...lab,pdf:lab.pdf?.length},teacher?fingerprint():'']);
+ if(now===draftKept)return;
+ draftKept=now;
+ const d={id:lab.id,lab:clone(lab),bench,at:Date.now()};
+ try{db.transaction('drafts','readwrite').objectStore('drafts').put(d);drafts=drafts.filter(x=>x.id!==d.id).concat([d])}catch{draftKept=''}
+}
+function forgetDraft(id){
+ draftKept='';drafts=drafts.filter(d=>d.id!==id);
+ try{db?.transaction('drafts','readwrite').objectStore('drafts').delete(id)}catch{}
+}
+function resumeDraft(d){
+ const l=clone(d.lab);
+ if(l.kind!=='custom'){editState={lab:l,i:0,dirty:true};editor();return}
+ create(false,l);if(!teacher)return;
+ if(d.bench)install(d.bench);
+ teacher.initial='';editState.dirty=true;returnToBench()
+}
 function saveCourse(l){
  valid(l);localStorage.removeItem('gl15-'+l.id);if(!db)throw Error('Storage is disabled. Use Export .jeklab.');
  const tx=db.transaction('courses','readwrite');tx.objectStore('courses').put(clone(l));
- tx.oncomplete=()=>{personal=personal.filter(t=>t.id!==l.id).concat([clone(l)]);exitTeacher();editState=null;library()};
+ tx.oncomplete=()=>{forgetDraft(l.id);personal=personal.filter(t=>t.id!==l.id).concat([clone(l)]);exitTeacher();editState=null;library()};
  tx.onabort=()=>errorMsg('Storage failed. Export the course instead.')
 }
-function importLab(editable=false){choose('.jeklab',async f=>{const l=JSON.parse(await f.text());valid(l);l.id=newId();if(editable)edit(l,false);else begin(l)})}
-try{const r=indexedDB.open('jekray-lessons-15',1);r.onupgradeneeded=()=>r.result.createObjectStore('courses',{keyPath:'id'});r.onsuccess=()=>{db=r.result;const q=db.transaction('courses').objectStore('courses').getAll();q.onsuccess=()=>{personal=q.result;if(dialog.open&&view==='library')library()}}}catch{}
+function importLab(editable=false){choose('.jeklab',async f=>{
+ let file=null;try{file=JSON.parse(await f.text())}catch{throw Error('This is not a Guided Labs lesson (.jeklab).')}
+ const l=cleanLesson(file,normElement);valid(l);l.id=newId();if(editable)edit(l,false);else begin(l)})}
+try{
+ const r=indexedDB.open('jekray-lessons-15',2);
+ r.onupgradeneeded=()=>{for(const s of ['courses','drafts'])if(!r.result.objectStoreNames.contains(s))r.result.createObjectStore(s,{keyPath:'id'})};
+ r.onsuccess=()=>{
+  db=r.result;db.onversionchange=()=>{db.close();db=null};
+  const tx=db.transaction(['courses','drafts']),labs=tx.objectStore('courses').getAll(),kept=tx.objectStore('drafts').getAll();
+  tx.oncomplete=()=>{
+   personal=labs.result.flatMap(l=>{try{return [cleanLesson(l,normElement)]}catch{return []}});
+   drafts=kept.result.filter(d=>d.lab&&(!editState||editState.lab.id!==d.id));
+   if(dialog.open&&view==='library')library()
+  }
+ }
+}catch{}
+setInterval(keepDraft,2000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')keepDraft()});
+window.addEventListener('pagehide',keepDraft);
 
-$('btnGuidedLabs').onclick=library;
+$('openGuidedLabs').onclick=library;
 $('makeGuidedLab').onclick=()=>{if(!active&&!editState)create(true);else library()};
 window.addEventListener('pagehide',persist);
 if(location.hash==='#guided-labs'||location.hash==='#create-lab')setTimeout(()=>location.hash==='#guided-labs'?library():create(),80);
@@ -108170,7 +108259,7 @@ if (!TEST_MODE) setInterval(updateActivity, 150);
 
 opticPageSetup();
 if (PAGE_MODE === 'ray' && !EMBED) wireGuidedLabs();
-else for (const el of document.querySelectorAll('#btnGuidedLabs,#makeGuidedLab,[data-click="btnGuidedLabs"]')) el.hidden = true;
+else for (const el of document.querySelectorAll('#openGuidedLabs,#makeGuidedLab')) el.hidden = true;
 // the experimental features follow the switch set in JEKsuite (another tab), as it changes
 if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY || e.key === EXP_PICKS) followExperimental(); });
 

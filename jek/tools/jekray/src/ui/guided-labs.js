@@ -1,18 +1,20 @@
 import { savedFit } from '../../../shared/io/saved-line.js';
 import { useLessonBench } from '../io/autosave.js';
+import { cleanLesson, fitDelays, fringeSpacing } from '../core/lessons.js';
+import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { cloud, cloudOpening } from '../core/constants.js';
 import { getPath, setParam } from '../state/params.js';
 import { detectorReading } from '../engines/fibre-face.js';
 import { screenStats } from '../engines/screen-stats.js';
 import { drawDiff } from './plots.js';
 import { V, allParts, setSuppressed, project, selectedId, selectOne, history, future, setHistory, setFuture } from '../state/project.js';
-import { loadProject, serialize, lightMode } from '../state/elements.js';
+import { loadProject, normElement, serialize, lightMode } from '../state/elements.js';
 import { setLastTraceKey, traceScene } from '../engines/trace.js';
 import { diffraction } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
 import { renderBenchTabs } from './tabs.js';
 import { renderPanel, pins, setPins, panelClosed, setPanelClosed, vs } from './panel.js';
-import { toast, updateUndoButtons, unsaved, markUnsaved } from './actions.js';
+import { downloadFile, safeFileName, toast, updateUndoButtons, unsaved, markUnsaved } from './actions.js';
 import { requestRender, resize, sx, sy, symbolCanvas } from './render.js';
 import { pauseAll } from './sweeps.js';
 import { V3D } from './view3d.js';
@@ -43,14 +45,6 @@ function flightPages(){
  slide(5,'Speed from the slope','A 1 mm shift changes the round trip by 2 mm. The speed follows from the slope. The fit error reflects scatter from the cursor grid alone. Real timing also depends on detector bandwidth, alignment and rail calibration.','result'));
  return pages
 }
-function fitFlight(rows){
- const n=rows.length,mean=f=>rows.reduce((s,r)=>s+f(r),0)/n;
- const x=mean(r=>r.L),t=mean(r=>r.y),xx=mean(r=>(r.L-x)**2);
- if(n<2||!(xx>0))return null;
- const m=mean(r=>(r.L-x)*(r.y-t))/xx,b=t-m*x;
- const res=Math.sqrt(mean(r=>(r.y-m*r.L-b)**2)),se=res/Math.sqrt((n-2)*xx),v=2e6/m;
- return {m,b,v,res,se,sv:Math.abs(v*se/m)}
-}
 function readPeaks(){
  const branches=pulseReport(piece(4))?.branches||[];
  if(branches.length!==2)return null;
@@ -75,8 +69,8 @@ function addScope(){
   const visible=active.visible,show=v=>Number.isFinite(v)?v.toFixed(2):'—';
   const X=v=>32+v*36;
   let svg='';
-  for(let j=0;j<=10;j++)svg+='<path d="M'+X(j)+' 22V179" stroke="#35505a"/><text x="'+X(j)+'" y="199">'+j+'</text>';
-  for(let j=0;j<=4;j++)svg+='<path d="M32 '+(179-j*38)+'h360" stroke="#35505a"/>';
+  for(let j=0;j<=10;j++)svg+='<path d="M'+X(j)+' 22V179" stroke="#3a4348"/><text x="'+X(j)+'" y="199">'+j+'</text>';
+  for(let j=0;j<=4;j++)svg+='<path d="M32 '+(179-j*38)+'h360" stroke="#3a4348"/>';
   peaks.forEach((p,i)=>{
    if(!visible[i])return;
    let pts='';
@@ -85,12 +79,12 @@ function addScope(){
     const val=p.power/Math.cosh(u)**2;
     pts+=X(t).toFixed(2)+','+(179-138*val).toFixed(2)+' '
    }
-   const col=i?'#ffaf66':'#54e2d2';
+   const col=i?'#ffb347':'#73b9ca';
    svg+='<polyline points="'+pts+'" fill="none" stroke="'+col+'" stroke-width="2.4"/>';
    if(Number.isFinite(a[i]))svg+='<path d="M'+X(a[i])+' 22V180" stroke="'+col+'" stroke-dasharray="5 4"/><text x="'+X(a[i])+'" y="17">'+(i?'B':'A')+'</text>'
   });
   box.innerHTML='<small>Fast photodiode</small><h3>Pulse timing</h3><div class="maskRow">'+(isolate?masks.map((v,j)=>'<label><input type="checkbox" data-arm="'+j+'" '+(visible[j]?'checked':'')+'> '+v+'</label>').join(''):'')+'</div>'+
-  '<svg viewBox="0 0 416 231" aria-label="Normalised optical pulses versus time"><g text-anchor="middle" font-size="15" fill="#e2f1f4">'+svg+'<text x="212" y="221">Time (ns)</text></g></svg>'+
+  '<svg viewBox="0 0 416 231" aria-label="Normalised optical pulses versus time"><g text-anchor="middle" font-size="15" fill="#e7e3db">'+svg+'<text x="212" y="221">Time (ns)</text></g></svg>'+
   '<small>Normalised optical envelope · 10 ps grid</small>'+
   (isolate?'<p class="ft-help">Isolate A and B in turn, then restore both traces. These switches filter the display.</p>':
   '<div class="timerRow">'+[0,1].map(i=>'<button type="button" data-snap="'+i+'">'+(i?'B':'A')+' &nbsp; '+show(a[i])+' ns</button>').join('')+'</div><output data-read="pair">Δt = '+(a.every(Number.isFinite)?show(a[1]-a[0]):'—')+' ns</output><p class="ft-help">Click each peak or use A and B to centre the cursors.</p>');
@@ -266,39 +260,26 @@ dialog.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();if(e.repeat)return;if(e.key==='ArrowLeft')back();else proceed()}
 });
 function dismiss(){if(active)end();else if(view==='settings')settingsDone();else if(editState)closeEdit();else dialog.close()}
-function cat(){return `<svg class="cat photon" viewBox="0 0 200 194" aria-label="Photon, the laboratory guide" role="img">
-<g stroke="#16363d" stroke-width="4" stroke-linejoin="round">
-<path d="M124 159Q178 183 168 137Q163 121 179 123" fill="none" stroke-width="15"/><path d="M124 159Q178 183 168 137Q163 121 179 123" stroke="#c7dfde" fill="none" stroke-width="8"/>
-<path fill="#c9dddc" d="M66 112 Q42 124 40 149Q44 167 57 154L75 137M128 117Q155 122 168 102Q180 112 170 126L140 144"/>
-<path d="M64 107Q42 183 85 177H116Q155 174 134 107Z" fill="#f4fbf8"/><path d="M62 160Q101 180 138 160 Q135 183 101 180Q65 184 62 160" fill="#aec7ca"/>
-<path d="M32 68L31 15Q33 4 44 11L86 35M116 34L160 10Q171 6 171 20L169 69" fill="#f4faf6"/>
-<path d="M43 49L42 23L68 38M134 38L160 22L158 51" fill="#ef965c" stroke="none"/>
-<rect x="22" y="31" width="156" height="99" rx="46" fill="#cfdfdd"/><rect x="22" y="27" width="156" height="94" rx="45" fill="#f7fcf6"/>
-<rect x="34" y="43" width="132" height="67" rx="32" fill="#102e3a"/>
-<g class="blink" fill="#83f4d0" stroke="none"><rect x="65" y="62" width="12" height="25" rx="6"/><rect x="123" y="62" width="12" height="25" rx="6"/></g>
-<path d="M90 84q5 7 10 0q5 7 10 0" stroke="#82eeca" fill="none" stroke-width="3" stroke-linecap="round"/><path d="M48 84h10m84 0h10" stroke="#ff9969" stroke-linecap="round"/>
-<circle cx="100" cy="147" r="10" fill="#68d6b9"/><path d="M96 147h8" stroke="#007564" stroke-width="3"/>
-</g></svg>`}
+function cat(){return '<img class="cat" src="/jek/assets/img/photon-education.svg" alt="">'}
 
-function download(name,content,type='application/json'){const link=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type}));link.href=url;link.download=name;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function choose(ext,fn){const i=document.createElement('input');i.type='file';i.accept=ext;i.onchange=async()=>{try{const f=i.files[0];if(f){if(f.size>16000000)throw Error('Select a smaller file.');await fn(f)}}catch(e){errorMsg(e.message)}};i.click()}
-function pdf(l,save=false){let s=atob(l.pdf),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);if(save)return download('Lab-manual.pdf',a,'application/pdf');const url=URL.createObjectURL(new Blob([a],{type:'application/pdf'}));window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),180000)}
+function pdf(l){let s=atob(l.pdf),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);const url=URL.createObjectURL(new Blob([a],{type:'application/pdf'}));window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),180000)}
 
 function art(key,l,p={}){
  if(!key||key==='none')return '';
  const slit=l.kind==='slits',values=active?.rows||[];
  const wrap=(svg,caption='')=>'<figure><svg viewBox="0 0 500 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+esc(caption)+'">'+svg+'</svg>'+(caption?'<figcaption>'+esc(caption)+'</figcaption>':'')+'</figure>';
- const text=(x,y,t,size=16,fill='#193740',anchor='middle')=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'" text-anchor="'+anchor+'" font-size="'+size+'">'+esc(t)+'</text>';
- const path=(d,col='#177e83',w=2,more='')=>'<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="'+w+'" '+more+'/>';
+ const text=(x,y,t,size=16,fill='var(--jek-ink)',anchor='middle')=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'" text-anchor="'+anchor+'" font-size="'+size+'">'+esc(t)+'</text>';
+ const path=(d,col='var(--gl-line)',w=2,more='')=>'<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="'+w+'" '+more+'/>';
  const line=(x,y,X,Y,c,w,more)=>path('M'+x+' '+y+'L'+X+' '+Y,c,w,more);
- const dot=(x,y,c='#117989',r=5)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
- const teal='#007d86',orange='#d65b28',dark='#29444e',grey='#8ba5a9',dash='stroke-dasharray="5 6"';
+ const dot=(x,y,c='var(--gl-line)',r=5)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
+ const teal='var(--gl-line)',orange='var(--gl-warm)',dark='var(--jek-ink)',grey='var(--jek-line-2)',dash='stroke-dasharray="5 6"';
  const laser=(x,y)=>'<g transform="translate('+x+' '+y+')"><rect x="-78" y="-11" width="78" height="22" rx="2" fill="#586b71"/><path d="M-72 -7H-4" stroke="#a3b3b7" stroke-width="3"/><path d="M-5 -12V12" stroke="#33494d" stroke-width="6"/></g>';
  const apert=(x,y)=>path('M'+x+' '+(y-77)+'v44m0 14v38m0 14v44',dark,9);
  let s='';
  if(l.kind==='flight'&&key==='layout'){
   s+=laser(105,156)+line(105,156,447,156,orange,3)+line(203,56,203,253,teal,3);
-  s+='<rect x="186" y="139" width="34" height="34" fill="#b7dedd" fill-opacity=".7" stroke="#256776"/>'+path('M186 173L220 139',teal,3);
+  s+='<rect x="186" y="139" width="34" height="34" fill="var(--jek-sky)" fill-opacity=".45" stroke="var(--jek-ink)"/>'+path('M186 173L220 139',teal,3);
   s+=path('M172 52H234M448 125V187M175 255H231',dark,9);
   s+=text(64,119,'Laser')+text(164,202,'50/50 cube')+text(203,27,'Reference mirror')+text(220,98,'150 mm',15,teal,'start');
   s+=text(399,102,'Rail mirror')+text(202,296,'Fast photodiode')+path('M228 208v9H448v-9',teal)+text(352,244,'x = 400 mm',17,teal);
@@ -307,11 +288,11 @@ function art(key,l,p={}){
  if(key==='layout'){
   if(l.kind==='custom'){
    const es=kit(l),xx=es.map(e=>e.x),yy=es.map(e=>e.y),L=Math.min(...xx),R=Math.max(...xx),B=Math.min(...yy),T=Math.max(...yy),k=Math.min(350/(R-L||1),180/(T-B||1));
-   es.forEach((e,i)=>{const x=250+(e.x-(L+R)/2)*k,y=150-(e.y-(B+T)/2)*k;s+=dot(x,y,teal,9)+text(x,y+4,i+1,12,'white')+text(x,y+(i%2?-18:27),e.name||e.type,13)});
-   return wrap(s,'Top view · '+es.length+' components')
+   es.forEach((e,i)=>{const x=250+(e.x-(L+R)/2)*k,y=150-(e.y-(B+T)/2)*k;s+=dot(x,y,teal,9)+text(x,y+4,i+1,12,'var(--jek-panel)')+text(x,y+(i%2?-18:27),e.name||e.type,13)});
+   return wrap(s,'Top view · '+es.length+(es.length===1?' part':' parts'))
   }
   const X=p.target||l.bench.elements.at(-1).x,x=slit?200:114;
-  s+=(slit?'<path d="M110 141L200 118V182L110 159Z" fill="#e2521b" opacity=".18"/>'+path('M110 143L200 124M110 157L200 176',orange,1.5):line(110,150,426,150,orange,3))+laser(110,150)+(slit?apert(x,150):'')+path('M426 78V222',dark,11);
+  s+=(slit?'<path d="M110 141L200 118V182L110 159Z" fill="var(--gl-warm)" opacity=".18"/>'+path('M110 143L200 124M110 157L200 176',orange,1.5):line(110,150,426,150,orange,3))+laser(110,150)+(slit?apert(x,150):'')+path('M426 78V222',dark,11);
   s+=text(68,110,slit?'Laser':'Pulsed laser')+text(68,202,slit?'−100 mm':'0 mm');
   if(slit)s+=text(x,53,'Double slit')+text(x,251,'0 mm')+path('M426 100L200 124L426 150L200 176L426 200M200 124L426 200M200 176L426 100',orange,1.4);
   s+=text(422,55,'Screen')+text(422,251,X+' mm')+path('M'+x+' 268v12H426v-12',teal)+text((x+426)/2,306,'L = '+X+' mm',17,teal);
@@ -321,7 +302,7 @@ function art(key,l,p={}){
   if(key==='slit')return wrap(path('M118 28V92M118 116V204M118 228V292',dark,26)+path('M161 92h20v24h-20M263 104h20v112h-20',teal)+path('M96 104H300M96 216H300',grey,1,dash)+text(202,84,'a = 0.10 mm',17,teal)+text(302,166,'d = 0.50 mm',18,teal,'start'),'Two openings in one aperture')
   for(let x=12;x<145;x+=22)s+=line(x,30,x,290,teal,2);
   s+='<defs><clipPath id="glClip"><rect x="150" y="24" width="297" height="272"/></clipPath></defs><g clip-path="url(#glClip)">';
-  for(const y of [120,200])for(let r=12;r<385;r+=22)s+=path('M145 '+(y-r)+'a'+r+' '+r+' 0 0 1 0 '+(2*r),y===120?teal:'#5c88b4',1.7);
+  for(const y of [120,200])for(let r=12;r<385;r+=22)s+=path('M145 '+(y-r)+'a'+r+' '+r+' 0 0 1 0 '+(2*r),y===120?teal:'var(--jek-sky)',1.7);
   s+='</g>'+path('M145 24V112M145 128V192M145 208V296',dark,8);
   for(let i=-135;i<=135;i++)s+=line(455,160+i,477,160+i,orange,1.6,'opacity="'+Math.cos(Math.PI*(Math.hypot(310,i-40)-Math.hypot(310,i+40))/22)**2+'"');
   return wrap(s,'One wavefront · Two openings · Bright and dark bands')
@@ -356,7 +337,7 @@ function art(key,l,p={}){
  }
  if(!values.length)return '';
  if(l.kind==='flight'&&['analysis','result'].includes(key)){
-  const fit=fitFlight(values);
+  const fit=fitDelays(values);
   if(!fit)return '';
   const {m,b,v,res}=fit;
   if(key==='result')return wrap(text(250,75,'Speed from your cursor readings',20,teal)+text(250,147,fmt(v/1e8,4)+' × 10⁸ m/s',39,dark)+text(250,202,'Slope  '+fmt(m*1000,5)+' ps/mm',20,teal)+text(250,251,'Fit SE on speed  '+fmt(fit.sv/1e6,3)+' × 10⁶ m/s',18,dark),'Simulated free-space propagation');
@@ -376,10 +357,10 @@ function art(key,l,p={}){
   if(slit){
    s+=text(18,35,'Measured and ideal spacing',20,dark,'start');
    const columns=[['λ',40,'nm'],['d',110,'mm'],['a',180,'mm'],['L',250,'mm'],['Δy',345,'mm'],['λL/d',445,'mm']];
-   for(const [label,x,u] of columns)s+=text(x,85,label,19,teal)+text(x,107,u,14,grey);
+   for(const [label,x,u] of columns)s+=text(x,85,label,19,teal)+text(x,107,u,14,'var(--jek-ink-soft)');
    values.forEach((r,i)=>{
     const y=145+i*60;
-    s+=line(8,y-25,492,y-25,'#c8dbd9',1);
+    s+=line(8,y-25,492,y-25,'var(--jek-line)',1);
     [r.nm,r.d,r.a,r.L,r.y,r.ideal].forEach((val,j)=>s+=text(columns[j][1],y+8,fmt(val,j<4?5:4),17,j===4?teal:dark))
    });
    return wrap(s,'Δy from JEKray · λL/d from the small-angle model')
@@ -388,26 +369,28 @@ function art(key,l,p={}){
  return ''
 }
 function exportData(){
+ if(!accountGate('export your readings'))return;
  const {lab,rows}=active,slit=lab.kind==='slits';
  const head=slit?'L_mm,left_peak_mm,right_peak_mm,spacing_mm,ideal_mm,wavelength_nm,separation_mm,width_mm':'mirror_x_mm,reference_A_ns,rail_B_ns,delta_t_ns,fit_ns,residual_ns,slope_ns_per_mm,intercept_ns,speed_m_per_s,slope_se_ns_per_mm,speed_se_m_per_s';
- const fit=slit?null:fitFlight(rows);
- download(lab.kind+'.csv',[head,...rows.map((r,i)=>slit?[r.L,r.left,r.right,r.y,r.ideal,r.nm,r.d,r.a].join(','):[r.L,r.A,r.B,r.y,fit.m*r.L+fit.b,r.y-fit.m*r.L-fit.b,fit.m,fit.b,fit.v,fit.se,fit.sv].join(','))].join('\r\n'),'text/csv')
+ const fit=slit?null:fitDelays(rows);
+ downloadFile(lab.kind+'.csv',new Blob([[head,...rows.map((r,i)=>slit?[r.L,r.left,r.right,r.y,r.ideal,r.nm,r.d,r.a].join(','):[r.L,r.A,r.B,r.y,fit.m*r.L+fit.b,r.y-fit.m*r.L-fit.b,fit.m,fit.b,fit.v,fit.se,fit.sv].join(','))].join('\r\n')],{type:'text/csv'}))
 }
 
 function library(){
  hideWelcome();if(active){present();return}if(teacher){teacherAction('slides');return}if(editState){editor();return}
  reset();const list=examples.concat(personal);
- openCard('library','<header><b>JEKray</b>'+closeBtn(()=>dialog.close())+'</header><section><h1>Guided Labs</h1><div class="cards">'+list.map((l,i)=>
+ openCard('library','<header><b>JEKray</b>'+closeBtn(()=>dialog.close())+'</header><section><h1>Guided Labs</h1>'+
+ drafts.map(d=>'<div class="row draft"><span><b>'+esc(d.lab.title||'Untitled lab')+'</b> is not saved yet.</span>'+btn('Carry on',()=>resumeDraft(d))+btn('Discard',()=>{if(confirm('Discard this lab?')){forgetDraft(d.id);library()}})+'</div>').join('')+'<div class="cards">'+list.map((l,i)=>
  '<article><div class="thumb">'+art(l.kind==='slits'?'waves':l.kind==='flight'?'flight':'layout',l)+'</div><h2>'+esc(l.title)+'</h2><div class="row">'+next('Start',()=>begin(l))+(saved(l)?btn('Resume',()=>begin(l,saved(l))):'')+btn(i<2?'Adapt':'Edit',()=>edit(l,i<2))+'</div></article>').join('')+'</div></section><div class="glfoot">'+btn('Open .jeklab',importLab)+btn('Create lab',()=>create(false))+btn('Edit .jeklab',()=>importLab(true))+'<a href="mailto:sales@jeksys.net?subject=Guided%20Labs">Teaching support</a></div>')
 }
 function saved(l){try{return JSON.parse(localStorage.getItem('gl15-'+l.id))}catch{return null}}
 function persist(){
- if(!active||preview)return;
+ if(!active||preview||!keepHere())return;
  const {i,rows,lab,prepared}=active;
  try{localStorage.setItem('gl15-'+lab.id,JSON.stringify({i,rows,prepared,scene:prepared?serialize():active.scene||null}))}catch{}
 }
 function preserve(){
- if(cloud||cloudOpening)throw Error('Use a local bench to try Guided Labs.');
+ if(cloud||cloudOpening)throw Error('A bench from the cloud is open. Choose File › New bench first, then come back to Guided Labs.');
  if(original)return;
  original={dirty:unsaved,b:clone(serialize()),sel:selectedId,pins:pins.slice(),panelClosed,h:history.slice(),f:future.slice(),three:V3D.active()};
  useLessonBench(true);pauseAll();setPins([]);setPanelClosed(true);
@@ -438,8 +421,8 @@ function present(){
  const guide=p.action==='read'&&chosen(l).controls.find(c=>c.path==='x'&&p.target>=c.min&&p.target<=c.max);
  const note=p.eq||(guide?(l.kind==='flight'?'Suggested position  x = ':'Suggested distance  L = ')+p.target+' mm':'');
  openCard('deck','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(l.title)+'</small></div><span class="grow"></span>'+(l.pdf?btn('Manual',()=>pdf(l)):'')+closeBtn(()=>end())+'</header>'+
- '<main class="slide '+(picture?'':'noart')+'"><div class="copy"><div class="tag">'+esc(stages[p.stage])+'</div><h1>'+esc(p.title)+'</h1><p>'+esc(p.text)+'</p>'+(note?'<div class="equation">'+esc(note)+'</div>':'')+'</div>'+picture+'</main>'+
- '<div class="glfoot">'+(p.stage>=4&&active.rows.length?btn('CSV',exportData):'')+btn(i?'← Back':preview?'Editor':'Labs',back)+'<div class="pages"><span>'+(i+1)+' / '+l.pages.length+'</span><progress max="'+l.pages.length+'" value="'+(i+1)+'"></progress></div>'+next(act?'Open bench →':last?(preview?'Return to editor':'Finish'):'Next →',proceed)+'</div>');
+ '<main class="slide '+(picture?'':'noart')+'"><div class="copy"><h1>'+esc(p.title)+'</h1><p>'+esc(p.text)+'</p>'+(note?'<div class="equation">'+esc(note)+'</div>':'')+'</div>'+picture+'</main>'+
+ '<div class="glfoot">'+(p.stage>=4&&active.rows.length?btn('CSV',exportData):'')+btn(i?'← Back':preview?'Editor':'Labs',back)+'<div class="pages"><span>'+esc(stages[p.stage])+' · '+(i+1)+' of '+l.pages.length+'</span><progress max="'+l.pages.length+'" value="'+(i+1)+'"></progress></div>'+next(act?'Open bench →':last?(preview?'Return to editor':'Finish'):'Next →',proceed)+'</div>');
  persist()
 }
 function back(){if(active.i){active.i--;present()}else{end();if(!editState)library()}}
@@ -516,8 +499,8 @@ function drawTargets(){
  }
  surface.innerHTML=parts.map((e,n)=>{
   const x=sx(e.x),y=sy(e.y),placed=!piece(n)?.suppressed;
-  const label=l.kind==='custom'?'#'+(n+1):l.kind==='flight'?['−180 mm','0','400 mm','+150 mm','−150 mm'][n]:e.x+' mm';
-  return '<button type="button" class="slot '+(placed?'filled':'')+'" data-slot="'+n+'" style="left:'+x+'px;top:'+y+'px" aria-label="Position '+(n+1)+', '+e.x+' by '+e.y+' mm" '+(placed?'disabled':'')+'><span style="'+(l.kind==='flight'&&n===1?'left:70px;':'')+'top:'+(l.kind==='flight'&&n===1?12:n%2?-48:60)+'px">'+esc(label)+'</span></button>'
+  const label=l.kind==='custom'?'#'+(n+1):l.kind==='flight'?['−180 mm','0','400 mm','+150 mm','−150 mm'][n]:fmt(e.x)+' mm';
+  return '<button type="button" class="slot '+(placed?'filled':'')+'" data-slot="'+n+'" style="left:'+x+'px;top:'+y+'px" aria-label="Position '+(n+1)+', '+fmt(e.x)+' by '+fmt(e.y)+' mm" '+(placed?'disabled':'')+'><span style="'+(l.kind==='flight'&&n===1?'left:70px;':'')+'top:'+(l.kind==='flight'&&n===1?12:n%2?-48:60)+'px">'+esc(label)+'</span></button>'
  }).join('')+'<div class="gl-scale">Placement &nbsp; / &nbsp; '+(parts.length-remaining())+' of '+parts.length+'</div>'
 }
 function inventory(){
@@ -607,14 +590,6 @@ function queueReadings(){
  cancelPending();right.setAttribute('aria-busy','true');
  pending=setTimeout(()=>{if(studentOn())refreshReadings()},120)
 }
-function spacing(D){
- if(!D?.cutX)return null;
- const {x,I}=D.cutX,top=Math.max(...I),peaks=[];
- for(let j=1;j+1<x.length;j++)if(I[j]>.08*top&&I[j]>=I[j-1]&&I[j]>I[j+1])peaks.push(x[j]+.5*(x[j+1]-x[j])*(I[j-1]-I[j+1])/(I[j-1]-2*I[j]+I[j+1]));
- const n=peaks.reduce((a,b,j)=>Math.abs(b)<Math.abs(peaks[a])?j:a,0);
- if(!(peaks[n-1]<0&&peaks[n+1]>0))return null;
- return {left:peaks[n-1],right:peaks[n+1],y:(peaks[n+1]-peaks[n-1])/2}
-}
 function delay(e){
  const R=pulseReport(e);
  return R?.branches?.length===1&&R.branches[0].GD>0?R.branches[0].GD/1e6:null
@@ -641,7 +616,7 @@ function refreshReadings(){
    if(['map','psf','phase','mtf','gap'].includes(k)){
     if(!fields.has(e.id))fields.set(e.id,diffraction(e));
     const D=fields.get(e.id);
-    if(k==='gap'){v=spacing(D)?.y;u='mm'}
+    if(k==='gap'){v=fringeSpacing(D?.cutX)?.y;u='mm'}
     else if(D){
      const cv=document.createElement('canvas'),s=vs(e);
      cv.dataset.plot=k;
@@ -682,7 +657,7 @@ function completeTask(){
  if(slit){
   const source=piece(0),stop=piece(1);
   if(lightMode()!=='field')throw Error('The bench needs the diffracted field model.');
-  const peaks=spacing(diffraction(scr));
+  const peaks=fringeSpacing(diffraction(scr)?.cutX);
   if(!peaks)throw Error('Side peaks are unresolved. Try a narrower slit or a larger separation.');
   Object.assign(row,peaks,{nm:source.wavelength,d:stop.sep,a:stop.aperture,ideal:source.wavelength*1e-6*L/stop.sep})
  }else{
@@ -789,14 +764,15 @@ function previewCourse(l){
  preview=true;begin(l)
 }
 function exportCourse(l){
- valid(l);download('Lesson.jeklab',JSON.stringify(l));editState.dirty=false;
- if(teacher){teacher.initial=fingerprint();teacherHint('Course exported. Open .jeklab in Guided Labs to run the student version.')}
+ if(!accountGate('export a lab'))return;
+ valid(l);downloadFile(safeFileName(l.title)+'.jeklab',new Blob([JSON.stringify(l)],{type:'application/json'}));editState.dirty=false;forgetDraft(l.id);
+ if(teacher){teacher.initial=fingerprint();teacherHint('Exported. Students open the .jeklab file in Guided Labs.')}
 }
 function teacherAction(k){
  if(!teacher||active)return;
  if(k==='exit'){
   if((editState.dirty||teacher.initial!==fingerprint())&&!confirm('Leave this lab without saving the latest changes?'))return;
-  exitTeacher();editState=null;library();return
+  forgetDraft(editState.lab.id);exitTeacher();editState=null;library();return
  }
  if(k==='reuse'){
   if(project.elements.length&&!confirm('Replace this teaching layout with a copy of your original bench?'))return;
@@ -827,9 +803,9 @@ function editLayout(){
 }
 
 function edit(l,copy){editState={lab:clone(l),i:0,dirty:false};if(copy)editState.lab.id=newId();if(l.kind==='custom')create(false,editState.lab);else editor()}
-function closeEdit(){if(teacher){returnToBench();return}if(editState.dirty&&!confirm('Leave the editor without saving your changes?'))return;exitTeacher();editState=null;library()}
+function closeEdit(){if(teacher){returnToBench();return}if(editState.dirty&&!confirm('Leave the editor without saving your changes?'))return;forgetDraft(editState.lab.id);exitTeacher();editState=null;library()}
 function valid(l){
- if(l?.format!=='jeklab'||l.version!==5||!['custom','flight','slits'].includes(l.kind)||!l.title?.trim()||l.bench?.format!=='jekray'||!l.bench?.elements?.length||!Array.isArray(l.pages)||!l.pages.length||l.pages.length>200)throw Error('Choose a complete Guided Labs 1.5 course.');
+ if(l?.format!=='jeklab'||l.version!==5||!['custom','flight','slits'].includes(l.kind)||!l.title?.trim()||l.bench?.format!=='jekray'||!l.bench?.elements?.length||!Array.isArray(l.pages)||!l.pages.length||l.pages.length>200)throw Error('This lesson is incomplete. Give it a title and at least one slide.');
  if(!l.pages.every(p=>p.title?.trim()&&p.text?.trim()&&Number.isInteger(p.stage)&&stages[p.stage]&&['','practice','align','read','isolate'].includes(p.action)))throw Error('Give each slide a heading and a short explanation.');
  if(l.kind!=='custom'){
   const ex=examples.find(a=>a.kind===l.kind);
@@ -837,8 +813,7 @@ function valid(l){
   if(series(l)!==series(ex)||JSON.stringify(l.bench)!==JSON.stringify(ex.bench))throw Error('The template no longer matches its optical layout.');
  }
  validateSettings(l);
- if(l.pdf&&!/^JVBERi0[A-Za-z0-9+/=]+$/.test(l.pdf))throw Error('Invalid PDF.');
-}
+ }
 function editor(){
  if(teacher){teacher.previewBench=false;editState.toBench=false}
  reset();const {lab:l,i}=editState,p=l.pages[i],canDelete=l.pages.length>1&&(!p.action||p.action==='practice');
@@ -853,16 +828,57 @@ function editor(){
  dialog.querySelector('nav .selected')?.scrollIntoView({block:'nearest'});
  dialog.querySelectorAll('[data-key]').forEach(el=>el.oninput=()=>{const k=el.dataset.key;if(k==='course')l.title=el.value;else p[k]=k==='stage'?+el.value:el.value;editState.dirty=true;if(k==='title')dialog.querySelector('nav .selected').textContent=(i+1)+'  '+el.value})
 }
+// A lab being made is kept in this browser every two seconds while it changes, apart from the labs saved: the bench as it
+// stands beside the lab, whose settings belong to the bench it was last read from (syncBench). Closing it, saving it or
+// exporting it ends the draft; a reload leaves it, and the library offers it again.
+let drafts=[],draftKept='';
+function keepDraft(){
+ if(!editState||active||!db||!keepHere())return;
+ if(!editState.dirty&&!(teacher&&teacher.initial!==fingerprint()))return;
+ const lab=editState.lab,bench=teacher?clone(serialize()):null,now=JSON.stringify([{...lab,pdf:lab.pdf?.length},teacher?fingerprint():'']);
+ if(now===draftKept)return;
+ draftKept=now;
+ const d={id:lab.id,lab:clone(lab),bench,at:Date.now()};
+ try{db.transaction('drafts','readwrite').objectStore('drafts').put(d);drafts=drafts.filter(x=>x.id!==d.id).concat([d])}catch{draftKept=''}
+}
+function forgetDraft(id){
+ draftKept='';drafts=drafts.filter(d=>d.id!==id);
+ try{db?.transaction('drafts','readwrite').objectStore('drafts').delete(id)}catch{}
+}
+function resumeDraft(d){
+ const l=clone(d.lab);
+ if(l.kind!=='custom'){editState={lab:l,i:0,dirty:true};editor();return}
+ create(false,l);if(!teacher)return;
+ if(d.bench)install(d.bench);
+ teacher.initial='';editState.dirty=true;returnToBench()
+}
 function saveCourse(l){
  valid(l);localStorage.removeItem('gl15-'+l.id);if(!db)throw Error('Storage is disabled. Use Export .jeklab.');
  const tx=db.transaction('courses','readwrite');tx.objectStore('courses').put(clone(l));
- tx.oncomplete=()=>{personal=personal.filter(t=>t.id!==l.id).concat([clone(l)]);exitTeacher();editState=null;library()};
+ tx.oncomplete=()=>{forgetDraft(l.id);personal=personal.filter(t=>t.id!==l.id).concat([clone(l)]);exitTeacher();editState=null;library()};
  tx.onabort=()=>errorMsg('Storage failed. Export the course instead.')
 }
-function importLab(editable=false){choose('.jeklab',async f=>{const l=JSON.parse(await f.text());valid(l);l.id=newId();if(editable)edit(l,false);else begin(l)})}
-try{const r=indexedDB.open('jekray-lessons-15',1);r.onupgradeneeded=()=>r.result.createObjectStore('courses',{keyPath:'id'});r.onsuccess=()=>{db=r.result;const q=db.transaction('courses').objectStore('courses').getAll();q.onsuccess=()=>{personal=q.result;if(dialog.open&&view==='library')library()}}}catch{}
+function importLab(editable=false){choose('.jeklab',async f=>{
+ let file=null;try{file=JSON.parse(await f.text())}catch{throw Error('This is not a Guided Labs lesson (.jeklab).')}
+ const l=cleanLesson(file,normElement);valid(l);l.id=newId();if(editable)edit(l,false);else begin(l)})}
+try{
+ const r=indexedDB.open('jekray-lessons-15',2);
+ r.onupgradeneeded=()=>{for(const s of ['courses','drafts'])if(!r.result.objectStoreNames.contains(s))r.result.createObjectStore(s,{keyPath:'id'})};
+ r.onsuccess=()=>{
+  db=r.result;db.onversionchange=()=>{db.close();db=null};
+  const tx=db.transaction(['courses','drafts']),labs=tx.objectStore('courses').getAll(),kept=tx.objectStore('drafts').getAll();
+  tx.oncomplete=()=>{
+   personal=labs.result.flatMap(l=>{try{return [cleanLesson(l,normElement)]}catch{return []}});
+   drafts=kept.result.filter(d=>d.lab&&(!editState||editState.lab.id!==d.id));
+   if(dialog.open&&view==='library')library()
+  }
+ }
+}catch{}
+setInterval(keepDraft,2000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')keepDraft()});
+window.addEventListener('pagehide',keepDraft);
 
-$('btnGuidedLabs').onclick=library;
+$('openGuidedLabs').onclick=library;
 $('makeGuidedLab').onclick=()=>{if(!active&&!editState)create(true);else library()};
 window.addEventListener('pagehide',persist);
 if(location.hash==='#guided-labs'||location.hash==='#create-lab')setTimeout(()=>location.hash==='#guided-labs'?library():create(),80);

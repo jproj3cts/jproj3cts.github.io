@@ -193,6 +193,7 @@ const EXPORTS = [['io/layout.js', 'exportLayout', 'export the layout'], ['io/lay
   ['ui/plots.js', 'savePlot', 'save plots'], ['ui/view3d.js', 'png', 'save a picture of the 3D view'], ['io/packs.js', 'makePack', 'make a part pack'],
   ['io/packs.js', 'packSave', 'make a part pack'], ['io/packs.js', 'packSignFile', 'make a part pack'],
   ['io/figure.js', 'exportFigure', 'export a figure'], ['io/video.js', 'recordVideo', 'export a video'], ['io/video.js', 'recordVideo', 'export a GIF'],
+  ['ui/guided-labs.js', 'exportCourse', 'export a lab'], ['ui/guided-labs.js', 'exportData', 'export your readings'],
   // the bench's own .jekray file too (Save, Ctrl+S, every note's Save)
   ['ui/actions.js', 'saveFile', 'save the bench as a file']];
 // downloads that are not exports of images or data: the scripts window's (JEKrayPro's already: a script's own code, a run's table);

@@ -200,7 +200,7 @@ if (!TEST_MODE) setInterval(updateActivity, 150);
 
 opticPageSetup();
 if (PAGE_MODE === 'ray' && !EMBED) wireGuidedLabs();
-else for (const el of document.querySelectorAll('#btnGuidedLabs,#makeGuidedLab,[data-click="btnGuidedLabs"]')) el.hidden = true;
+else for (const el of document.querySelectorAll('#openGuidedLabs,#makeGuidedLab')) el.hidden = true;
 // the experimental features follow the switch set in JEKsuite (another tab), as it changes
 if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY || e.key === EXP_PICKS) followExperimental(); });
 

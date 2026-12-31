@@ -9,6 +9,11 @@ export const AREAS = {
     src: ['src/core/boxes.js', 'src/ui/boxes.js', 'src/io/box-files.js'],
     node: ['boxes.test.mjs'], browser: ['Boxes'],
   },
+  labs: {
+    what: 'Guided Labs: lessons on the bench, the teacher\u2019s side, lesson files',
+    src: ['src/core/lessons.js', 'src/ui/guided-labs.js', '../../assets/img/photon'],
+    node: ['lessons.test.mjs', 'pro-gate.test.mjs'], browser: ['Guided Labs'],
+  },
   build: {
     what: 'the build, the module rules and the committed page',
     src: ['build.mjs', 'news.mjs', 'src/ui/news-data.js', 'thumbs.mjs', 'src/main.js', 'src/worker-main.js', 'src/worker/', 'src/page/', '../jekray.html', '../jekray-dev.html', 'package.json', 'docs.mjs'],

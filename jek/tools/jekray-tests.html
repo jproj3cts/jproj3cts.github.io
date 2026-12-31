@@ -9424,6 +9424,80 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  { group: 'Guided Labs' },
+  {
+    name: 'The double-slit lesson, followed by its buttons, measures λL/d at three distances and gives the bench back',
+    why: 'File › Guided Labs, Start, each part put on its place, a reading at 500, 750 and 1000 mm: the spacing on the screen within 2% of 633 nm × L / 0.5 mm each time, and afterwards the bench there was (the count of readings, and one for the bench)',
+    want: 4, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), E = W.Event;
+      J.load({ format: 'jekray', version: 1, name: 'Mine', elements: [{ type: 'mirror', id: 'mine', name: 'Mine', x: 7, y: 0, angle: 180 }] });
+      const press = t => { const b = [...D.querySelectorAll('#labDialog[open] button, #lessonBar:not([hidden]) button')].find(x => x.textContent.startsWith(t)); if (!b) throw new Error('no button ' + t); b.click(); };
+      const until = async (f, ms = 8000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await wait(40); return f(); };
+      let n = 0; const seen = [];
+      D.getElementById('openGuidedLabs').click(); await wait(60); press('Start');
+      try {
+        for (let i = 0; i < 7; i++) { press('Next'); await wait(20); }
+        press('Open bench'); await until(() => D.querySelector('#labLeft [data-part]'));
+        for (let k = 0; k < 3; k++) { D.querySelectorAll('#labLeft [data-part]')[k].click(); D.querySelectorAll('#labSurface [data-slot]')[k].dispatchEvent(new W.MouseEvent('click', { bubbles: true })); await wait(40); if (k < 2 && D.querySelectorAll('#labLeft [data-part]:disabled').length !== k + 1) { const r = D.querySelectorAll('#labSurface [data-slot]')[k].getBoundingClientRect(); D.querySelectorAll('#labSurface [data-slot]')[k].dispatchEvent(new W.MouseEvent('click', { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 })); await wait(40); } }
+        press('Check layout'); await wait(40);
+        for (const L of [500, 750, 1000]) {
+          press('Open bench'); await wait(60);
+          const box = [...D.querySelectorAll('#labLeft [data-control]')].find(r => r.dataset.control === '2.x').querySelector('input[type=number]');
+          box.value = L; box.dispatchEvent(new E('change')); await wait(300); press('Record reading'); await wait(80);
+        }
+        const rows = JSON.parse(W.localStorage.getItem('gl15-slits15')).rows;
+        for (const r of rows) { seen.push([r.L, r.y]); if (Math.abs(r.y / (633e-6 * r.L / 0.5) - 1) < 0.02) n++; }
+      } finally { const x = D.querySelector('#labDialog[open] .close'); if (x) x.click(); W.localStorage.removeItem('gl15-slits15'); await wait(60); }
+      const back = J.serialize().elements; if (back.length === 1 && back[0].name === 'Mine' && back[0].x === 7) n++;
+      if (n !== 4) console.log('double-slit lesson', seen, back.map(e => e.name));
+      return n;
+    },
+  },
+  {
+    name: 'A lesson file with a script in its words, places and keys opens and runs none of it',
+    why: 'a .jeklab whose title, part, position, slide and control keys are an <img onerror>: it opens, its bench shows, and the script does not run (1 when so)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), x = '<img src=x onerror="window.labScriptRan=1">';
+      const file = { format: 'jeklab', version: 5, id: x, kind: 'custom', title: x, bench: { format: 'jekray', version: 1, name: x, elements: [{ id: 'm', type: 'mirror', name: x, x, y: x, angle: x }] },
+        pages: [{ stage: 2, title: x, text: x, eq: x, art: 'layout', action: 'align', target: x }], controls: [{ key: '0.' + x, min: 0, max: 1 }], pinned: ['0.' + x] };
+      const real = W.HTMLInputElement.prototype.click; let given = false;
+      W.HTMLInputElement.prototype.click = function () { if (this.type !== 'file') return real.call(this); given = true; const t = new W.DataTransfer(); t.items.add(new W.File([JSON.stringify(file)], 'x.jeklab')); this.files = t.files; this.onchange(); };
+      const press = t => { const b = [...D.querySelectorAll('#labDialog[open] button')].find(q => q.textContent.startsWith(t)); if (b) b.click(); return !!b; };
+      let ok = false, words = '';
+      try {
+        D.getElementById('openGuidedLabs').click(); await wait(60); press('Open .jeklab'); await wait(200);
+        const opened = press('Open bench'); await wait(400);
+        words = (D.querySelector('#labLeft') || {}).textContent || '';
+        ok = given && opened && words.includes('onerror') && !W.labScriptRan && !D.querySelector('#labLeft img, #labRight img, #labSurface img, #lessonBar img');
+      } finally { W.HTMLInputElement.prototype.click = real; const c = D.querySelector('#lessonBar .close') || D.querySelector('#labDialog[open] .close'); if (c) c.click(); await wait(60); if (D.getElementById('labDialog').open) D.getElementById('labDialog').close(); }
+      if (!ok) console.log('crafted lesson', { given, words, ran: W.labScriptRan });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A lab being made is kept as it goes, and let go of when it is closed',
+    why: 'Create lab, a title and a mirror: within three seconds the browser holds the draft with its title and its part; closing it, with the question answered yes, takes the draft away (1 when both)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const drafts = () => new Promise((r, no) => { const q = W.indexedDB.open('jekray-lessons-15'); q.onerror = no; q.onsuccess = () => { const g = q.result.transaction('drafts').objectStore('drafts').getAll(); g.onsuccess = () => { q.result.close(); r(g.result); }; }; });
+      const mine = async () => (await drafts()).filter(d => d.lab.title === 'Kept as it goes'), ask = W.confirm;
+      let kept = [], after = [];
+      try {
+        D.getElementById('openGuidedLabs').click(); await wait(60);
+        [...D.querySelectorAll('#labDialog button')].find(b => b.textContent === 'Create lab').click(); await wait(100);
+        const t = D.querySelector('#labStudio input'); t.value = 'Kept as it goes'; t.dispatchEvent(new W.Event('input', { bubbles: true }));
+        J.add('mirror', { x: 12 });
+        for (let i = 0; i < 30 && !kept.length; i++) { await wait(100); kept = await mine(); }
+      } finally { W.confirm = () => true; const x = D.querySelector('[data-teach=exit]'); if (x) x.click(); W.confirm = ask; await wait(150); if (D.getElementById('labDialog').open) D.getElementById('labDialog').close(); }
+      after = await mine();
+      const ok = kept.length === 1 && kept[0].bench.elements.length === 1 && !after.length;
+      if (!ok) console.log('lab draft', kept.length, after.length);
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Optimiser stress' },
   {
     name: 'A peak narrower than the scan’s step: the one-parameter search keeps it',

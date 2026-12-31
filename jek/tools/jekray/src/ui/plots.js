@@ -721,7 +721,7 @@ export function drawDiff(cv, D, el, late) {
     c.beginPath(); c.moveTo(xr - wt - 24, ly); c.lineTo(xr - wt - 5, ly); c.stroke(); ly += 12;
   }
   c.setLineDash([]);
-  if (marker > xa && marker < xb) {
+  if (marker > 0 && marker > xa && marker < xb) {      // (a slit has no Airy radius)
     const t = 'Airy radius ' + fmtLen(marker), x = X(marker), left = x + 5 + c.measureText(t).width > A.l + A.w;
     c.textAlign = left ? 'right' : 'left'; c.fillText(t, x + (left ? -5 : 5), view === 'ee' ? A.t + A.h - 8 : ly);
     cv._mark = t;

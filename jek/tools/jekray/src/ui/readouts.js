@@ -30,6 +30,7 @@ import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
 import { diffractionLater } from '../engines/pd-cavity.js';
 import { lostAberration, lostSpots } from '../engines/aberration.js';
+import { pairLeak } from '../core/det-pair.js';
 import { beamWasCut, detectorReading, facePending, facesTwisted, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
 import { glassTakes, netOnShow, tipReading } from '../engines/steady.js';
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
@@ -275,6 +276,12 @@ export function rowKeys(rows) {
   });
 }
 /* a photodiode's signal to noise, as its reading (or a fibre one's noise) has it: none with the output at its limit */
+/* a balanced detector's common-mode leak: what of the - diode's photocurrent is left in the difference (core/det-pair.js pairLeak) */
+export function leakSaid(el, two, f) {
+  const L = pairLeak(el, two), pct = +(100 * L.share).toPrecision(3) + '%';
+  if (L.lit === 'both') return f(L.mA) + ' mA of it, ' + pct + ' of \u2212';
+  return L.lit === '+' ? 'none: \u2212 is dark' : L.lit === '-' ? 'none: + is dark; \u2212 reads ' + pct + ' low' : 'none';
+}
 const snrSaid = r => (r.snr !== null ? (+r.snr.toPrecision(4)) + ' dB' : r.sat ? 'none: at its limit' : 'n/a');
 export function updateReadoutsIn(container, el) {
   for (const box of container.querySelectorAll('[data-readout]')) fillReadout(box, el);
@@ -486,7 +493,7 @@ function fillReadout(box, el) {
       ...lateRows(late, r.qpd ? qpdRows(r.qpd, f) : []),
       ...lateRows(late, r.pair && !(r.off && !isFinite(r.mw)) ? [['Light on +', fmtMw(r.pair[0].mw)], ['Light on \u2212', fmtMw(r.pair[1].mw)]] : []),
       r.mw > 0 && !r.pair ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
-      ...lateRows(late, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : r.off && !isFinite(r.mw) ? [] : [['Photocurrent' + of, r.pending && !isLit ? '\u2014' : f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + of, r.pending && !isLit ? '\u2014' : Number.isNaN(r.V) ? 'not worked out: ' + r.off : f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ...swingRow(r.span && r.span.V, v => f(v) + ' V'),
+      ...lateRows(late, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : r.off && !isFinite(r.mw) ? [] : [['Photocurrent' + of, r.pending && !isLit ? '\u2014' : f(r.mA) + ' mA'], ...(r.pair ? [['Common-mode leak', leakSaid(el, r.pair, f)]] : []), ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + of, r.pending && !isLit ? '\u2014' : Number.isNaN(r.V) ? 'not worked out: ' + r.off : f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ...swingRow(r.span && r.span.V, v => f(v) + ' V'),
       ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', snrSaid(r)]])],
       (isLit || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each, as their drives have it. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (!L ? '' : L.unsure ? ' The servo\u2019s loop is not worked out to its end: read where its run stopped.' : L.no ? ' The servo\u2019s loop does not hold this light (' + L.no + '): read where it ends.' : ' The servo\u2019s loop is closed: read where it ends.')];
   } else if (el.type === 'aom') {

@@ -257,14 +257,23 @@ function beamMap(s, X, Y, Z, dx, dy, uz, anyZ, up = 1) {
    thousandth of it (each counted by how far inside it is, as apertureShare
    counts its samples). c: how steeply the beam meets the plate, its cells longer on it
    by 1/c */
+/* The map from a beam's cross-section to a flat plate, told by where three points of it land (q): what a share is kept by.
+   The share is then worked out from those alone, so that it is the same to the last digit whichever of two parts met alike,
+   elsewhere on the bench, was the first to ask (the page and a worker trace in orders of their own) */
+const plateMap = (q, s, at, w) => {
+  if (!(at.affine || s.flat) || !q.every(isFinite)) return at;
+  const [u0, v0, ua, va, ub, vb] = q, ux = (ua - u0) / w, vx = (va - v0) / w, uy = (ub - u0) / w, vy = (vb - v0) / w;
+  return (x, y) => [u0 + ux * x + uy * y, v0 + vx * x + vy * y];
+};
 const openMemo = new Map(), OPEN_KEEP = 2000;
 export let openWorked = 0;                 // how many it has worked out (the tests count them)
 export function openShare(s, at, c, w) {
   // (kept by its opening's own settings and where the beam meets it, all there is to it: a trace makes its surfaces anew, and
   // the plates of a box or a housing with them, so by the part itself a photodetector's bore was worked out at every trace)
-  const edge = s.maskMargin, K = 1 / Math.max(1e-6, c), e = s.el || s, key = [e.shape, e.aperture, e.offset, e.sep, e.pitch, e.count, e.side, e.height, e.outer, JSON.stringify(e.wall), w, c, ...at(0, 0), ...at(w, 0), ...at(0, w)].join();
+  const q = [...at(0, 0), ...at(w, 0), ...at(0, w)], edge = s.maskMargin, K = 1 / Math.max(1e-6, c), e = s.el || s, key = [e.shape, e.aperture, e.offset, e.sep, e.pitch, e.count, e.side, e.height, e.outer, JSON.stringify(e.wall), w, c, ...q].join();
   if (openMemo.has(key)) return openMemo.get(key);
   openWorked++;
+  at = plateMap(q, s, at, w);
   const L = 2.6 * w, whole = Math.PI / 2 * w * w;
   let half = L / 32, cells = [], sum = 0, was0 = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   const took = (x, y, h) => { x0 = Math.min(x0, x - h); x1 = Math.max(x1, x + h); y0 = Math.min(y0, y - h); y1 = Math.max(y1, y + h); };
@@ -304,6 +313,7 @@ export function maskShare(s, at, w, lam) {
   if (fn.amp && fn.constA != null) return [fn.constA * fn.constA];
   const o = at(0, 0), a = at(w, 0), b = at(0, w), key = [w, lam, ...o, ...a, ...b].join(), was = maskMemo.get(fn);
   if (was && was.key === key) return was.out;
+  at = plateMap([...o, ...a, ...b], s, at, w);
   const L = 3 * w, A2 = (x, y) => { const [u, v] = at(x, y); if (!isFinite(u)) return 0; const A = fn.amp ? fn.amp(u, v, lam) : fn(u, v, lam)[0]; return A * A; };
   // where on the beam the mask's centre is
   const m = [(a[0] - o[0]) / w, (b[0] - o[0]) / w, (a[1] - o[1]) / w, (b[1] - o[1]) / w], det = m[0] * m[3] - m[1] * m[2];

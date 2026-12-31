@@ -277,6 +277,7 @@ export function remapDesign(d, map) {
   o.vars = (d.vars || []).map(k2);
   o.solves = Object.fromEntries(Object.entries(d.solves || {}).map(([k, v]) => [k2(k), v]));
   o.pickups = Object.fromEntries(Object.entries(d.pickups || {}).map(([k, v]) => [k2(k), Object.assign({}, v, { from: k2(v.from) })]));
+  if (Array.isArray(d.follow)) o.follow = d.follow.map(k2);
   if (d.lims) o.lims = Object.fromEntries(Object.entries(d.lims).map(([k, v]) => { const [a, b] = k.split('/'); return [k2(a) + (b ? '/' + b : ''), v]; }));
   if (Array.isArray(d.found)) o.found = d.found.map(f => Object.assign({}, f, { vars: (f.vars || []).map(v => Object.assign({}, v, { k: k2(v.k) })), ...(f.glasses ? { glasses: f.glasses.map(g => Object.assign({}, g, { k: k2(g.k) })) } : {}) }));
   if (d.merit) o.merit = d.merit;

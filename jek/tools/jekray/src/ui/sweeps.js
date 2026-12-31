@@ -256,13 +256,16 @@ export function traceAhead(t, step) {
    (page/workers.js traceWaits), and with its own once that is in. min: how slow a trace is shared at all (both changed by the tests alone).
    edited: the bench edited as it plays, the steps not yet begun again for it. */
 export const TRACES = { run: null, min: TRACE_SHARE_MS, max: 250, here: 0, edited: false };
+/* whether a sweep's steps are slow to trace: as the trace on show was, or with an imported body or a mount on the bench, whose
+   shadows are kept for the light on show and worked out afresh, many times as long, at each new place */
+const stepsSlow = () => lightMs() > TRACES.min || !TEST_MODE && bodiesOn();
 export const tracesStop = () => { TRACES.run = null; };
 function tracesAhead(list, n, valueAt, live, behind) {
   tracesStop(); TRACES.edited = false;
   // (none where a slow drive moves a part beside them: with no field to render the sweeps step on their own and the drives
   // go by the clock, so no two times round are the same light)
   // (a servo's loop is solved anew at each step, and the step's light waits for it)
-  const shut = loopClosedHere(), pool = !drivesMove() && (lightMs() > TRACES.min || shut) && traceStoreCan() && !closeupOnShow() && swPool();
+  const shut = loopClosedHere(), pool = !drivesMove() && (stepsSlow() || shut) && traceStoreCan() && !closeupOnShow() && swPool();
   TRACES.here = 0;
   if (!pool) return Promise.resolve(false);
   const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), behind: !!behind, cold: !behind && !shut && !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
@@ -1206,7 +1209,7 @@ function renderSweepFrames(list, onDone) {
       if (!TEST_MODE && performance.now() > tEnd) { all = false; break; }
       putStep(list, i, n, period);
       // (nor is one step traced here where a trace is slow and the step's is not kept: the workers trace them, tracesAhead)
-      if (lightMs() > TRACES.min && (!TEST_MODE || traceStoreCan() && !closeupOnShow() && !SW.failed) && !traceAtHand()) { all = false; break; }
+      if (stepsSlow() && (!TEST_MODE || traceStoreCan() && !closeupOnShow() && !SW.failed) && !traceAtHand()) { all = false; break; }
       traceScene();
       const srcs = popSources();
       // (the bench's field, and in 3D its volume: a step with only one of them would be worked out live as it played)
@@ -1222,7 +1225,7 @@ function renderSweepFrames(list, onDone) {
   }
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle
   const cyc = () => commonPeriod([...list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period }), ...driveSweeps()]) || period;
-  const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: null, done: new Set(), stride: 1, rs, slow: lightMs() > TRACES.min && !MODS.packs.size, todo: Array.from({ length: n }, (_, k) => k), held: [] };
+  const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: null, done: new Set(), stride: 1, rs, slow: stepsSlow() && !MODS.packs.size, todo: Array.from({ length: n }, (_, k) => k), held: [] };
   keptNow.bytes = 0;
   const timing = i => { if (job.t0 === null) { job.t0 = performance.now(); job.i0 = i; } };   // timed from the first step that needs working out
   sweepJob = job;

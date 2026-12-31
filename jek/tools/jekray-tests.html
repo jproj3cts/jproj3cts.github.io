@@ -25368,6 +25368,7 @@ const TESTS = [
         for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.benches && W.JEKray.view3d && W.document.querySelector('#bench')); i++) await wait(100);
         const J = W.JEKray, D = W.document; await wait(1500); if (J.view3d.on()) await J.view3d.set(false); await J.settled(8000);
         const E = J.project().elements.find(e => e.sweeps && e.sweeps.x);
+        J.tracesAhead(1e6, 250);      // (the trace on show quick, its shadows kept, whatever this computer takes for it)
         for (let k = 1; k <= 3; k++) {
           E.sweeps.x.min += 0.0011 * k; E.sweeps.x.max += 0.0007 * k;
           const c = J.traceInfo().count, x = E.x; D.getElementById('btnPlayAll').click(); const traced = J.traceInfo().count - c;

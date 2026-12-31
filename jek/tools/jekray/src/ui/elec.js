@@ -654,7 +654,7 @@ function elecOpticPanel(el) {
       vsat: 'Its rf input sets the RF level: the diffracted share is the efficiency set times sin²(π v / 2 V_full), so 0 V diffracts nothing.',
       vpi: el.emode === 'amplitude' ? 'Its mod input adds to the bias: v = Vπ moves it 180°.' : 'Its ' + ((X.find(P => P.elec === 'in') || {}).name || 'mod') + ' input adds a phase of π v / Vπ to the light through it (seen where it interferes).' }[key];
   }
-  panel.append(rows);
+  if (rows.childNodes.length) panel.append(rows);              // (a detector has no settings here: with no drive either, no heading over nothing)
   panel.append(...driveSection(el));
   panel.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, what + (isDet(el) ? '' : ' The settings here are where it rests; the bench shows it where its drive puts it.')
     + ' Steady state shows what its cycle averages to; Live and Slow motion, at the bench’s foot, show it moving.'));

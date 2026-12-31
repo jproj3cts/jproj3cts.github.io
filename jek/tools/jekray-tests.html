@@ -21026,6 +21026,22 @@ const TESTS = [
     },
   },
   {
+    name: 'A balanced detector’s panel has no Electronics heading over nothing',
+    why: 'a detector has no settings under Electronics, and the heading stood open over an empty space; a mirror on a piezo, which has some, keeps it. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'detector', id: 'D', name: 'D', x: 0, y: 0, angle: 180, balanced: true, sep: 30, length: 5, ext: true }, { type: 'mirror', id: 'M', name: 'M', x: 60, y: 0, angle: 180, piezo: true }] });
+      for (const n of ['D', 'M']) {
+        J.select(n); await wait(150);
+        const heads = [...D.querySelectorAll('#panel h3')].map(q => [q.textContent.trim(), !!q.nextElementSibling && q.nextElementSibling.textContent.trim().length > 0]);
+        out.push(heads.every(q => q[1]) && heads.some(q => q[0] === 'Electronics') === (n === 'M'));
+        if (!out[out.length - 1]) console.log('headings', n, JSON.stringify(heads));
+      }
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'What is typed in a number box is on the bench before anything reads it: Ctrl+S, the page closed, a click elsewhere, Undo and a call; and the digits of “300 mV” never stay on it as volts',
     why: 'a generator’s amplitude typed a key at a time to “300 mV”: from the space on the bench has the 1 V it had, and the file Ctrl+S saves with the caret still in the box has 0.3 V (it had 300); “2k” and pagehide; a servo’s integral gain, whose 0.7 s wait lost it, by Ctrl+S, pagehide, the page hidden, a button’s click with the caret left in the box, a script’s call and Undo (which then takes that very entry back); Ctrl+C takes nothing. Expected: 1',
     want: 1, tol: 0, unit: '',

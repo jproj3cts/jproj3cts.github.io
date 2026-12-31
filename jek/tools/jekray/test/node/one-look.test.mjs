@@ -51,6 +51,23 @@ test('as a drive moves a mirror or a modulator, the openings its light does not 
   assert.ok(each < 1, each + ' openings worked out a trace');
 });
 
+test('an opening\u2019s share is the same to the last digit whichever of two parts met alike asked first', () => {
+  // (detectors alike met alike, in lines of their own: the page and a worker, tracing in orders of their own, kept shares a last digit apart)
+  const s = { flat: true, el: { shape: 'disc', aperture: 9 }, maskMargin: (u, v) => 9 - Math.hypot(u, v) }, w = 19.19148669344755, c = 0.4737557980568896;
+  const u0 = 5.94781213870678, k = -2.110793167;
+  // the same plate and beam, worked out from places on the bench 80 mm apart
+  const from = Y => Object.assign((x, y) => [(Y + u0 + x * k) - Y, 15 + y], { affine: true }), near = (f, g) => [[0, 0], [w, 0], [0, w]].every(([x, y]) => f(x, y).every((v, i) => v === g(x, y)[i]));
+  let pairs = 0, apart = 0;
+  for (let i = 0; i < 400; i++) {
+    const f = from(0), g = Object.assign((x, y) => (near3(x, y) ? f(x, y) : from(80 * (i % 9) + i / 7)(x, y)), { affine: true }), a = 9 + i / 1000;
+    const sa = { ...s, el: { shape: 'disc', aperture: a, offset: 'f' + i }, maskMargin: (u, v) => a - Math.hypot(u, v) }, sb = { ...sa, el: { ...sa.el, offset: 'g' + i } };
+    assert.ok(near(f, g)); pairs++;
+    if (T.openShare(sa, f, c, w).some((v, j) => v !== T.openShare(sb, g, c, w)[j])) apart++;
+  }
+  function near3(x, y) { return (x === 0 && (y === 0 || y === w)) || (x === w && y === 0); }
+  assert.equal(apart, 0, apart + ' of ' + pairs);
+});
+
 test('within one look the circuits are asked once; between looks nothing is kept', () => {
   open('driven-24'); live(0.2); T.traceScene();
   const pds = P().elements.filter(e => e.type === 'detector').slice(0, 4), read = () => pds.map(e => X.shownReading(e));

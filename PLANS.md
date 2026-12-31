@@ -167,13 +167,9 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
-- **"A part dragged while sweeps play on a bench slow to trace"** (Smoothness) failed once in a full run (30 Dec 2026, `new-parts`): the readings after the drag were not a full trace's. Alone it passed 12 of 12 there and
-  12 of 12 on main. The check now logs the first reading that differs.
-  Run on its own with a second copy beside it (30 Dec 2026): main at `ddf12e9` failed 6 of 24, the Optics designer's branch 0 of 24 (and 1 of 6 run singly; once on GitHub). Two ways: the
-  worker makes fewer than the 3 traces the check asks for in the 2.5 s of the drag (0.5 to 2.5), the readings right; or the readings after differ in the last figure (0.21939624851740155 for
-  0.2193962485174016), so what is kept from the drag is not the very same trace. Not looked into: Sweeps are the other branch's.
-  Not the cause, by Node runs of like benches (30 Dec 2026): tracing again, loading the bench from its text, handing the trace over as the worker does, and separate processes tracing in opposite
-  orders all agree to the last digit. Left to try: the drag itself in a real page.
+- **"A part dragged while sweeps play on a bench slow to trace"** (Smoothness) can still fail on a loaded machine: the worker makes fewer than the 3 traces the check asks for in the 2.5 s of the
+  drag (0.5 to 2.5), the readings right. Not found yet: 24 runs with the worker's jobs timed did not show it. (Its other way, readings a last digit off a full trace's, is mended: an opening's share was
+  kept for every part met alike but worked out from where the first of them stood, so the page and the worker, which trace in orders of their own, kept different last digits.)
 - **Hand test 10, Ctrl+O** (`test/optic-hand.mjs`, run on GitHub too) can fail now and then: of 240 presses the page stopped the browser's own Open and clicked its file box every time, and headless Chromium
   gave Playwright no file chooser for 4 (30 Dec 2026). Not seen, nor looked for, in a browser with a window.
 - **The 2D field on the graphics card**, on for everyone since 30 Dec 2026, has been tried on a software renderer alone since it was given its checks

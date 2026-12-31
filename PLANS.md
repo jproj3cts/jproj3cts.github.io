@@ -21,7 +21,9 @@ How to keep it:
   toolbar button or homepage card for now, and it launches as an experiment tried with lecturers; teaching is to be a paid feature, perhaps above JEKrayPro. Students need no account and
   put a name, student number and class on their work. The two built-in labs stay open to everyone. A teacher chooses marked places or free placement. Nothing is handed in and
   there is no class page: students download their data, graphs, sweeps and the setup from My results, free, and write the report themselves (owner, 31 Dec 2026; built).
-  **Open, before it is merged**: a link that opens a teacher's lab, in place of sending the file (needs the API), and what makes an account a teacher's.
+  A teacher shares a lab as a link, `/l/<id>` (`jek-api/src/labs.js`, migration 0028, no new secret). To turn it on,
+  the owner: migrates, deploys the API, merges the page, then `node scripts/teachers.mjs add <email>` for each teacher
+  (`jek-api/README.md`). Teacher accounts are given by hand for the trial; a paid plan for them is still to be decided.
 - **The Optics designer after its QA campaign, what is left** (owner's session, branch `claude/cool-faraday-2ux2r8`; restore point `pre-qa-optics`, `4ec5558`: never push to it, merge into it or
   delete it). The fixes and the ten changes the owner agreed on 30 Dec 2026 are on main. Open: the smaller questions in `jek/tools/jekray/test/usersim/OPTIC-BUGS.md`, with OD-70 and OD-71. Decided:
   the aperture, the F-number solve and the merit's FNO and NA terms stay paraxial (old files are unchanged); on the bench the image screen follows its design, the sources do not.

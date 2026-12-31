@@ -75,3 +75,10 @@ test('the fringe spacing of cos² fringes, and none where there is one peak', ()
   assert.ok(Math.abs(fringeSpacing(cut(u => Math.cos(Math.PI * u / p) ** 2)).y / p - 1) < 1e-4);
   assert.equal(fringeSpacing(cut(u => Math.exp(-u * u))), null); assert.equal(fringeSpacing(null), null);
 });
+
+test('a lab from a link is read through cleanLesson too, and what is sent or exported leaves out the link itself', () => {
+  const src = readFileSync(new URL('../../src/ui/guided-labs.js', import.meta.url), 'utf8');
+  assert.match(src, /l=cleanLesson\(r\.lab,normElement\);valid\(l\)/);
+  assert.equal((src.match(/const \{link,\.\.\.lab\}=l/g) || []).length, 2);
+  assert.doesNotMatch(src, /begin\((r\.lab|lab)\b/);
+});

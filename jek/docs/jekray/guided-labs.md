@@ -26,6 +26,9 @@ the traced pulses for the speed of light. **Adapt** opens a copy of either lab t
 
 ## Make a lab
 
+Making a lab needs a teacher account. While Guided Labs is on trial we set these up by hand: sign in to JEKray once, then
+email [support@jeksys.net](mailto:support@jeksys.net?subject=Teacher%20account%20for%20Guided%20Labs) from the address you signed in with.
+
 1. Choose **Create lab**, or **File › Create a guided lab from this bench…** to start from the bench you have open.
 2. Place the parts with **+ Add**. This layout is the one your students will build.
 3. In **Student settings**, tick what students may change, set the range of each, and tick the readouts they see.
@@ -50,8 +53,17 @@ the lab. The two built-in labs have marked places, because their readings are wo
 
 ## Give it to students
 
-**Export .jeklab** saves the lab as a file, which needs a free account. Students choose **Open .jeklab** in Guided Labs.
-A lab opened from a file can only fill in a lesson's own words and settings, so one from someone else is safe to open.
+**Share link** gives the lab an address. Anyone who opens it goes straight into the lab, with no account and nothing to
+install. A PDF manual goes with it.
+
+- **Change the lab** and choose **Share link** again: the address stays the same and opens the new version. Students who have started keep their results and go back to the first slide.
+- **My lab links** lists your labs and how often each has been opened. You can copy an address, edit the lab, close it, open it again or delete it.
+- **Close** stops students opening the lab. They cannot get back to results they have not downloaded until you open it again.
+
+The student's name and results stay in their own browser. We count how often a lab is opened, and not by whom.
+
+**Export .jeklab** saves the lab as a file instead. Students choose **Open .jeklab** in Guided Labs. A lab from a file or
+a link can only fill in a lesson's own words and settings, so one from someone else is safe to open.
 
 ## Take results away for a report
 

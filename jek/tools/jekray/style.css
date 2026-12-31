@@ -1788,3 +1788,6 @@
 #labRight .saves button{padding:3px 9px;font:500 13px var(--jek-sans);cursor:pointer;background:var(--rt-surface);color:var(--jek-ink);border:1px solid var(--jek-line-2);border-radius:var(--jek-radius)}
 #labRight .saves button:hover{background:var(--jek-well)}
 @media(max-width:700px){#labDialog.results .takes>div{grid-template-columns:minmax(0,1fr) auto}#labDialog.results .takes span{grid-column:1/-1;justify-content:flex-start}}
+#labDialog:is(.link,.teach){width:min(720px,94vw)}
+#labDialog.link input{font:500 18px var(--jek-mono,monospace);width:100%;box-sizing:border-box;padding:10px 12px;margin:0 0 14px}
+#labDialog .glfoot a.rt-btn{background:var(--rt-strong);color:var(--rt-on-strong);padding:9px 16px;border-radius:var(--jek-radius);font:600 16px/1.15 var(--jek-sans);text-decoration:none}

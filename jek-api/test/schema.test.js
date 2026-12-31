@@ -5,7 +5,7 @@ import { newId, now } from '../src/util.js';
 
 const TABLES = [
   'users', 'identities', 'sessions', 'workspaces', 'members', 'invitations', 'subscriptions',
-  'folders', 'benches', 'bench_versions', 'institution_domains', 'jobs', 'audit', 'share_links',
+  'folders', 'benches', 'bench_versions', 'institution_domains', 'jobs', 'audit', 'share_links', 'labs', 'teachers',
   'pack_ids', 'pack_sigs', 'pack_flags', 'pack_orgs', 'pack_domain_checks',
 ];
 

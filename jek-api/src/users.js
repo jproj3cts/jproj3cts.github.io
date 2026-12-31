@@ -1,5 +1,6 @@
 // Users and their personal workspace, created together.
 
+import { isTeacher } from './labs.js';
 import { avatarPath } from './benches.js';
 import { useLicence } from './institutions.js';
 import { orcidLegacy, orcidLegacyUntil } from './orcid.js';
@@ -92,6 +93,7 @@ export async function me(env, user) {
   const licence = await useLicence(env, user, t);
   const seat = await teamSeatActive(env, user, t);
   const password = await hasPassword(env, user.id);
+  const teacher = await isTeacher(env, user, t);
   return {
     has_password: password,
     user: { id: user.id, name: user.name, email: user.email, created_at: user.created_at, avatar: avatarPath(user.id, user.avatar_key) },
@@ -103,6 +105,8 @@ export async function me(env, user) {
     licence_full: licence && licence.full ? { name: licence.full } : null,
     // a paid seat in a team on an active plan: Pro on their own workspace too
     team_seat: seat,
+    // may share guided labs by link (src/labs.js)
+    teacher,
     identities: ids.results,
     workspaces: ws.results.map((w) => ({
       id: w.id,

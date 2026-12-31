@@ -13,6 +13,7 @@
 
 import { deleteKeys, fileKeys } from './files.js';
 import { stripe } from './billing.js';
+import { removeAll as removeLabs } from './labs.js';
 import { removeAll as removeLinks } from './links.js';
 import { forgetStatements } from './partners.js';
 import { syncSeats } from './teams.js';
@@ -71,6 +72,7 @@ export async function deleteAccount(req, env, user) {
   }
   // their share links stop working: the benches in them are gone with the rows
   await removeLinks(env, user.id);
+  await removeLabs(env, user.id);
   const av = await env.DB.prepare('SELECT avatar_key FROM users WHERE id = ?').bind(user.id).first();
   if (av && av.avatar_key) await env.BENCHES.delete(av.avatar_key);
   const del = (sql, ...args) => env.DB.prepare(sql).bind(...args);

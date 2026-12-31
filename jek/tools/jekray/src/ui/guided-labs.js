@@ -2,6 +2,8 @@ import { savedFit } from '../../../shared/io/saved-line.js';
 import { useLessonBench } from '../io/autosave.js';
 import { cleanLesson, lessonCsv, fitDelays, fringeSpacing } from '../core/lessons.js';
 import { accountGate, keepHere } from '../../../shared/ui/pro.js';
+import { account, api } from '../../../shared/io/account.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
 import { cloud, cloudOpening } from '../core/constants.js';
 import { getPath, setParam } from '../state/params.js';
 import { detectorReading } from '../engines/fibre-face.js';
@@ -522,13 +524,78 @@ function library(){
  reset();const list=examples.concat(personal);
  openCard('library','<header><b>JEKray</b>'+closeBtn(()=>dialog.close())+'</header><section><h1>Guided Labs</h1>'+
  drafts.map(d=>'<div class="row draft"><span><b>'+esc(d.lab.title||'Untitled lab')+'</b> is not saved yet.</span>'+btn('Carry on',()=>resumeDraft(d))+btn('Discard',()=>{if(confirm('Discard this lab?')){forgetDraft(d.id);library()}})+'</div>').join('')+'<div class="cards">'+list.map((l,i)=>
- '<article><div class="thumb">'+art(l.kind==='slits'?'waves':l.kind==='flight'?'flight':'layout',l)+'</div><h2>'+esc(l.title)+'</h2><div class="row">'+next('Start',()=>begin(l))+(saved(l)?btn(saved(l).who?.name?'Resume '+saved(l).who.name+'’s work':'Resume',()=>begin(l,saved(l))):'')+btn(i<2?'Adapt':'Edit',()=>edit(l,i<2))+'</div></article>').join('')+'</div></section><div class="glfoot">'+btn('Open .jeklab',importLab)+btn('Create lab',()=>create(false))+btn('Edit .jeklab',()=>importLab(true))+'<a href="mailto:sales@jeksys.net?subject=Guided%20Labs">Teaching support</a></div>')
+ '<article><div class="thumb">'+art(l.kind==='slits'?'waves':l.kind==='flight'?'flight':'layout',l)+'</div><h2>'+esc(l.title)+'</h2><div class="row">'+next('Start',()=>begin(l))+(saved(l)?btn(saved(l).who?.name?'Resume '+saved(l).who.name+'’s work':'Resume',()=>begin(l,saved(l))):'')+btn(i<2?'Adapt':'Edit',()=>{if(teachGate())edit(l,i<2)})+'</div></article>').join('')+'</div></section><div class="glfoot">'+btn('Open .jeklab',importLab)+btn('Create lab',()=>{if(teachGate())create(false)})+btn('Edit .jeklab',()=>{if(teachGate())importLab(true)})+(account&&(account.teacher||personal.some(l=>l.link))?btn('My lab links',linksPage):'')+'<a href="mailto:sales@jeksys.net?subject=Guided%20Labs">Teaching support</a></div>')
 }
+// ---- Lab links: a teacher's lab as a link their class opens, no account needed (jek-api/src/labs.js). Which accounts are
+// teachers' is JEK Systems' say; while the account is not known, or without accounts, making a lab is open, as exports are.
+const labUrl=id=>location.origin+'/l/'+id;
+function teachWhy(){
+ const a=appHooks.account();
+ return !a.on||!a.known?'':!a.signedIn?'Sign in with your teacher account.':account?.teacher?'':'This account is not a teacher account yet.'
+}
+function teachGate(){
+ const why=teachWhy();if(!why)return true;
+ reset();hideWelcome();
+ openCard('teach','<header>'+cat()+'<strong>Photon</strong><span class="grow"></span>'+closeBtn(()=>dialog.close())+'</header><section><h1>Making labs is for teachers</h1><p>'+esc(why)+' While Guided Labs is on trial, we set teacher accounts up by email.</p></section><div class="glfoot">'+btn('Labs',library)+'<span class="grow"></span>'+(appHooks.account().signedIn?'':btn('Sign in',()=>{dialog.close();appHooks.exportSignIn('use your teacher account')}))+'<a class="rt-btn" href="mailto:support@jeksys.net?subject=Teacher%20account%20for%20Guided%20Labs">Email us for a teacher account</a></div>');
+ return false
+}
+// the lab sent: to the link it has, which stays the same, or to a new one
+async function shareLab(l){
+ if(working)return;
+ valid(l);if(!teachGate())return;
+ const {link,...lab}=l,body=JSON.stringify(lab),send=(path,method)=>api(path,{method,headers:{Accept:'application/json','Content-Type':'application/json'},body});
+ working=true;let r=null;
+ try{
+  if(link)try{r=await send('/v1/labs/'+link,'PUT')}catch(e){if(e.status!==404)throw e}
+  const again=!!r;if(!r)r=await send('/v1/labs','POST');
+  l.link=r.id;if(editState?.lab===l){editState.dirty=false;if(teacher){teacher.initial=fingerprint();editState.toBench=!studio.hidden&&!dialog.open||editState.toBench}}
+  keepLab(l);linkPage(r,again)
+ }finally{working=false}
+}
+// a lab kept in this browser, with the link it has
+function keepLab(l){
+ personal=personal.filter(t=>t.id!==l.id).concat([clone(l)]);
+ if(db)try{db.transaction('courses','readwrite').objectStore('courses').put(clone(l));forgetDraft(l.id)}catch{}
+}
+async function copyLink(id){
+ try{await navigator.clipboard.writeText(labUrl(id));toast('Link copied')}catch{throw Error('The link could not be copied here. Select it and copy it yourself.')}
+}
+function linkPage(r,again){
+ reset();const done=()=>editState?settingsDone():linksPage();
+ openCard('link','<header>'+cat()+'<div><strong>'+(again?'Link updated':'Your lab link')+'</strong><small>'+esc(r.name)+'</small></div><span class="grow"></span>'+closeBtn(done)+'</header><section><h1>Give this link to your class</h1><input readonly aria-label="Lab link" value="'+esc(labUrl(r.id))+'"><p>'+(again?'The link is the same as before and now opens this version. A student who has started keeps their results and goes back to the first slide.':'Anyone with it can do the lab, with no account. If you change the lab, share it again and the link stays the same.')+'</p></section><div class="glfoot">'+btn('My lab links',linksPage)+'<span class="grow"></span>'+btn('Done',done)+next('Copy link',()=>copyLink(r.id))+'</div>');
+ dialog.querySelector('input').onfocus=e=>e.target.select()
+}
+async function linksPage(){
+ const {labs}=await api('/v1/me/labs'),leave=()=>editState?settingsDone():library();
+ const change=(l,m,body)=>async()=>{await api('/v1/labs/'+l.id,{method:m,headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify(body||{})});await linksPage()};
+ reset();
+ openCard('results links','<header>'+cat()+'<strong>My lab links</strong><span class="grow"></span>'+closeBtn(leave)+'</header><section>'+(labs.length?'<div class="takes">'+labs.map(l=>'<div><b>'+esc(l.name)+(l.closed_at?' (closed)':'')+'</b><small>opened '+l.opens+' time'+(l.opens===1?'':'s')+'</small><span>'+btn('Copy link',()=>copyLink(l.id),'quiet')+(l.closed_at||editState?'':btn('Edit',()=>editLink(l.id),'quiet'))+btn(l.closed_at?'Open again':'Close',async()=>{if(l.closed_at||confirm('Close this lab? Students cannot open it, or get back to results they have not downloaded, until you open it again.'))await change(l,'PATCH',{closed:!l.closed_at})()},'quiet')+btn('Delete',async()=>{if(confirm('Delete this link? It stops working for good.'))await change(l,'DELETE')()},'quiet')+'</span></div>').join('')+'</div>':'<p>No links yet. Make a lab, then choose Share link.</p>')+'</section><div class="glfoot">'+btn('← Back',leave)+'</div>')
+}
+async function editLink(id){
+ const own=personal.find(l=>l.link===id);if(own){edit(own,false);return}
+ const l=cleanLesson((await api('/v1/labs/'+id)).lab,normElement);valid(l);l.id=newId();l.link=id;edit(l,false)
+}
+// a link opened: straight into the lab, on what this browser has kept of it
+async function openLab(id){
+ if(active||editState||teacher){toast('Close the lab you have open, then open the link again.',true);return}
+ hideWelcome();let r,l;
+ try{r=await api('/v1/labs/'+encodeURIComponent(id));l=cleanLesson(r.lab,normElement);valid(l)}
+ catch(e){
+  reset();openCard('teach','<header>'+cat()+'<strong>Photon</strong><span class="grow"></span>'+closeBtn(()=>dialog.close())+'</header><section><h1>This lab did not open</h1><p>'+esc(e.message)+(/[.!?]$/.test(e.message)?'':'.')+'</p></section><div class="glfoot"><span class="grow"></span>'+next('Try again',()=>openLab(id))+'</div>');return
+ }
+ l.id='link-'+r.id;l.version=5;const was=saved(l),go=p=>{begin(l,p,r.version)};
+ // (a lab changed by its teacher since: the results stay, the steps start again)
+ const kept=was&&was.v!==r.version?{...was,i:0,prepared:false,scene:null}:was;
+ if(!was||!was.who&&!was.rows?.length&&!was.notes?.length&&!was.sweeps?.length){go(null);return}
+ reset();const whose=was.who?.name?was.who.name+'’s work':'the work';
+ openCard('teach','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(l.title)+'</small></div><span class="grow"></span>'+closeBtn(()=>dialog.close())+'</header><section><h1>Carry on with '+esc(whose)+'?</h1><p>This browser has a lab already started. Starting again clears its results from here.</p></section><div class="glfoot">'+btn('Start again',()=>{if(confirm('Clear '+whose+' and start again?')){localStorage.removeItem('gl15-'+l.id);go(null)}})+'<span class="grow"></span>'+next('Carry on',()=>go(kept))+'</div>')
+}
+const labInAddress=()=>(/^#lab=([A-Za-z2-7]{10})$/.exec(location.hash)||[])[1];
 function saved(l){try{return JSON.parse(localStorage.getItem('gl15-'+l.id))}catch{return null}}
 function persist(){
  if(!active||preview||!keepHere())return;
- const {i,rows,lab,prepared,who,notes,sweeps}=active;if(active.run)return;
- try{localStorage.setItem('gl15-'+lab.id,JSON.stringify({i,rows,prepared,who,notes,sweeps,scene:prepared?serialize():active.scene||null}))}catch{}
+ const {i,rows,lab,prepared,who,notes,sweeps,v}=active;if(active.run)return;
+ try{localStorage.setItem('gl15-'+lab.id,JSON.stringify({i,rows,prepared,who,notes,sweeps,v,scene:prepared?serialize():active.scene||null}))}catch{}
 }
 function preserve(){
  if(cloud||cloudOpening)throw Error('A bench from the cloud is open. Choose File › New bench first, then come back to Guided Labs.');
@@ -556,16 +623,16 @@ function askName(){
  const box=dialog.querySelector('[data-who=name]');box.focus();
  dialog.querySelectorAll('[data-who]').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();start()}})
 }
-function begin(l,progress=null){
- active={lab:clone(l),i:progress?.i||0,rows:progress?.rows||[],notes:progress?.notes||[],sweeps:progress?.sweeps||[],prepared:false,scene:progress?.scene,who:progress?.who||null};
+function begin(l,progress=null,v){
+ active={v,lab:clone(l),i:progress?.i||0,rows:progress?.rows||[],notes:progress?.notes||[],sweeps:progress?.sweeps||[],prepared:false,scene:progress?.scene,who:progress?.who||null};
  if(preview||progress)present();else askName()
 }
 function end(finished=false){
  stopSweep();if(finished&&!preview&&active.fresh&&!confirm('Finish without downloading all your results? They are cleared from this browser when you finish.')){resultsPage();return}
  graphs=[];
  if(finished&&!preview){try{localStorage.removeItem('gl15-'+active.lab.id)}catch{}}else persist();
- stopStudent();active=null;dialog.close();bar.hidden=true;restore();
- if(preview){preview=false;if(teacher){studio.hidden=false;if(teacher.previewBench){teacher.previewBench=false;returnToBench();return}}editor()}else if(finished)library()
+ const linked=!!active.v;stopStudent();active=null;if(linked&&labInAddress())window.history.replaceState(null,'',location.pathname+location.search);dialog.close();bar.hidden=true;restore();
+ if(preview){preview=false;if(teacher){studio.hidden=false;if(teacher.previewBench){teacher.previewBench=false;returnToBench();return}}editor()}else if(finished&&!linked)library();else if(finished)toast('Lab finished.')
 }
 function present(){
  stopSweep();cancelPending();
@@ -575,10 +642,10 @@ function present(){
  const note=p.eq||(guide?(l.kind==='flight'?'Suggested position  x = ':'Suggested distance  L = ')+p.target+' mm':'');
  openCard('deck','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(l.title)+'</small></div><span class="grow"></span>'+(preview?'':btn(active.who?.name||'Add your name',askName,'quiet','title="Whose work this is"'))+(l.pdf?btn('Manual',()=>pdf(l)):'')+closeBtn(()=>end())+'</header>'+
  '<main class="slide '+(picture?'':'noart')+'"><div class="copy"><h1>'+esc(p.title)+'</h1><p>'+esc(p.text)+'</p>'+(note?'<div class="equation">'+esc(note)+'</div>':'')+'</div>'+picture+'</main>'+
- '<div class="glfoot">'+(active.prepared||active.rows.length||active.notes.length||active.sweeps.length?btn('My results',resultsPage):'')+btn(i?'← Back':preview?'Editor':'Labs',back)+'<div class="pages"><span>'+esc(stages[p.stage])+' · '+(i+1)+' of '+l.pages.length+'</span><progress max="'+l.pages.length+'" value="'+(i+1)+'"></progress></div>'+next(act?'Open bench →':last?(preview?'Return to editor':'Finish'):'Next →',proceed)+'</div>');
+ '<div class="glfoot">'+(active.prepared||active.rows.length||active.notes.length||active.sweeps.length?btn('My results',resultsPage):'')+(i||!active.v?btn(i?'← Back':preview?'Editor':'Labs',back):'')+'<div class="pages"><span>'+esc(stages[p.stage])+' · '+(i+1)+' of '+l.pages.length+'</span><progress max="'+l.pages.length+'" value="'+(i+1)+'"></progress></div>'+next(act?'Open bench →':last?(preview?'Return to editor':'Finish'):'Next →',proceed)+'</div>');
  persist()
 }
-function back(){if(active.i){active.i--;present()}else{end();if(!editState)library()}}
+function back(){if(active.i){active.i--;present()}else if(active.v)return;else{end();if(!editState)library()}}
 function advance(){if(active.i+1===active.lab.pages.length)end(true);else{active.i++;present()}}
 function proceed(){if(stepNow().action)openBenchTask();else advance()}
 // One student view on the native canvas. Suppressed parts and parked links use the
@@ -922,7 +989,7 @@ function create(fromCurrent=false,lab=null){
  teacher={parent:original,initial:null};original=null;
  const b=lab?.bench||(fromCurrent?teacher.parent.b:blank());
  editState={lab:lab||{id:newId(),format:'jeklab',version:5,kind:'custom',title:'',bench:clone(b),pages:[],controls:[],pinned:[]},i:0,dirty:false};
- studio.innerHTML='<div class="st-top"><b>Teacher</b><input aria-label="Lab title" placeholder="Name your lab" maxlength="120"><button data-teach="reuse">Use current bench</button><span class="grow"></span><button data-teach="settings">Student settings</button><button data-teach="slides">Lesson slides</button><button data-teach="preview">Preview</button><button data-teach="save">Save locally</button><button data-teach="export">Export .jeklab</button><button data-teach="exit" aria-label="Exit teacher mode">×</button></div><div class="st-help" role="status"></div>';
+ studio.innerHTML='<div class="st-top"><b>Teacher</b><input aria-label="Lab title" placeholder="Name your lab" maxlength="120"><button data-teach="reuse">Use current bench</button><span class="grow"></span><button data-teach="settings">Student settings</button><button data-teach="slides">Lesson slides</button><button data-teach="preview">Preview</button><button data-teach="save">Save locally</button><button data-teach="export">Export .jeklab</button><button data-teach="share" class="action">Share link</button><button data-teach="exit" aria-label="Exit teacher mode">×</button></div><div class="st-help" role="status"></div>';
  studio.querySelector('input').value=editState.lab.title;
  studio.querySelector('input').oninput=ev=>{editState.lab.title=ev.target.value;editState.dirty=true};
  studio.querySelector('[data-teach=reuse]').disabled=!kit({bench:teacher.parent.b}).length;
@@ -974,7 +1041,7 @@ function previewCourse(l){
 }
 function exportCourse(l){
  if(!accountGate('export a lab'))return;
- valid(l);downloadFile(safeFileName(l.title)+'.jeklab',new Blob([JSON.stringify(l)],{type:'application/json'}));editState.dirty=false;forgetDraft(l.id);
+ const {link,...lab}=l;valid(l);downloadFile(safeFileName(l.title)+'.jeklab',new Blob([JSON.stringify(lab)],{type:'application/json'}));editState.dirty=false;forgetDraft(l.id);
  if(teacher){teacher.initial=fingerprint();teacherHint('Exported. Students open the .jeklab file in Guided Labs.')}
 }
 function teacherAction(k){
@@ -993,7 +1060,8 @@ function teacherAction(k){
   if(k==='slides')editor();
   if(k==='preview'){teacher.previewBench=true;previewCourse(l)}
   if(k==='save')saveCourse(l);
-  if(k==='export')exportCourse(l)
+  if(k==='export')exportCourse(l);
+  if(k==='share')shareLab(l).catch(err=>teacherHint(err.message,true))
  }catch(err){teacherHint(err.message,true)}
 }
 studio.onclick=e=>{const b=e.target.closest('[data-teach]');if(b)teacherAction(b.dataset.teach)};
@@ -1011,7 +1079,7 @@ function editLayout(){
  }else create(false,l)
 }
 
-function edit(l,copy){editState={lab:clone(l),i:0,dirty:false};if(copy)editState.lab.id=newId();if(l.kind==='custom')create(false,editState.lab);else editor()}
+function edit(l,copy){editState={lab:clone(l),i:0,dirty:false};if(copy){editState.lab.id=newId();delete editState.lab.link}if(l.kind==='custom')create(false,editState.lab);else editor()}
 function closeEdit(){if(teacher){returnToBench();return}if(editState.dirty&&!confirm('Leave the editor without saving your changes?'))return;forgetDraft(editState.lab.id);exitTeacher();editState=null;library()}
 function valid(l){
  if(l?.format!=='jeklab'||l.version!==5||!['custom','flight','slits'].includes(l.kind)||!l.title?.trim()||l.bench?.format!=='jekray'||!l.bench?.elements?.length||!Array.isArray(l.pages)||!l.pages.length||l.pages.length>200)throw Error('This lesson is incomplete. Give it a title and at least one slide.');
@@ -1033,7 +1101,7 @@ function editor(){
  const reader=new FileReader();reader.onload=()=>{l.pdf=reader.result.split(',')[1];editState.dirty=true;editor()};reader.readAsDataURL(f)
  }))+(l.pdf?btn('Remove PDF',mutate(()=>delete l.pdf)):'')+'</div>'+input('Slide heading','title',p.title)+input('Explanation','text',p.text,true)+input('Equation or note','eq',p.eq)+
  (l.kind==='custom'&&p.action!=='align'?'<label>After this slide<select data-key="action"><option value="">Next slide</option><option value="practice" '+(p.action?'selected':'')+'>Open the student bench</option></select></label>':p.action?'<small>This slide opens the student bench. Use Student settings to choose its controls and readouts.</small>':'')+
- '<div class="row">'+btn('Add slide',mutate(()=>{l.pages.splice(i+1,0,slide(p.stage,'New slide','','none'));editState.i++}))+(canDelete?btn('Delete slide',mutate(()=>{l.pages.splice(i,1);editState.i=Math.max(0,i-1)})):'')+'</div></div></section><div class="glfoot">'+btn('Save locally',()=>saveCourse(l))+'<span class="grow"></span>'+next('Export .jeklab',()=>{exportCourse(l)})+'</div>');
+ '<div class="row">'+btn('Add slide',mutate(()=>{l.pages.splice(i+1,0,slide(p.stage,'New slide','','none'));editState.i++}))+(canDelete?btn('Delete slide',mutate(()=>{l.pages.splice(i,1);editState.i=Math.max(0,i-1)})):'')+'</div></div></section><div class="glfoot">'+btn('Save locally',()=>saveCourse(l))+btn('Export .jeklab',()=>{exportCourse(l)})+'<span class="grow"></span>'+next('Share link',()=>shareLab(l))+'</div>');
  dialog.querySelector('nav .selected')?.scrollIntoView({block:'nearest'});
  dialog.querySelectorAll('[data-key]').forEach(el=>el.oninput=()=>{const k=el.dataset.key;if(k==='course')l.title=el.value;else p[k]=k==='stage'?+el.value:el.value;editState.dirty=true;if(k==='title')dialog.querySelector('nav .selected').textContent=(i+1)+'  '+el.value})
 }
@@ -1088,7 +1156,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 window.addEventListener('pagehide',keepDraft);
 
 $('openGuidedLabs').onclick=library;
-$('makeGuidedLab').onclick=()=>{if(!active&&!editState)create(true);else library()};
+$('makeGuidedLab').onclick=()=>{if(active||editState)library();else if(teachGate())create(true)};
 window.addEventListener('pagehide',persist);
+const labCame=()=>{const id=labInAddress();if(id)openLab(id.toUpperCase())};
+window.addEventListener('hashchange',labCame);if(labInAddress())setTimeout(labCame,80);
 if(location.hash==='#guided-labs'||location.hash==='#create-lab')setTimeout(()=>location.hash==='#guided-labs'?library():create(),80);
 }

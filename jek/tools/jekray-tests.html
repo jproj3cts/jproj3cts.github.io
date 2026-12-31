@@ -9478,6 +9478,30 @@ const TESTS = [
     },
   },
   {
+    name: 'A lab opened from its link starts with whose work it is, keeps the results when it is changed, and says when it is closed',
+    why: '#lab= and an id, the answers of the API stood in for: straight to the name; opened again after its teacher changed it, Ada\'s work is offered; closed, it says so (3 when each holds)',
+    want: 3, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), id = 'ABCDEFGHI2';
+      const lab = { format: 'jeklab', version: 5, id: 'x', kind: 'custom', title: 'Fold', controls: [], pinned: [], bench: { format: 'jekray', version: 1, name: 'Fold', elements: [{ id: 's', type: 'source', name: 'Laser', x: 0, y: 0 }] },
+        pages: [{ stage: 0, title: 'One', text: 'First.', eq: '', art: 'none', action: '', target: null }, { stage: 2, title: 'Build', text: 'Build it.', eq: '', art: 'layout', action: 'align', target: null }, { stage: 5, title: 'Two', text: 'Second.', eq: '', art: 'none', action: '', target: null }] };
+      const real = W.fetch; let version = 1, closed = false, n = 0;
+      W.fetch = (u, o) => (!String(u).endsWith('/v1/labs/' + id) ? real.call(W, u, o) : Promise.resolve(new W.Response(JSON.stringify(closed ? { error: { code: 'closed', message: 'This lab is closed.' } } : { id, version, lab }), { status: closed ? 410 : 200, headers: { 'Content-Type': 'application/json' } })));
+      const text = () => (D.getElementById('labDialog').open ? D.getElementById('labDialog').textContent : ''), shut = async () => { const x = D.querySelector('#labDialog[open] .close'); if (x) x.click(); await wait(80); };
+      const press = t => { const b = [...D.querySelectorAll('#labDialog[open] button')].find(q => q.textContent.startsWith(t)); if (b) b.click(); return !!b; };
+      const go = async () => { W.location.hash = ''; await wait(30); W.location.hash = '#lab=' + id; await wait(250); };
+      const seen = [];
+      try {
+        await go(); seen.push(text()); if (D.querySelector('[data-who=name]')) { n++; D.querySelector('[data-who=name]').value = 'Ada'; }
+        press('Start the lab'); await wait(60); press('Next'); await wait(60); await shut();
+        version = 2; await go(); seen.push(text()); if (/Carry on with Ada/.test(text()) && press('Carry on')) { await wait(80); if (/First\./.test(text()) && /Ada/.test(text())) n++; }
+        await shut(); closed = true; await go(); seen.push(text()); if (/This lab is closed\./.test(text())) n++;
+      } finally { await shut(); W.fetch = real; W.localStorage.removeItem('gl15-link-' + id); W.history.replaceState(null, '', W.location.pathname + W.location.search); }
+      if (n !== 3) console.log('lab link', seen);
+      return n;
+    },
+  },
+  {
     name: 'With free placement the parts go where the student puts them, and the layout passes when the light arrives',
     why: 'a laser, a mirror and a screen, placed anywhere and all facing along the bench: Check layout refuses, naming the screen; the mirror at 135° and the screen facing down, in line, it goes on (1 when both, and no marked places are shown)',
     want: 1, tol: 0, unit: '',

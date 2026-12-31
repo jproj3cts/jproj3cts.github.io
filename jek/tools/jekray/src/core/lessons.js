@@ -44,6 +44,7 @@ export function cleanLesson(file, normPart) {
     sweeps: file.sweeps !== false,                           // may students sweep a setting and plot the readouts
     pinned: (Array.isArray(file.pinned) ? file.pinned : []).filter(key),
   };
+  if (typeof file.link === 'string' && /^[A-Z2-7]{10}$/.test(file.link)) lesson.link = file.link;      // the link its teacher shares it by, in their own browser
   if (file.pdf !== undefined) {
     if (typeof file.pdf !== 'string' || !/^JVBERi0[A-Za-z0-9+/=]+$/.test(file.pdf)) throw new Error('The manual in this lesson is not a PDF.');
     lesson.pdf = file.pdf;

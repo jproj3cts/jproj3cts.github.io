@@ -7,6 +7,12 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.',
+    'A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.',
+    'A photodetector’s Readout says what share of the light <b>misses its chip</b>.',
+    'Setting a waveplate, laser or mirror <b>by a signal</b> is always offered in its panel, which says what it needs.',
+    'A <b>wavefront sensor</b>’s figures and Zernike terms can be saved, and its picture keeps one scale while a sweep plays.',
+    'Light built up in a <b>cavity</b> is given as so many times the light sent.',
     'Display › Field intensity on a <b>logarithmic</b> scale brings up weak beams: a reflection 22 dB down is drawn at 63% on 60 dB. It had widened each beam and left the weak ones dark.',
     'The page no longer stops for a moment as a large <b>diffracted field</b> finishes: a bench of hundreds of beams could hold it for a second or two.',
     'A setting that a <b>playing sweep</b> moves is shown to a readable number of figures in its panel, and in full once the sweep stops.',

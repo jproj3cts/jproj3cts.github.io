@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>745 changes</small></summary>
+<summary>3D benches, STL models and data export <small>751 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,12 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.</li>
+<li>A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.</li>
+<li>A photodetector’s Readout says what share of the light <b>misses its chip</b>.</li>
+<li>Setting a waveplate, laser or mirror <b>by a signal</b> is always offered in its panel, which says what it needs.</li>
+<li>A <b>wavefront sensor</b>’s figures and Zernike terms can be saved, and its picture keeps one scale while a sweep plays.</li>
+<li>Light built up in a <b>cavity</b> is given as so many times the light sent.</li>
 <li>Display › Field intensity on a <b>logarithmic</b> scale brings up weak beams: a reflection 22 dB down is drawn at 63% on 60 dB. It had widened each beam and left the weak ones dark.</li>
 <li>The page no longer stops for a moment as a large <b>diffracted field</b> finishes: a bench of hundreds of beams could hold it for a second or two.</li>
 <li>A setting that a <b>playing sweep</b> moves is shown to a readable number of figures in its panel, and in full once the sweep stops.</li>
@@ -45,16 +51,16 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>tolerance study</b> gives its 90% figure and its worst trial on the side that is bad for the reading: the lowest power, the largest spot, or the furthest from nominal either way.</li>
 <li>Fixed: <b>unpolarised rays</b> were drawn brighter after a coated plate or a pellicle than before it.</li>
 <li>A wavefront sensor’s reading says when the diffracted field’s grid is <b>too coarse</b> to trust it.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>731</small></summary>
+<ul>
 <li>The <b>wavefront sensor</b> reads a flat beam as flat to the edge, holds its tilt steady in noise, and says when Gaussian beams leave a lens’s aberration out of its reading.</li>
 <li>A setting typed <b>past what a part can be</b> is held to its limit at once, with a word beside it.</li>
 <li>A bench <b>saved or shared while a sweep plays</b> keeps its holders where they belong.</li>
 <li>A <b>slow sweep</b> says how many seconds each step takes. The scale bar stays clear of the map, and a connector’s name can be read in both themes.</li>
 <li>Fixed: a <b>mirror in a holder</b> could end a few microns off its place after its angle was swept or turned on a slow bench.</li>
 <li>Fixed: light that <b>misses two small lenses in a row</b> now goes past both. It was sent through the second.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>725</small></summary>
-<ul>
 <li>A <b>shared link</b> shows everyone who opens it that it is a shared bench, with Play for its sweeps.</li>
 <li>The Bench panel’s <b>working f/number of a laser</b> that spreads on its way to a lens is its own cone past the lens. A design lit by a laser says whether the light is within its conditions in every light model.</li>
 <li>A <b>servo’s gain or limits changed</b> is worked out up to a third sooner: the bench’s light is kept, and only what the loop does with it is new. Its error is now the light’s own distance from the setpoint.</li>

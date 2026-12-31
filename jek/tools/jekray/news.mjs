@@ -7,6 +7,8 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'In Rays, detectors and cameras in a <b>wide bundle of rays</b> read hundreds of times faster, and the <b>wavefront sensor</b> reads a tilt within 1%, as it does in the other light models.',
+    'In the diffracted field, a plate, pellicle or lens <b>tipped out of the bench plane</b> passes the power and polarisation it should, and a polarisation set at an angle points the right way in a tight focus.',
     'The Optics designer’s <b>clear radii follow the beam</b> until you type them, so a wider aperture no longer meets a lens too small for it. Press A beside one to let it follow again. Designs made before keep the radii they have.',
     'A design in the Optics designer can <b>start empty or from a concave mirror</b>, beside the singlet and the doublet.',
     'The Optics designer’s File menu <b>opens and saves .zmx files</b>, and saves the layout as a PNG, SVG or PDF.',

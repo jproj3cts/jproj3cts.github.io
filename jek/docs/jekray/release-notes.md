@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>718 changes</small></summary>
+<summary>3D benches, STL models and data export <small>720 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,8 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>In Rays, detectors and cameras in a <b>wide bundle of rays</b> read hundreds of times faster, and the <b>wavefront sensor</b> reads a tilt within 1%, as it does in the other light models.</li>
+<li>In the diffracted field, a plate, pellicle or lens <b>tipped out of the bench plane</b> passes the power and polarisation it should, and a polarisation set at an angle points the right way in a tight focus.</li>
 <li>The Optics designer’s <b>clear radii follow the beam</b> until you type them, so a wider aperture no longer meets a lens too small for it. Press A beside one to let it follow again. Designs made before keep the radii they have.</li>
 <li>A design in the Optics designer can <b>start empty or from a concave mirror</b>, beside the singlet and the doublet.</li>
 <li>The Optics designer’s File menu <b>opens and saves .zmx files</b>, and saves the layout as a PNG, SVG or PDF.</li>
@@ -49,12 +51,12 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.</li>
 <li>A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.</li>
 <li>In the Optics designer an <b>analysis already open follows every change</b>. After a freeform term or a tilt alone was changed, the spot diagram, the MTF and the others went on showing the design as it was before.</li>
-<li>The Optics designer can be worked <b>from the keyboard</b>: Return, Undo, the V buttons and a solve’s panel keep your place, Escape gives an entry up, and the arrows go along the tabs.</li>
-<li>In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>698</small></summary>
+<summary>Earlier changes <small>700</small></summary>
 <ul>
+<li>The Optics designer can be worked <b>from the keyboard</b>: Return, Undo, the V buttons and a solve’s panel keep your place, Escape gives an entry up, and the arrows go along the tabs.</li>
+<li>In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.</li>
 <li>The Optics designer says under its figures <b>when light is lost and why</b>: an edge that cuts it, a mirror in the way, a mirror that needs a hole, or a glass used outside the wavelengths it was measured at.</li>
 <li>The Optics designer’s <b>image height</b> is read at the image plane, wherever that is put; it was always the height at the focus.</li>
 <li>In the Optics designer the <b>first lens can be tilted and decentred</b>, a field has one colour on every plot and in the report, and a lens too wide for its faces is said wherever it is drawn.</li>

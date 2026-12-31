@@ -25453,7 +25453,7 @@ const TESTS = [
       load('gauss');
       const g = await seen('G'); out.push(!/-0\.00°/.test(g), /Order 0[^°]*0\.00°/.test(g));
       const src = await seen('S'), all = [...panel().querySelectorAll('.rt-pt-row')].find(r => !r.hidden && /^Rays in all/.test(r.textContent)); out.push(!!all && /7/.test(all.textContent));
-      await seen('Screen'); const w = row('Waist'), at = row('Waist at'); out.push(!!w && !/ahead|behind|here/.test(w), !!at && /ahead|behind|here/.test(at));
+      await seen('Screen'); const w = row('Waist'), at = row('Waist at'); out.push(!!w && !/further on|before it|here/.test(w), !!at && /further on|before it|here/.test(at));
       load('rays'); await seen('Screen'); const hit = row('Rays hitting');
       const tab = [...panel().querySelectorAll('button')].find(b => b.textContent === 'Rays'); tab.click(); await wait(80);
       const said = /, (\d+) rays?[.,]/.exec(panel().textContent); out.push(!!said && said[1] === hit);

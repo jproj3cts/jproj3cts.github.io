@@ -365,7 +365,7 @@ function fillReadout(box, el) {
       lost = lostAberration(el);
       rows.push(B.wy ? ['Beam radius w (in, out of plane)', fmtLen(B.w) + ', ' + fmtLen(B.wy)] : ['Beam radius w', fmtLen(B.w)],
         ['Wavefront radius', fmtLen(B.R)],
-        ['Waist', fmtLen(B.w0)], ['Waist at', Math.abs(B.waistDist) < 1e-6 ? 'here' : fmtLen(Math.abs(B.waistDist)) + (B.waistDist > 0 ? ' ahead' : ' behind')], ['Rayleigh range', fmtLen(B.zR)]);
+        ['Waist', fmtLen(B.w0)], ['Waist at', Math.abs(B.waistDist) < 1e-6 ? 'here' : fmtLen(Math.abs(B.waistDist)) + (B.waistDist > 0 ? ' further on' : ' before it')], ['Rayleigh range', fmtLen(B.zR)]);
       if (lost) rows.splice(rows.findIndex(r => /^Beam radius w/.test(r[0])) + 1, 0, ['w with ' + lost.name + '\u2019s aberration', 'about ' + fmtLen(+(B.w * lost.ratio).toPrecision(2))]);
     }
     // (rays have these and no beam, beams these and no wavefront's spread)

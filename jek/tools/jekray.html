@@ -24962,6 +24962,9 @@ function roundWeights(n) {
    across is 91), not its rays setting; each carries that share of the power (a ray's own amplitude carries the rest:
    an angular size's or a lamp's rays from one point share that point's) */
 const raysLaunched = src => Math.max(1, !raysOn(src) ? 0 : lampEmits(src) ? lampRaysOf(src).length : rayPattern(src, src.rays).length);
+/* the same for one pass over the rays that land somewhere, each source's share (one over its rays and its wavelengths) worked out once: a
+   pattern of tens of thousands of rays was made again for each of them, and a detector in a wide bundle took seconds to read */
+function rayShares() { const per = new Map(); return src => { let v = per.get(src); if (v === undefined) per.set(src, v = 1 / (raysLaunched(src) * sourceLines(src).length)); return v; }; }
 function rayPattern(src, n) {
   const pat = src.pattern || 'line', out = [], at = i => n === 1 ? 0 : i / (n - 1) - 0.5;
   if (pat === 'line' || n <= 1) { for (let i = n - 1; i >= 0; i--) out.push([at(i), 0, i]); return out; }
@@ -36656,10 +36659,11 @@ function detectorReading(el) {
     // (rays of a source with no beam; in the diffracted field, only of one whose light has no field here, a lamp: an even
     // illumination's fan arrives as its field)
     const asField = new Set(mode === 'field' ? (lastTrace.beams || []).filter(b => b.endEl === el.id).map(b => b.src) : []);
+    const share = rayShares();
     for (const t of hits) {
       const src = getEl(t.id.split(':')[0]);
       if (!src || beamOn(src) || asField.has(src.id)) continue;
-      const mw = t.w * sourceMw(splitRoot(src)) / (raysLaunched(src) * sourceLines(src).length), R = responsivity(el, t.nm);
+      const mw = t.w * sourceMw(splitRoot(src)) * share(src), R = responsivity(el, t.nm);
       P += mw; I += mw * R;
       if (qpd) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, t.y, t.z || 0, mw, g); for (let n = 0; n < 4; n++) { Q4[n] += q4[n]; QI[n] += q4[n] * R; } }
     }
@@ -44508,11 +44512,12 @@ function specLines(el) {
       thru += p; add(root, G[0].nm, p);
     }
     // ray fans, ray by ray: each launched ray carries its share of its source's power
+    const share = rayShares();
     for (const t of (lastTrace.screens[el.id] || [])) {
       if (t.chief) continue;
       const src = getEl(t.id.split(':')[0]);
       if (!src || beamOn(src)) continue;
-      const root = splitRoot(src), mw = t.w * (sourceMw(root) || 0) / (raysLaunched(src) * sourceLines(src).length);
+      const root = splitRoot(src), mw = t.w * (sourceMw(root) || 0) * share(src);
       face += mw;
       const sz = t.dz ? t.dz / Math.hypot(1, t.dz) : 0, sinA = Math.hypot(t.dly || 0, sz);
       if (!inEntrance(el, t.y, t.z || 0) || sinA > sinNA + 1e-9) continue;
@@ -54656,7 +54661,7 @@ function wfsSection(el, picture) {
     else {
       r.push(['Lenslets lit', String(W.spots.length)], ['Tilt across', fig(F.tiltU * 1e3) + ' mrad']);
       if (!F.line) r.push(['Tilt up', fig(F.tiltV * 1e3) + ' mrad']);
-      r.push(['Wavefront radius', Math.abs(F.curv) < 1e-7 ? 'flat' : fig(1 / Math.abs(F.curv), 4) + ' mm, ' + (F.curv > 0 ? 'converging' : 'diverging')]);
+      r.push(['Wavefront radius', Math.abs(F.curv) * F.a * F.a / 2 < W.nm * 1e-6 / 20 ? 'flat, to a twentieth of a wave' : fig(1 / Math.abs(F.curv), 4) + ' mm, ' + (F.curv > 0 ? 'converging' : 'diverging')]);
       if (F.line) r.push(['', 'Its light is a fan of rays in the bench\u2019s plane, on one row of lenslets. For the whole wavefront, use Gaussian beams or the diffracted field.']);
       else {
         const s = F.rms / (W.nm * 1e-6);
@@ -55796,7 +55801,7 @@ function fillReadout(box, el) {
       lost = lostAberration(el);
       rows.push(B.wy ? ['Beam radius w (in, out of plane)', fmtLen(B.w) + ', ' + fmtLen(B.wy)] : ['Beam radius w', fmtLen(B.w)],
         ['Wavefront radius', fmtLen(B.R)],
-        ['Waist', fmtLen(B.w0)], ['Waist at', Math.abs(B.waistDist) < 1e-6 ? 'here' : fmtLen(Math.abs(B.waistDist)) + (B.waistDist > 0 ? ' ahead' : ' behind')], ['Rayleigh range', fmtLen(B.zR)]);
+        ['Waist', fmtLen(B.w0)], ['Waist at', Math.abs(B.waistDist) < 1e-6 ? 'here' : fmtLen(Math.abs(B.waistDist)) + (B.waistDist > 0 ? ' further on' : ' before it')], ['Rayleigh range', fmtLen(B.zR)]);
       if (lost) rows.splice(rows.findIndex(r => /^Beam radius w/.test(r[0])) + 1, 0, ['w with ' + lost.name + '\u2019s aberration', 'about ' + fmtLen(+(B.w * lost.ratio).toPrecision(2))]);
     }
     // (rays have these and no beam, beams these and no wavefront's spread)
@@ -79058,12 +79063,13 @@ function popNote(el, run) {
   if (!R) return FIELD_COMES;
   const mine = R.segsOf.get(el.id) || 0;
   if (!mine) return 'No beam to propagate.';
-  const name = id => { const e = getEl(id); return e ? e.name : '?'; };
+  // (a part's housing and mount stop light under the part's id with their own after it)
+  const name = id => { const e = getEl(String(id).split(':')[0]); return e ? e.name : '?'; }, names = s => [...new Set([...s].map(name))].join(', ');
   const two = R.notes.engine.get(el.id) === '2d';
   let t = (two ? '2D field on ' + el.popN + ' \u00d7 ' + el.popN : 'Round field on ' + el.popN + ' radial') + ' points along ' +
     mine + ' segment' + (mine === 1 ? '' : 's') + ' (' + Math.round(R.ms) + ' ms for the scene).';
   const why = R.notes.why.get(el.id);
-  if (two) t += (why ? ' Not round because of ' + [...why].map(name).join(', ') + '.' : ' Set to always use 2D.') + ' It carries its polarisation at every point, with each surface\u2019s s and p coefficients taken sample by sample.';
+  if (two) t += (why ? ' Not round because of ' + names(why) + '.' : ' Set to always use 2D.') + ' It carries its polarisation at every point, with each surface\u2019s s and p coefficients taken sample by sample.';
   // (a run's notes are of every source in it: the parts this one's own beams meet)
   const met = new Set(lastTrace.beams.filter(b => b.src === el.id && b.ev).map(b => b.ev.el)), named = s => [...(s || [])].filter(id => met.has(id)).map(name);
   const cl = named(R.notes.clipped);
@@ -90393,17 +90399,19 @@ function ccdBands(el, D) {
   // the light of a source with no field here (a lamp) arrives ray by ray: each launched ray carries its share of its
   // source's power to the pixel it lands on
   const job = D ? popScreenPrep(el) : null, asField = new Set(job ? job.srcs.map(e => e.id) : el.arr ? faceArrivals(el).map(A => A.src.id) : []);
+  const share = rayShares();
   for (const t of (lastTrace.screens[el.id] || [])) {
     if (t.chief) continue;
     const src = getEl(t.id.split(':')[0]);
     if (!src || asField.has(src.id)) continue;
-    const at = el.arr ? throughLenslets(el.arr, G, t) : [t.y, t.z || 0];
+    const at = el.arr ? throughLenslets(el.arr, G, t) : [t.y, t.z || 0], watts = t.w * (sourceMw(splitRoot(src)) || 0) * share(src) * 1e-3;
     if (!at) continue;
+    if (el.arr) { spreadByLenslet(el.arr, G, at, t.nm, watts, band(t.nm)); continue; }
     const i = Math.floor(at[0] / G.px + G.nx / 2), j = Math.floor(G.ny / 2 - at[1] / G.py);
     if (i < 0 || j < 0 || i >= G.nx || j >= G.ny) continue;
     // (a ray is a point: it lands on the sensitive part of its pixel or beside it)
     if (Math.abs(at[0] - G.u(i)) > G.ax / 2 || Math.abs(at[1] - G.v(j)) > G.ay / 2) continue;
-    band(t.nm)[j * G.nx + i] += t.w * (sourceMw(splitRoot(src)) || 0) / (raysLaunched(src) * sourceLines(src).length) * 1e-3;
+    band(t.nm)[j * G.nx + i] += watts;
   }
   return [...by].map(([nm, W]) => ({ nm, W }));
 }
@@ -90413,6 +90421,27 @@ function throughLenslets(A, G, t) {
   const { nu, nv } = arrCells(A, G), z = t.z || 0, r = 1 / Math.hypot(1, t.dz || 0);
   if (Math.abs(Math.round(t.y / A.pitch)) > nu || Math.abs(Math.round(z / A.pitch)) > nv) return null;
   return wfsRay(A, t.y, z, t.dly * r, (t.dz || 0) * r, t.nm);
+}
+
+/* A ray through a lenslet stands for light that fills it, and makes the spot a square opening of its pitch makes: sinc² each way,
+   lambda d / pitch to its first dark line, about where the ray lands. Shared out over the pixels by its own running sum, four dark lines out */
+const SPOT_OUT = 4, SPOT_N = 1024;
+let spotSum = null;
+function spreadByLenslet(A, G, at, nm, watts, W) {
+  if (!spotSum) {
+    spotSum = new Float64Array(SPOT_N + 1);
+    for (let i = 0; i < SPOT_N; i++) { const x = ((i + 0.5) / SPOT_N * 2 - 1) * SPOT_OUT * Math.PI; spotSum[i + 1] = spotSum[i] + (x ? (Math.sin(x) / x) ** 2 : 1); }
+    for (let i = 0; i <= SPOT_N; i++) spotSum[i] /= spotSum[SPOT_N];
+  }
+  const w = nm * 1e-6 * arrDistance(A, nm) / A.pitch * SPOT_OUT;
+  const upTo = x => { const q = (x / w + 1) / 2 * SPOT_N; if (q <= 0) return 0; if (q >= SPOT_N) return 1; const i = Math.floor(q); return spotSum[i] + (q - i) * (spotSum[i + 1] - spotSum[i]); };
+  const i0 = Math.max(0, Math.floor((at[0] - w) / G.px + G.nx / 2)), i1 = Math.min(G.nx - 1, Math.floor((at[0] + w) / G.px + G.nx / 2));
+  const j0 = Math.max(0, Math.floor(G.ny / 2 - (at[1] + w) / G.py)), j1 = Math.min(G.ny - 1, Math.floor(G.ny / 2 - (at[1] - w) / G.py));
+  const cu = []; for (let i = i0; i <= i1; i++) cu.push(upTo(G.u(i) + G.ax / 2 - at[0]) - upTo(G.u(i) - G.ax / 2 - at[0]));
+  for (let j = j0; j <= j1; j++) {
+    const c = watts * (upTo(G.v(j) + G.ay / 2 - at[1]) - upTo(G.v(j) - G.ay / 2 - at[1]));
+    if (c > 0) for (let i = i0, o = j * G.nx + i0; i <= i1; i++, o++) W[o] += c * cu[i - i0];
+  }
 }
 
 /* With Gaussian beams: each launch's beams on the face added as fields (groupsOf), launches as powers. A map of
@@ -100718,7 +100747,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["The Optics designer’s <b>clear radii follow the beam</b> until you type them, so a wider aperture no longer meets a lens too small for it. Press A beside one to let it follow again. Designs made before keep the radii they have.","A design in the Optics designer can <b>start empty or from a concave mirror</b>, beside the singlet and the doublet.","The Optics designer’s File menu <b>opens and saves .zmx files</b>, and saves the layout as a PNG, SVG or PDF.","In the Optics designer the image plane can be set where the <b>spots are smallest</b>, over every field and wavelength, beside the paraxial focus.","The Optics designer shows a telescope’s <b>angular magnification and exit pupil</b> when its light leaves parallel.","In the Optics designer’s table the <b>surfaces’ names stay in view</b> as it is scrolled sideways, and a row has a right-click menu.","<b>Use on a bench</b> gives a design an empty bench tab of its own, and the screen at its image moves with it as the design changes.","The Optics designer’s <b>optimiser stops when it has all but ended</b>: less than 0.1% off the merit in 200 cycles.","The Optics designer’s <b>working F-number</b> is from the real rays at the pupil’s edge, and with it the Airy radius, the FFT PSF and the MTF’s cutoff. At f/1 they could be 23% out. The paraxial F-number is shown beside it.","<b>Ctrl+O</b> opens JEKray’s own Open. The browser’s put the chosen file’s text in place of the page.","A <b>Wavefront sensor</b>, in the Detectors group: a plate of microlenses over a camera’s pixels. Its panel shows the wavefront its spots say, with its tilt, radius, RMS and Zernike terms, and it can be a measure for the optimiser. A <b>Microlens array</b> on its own is in the Shaping and filtering group.","Fixed: a <b>freeform face’s own terms</b> were left out of the diffracted field, which saw the face without them. They are now in it, as they were for rays.","Fixed: a screen’s <b>Strehl ratio</b> could be worked out from the wrong beams, or its figures not come at all, if the bench changed while they were being worked out on a browser without background workers.","<b>New icons for every part</b> in Add and the parts bar’s lists: a line drawing of what each does to the light, in the bar’s own style, in place of a small picture of it on the bench.","A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.","A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.","A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.","In the Optics designer an <b>analysis already open follows every change</b>. After a freeform term or a tilt alone was changed, the spot diagram, the MTF and the others went on showing the design as it was before.","The Optics designer can be worked <b>from the keyboard</b>: Return, Undo, the V buttons and a solve’s panel keep your place, Escape gives an entry up, and the arrows go along the tabs.","In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],718],
+  ["1.1","12 October 2026",["In Rays, detectors and cameras in a <b>wide bundle of rays</b> read hundreds of times faster, and the <b>wavefront sensor</b> reads a tilt within 1%, as it does in the other light models.","In the diffracted field, a plate, pellicle or lens <b>tipped out of the bench plane</b> passes the power and polarisation it should, and a polarisation set at an angle points the right way in a tight focus.","The Optics designer’s <b>clear radii follow the beam</b> until you type them, so a wider aperture no longer meets a lens too small for it. Press A beside one to let it follow again. Designs made before keep the radii they have.","A design in the Optics designer can <b>start empty or from a concave mirror</b>, beside the singlet and the doublet.","The Optics designer’s File menu <b>opens and saves .zmx files</b>, and saves the layout as a PNG, SVG or PDF.","In the Optics designer the image plane can be set where the <b>spots are smallest</b>, over every field and wavelength, beside the paraxial focus.","The Optics designer shows a telescope’s <b>angular magnification and exit pupil</b> when its light leaves parallel.","In the Optics designer’s table the <b>surfaces’ names stay in view</b> as it is scrolled sideways, and a row has a right-click menu.","<b>Use on a bench</b> gives a design an empty bench tab of its own, and the screen at its image moves with it as the design changes.","The Optics designer’s <b>optimiser stops when it has all but ended</b>: less than 0.1% off the merit in 200 cycles.","The Optics designer’s <b>working F-number</b> is from the real rays at the pupil’s edge, and with it the Airy radius, the FFT PSF and the MTF’s cutoff. At f/1 they could be 23% out. The paraxial F-number is shown beside it.","<b>Ctrl+O</b> opens JEKray’s own Open. The browser’s put the chosen file’s text in place of the page.","A <b>Wavefront sensor</b>, in the Detectors group: a plate of microlenses over a camera’s pixels. Its panel shows the wavefront its spots say, with its tilt, radius, RMS and Zernike terms, and it can be a measure for the optimiser. A <b>Microlens array</b> on its own is in the Shaping and filtering group.","Fixed: a <b>freeform face’s own terms</b> were left out of the diffracted field, which saw the face without them. They are now in it, as they were for rays.","Fixed: a screen’s <b>Strehl ratio</b> could be worked out from the wrong beams, or its figures not come at all, if the bench changed while they were being worked out on a browser without background workers.","<b>New icons for every part</b> in Add and the parts bar’s lists: a line drawing of what each does to the light, in the bar’s own style, in place of a small picture of it on the bench.","A <b>Pellicle</b> and a <b>Beam sampler</b>, beside the cube. The pellicle is a membrane a few microns thick on a ring: it splits a beam with no ghost and no sideways shift, by the interference of its two faces. The sampler is a wedged window, bare in front and coated behind, whose front face takes off a few percent of a beam. Any window can now have a <b>wedge</b> and a coating of its own on each face.","A <b>Balanced photodetector</b>, in the Detectors group: two photodiodes in one housing and the difference of their photocurrents, for an interferometer’s two outputs. It has a monitor output for each diode, a common-mode rejection to set, and the shot noise of the light on both.","A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.","In the Optics designer an <b>analysis already open follows every change</b>. After a freeform term or a tilt alone was changed, the spot diagram, the MTF and the others went on showing the design as it was before."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],720],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

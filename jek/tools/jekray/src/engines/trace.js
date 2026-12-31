@@ -1170,6 +1170,9 @@ export function roundWeights(n) {
    across is 91), not its rays setting; each carries that share of the power (a ray's own amplitude carries the rest:
    an angular size's or a lamp's rays from one point share that point's) */
 export const raysLaunched = src => Math.max(1, !raysOn(src) ? 0 : lampEmits(src) ? lampRaysOf(src).length : rayPattern(src, src.rays).length);
+/* the same for one pass over the rays that land somewhere, each source's share (one over its rays and its wavelengths) worked out once: a
+   pattern of tens of thousands of rays was made again for each of them, and a detector in a wide bundle took seconds to read */
+export function rayShares() { const per = new Map(); return src => { let v = per.get(src); if (v === undefined) per.set(src, v = 1 / (raysLaunched(src) * sourceLines(src).length)); return v; }; }
 export function rayPattern(src, n) {
   const pat = src.pattern || 'line', out = [], at = i => n === 1 ? 0 : i / (n - 1) - 0.5;
   if (pat === 'line' || n <= 1) { for (let i = n - 1; i >= 0; i--) out.push([at(i), 0, i]); return out; }

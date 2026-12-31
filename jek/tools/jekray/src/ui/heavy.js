@@ -490,12 +490,13 @@ export function popNote(el, run) {
   if (!R) return FIELD_COMES;
   const mine = R.segsOf.get(el.id) || 0;
   if (!mine) return 'No beam to propagate.';
-  const name = id => { const e = getEl(id); return e ? e.name : '?'; };
+  // (a part's housing and mount stop light under the part's id with their own after it)
+  const name = id => { const e = getEl(String(id).split(':')[0]); return e ? e.name : '?'; }, names = s => [...new Set([...s].map(name))].join(', ');
   const two = R.notes.engine.get(el.id) === '2d';
   let t = (two ? '2D field on ' + el.popN + ' \u00d7 ' + el.popN : 'Round field on ' + el.popN + ' radial') + ' points along ' +
     mine + ' segment' + (mine === 1 ? '' : 's') + ' (' + Math.round(R.ms) + ' ms for the scene).';
   const why = R.notes.why.get(el.id);
-  if (two) t += (why ? ' Not round because of ' + [...why].map(name).join(', ') + '.' : ' Set to always use 2D.') + ' It carries its polarisation at every point, with each surface\u2019s s and p coefficients taken sample by sample.';
+  if (two) t += (why ? ' Not round because of ' + names(why) + '.' : ' Set to always use 2D.') + ' It carries its polarisation at every point, with each surface\u2019s s and p coefficients taken sample by sample.';
   // (a run's notes are of every source in it: the parts this one's own beams meet)
   const met = new Set(lastTrace.beams.filter(b => b.src === el.id && b.ev).map(b => b.ev.el)), named = s => [...(s || [])].filter(id => met.has(id)).map(name);
   const cl = named(R.notes.clipped);

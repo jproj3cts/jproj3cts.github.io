@@ -102,7 +102,7 @@ export function wfsSection(el, picture) {
     else {
       r.push(['Lenslets lit', String(W.spots.length)], ['Tilt across', fig(F.tiltU * 1e3) + ' mrad']);
       if (!F.line) r.push(['Tilt up', fig(F.tiltV * 1e3) + ' mrad']);
-      r.push(['Wavefront radius', Math.abs(F.curv) < 1e-7 ? 'flat' : fig(1 / Math.abs(F.curv), 4) + ' mm, ' + (F.curv > 0 ? 'converging' : 'diverging')]);
+      r.push(['Wavefront radius', Math.abs(F.curv) * F.a * F.a / 2 < W.nm * 1e-6 / 20 ? 'flat, to a twentieth of a wave' : fig(1 / Math.abs(F.curv), 4) + ' mm, ' + (F.curv > 0 ? 'converging' : 'diverging')]);
       if (F.line) r.push(['', 'Its light is a fan of rays in the bench\u2019s plane, on one row of lenslets. For the whole wavefront, use Gaussian beams or the diffracted field.']);
       else {
         const s = F.rms / (W.nm * 1e-6);

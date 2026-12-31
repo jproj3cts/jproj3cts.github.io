@@ -75,10 +75,24 @@ for (const light of ['gauss', 'field']) test('the wavefront sensor reads a tilt,
 });
 
 test('the wavefront sensor read ray by ray: a tilt and a radius from one row, each ray by its own lenslet', () => {
-  const a = 4e-3, R = read('rays', [laser(tilted(a)), wfs()]); assert.equal(R.fit.line, true); near(Math.abs(R.fit.tiltU), a, 0.006 / R.d, 'within a pixel or so');
+  const a = 4e-3, R = read('rays', [laser(tilted(a)), wfs()]); assert.equal(R.fit.line, true); near(Math.abs(R.fit.tiltU), a, 0.01 * a, 'its tilt');
   const A = getEl('W').arr, at = wfsRay(A, 0.3, 0.15, 0.002, -0.001, 633);
   near(at[0], 0.3 + 0.002 * arrFocal(A, 633), 2e-5, 'a ray by its lenslet\u2019s middle'); near(at[1], 0.15 - 0.001 * arrFocal(A, 633), 2e-5, 'and up');
   const e = wfsRay(A, 0.34, 0.15, 0, 0, 633); near(e[0], 0.3, 2e-4, 'one off its middle comes to the same spot');
+});
+
+test('a bundle of rays reads as a beam does: a small tilt, none where there is none, and a lens\u2019s curve', () => {
+  const hex = o => laser({ pattern: 'hex', rays: 61, width: 2, ...o }), t = 1.745e-3;
+  let R = read('rays', [hex(tilted(t)), wfs()]).fit; near(Math.abs(R.tiltU), t, 0.01 * t, 'across'); near(R.tiltV, 0, 1e-6, 'up');
+  R = read('rays', [hex(), wfs()]).fit; near(R.tiltU, 0, 1e-6, 'none'); assert.ok(R.rms < 1e-6, 'flat: ' + R.rms);
+  // (a thin mask's lens, f 500 mm, 100 mm before it)
+  const lens = { id: 'K', type: 'mask', name: 'K', x: -90, y: 0, angle: 0, length: 25, amp: '1', delay: '-(sqrt(r^2+250000)-500)/lambda', preset: 'custom' };
+  R = read('rays', [hex(), lens, wfs({}, { x: 10 })]).fit; near(1 / R.curv, 400, 12, 'radius');
+});
+test('the rays of a wide bundle are counted once for a reading, not once for each ray', async () => {
+  const { detectorReading } = await import('../../src/engines/fibre-face.js');
+  open('rays', [laser({ gauss: false, pattern: 'hex', rays: 101, width: 2 }), { id: 'T', type: 'detector', name: 'T', x: 80, y: 0, angle: 180, length: 20 }]);
+  const t = performance.now(), mw = detectorReading(getEl('T')).mw; near(mw, 1, 1e-9, 'all of it'); assert.ok(performance.now() - t < 1500, 'seconds to read');
 });
 
 test('the sensor\u2019s pixels get what a plate of lenslets and a camera standing apart get from the diffracted field', () => {

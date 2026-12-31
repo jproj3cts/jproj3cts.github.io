@@ -14,7 +14,7 @@ It is in the Detectors group. It is a [CCD sensor](/jek/docs/jekray/free-space/c
 
 ### The light on the pixels
 
-With Gaussian beams or the diffracted field, the field on the plate's front takes the path each lenslet's glass gives it. It is then carried to the pixels as the plane waves it is made of. Neighbouring lenslets' light adds as fields. With rays, each ray refracts at the lenslet it lands on and at the plate's back, and lands on one pixel. A lamp's light arrives as rays in every light model.
+With Gaussian beams or the diffracted field, the field on the plate's front takes the path each lenslet's glass gives it. It is then carried to the pixels as the plane waves it is made of. Neighbouring lenslets' light adds as fields. With rays, each ray refracts at the lenslet it lands on and at the plate's back, and brings the spot a square opening of one pitch makes, centred where it lands. A lamp's light arrives as rays in every light model.
 
 The watts on each pixel become counts through the CCD sensor's own chain, with its noise.
 
@@ -60,7 +60,7 @@ With the settings of a new one and a Gaussian beam of 1 mm radius, tilts from 0.
 <div class="dx-warn" markdown="1">
 - The plate is fused silica and its faces reflect nothing.
 - Its middle lenslet is exactly over the middle of the pixels.
-- Rays carry no diffraction, so each lands on a single pixel and slopes come in steps. A fan of rays in the plane of the bench lights one row of lenslets, which gives a tilt and a radius only.
+- In Rays, each ray is taken to fill its lenslet: its spot is the whole lenslet's, however little of the lenslet the light covers. A fan of rays in the plane of the bench lights one row of lenslets, which gives a tilt and a radius only.
 - Where light of several wavelengths arrives, the distance $$d$$ is the strongest one's.
 </div>
 

@@ -5,9 +5,9 @@ import { arrivalField, arrivalWindow, faceArrivals, facePending, fieldArrivals, 
 import { popScreenPrep } from './diffraction.js';
 import { CCD_BAYER, ccdRows } from '../parts/ccd.js';
 import { SPEC_SENSORS } from '../parts/spectrometer.js';
-import { arrCells, wfsField, wfsFit, wfsRay, wfsSpots } from './wfs.js';
+import { arrCells, arrDistance, wfsField, wfsFit, wfsRay, wfsSpots } from './wfs.js';
 import { steadyFig, steadyWaits } from './steady.js';
-import { lastTrace, raysLaunched, sourceLines, sourceMw } from './trace.js';
+import { lastTrace, rayShares, sourceMw } from './trace.js';
 import { diffraction, diffractionLater } from './pd-cavity.js';
 
 /* A CCD sensor on the bench: the light the bench puts on each pixel, handed to the sensor's chain (core/ccd.js).
@@ -80,17 +80,19 @@ export function ccdBands(el, D) {
   // the light of a source with no field here (a lamp) arrives ray by ray: each launched ray carries its share of its
   // source's power to the pixel it lands on
   const job = D ? popScreenPrep(el) : null, asField = new Set(job ? job.srcs.map(e => e.id) : el.arr ? faceArrivals(el).map(A => A.src.id) : []);
+  const share = rayShares();
   for (const t of (lastTrace.screens[el.id] || [])) {
     if (t.chief) continue;
     const src = getEl(t.id.split(':')[0]);
     if (!src || asField.has(src.id)) continue;
-    const at = el.arr ? throughLenslets(el.arr, G, t) : [t.y, t.z || 0];
+    const at = el.arr ? throughLenslets(el.arr, G, t) : [t.y, t.z || 0], watts = t.w * (sourceMw(splitRoot(src)) || 0) * share(src) * 1e-3;
     if (!at) continue;
+    if (el.arr) { spreadByLenslet(el.arr, G, at, t.nm, watts, band(t.nm)); continue; }
     const i = Math.floor(at[0] / G.px + G.nx / 2), j = Math.floor(G.ny / 2 - at[1] / G.py);
     if (i < 0 || j < 0 || i >= G.nx || j >= G.ny) continue;
     // (a ray is a point: it lands on the sensitive part of its pixel or beside it)
     if (Math.abs(at[0] - G.u(i)) > G.ax / 2 || Math.abs(at[1] - G.v(j)) > G.ay / 2) continue;
-    band(t.nm)[j * G.nx + i] += t.w * (sourceMw(splitRoot(src)) || 0) / (raysLaunched(src) * sourceLines(src).length) * 1e-3;
+    band(t.nm)[j * G.nx + i] += watts;
   }
   return [...by].map(([nm, W]) => ({ nm, W }));
 }
@@ -100,6 +102,27 @@ function throughLenslets(A, G, t) {
   const { nu, nv } = arrCells(A, G), z = t.z || 0, r = 1 / Math.hypot(1, t.dz || 0);
   if (Math.abs(Math.round(t.y / A.pitch)) > nu || Math.abs(Math.round(z / A.pitch)) > nv) return null;
   return wfsRay(A, t.y, z, t.dly * r, (t.dz || 0) * r, t.nm);
+}
+
+/* A ray through a lenslet stands for light that fills it, and makes the spot a square opening of its pitch makes: sinc² each way,
+   lambda d / pitch to its first dark line, about where the ray lands. Shared out over the pixels by its own running sum, four dark lines out */
+const SPOT_OUT = 4, SPOT_N = 1024;
+let spotSum = null;
+function spreadByLenslet(A, G, at, nm, watts, W) {
+  if (!spotSum) {
+    spotSum = new Float64Array(SPOT_N + 1);
+    for (let i = 0; i < SPOT_N; i++) { const x = ((i + 0.5) / SPOT_N * 2 - 1) * SPOT_OUT * Math.PI; spotSum[i + 1] = spotSum[i] + (x ? (Math.sin(x) / x) ** 2 : 1); }
+    for (let i = 0; i <= SPOT_N; i++) spotSum[i] /= spotSum[SPOT_N];
+  }
+  const w = nm * 1e-6 * arrDistance(A, nm) / A.pitch * SPOT_OUT;
+  const upTo = x => { const q = (x / w + 1) / 2 * SPOT_N; if (q <= 0) return 0; if (q >= SPOT_N) return 1; const i = Math.floor(q); return spotSum[i] + (q - i) * (spotSum[i + 1] - spotSum[i]); };
+  const i0 = Math.max(0, Math.floor((at[0] - w) / G.px + G.nx / 2)), i1 = Math.min(G.nx - 1, Math.floor((at[0] + w) / G.px + G.nx / 2));
+  const j0 = Math.max(0, Math.floor(G.ny / 2 - (at[1] + w) / G.py)), j1 = Math.min(G.ny - 1, Math.floor(G.ny / 2 - (at[1] - w) / G.py));
+  const cu = []; for (let i = i0; i <= i1; i++) cu.push(upTo(G.u(i) + G.ax / 2 - at[0]) - upTo(G.u(i) - G.ax / 2 - at[0]));
+  for (let j = j0; j <= j1; j++) {
+    const c = watts * (upTo(G.v(j) + G.ay / 2 - at[1]) - upTo(G.v(j) - G.ay / 2 - at[1]));
+    if (c > 0) for (let i = i0, o = j * G.nx + i0; i <= i1; i++, o++) W[o] += c * cu[i - i0];
+  }
 }
 
 /* With Gaussian beams: each launch's beams on the face added as fields (groupsOf), launches as powers. A map of

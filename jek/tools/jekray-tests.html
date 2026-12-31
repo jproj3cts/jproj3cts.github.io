@@ -25498,7 +25498,7 @@ const TESTS = [
   },
   {
     name: 'A first visit opens on the laser scanner at work, in 3D and playing, with one line under it; a bench opened meanwhile stays; Start my own bench empties it',
-    why: 'the page as a new reader has it (no welcome seen, no bench kept), 1200 × 720 px, in a frame of its own: the scanner is on the bench, in 3D, its mirror swinging, the Bench panel folded, nothing kept of it or of the bench under it, and nothing reported as amiss; the line says so and offers more examples and a bench of one’s own, which empties the bench, brings the panel back and is not a first visit again; opened again as the example it is, it reports nothing amiss (a lens and its own mount were said to sit at the same place). A second frame, on a computer with no graphics card: the scanner plays in 2D. A third, a bench opened in it before the scanner has come: that bench, no line, 2D (1 when all hold)',
+    why: 'the page as a new reader has it (no welcome seen, no bench kept), 1200 × 720 px, in a frame of its own: the scanner is on the bench, in 3D, its mirror swinging, the Bench panel folded, nothing kept of it or of the bench under it, and nothing reported as amiss; the line says so and offers more examples and a bench of one’s own, which empties the bench, brings the panel back and is not a first visit again; opened again as the example it is, it reports nothing amiss (a lens and its own mount were said to sit at the same place). A second frame, on a computer with no graphics card: the scanner plays in 2D, and an example opened over it takes the line away. A third, a bench opened in it before the scanner has come: that bench, no line, 2D (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, KEYS = ['jek-raytracer-welcomed', 'jek-raytracer-session-v1', 'jek-raytracer-snapshots'], was = KEYS.map(k => localStorage.getItem(k)), clear = () => KEYS.forEach(k => localStorage.removeItem(k));
@@ -25528,6 +25528,8 @@ const TESTS = [
         g = await open(false); const U = g.contentWindow, turn = () => (U.JEKray.project().elements.find(e => e.id === 'scan') || {}).angle;
         await till(() => U.JEKray && U.document.getElementById('welcome') && U.JEKray.project().name === 'Laser scanner', 20000);
         const c = turn(); out.flat = await till(() => Math.abs(turn() - c) > 0.05, 8000); await wait(1500); out.flat = out.flat && !U.JEKray.view3d.on() && !U.JEKray.view3d.opening();
+        // (an example opened in its place: the line about the scanner goes with it)
+        U.location.hash = '#demo=michelson'; await till(() => U.JEKray.project().elements.some(e => e.name === 'Moving mirror'), 20000); await wait(300); out.gone = !U.document.getElementById('welcome');
         g.remove(); g = null; await wait(200); clear();
         g = await open(true); const V = g.contentWindow;
         await till(() => V.JEKray && V.JEKray.load && V.JEKray.project() && V.document.getElementById('bench'), 20000);

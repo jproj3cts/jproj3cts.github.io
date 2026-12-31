@@ -30,6 +30,7 @@ import { openLensFile } from './optic-files.js';
 import { modsOffer } from './mods.js';
 import { noteRecent } from './recent.js';
 import { workLeft } from './nudges.js';
+import { welcomeGone } from '../ui/welcome.js';
 
 /* ---------- Opening a project someone (or something) else wrote ----------
    A file from outside the tool, an AI assistant's above all, is read as leniently as it
@@ -235,7 +236,7 @@ export function openProjectData(data, label, step) {
   const text = cloud && cloudOpening !== true && cloudOpening !== cloud.id ? JSON.stringify(benchToSave()) : '';
   try { loadProject(data); } catch (err) { setProject(prev); throw err; }
   if (back) checkpointWith(back); else { setHistory([]); setFuture([]); }
-  forgetTabsLeft(); panelsAsked();
+  forgetTabsLeft(); panelsAsked(); welcomeGone();
   saver.leave(text, prev && prev.name, cloudOpening);
   checkImport(raw, project, notes);
   lastImport = notes;

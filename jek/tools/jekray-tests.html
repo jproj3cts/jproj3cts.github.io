@@ -6242,6 +6242,28 @@ const TESTS = [
     },
   },
   {
+    name: 'A wavefront sensor\u2019s panel follows its settings as they are typed, and its buttons still work after',
+    why: 'Pitch typed 0.2: Spot width and Lenslets are worked out again (5.12 mm of pixels hold 25 \u00d7 25 whole ones); Put the pixels at the focus moves them; the exposure\u2019s tick and Readout\u2019s Show take (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), P = () => D.getElementById('panel'), wait = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      const row = t => { const r = [...P().querySelectorAll('.rt-pt-row')].find(q => q.textContent.trim().startsWith(t)); return r ? r.textContent : ''; };
+      const type = (path, v) => { const i = P().querySelector('input[data-path="' + path + '"]'); if (!i) { console.log('no box for ' + path); return; } i.focus(); i.value = v; i.dispatchEvent(new (rigWin().Event)('input', { bubbles: true })); i.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); i.blur(); };
+      J.load(bench('wfs', [src({ id: 'L', name: 'L', x: -100, y: 0, angle: 0, power: 1, width: 1, rays: 1, gauss: true, w0: 1 })]));
+      const n = J.add('wfs'), A = () => J.byName(n).arr; Object.assign(J.byName(n), { x: 0, y: 0, angle: 180, noise: false }); J.select(n, 'params'); await wait();
+      const w0 = row('Spot width'); type('arr.pitch', '0.2'); await wait();
+      const w1 = row('Spot width'), cells = row('Lenslets'), rows = w1 !== w0 && !/Infinity|NaN/.test(w1 + cells) && /25 \u00d7 25/.test([...P().querySelectorAll('.rt-pt-row')].map(r => r.textContent).join('|'));
+      const g0 = row('Lenslets to pixels'); type('arr.gap', '6'); await wait(); const gap = row('Lenslets to pixels') !== g0;
+      [...P().querySelectorAll('button')].find(b => /Put the pixels at the focus/.test(b.textContent)).click(); await wait(); const focus = A().gap !== 6;
+      type('arr.cut', '12'); await wait();
+      const tick = [...P().querySelectorAll('input[type=checkbox]')].find(i => /Exposure set/.test(i.closest('.rt-pt-row').textContent)); tick.click(); await wait(); const auto = A().auto === false; A().auto = false;
+      J.select(n, 'frame'); await wait(); type('exposure', '2'); await wait();
+      const show = [...P().querySelectorAll('select')].find(q => [...q.options].some(o => o.value === 'spots')); show.value = 'spots'; show.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); await wait(); const shown = A().show === 'spots';
+      if (!(rows && gap && focus && auto && shown)) console.log('wfs panel', JSON.stringify({ rows, gap, focus, auto, shown, w0, w1, cells }));
+      return rows && gap && focus && auto && shown ? 1 : 0;
+    },
+  },
+  {
     name: 'A grating sends order +1 along the grating equation',
     why: '600 lines/mm at 633 nm, square on: sinθ = λ/d, so 22.321°',
     want: 22.321, tol: 0.002, unit: '°',

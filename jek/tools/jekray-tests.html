@@ -22292,6 +22292,26 @@ const TESTS = [
     },
   },
   {
+    name: 'On a laptop 1024 px wide a part’s panel takes the Bench panel’s place, and the parts bar is two rows at most',
+    why: 'with a panel each side the bench had 355 px and the parts bar stood four rows deep over it (visits E53E, E53N and E53S). At 1024 px, a part picked: one panel, the bench over 600 px wide and the bar under 80 px high; put down, the Bench panel is back; at 1280 px both are out. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const rig = document.getElementById('rig'), was = rig.style.cssText, D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      const panels = () => [...D.querySelectorAll('.rt-panel')].filter(p => p.getClientRects().length).length, W = () => D.getElementById('stage').getBoundingClientRect().width;
+      const tab = D.getElementById('btnSideTab');
+      try {
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', name: 'S', x: 0, y: 0 }] });
+        rig.style.height = '590px'; rig.style.width = '1280px'; await wait(120); if (!tab.classList.contains('open')) tab.click();
+        J.select('S'); await wait(120); out.push(panels() === 2);
+        J.select(null); rig.style.width = '1024px'; await wait(120); out.push(panels() === 1 && tab.classList.contains('open'));
+        J.select('S'); await wait(120); out.push(panels() === 1 && !tab.classList.contains('open'), W() > 600, D.getElementById('rail').offsetHeight < 80);
+        J.select(null); await wait(120); out.push(panels() === 1 && tab.classList.contains('open'));
+      } finally { rig.style.cssText = was; J.select(null); await wait(80); }
+      if (!out.every(Boolean)) console.log('1024 px', JSON.stringify(out), W(), D.getElementById('rail').offsetHeight);
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A screen\u2019s Readout gives its centroid\u2019s place on the bench beside its distance along the screen',
     why: 'light 1 mm above the axis on a screen as it is added (facing back along x) read a centroid of \u22121 mm, the screen\u2019s own axis running the other way: an inverted image could be taken for an upright one (1 when both are given)',
     want: 1, tol: 0, unit: '',

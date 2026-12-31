@@ -218,4 +218,8 @@ test('a telescope whose radii are typed to a few figures is afocal, and its imag
   const F = D.designFigures(asm, P); assert.equal(F.efl, Infinity); assert.equal(F.bfl, Infinity); assert.ok(F.scope);
   D.designOf(asm).solves['t:image'] = { kind: 'focus' }; const was = P.image, said = D.solveDesign(asm, P);
   assert.equal(P.image, was); assert.ok(said.some(t => /afocal/.test(t)), said.join());
+  // and read back, as the page does at every change: it stays, and one sent off before is brought back to the exit pupil
+  assert.equal(D.designPrescription(asm).image, was); assert.equal(F.fno, Infinity);
+  D.designOf(asm).image = -2.9e7; const Q = D.designPrescription(asm), G = D.designFigures(asm, Q);
+  assert.ok(Math.abs(Q.image - G.scope.xpz) < 1e-6 && Q.image > 20 && Q.image < 40, 'at the exit pupil: ' + Q.image);
 });

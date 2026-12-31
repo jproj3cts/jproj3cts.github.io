@@ -158,14 +158,12 @@ would open a new tab beside the bench they are meant for.
   `engines/elec.js`, some 10 s), about as many again with it closed (`makeMap`, `engines/loop.js`, some 8 s), each a whole
   trace and its field one after another, then the run in time. No repeated work of any size is left to take out (31 Dec:
   the matrices of the parts met kept, the field's key written more directly, together 5%, every example's trace and key the
-  same to the last figure). What would make it much quicker is the levels shared over the render workers, as a sweep's steps
-  are. Not started, the owner's to decide: both ask for their levels as they go, and would have to wait for them.
-
-## Later (agreed as the proper model, not scheduled)
-  Tried 31 Dec 2026, not kept: the closed loop's levels shared over helper workers, the same numbers to the last digit, took the
+  same to the last figure).   Tried 31 Dec 2026, not kept: the closed loop's levels shared over helper workers, the same numbers to the last digit, took the
   `green-pdh-lock` example from 25.3 to 24.0 s on four cores (the helpers start late and compete with the page's own field, and
   much of the wait is the run in time). Seen then: after the loop's answer, that example's light averaged over a cycle (`steady`)
   runs on for some 50 s in one worker. Whether that can be shared has not been looked at.
+
+## Later (agreed as the proper model, not scheduled)
 - **Coherent ray sums in Rays.** Rays carry no phase today, so in Rays a detector reached by one laser's light by two
   paths refuses its reading. The proper model: each ray carries an amplitude and its optical path, added as fields.
 - **Mixing of unrelated tones in the electronics.** Two tones with no common period (1 kHz and 1.1 kHz) through a

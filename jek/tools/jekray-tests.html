@@ -22312,6 +22312,18 @@ const TESTS = [
     },
   },
   {
+    name: 'A button of the parts bar says in its tip which parts are under it, and a part what it does',
+    why: 'the tips were the group’s name alone (“Free space: Tabs”) and the part’s name over again (visits F9E, E51S and E51N): every group’s names all its parts, and the Waveplate’s has a second line. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => {
+      const D = rigDoc(), G = [...D.querySelectorAll('#rail .rt-rgroup[data-parts]')], bad = G.filter(b => { const m = /^[^:]+: .+ \((.+)\)$/.exec(b.title); return !m || m[1].split(', ').length < b.dataset.parts.split(' ').length; }).map(b => b.title);
+      const b = G.find(q => q.dataset.parts.split(' ').includes('waveplate')); b.click();
+      const tip = D.querySelector('.rt-flyout [data-add="waveplate"]').title; b.click();
+      if (bad.length || !/^Waveplate\n.+\.$/.test(tip)) console.log('bar tips', JSON.stringify(bad), tip);
+      return G.length > 15 && !bad.length && /^Waveplate\n.+\.$/.test(tip) ? 1 : 0;
+    },
+  },
+  {
     name: 'A screen\u2019s Readout gives its centroid\u2019s place on the bench beside its distance along the screen',
     why: 'light 1 mm above the axis on a screen as it is added (facing back along x) read a centroid of \u22121 mm, the screen\u2019s own axis running the other way: an inverted image could be taken for an upright one (1 when both are given)',
     want: 1, tol: 0, unit: '',
@@ -22424,7 +22436,7 @@ const TESTS = [
     why: 'dragging the Lenses button onto the bench did nothing at all: now its list opens to pick or drag the lens from, and the click the browser sends as the button is let go over the bench does not close it (1 when both hold and no part was added)',
     want: 1, tol: 0, unit: '',
     run: J => {
-      const W = rigWin(), D = rigDoc(), b = [...D.querySelectorAll('.rt-rgroup')].find(x => /: Lenses$/.test(x.title)), bench = D.getElementById('bench'), r = b.getBoundingClientRect(), n = J.serialize().elements.length;
+      const W = rigWin(), D = rigDoc(), b = [...D.querySelectorAll('.rt-rgroup')].find(x => x.getAttribute('aria-label') === 'Free space: Lenses'), bench = D.getElementById('bench'), r = b.getBoundingClientRect(), n = J.serialize().elements.length;
       const ev = (t, type, x, y, buttons) => t.dispatchEvent(new W.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons, clientX: x, clientY: y }));
       const x = r.left + 10, y = r.top + 10;
       ev(b, 'pointerdown', x, y, 1); ev(b, 'pointermove', x + 3, y + 3, 1); ev(bench, 'pointermove', x + 80, y + 250, 1); ev(bench, 'pointerup', x + 80, y + 250, 0); ev(D.getElementById('stage'), 'click', x + 80, y + 250, 0);
@@ -26370,7 +26382,7 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, elements: [] });
       const typed = q => { if (D.getElementById('btnAddPart').getAttribute('aria-expanded') === 'true') D.body.click(); D.getElementById('btnAddPart').click(); const s = D.querySelector('.rt-psearch'); s.value = q; s.dispatchEvent(new W.Event('input')); return [...D.querySelectorAll('.rt-pbody [data-add]')].map(b => b.dataset.add); };
       const pal = k => { typed(''); D.querySelector('.rt-ptab.' + k).click(); };
-      pal('free'); const free = typed('laser'), lamp = typed('la'), tile = D.querySelector('.rt-pbody [data-add=source]').title; pal('fibre'); const fibre = typed('laser'); pal('free');
+      pal('free'); const free = typed('laser'), lamp = typed('la'), tile = D.querySelector('.rt-pbody [data-add=source]').title.split('\n')[0]; pal('fibre'); const fibre = typed('laser'); pal('free');
       D.body.click();
       D.getElementById('btnCmd').click(); const box = D.querySelector('#cmdDialog input'); box.value = 'laser'; box.dispatchEvent(new W.Event('input'));
       const cmd = [...D.querySelectorAll('#cmdList li')].filter(li => /Add a part/.test(li.textContent)).map(li => li.querySelector('.rt-cmdname').textContent), top = D.querySelector('#cmdList .rt-cmdname').textContent;

@@ -416,6 +416,12 @@ export function sweepBack(el, path) {
   const r = began.get(el) && began.get(el)[path];
   return r && r.on && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : undefined;
 }
+/* the same as its row offers it: also from a value typed as it played, which paused it there. (A value typed is one chosen:
+   the next play begins from it, and the sweep removed leaves it, so sweepBack does not count it.) */
+export function sweepOffer(el, path) {
+  const r = beganOf(el, path);
+  return r && r.over && !isPlaying(el, path) && getPath(el, path) !== r.v ? r.v : sweepBack(el, path);
+}
 /* While a sweep plays (or the bench stands at a step being rendered for one), its setting is the clock's. What is kept of
    the bench, saved or for Undo, has each as it was before its sweep began: these are those settings, "id|path" → value.
    A paused sweep's setting is the bench's own again, where it stopped (sweepBack is the way back).
@@ -513,7 +519,7 @@ function startLoop() {
     const el = getEl(p.id); if (!el) continue;
     const R = began.get(el) || {}, now = getPath(el, p.path);
     if (!R[p.path] || R[p.path].at !== now) R[p.path] = { v: now, at: now };
-    R[p.path].on = true;
+    R[p.path].on = true; delete R[p.path].over;
     if (R[p.path].from === undefined) R[p.path].from = now;
     began.set(el, R);
   }
@@ -809,10 +815,20 @@ export function sweepsGiveWay(els, paths) {
 export function sweepTypedOver(el, path) {
   if (!isPlaying(el, path) && !jobHas(sweepJob, el, path)) return;
   pause(el, path);
+  if (beganOf(el, path)) beganOf(el, path).over = true;
   toast('The sweep of ' + el.name + ': ' + paramLabel(path) + ' is paused, as you have set a value for it. Play it again in the Sweeps panel');
 }
 /* what a move changes of a part, by kind */
 export const MOVES = { slide: ['x', 'y'], turn: ['angle', 'held.post', 'held.base'], any: ['x', 'y', 'z', 'angle', 'tip', 'roll', 'held.post', 'held.base'] };
+/* a reload stops the sweeps that play (their settings are kept where they began): how many, left in the tab's own store as
+   the page goes, and said once as it is back */
+const PLAYED_KEY = 'jek-sweeps-played';
+export function wireReloadSaid() { window.addEventListener('pagehide', () => { try { sessionStorage.setItem(PLAYED_KEY, String(playing.size)); } catch (err) { /* not said */ } }); }
+export function reloadSaid(restored) {
+  let n = 0;
+  try { n = +sessionStorage.getItem(PLAYED_KEY) || 0; sessionStorage.removeItem(PLAYED_KEY); } catch (err) { return; }
+  if (restored && n && allSweeps().length) toast((n === 1 ? 'The sweep that was playing' : 'The ' + n + ' sweeps that were playing') + ' stopped as the page was reloaded. Play ' + (n === 1 ? 'it' : 'them') + ' again in the Sweeps panel');
+}
 export function pauseAll() { drivesHold(); stopStep(stopAll); updateSweepButtons(); }
 /* whether a sweep's steps are being worked out: its field, its traces, a sensor's readings, a particle's light or the steps between */
 export const stepsWorking = () => !!sweepJob || HOLD.on || playing.size > 0 && !!(TRACES.run || FINER.run || AHEAD.run || scatAheadOn());

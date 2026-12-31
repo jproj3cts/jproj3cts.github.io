@@ -10,7 +10,7 @@ import {
 } from './panel.js';
 import {
   WAVES, allSweeps, playStepsOf, fieldRendered, isPlaying, paramLabel, paramNamed, pause, pauseAll,
-  playAll, stepsWorking, stopSweeps, studyText, sweepBack, sweepEdited, sweepFrac, sweepJob, sweepJobSaid, sweepKey, sweepFieldSaid, sweepLimit, sweepShowsField,
+  playAll, stepsWorking, stopSweeps, studyText, sweepBack, sweepEdited, sweepFrac, sweepJob, sweepJobSaid, sweepKey, sweepFieldSaid, sweepLimit, sweepOffer, sweepShowsField,
   stoppedChanged, sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease, syncPhases
 } from './sweeps.js';
 import { closeupOnShow } from './closeup.js';
@@ -336,7 +336,7 @@ function fillPlay() {
       const status = h('span'), pfill = h('i'), pbar = h('div', { class: 'rt-pbar', role: 'progressbar', 'aria-label': 'Rendering the field for ' + label }, pfill);
       // paused away from where it began: the way back
       const back = h('button', { class: 'rt-link', type: 'button', hidden: '', title: 'Pause leaves the setting where it stopped. This puts it back to its value when the sweep began to play',
-        onclick: () => { const v = sweepBack(el, path); if (v === undefined) return; checkpoint(); setParam(el, path, v); changed(false); } });
+        onclick: () => { const v = sweepOffer(el, path); if (v === undefined) return; checkpoint(); setParam(el, path, v); changed(false); } });
       const sub = h('tr', { class: 'rt-swsub', 'data-k': key + '#' }, h('td'), h('td', { colspan: '9' }, status, ' ', pbar, back));
       sub.hidden = true;
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
@@ -349,7 +349,7 @@ function fillPlay() {
         status.textContent = r ? sweepJobSaid().text + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '')
           : slow ? slow[0]
             : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + (stoppedChanged(stop) ? '. The bench has changed since, so Play may start it again from the first step.' : '. Play takes it up again.') : '';
-        const v0 = r ? undefined : sweepBack(el, path);
+        const v0 = r ? undefined : sweepOffer(el, path);
         back.hidden = v0 === undefined;
         if (v0 !== undefined) back.textContent = 'Back to ' + (typeof v0 === 'number' ? fmtNum(v0) : swNone(path)) + (unit && typeof v0 === 'number' ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
         // (its line kept for as long as it plays: how fast it goes is said and unsaid as it does, and the rows under it moved each time)

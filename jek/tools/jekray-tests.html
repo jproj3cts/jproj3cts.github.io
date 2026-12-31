@@ -4491,6 +4491,29 @@ const TESTS = [
     },
   },
   {
+    name: 'A Scan\u2019s From and To show every figure of a range under a nanometre; Measured with names the device; a value typed as a sweep plays leaves the way back on its row',
+    why: '50.0001539 read 50.000153, another valid number (visit B51S); a wavefront sensor was measured with Fibre and detector on a bench with no fibre (E53S); 85 typed as the lens moved about 80 left only Undo (E11S). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [], pen = document.createElement('canvas').getContext('2d');
+      const fits = i => { const c = W.getComputedStyle(i); pen.font = c.font; return pen.measureText(i.value).width <= i.offsetWidth - 2 - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) + 0.5; };
+      J.load(bench('scanends', [src({ name: 'HeNe', width: 2, rays: 5 }), { type: 'mirror', id: 'M', name: 'M', x: 50.0001589, y: 0, angle: 180, length: 25, sweeps: { x: { min: 50.0001539, max: 50.0001639, freq: 0.5, phase: 0, wave: 'sine' } } },
+        { type: 'ccd', id: 'W', name: 'WFS', x: 20, y: 60, angle: -90, arr: {} }, { type: 'detector', id: 'P', name: 'PD', x: 0, y: 60, angle: -90, length: 3.6 }])); J.trace();
+      D.getElementById('btnScan').click(); await wait(100);
+      for (const [id, v] of [['scanFrom', '50.0001539'], ['scanTo', '50.0001639']]) { const i = D.getElementById(id); out.push(i.value === v, fits(i)); }
+      const t = D.getElementById('scanTarget'), fams = id => { t.value = id; t.dispatchEvent(new W.Event('change', { bubbles: true })); return [...D.getElementById('scanFam').options].map(o => o.textContent).join(); };
+      out.push(/Wavefront sensor/.test(fams('W')), /Detector/.test(fams('P')), !/Fibre and/.test(fams('W') + fams('P')));
+      J.load(bench('typedover', [src({ name: 'HeNe', width: 10, rays: 5 }), bk7Lens({ sweeps: { y: { min: 70, max: 90, freq: 0.5, phase: 0, wave: 'sine' } }, y: 80 })])); J.select('Lens');
+      D.getElementById('btnSweepsWin').click(); await J.sweepPlay('Lens', 'y'); await wait(300);
+      const box = D.querySelector('#panel input[data-path="y"]'), back = () => D.querySelector('#swPlayList .rt-swsub .rt-link');
+      box.focus(); box.value = '85'; for (const e of ['input', 'change']) box.dispatchEvent(new W.Event(e, { bubbles: true })); await wait(100);
+      out.push(J.byName('Lens').y === 85, !back().hidden && /^Back to 80 mm/.test(back().textContent)); if (!back().hidden) back().click(); await wait(60); out.push(J.byName('Lens').y === 80, back().hidden);
+      D.getElementById('sweepsClose').click();
+      if (!out.every(Boolean)) console.log('scan ends', JSON.stringify(out), fams('W'), fams('P'));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A mounted mirror\u2019s Angle swept starts 0.05\u00b0 either way, and its row says that the mount\u2019s ball moves X and Y with it, as it does; with no mount neither is said',
     why: 'it started at -105 to -75, and X and Y moved by 10 \u00b5m, some 30 fringes, with no word (visit D54S). 1 when all hold',
     want: 1, tol: 0, unit: '',
@@ -25703,6 +25726,21 @@ const TESTS = [
       const click = detail => { const s = J.view3d.screenOf('Lens'); J.view3d.pointer('pointerdown', s.x, s.y); D.querySelector('canvas.rt-v3d').dispatchEvent(new W.MouseEvent('mousedown', { bubbles: true, detail })); J.view3d.pointer('pointerup', s.x, s.y, { buttons: 0 }); };
       click(1); click(2); out.push(J.view3d.gizmo() === 'move'); click(1); out.push(J.view3d.gizmo() === 'rotate');
       if (!out.every(Boolean)) console.log('double clicks', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    }),
+  },
+  {
+    name: 'A reload as a sweep plays says that the sweep stopped, once; with none playing it says nothing',
+    why: 'the page as a reader has it: the bench came back with everything still and no word (visits E11D and E11S). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ W, wait, until }) => {
+      const J = () => W.JEKray, said = () => /sweep that was playing stopped/.test(W.document.getElementById('toast').textContent), out = [];
+      const again = async () => { W.__old = true; W.location.reload(); await until(() => !W.__old && J() && J().load && J().settled); await wait(400); };
+      J().load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40, length: 20, sweeps: { y: { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'sine' } } }] });
+      await J().sweepPlay('Lens', 'y'); await wait(700);
+      await again(); out.push(said(), J().byName('Lens').y === 0);
+      await again(); out.push(!said());
+      if (!out.every(Boolean)) console.log('reload said', JSON.stringify(out));
       return out.every(Boolean) ? 1 : 0;
     }),
   },

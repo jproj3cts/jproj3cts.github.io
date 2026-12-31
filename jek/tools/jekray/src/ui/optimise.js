@@ -220,12 +220,15 @@ export function mainMeasure(el) {
   const own = metricsOf(el).filter(m => !metricWhy(el, m)).map(m => m.key), lead = { field: ['fw', 'psca'], gauss: ['bw'], rays: ['rms'] }[lightMode()] || [];
   return [...lead, 'dmw', 'cmw', 'nmw', 'couple', 'blocked', 'efl'].find(k => own.includes(k)) || own[0] || '';
 }
+// (what a device reads is named for the device: a wavefront sensor on a bench with no fibre was measured with "Fibre and detector")
+const deviceName = el => (el.type === 'fibre' ? 'Fibre' : el.type !== 'ccd' ? 'Detector' : el.arr ? 'Wavefront sensor' : 'Camera');
 /* the measures' families as this light model has them: in the diffracted field its own come first, and those of the beams
    and rays under it say that they are */
 export const metricFams = el => {
-  if (lightMode() !== 'field') return METRIC_FAMS;
-  const own = METRIC_FAMS.filter(([f]) => f === 'field');
-  return [...own, ...METRIC_FAMS.filter(([f]) => f !== 'field').map(([f, t]) => [f, f === 'rays' && metricKind(el) === 'screen' ? t + ', from the ' + (screenReadFrom(screenStats(el)).join(' and the ') || 'beams') : t])];
+  const all = METRIC_FAMS.map(([f, t]) => [f, f === 'device' && el ? deviceName(el) : t]);
+  if (lightMode() !== 'field') return all;
+  const own = all.filter(([f]) => f === 'field');
+  return [...own, ...all.filter(([f]) => f !== 'field').map(([f, t]) => [f, f === 'rays' && metricKind(el) === 'screen' ? t + ', from the ' + (screenReadFrom(screenStats(el)).join(' and the ') || 'beams') : t])];
 };
 /* The far end of a tolerance study's trials (sorted, lowest first), by which way the reading is wanted: large (power, coupling),
    small (a spot), or at what the bench as set gives (a place, a tilt: either side of it is as bad). most: what 90% of them

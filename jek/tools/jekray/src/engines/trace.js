@@ -1089,7 +1089,8 @@ export function adoptTraceFrom(rest, T, ms, list, held) {
    is of, never this one: whatever needs the bench as it is now (traceScene) traces it. True where that trace is the one the
    page would have made there (adoptTraceFrom); one that cannot be told so (a laser's gain settling, a mod's part) is drawn
    under no bench's name, and its readings are not to be trusted */
-export const benchPose = () => project.elements.map(e => [e, Object.assign({}, e)]);
+// (what a holder is set by is its own copy too: seatHolder writes in it, and one shared was turned twice over, once behind and once here)
+export const benchPose = () => project.elements.map(e => [e, Object.assign({}, e, e.held && { held: { ...e.held } }, e.stock && { stock: structuredClone(e.stock) })]);
 export function traceBehind(rest, T, ms, list, was, read, held) {
   if (!T) return false;
   const now = new Map(benchPose()), put = q => { for (const [e, s] of q) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; for (const k of Object.keys(s)) if (e[k] !== s[k]) e[k] = s[k]; } };
@@ -2625,11 +2626,12 @@ function traceSceneAsPosed() {
             qShare *= fin; if (!zones) cutNow = fin;
             shade = shaded(shade, beamCut(ringed || hit, px, py, zh, dx, dy, uz, anyZ, false, tall(0)), bw, px, py, zh, dx, dy, uz, par, hit);
           } else if (fin * qShare > SPLIT_MIN * cutQ && (1 - past) - fin > SPLIT_MIN) qShare *= fin / (1 - past);   // only the edge took some
-          else if (!zones && (hit.kind === 'gain' || (hit.kind === 'filter' && !hit.el.reflect)) && past * qShare > SPLIT_MIN * cutQ && past > fin) {
+          else if (!zones && (hit.kind === 'gain' || (hit.kind === 'filter' && !hit.el.reflect) || (hole > 0 && fin < SPLIT_MIN)) && past * qShare > SPLIT_MIN * cutQ && past > fin) {
             // almost none of it lands on a sheet the light goes straight through (its reference ray just catches the
             // rim): it goes on past, cut to what misses, the little that lands counted with it (as all of it is counted
             // through when almost none misses). (A mirror or lens keeps its reference ray: a cavity of small mirrors
-            // keeps its light on them, the field cut to their rims at every pass.)
+            // keeps its light on them, the field cut to their rims at every pass. But light that has gone past one part
+            // already is only what lies outside it, its reference ray in the dark there: it goes past the next it misses too.)
             const whole = rOut > hit.semi ? Object.assign(Object.create(hit), { semi: rOut, maskMargin: null }) : hit;
             evt = bypassEvent(hit, by3({ el: hit.el.id, kind: 'split', semi: hit.semi, ly: lyH, cth: 1, A: 1, C: 0, D: 1, n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy] }));
             qShare *= Math.min(1, past + fin); hole = Math.max(hole, rOut - Math.hypot(lyH, hH));
@@ -2640,7 +2642,7 @@ function traceSceneAsPosed() {
           } else if (fin < SPLIT_MIN && past > SPLIT_MIN && !probe && !fan && (hit.el.type === 'lens' || hit.el.type === 'mirror')) {
             // (its share worked out as the beam's intensity there over the part's area: the grid of beamShare may miss one so small)
             const [u, v] = beamMap(hit, px, py, zh, dx, dy, uz, anyZ)(0, 0);
-            caught[hit.el.id] = Math.max(caught[hit.el.id] || 0, 2 * (hit.semi / bw) ** 2 / tall(0) * cth * Math.exp(-2 * ((u * cth) ** 2 + (v / tall(0)) ** 2) / (bw * bw)));
+            caught[hit.el.id] = Math.max(caught[hit.el.id] || 0, shade ? fin : 2 * (hit.semi / bw) ** 2 / tall(0) * cth * Math.exp(-2 * ((u * cth) ** 2 + (v / tall(0)) ** 2) / (bw * bw)));
           }
         }
         // the face is rings (stackZones): a branch for each ring the beam lands on, and this ray ends here

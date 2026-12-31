@@ -464,7 +464,7 @@ export function traceLater() {
   const bg = (dragging && TW.away || (dragging || anim) && litMs() > asyncMs() || firstSteps() && !traceAtHand()) && traceWorker();
   if (bg && dragging) TW.away = true;
   // (let go of, with the worker on this very bench already: the trace on its way is taken as the bench's own)
-  if (!dragging && !anim && TW.away && TW.busy && TW.busy.key === key) return true;
+  if (!dragging && !anim && TW.away && TW.busy && TW.busy.key === key) { showActivityNow(); return true; }
   // a slow bench let go of: the full trace too is done in the worker, and the page carries on
   if (!dragging && !anim && TW.refused !== key && fullOffload() && traceWorker()) {
     if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, was: benchPose(), t0: now }; twPump(); showActivityNow(); setTimeout(() => requestRender(), BEHIND_MS + 10); }

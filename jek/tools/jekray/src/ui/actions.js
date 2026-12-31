@@ -1,4 +1,5 @@
 import { bxCopyRecords, bxPasteRecords } from '../core/boxes.js';
+import { rowsAnew } from './readouts.js';
 import { beamAt } from '../core/beams-hom.js';
 import { PAGE_FORMAT, PAGE_MODE, cloud } from '../core/constants.js';
 import { asmCheck, asmKind, asmOf, asmOfSelection, normAssemblies, remapDesign } from '../core/assembly.js';
@@ -45,7 +46,7 @@ import { setProp } from './say.js';
 export function changed(rebuildPanel) {
   hooks.boxChanged();
   hooks.facesChanged();
-  sweepsHandDone();
+  sweepsHandDone(); rowsAnew();
   if (rebuildPanel) renderPanel(); else syncPanel();
   sweepBenchEdited();                                    // a field sweep's frames kept unless the light changed
   updateSweepButtons();
@@ -809,6 +810,8 @@ export function updateUndoButtons() {
 }
 
 let toastTimer = null;
+/* an Undo or a Redo that has nothing to say takes down what the one before it said */
+export function stepSaid() { const t = document.getElementById('toast'); if (/^(Undone|Redone)\b/.test(t.textContent)) t.classList.remove('show'); }
 /* (action: { label, fn }, a button in the note, which then stays longer: an offer to take up) */
 export function toast(msg, bad, action) {
   const ws = document.getElementById('lensWs');

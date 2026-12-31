@@ -67,3 +67,18 @@ for (const f of demos) test('a drag’s trace from the worker is all of the ligh
   assert.equal(TR.lastTraceKey, TR.traceKeyNow());
 });
 test('most benches’ drag traces are the page’s own', () => assert.ok(SOUND.length >= 0.7 * demos.length, SOUND.length + ' of ' + demos.length));
+test('a mirror in a holder turned while its light comes from the worker ends where its angle puts it, however often the light is taken up behind it', async () => {
+  const d = JSON.parse(fs.readFileSync(new URL('michelson.jekray', DIR), 'utf8')); d.light = { rays: false, envelope: true, field: false };
+  await openBench(d);
+  const m = ST.project.elements.find(e => e.name === 'Fixed mirror'), put = a => { setParam(m, 'angle', a); EL.applyHolders(); }, at = () => [m.x, m.y, m.angle].map(v => +v.toFixed(9));
+  const rest = at(), alone = new Map();
+  for (const a of [-89.98, -90.01, -90]) { put(a); alone.set(a, at()); }
+  assert.deepEqual(at(), rest);
+  for (const [a, b] of [[-90.02, -89.98], [-90.02, -90.01], [-89.98, -90]]) {
+    put(a); TR.setLastTraceKey(null); TR.traceScene();
+    const T = TR.lastTrace, key = TR.traceKeyRestNow(), was = TR.benchPose();
+    put(b); TR.traceBehind(key, T, 1, [], was, () => {}); EL.applyHolders();
+    assert.deepEqual(at(), alone.get(b), 'at ' + b);
+  }
+  assert.deepEqual(at(), rest);
+});

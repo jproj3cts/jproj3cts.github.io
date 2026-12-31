@@ -8399,6 +8399,38 @@ const TESTS = [
     },
   },
   {
+    name: 'A shared link opened with no work of one’s own says it is a shared bench, with Play for its sweep',
+    why: 'a link to a swept lens opened over an empty bench: the bar is there, with Play and Save a copy and no Back to my work (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc();
+      J.load(bench('Shared', [src({}), { type: 'lens', name: 'Sw', x: 0, y: 0, angle: 0, sweeps: { x: { min: -5, max: 5, freq: 0.5 } } }]));
+      const hash = await J.shareHash(); J.load({ format: 'jekray', version: 1, elements: [] });
+      await J.openShareHash(hash);
+      const bar = D.getElementById('sharedBar'), words = bar ? [...bar.querySelectorAll('button')].filter(b => !b.hidden).map(b => b.textContent) : [];
+      const ok = !!bar && /A shared bench/.test(bar.textContent) && words.some(t => /Play/.test(t)) && words.includes('Save a copy') && !words.includes('Back to my work');
+      if (!ok) console.log('shared bar', JSON.stringify(words));
+      if (bar) bar.remove();
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'An Undo with nothing to say takes down what the one before it said',
+    why: 'two parts grouped after one is moved: the first Undo says Undone: group, and the second, of the move, leaves no message up that names the group (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), t = D.getElementById('toast');
+      J.load(bench('Undo', [src({}), { type: 'lens', name: 'L', x: 0, y: 0, angle: 0 }]));
+      J.select('L'); const p = [...D.querySelectorAll('#panel input')].find(i => i.id && /X/.test((D.querySelector('label[for="' + i.id + '"]') || {}).textContent || ''));
+      p.value = '3'; p.dispatchEvent(new (rigWin().Event)('input', { bubbles: true })); p.dispatchEvent(new (rigWin().Event)('change', { bubbles: true }));
+      D.dispatchEvent(new (rigWin().KeyboardEvent)('keydown', { key: 'a', ctrlKey: true, bubbles: true })); D.dispatchEvent(new (rigWin().KeyboardEvent)('keydown', { key: 'g', ctrlKey: true, bubbles: true }));
+      const un = () => D.getElementById('btnUndo').click();
+      un(); const first = t.classList.contains('show') && /^Undone: .*group/.test(t.textContent); un(); const second = !t.classList.contains('show') || !/group/.test(t.textContent);
+      if (!(first && second)) console.log('undo says', JSON.stringify([first, second, t.textContent, t.className]));
+      return first && second ? 1 : 0;
+    },
+  },
+  {
     name: 'A shared bench with a sweep has a Play button in its bar; one without has none to see',
     why: 'a link to a swept lens opened over a bench: Play in the bar plays it and reads Pause, and stops it again (1); a link to a bench with no sweep shows no Play (1)',
     want: 2, tol: 0, unit: ' of 2',

@@ -24928,7 +24928,8 @@ function adoptTraceFrom(rest, T, ms, list, held) {
    is of, never this one: whatever needs the bench as it is now (traceScene) traces it. True where that trace is the one the
    page would have made there (adoptTraceFrom); one that cannot be told so (a laser's gain settling, a mod's part) is drawn
    under no bench's name, and its readings are not to be trusted */
-const benchPose = () => project.elements.map(e => [e, Object.assign({}, e)]);
+// (what a holder is set by is its own copy too: seatHolder writes in it, and one shared was turned twice over, once behind and once here)
+const benchPose = () => project.elements.map(e => [e, Object.assign({}, e, e.held && { held: { ...e.held } }, e.stock && { stock: structuredClone(e.stock) })]);
 function traceBehind(rest, T, ms, list, was, read, held) {
   if (!T) return false;
   const now = new Map(benchPose()), put = q => { for (const [e, s] of q) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; for (const k of Object.keys(s)) if (e[k] !== s[k]) e[k] = s[k]; } };
@@ -26464,11 +26465,12 @@ function traceSceneAsPosed() {
             qShare *= fin; if (!zones) cutNow = fin;
             shade = shaded(shade, beamCut(ringed || hit, px, py, zh, dx, dy, uz, anyZ, false, tall(0)), bw, px, py, zh, dx, dy, uz, par, hit);
           } else if (fin * qShare > SPLIT_MIN * cutQ && (1 - past) - fin > SPLIT_MIN) qShare *= fin / (1 - past);   // only the edge took some
-          else if (!zones && (hit.kind === 'gain' || (hit.kind === 'filter' && !hit.el.reflect)) && past * qShare > SPLIT_MIN * cutQ && past > fin) {
+          else if (!zones && (hit.kind === 'gain' || (hit.kind === 'filter' && !hit.el.reflect) || (hole > 0 && fin < SPLIT_MIN)) && past * qShare > SPLIT_MIN * cutQ && past > fin) {
             // almost none of it lands on a sheet the light goes straight through (its reference ray just catches the
             // rim): it goes on past, cut to what misses, the little that lands counted with it (as all of it is counted
             // through when almost none misses). (A mirror or lens keeps its reference ray: a cavity of small mirrors
-            // keeps its light on them, the field cut to their rims at every pass.)
+            // keeps its light on them, the field cut to their rims at every pass. But light that has gone past one part
+            // already is only what lies outside it, its reference ray in the dark there: it goes past the next it misses too.)
             const whole = rOut > hit.semi ? Object.assign(Object.create(hit), { semi: rOut, maskMargin: null }) : hit;
             evt = bypassEvent(hit, by3({ el: hit.el.id, kind: 'split', semi: hit.semi, ly: lyH, cth: 1, A: 1, C: 0, D: 1, n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy] }));
             qShare *= Math.min(1, past + fin); hole = Math.max(hole, rOut - Math.hypot(lyH, hH));
@@ -26479,7 +26481,7 @@ function traceSceneAsPosed() {
           } else if (fin < SPLIT_MIN && past > SPLIT_MIN && !probe && !fan && (hit.el.type === 'lens' || hit.el.type === 'mirror')) {
             // (its share worked out as the beam's intensity there over the part's area: the grid of beamShare may miss one so small)
             const [u, v] = beamMap(hit, px, py, zh, dx, dy, uz, anyZ)(0, 0);
-            caught[hit.el.id] = Math.max(caught[hit.el.id] || 0, 2 * (hit.semi / bw) ** 2 / tall(0) * cth * Math.exp(-2 * ((u * cth) ** 2 + (v / tall(0)) ** 2) / (bw * bw)));
+            caught[hit.el.id] = Math.max(caught[hit.el.id] || 0, shade ? fin : 2 * (hit.semi / bw) ** 2 / tall(0) * cth * Math.exp(-2 * ((u * cth) ** 2 + (v / tall(0)) ** 2) / (bw * bw)));
           }
         }
         // the face is rings (stackZones): a branch for each ring the beam lands on, and this ray ends here
@@ -34569,7 +34571,7 @@ function activityNow() {
   if (scr.length) jobs.push((J0[0].finishing ? 'the figures at ' : 'the field at ') + scr[0] + (scr.length > 1 ? ' and ' + (scr.length - 1) + ' more screen' + (scr.length > 2 ? 's' : '') : ''));
   if (cavJob && !cavJob.done) jobs.push('the cavity’s steady state');
   if (spmAsked.size) jobs.push('the pulse through the fibre');
-  if (TW.full) jobs.push('the rays');
+  if (TW.full || (TW.away && TW.busy && !midDrag() && !playing.size && TW.busy.key !== lastTraceKey)) jobs.push('the rays');         // (or a drag's last trace, waited for once it is let go)
   // (the steady light of what is too quick to see is asked for afresh at each moment while the drives or a sweep play: it is
   // the playing, not something to wait for, and the bar was up nearly all the time)
   const seen = viewTime() !== null || playing.size > 0, busy = fwBusy().filter(k => !(k === 'steady' && seen)), at0 = busy.includes('loop') ? 'loop' : busy[0];
@@ -48767,6 +48769,7 @@ const V3D = (() => {
     // not render the field play, the last one held (as the 2D bench holds its field), and while one is being worked
     // out, the last one shown until it comes (not a bench gone dark for a moment at every step)
     const vb = R.boardBox, fb = lightOf().field && vb && !aheadNow ? sweepVol.box() : null, held = !!fb && fieldHeld();
+    if (!lightOf().field) fieldCutShown(null);          // (its notice goes with the field)
     let VL = !fb ? { data: null, busy: false } : held ? { data: null, busy: false } : volLater(fb.bb);
     const last = R.volLast && R.volLast.tab === project.tab && lightOnTab() ? R.volLast.data : null;
     // (held, a sweep's field still rendering: none, rather than the last, which lies where the beams no longer go)
@@ -51917,7 +51920,7 @@ const INST = (() => {
       lo = Math.max(hi - 140, Math.floor((leastIn(tones, t => t.db, leastIn(floor, q => q, hi - 20)) - 6) / 10) * 10);
       if (!isFinite(hi)) { hi = 0; lo = -140; }
     }
-    const sy = { kind: 'plain', title: 'dB' + u + (st.dbdiv > 0 ? ', ' + st.dbdiv + ' dB/div' : '') };
+    const sy = { kind: 'plain', title: 'dB' + u + (st.dbdiv > 0 ? ', ' + st.dbdiv + ' dB/div' : ''), ...(st.dbdiv > 0 ? { step: st.dbdiv, from: st.ref } : {}) };
     const sx = log ? { kind: 'plain', title: 'frequency', fmt: v => Math.abs(v - Math.round(v)) < 1e-9 ? fmtHz(Math.pow(10, Math.round(v))) : '' } : { kind: 'hz', title: 'frequency' };
     const A = plotArea(c, w, hgt, [lo, hi], sy);
     const X = f => A.l + (xOf(f) - x1) / (x2 - x1) * A.w, Y = v => A.t + A.h - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * A.h;
@@ -55863,6 +55866,9 @@ function lightParts(kind, el, parts, dark) {
   const note = el.type === 'mirror' ? parts[1].replace(/\bscreen\b/g, 'mirror') : parts[1];
   return F ? [[['Read from', 'the Gaussian beams'], ...rest], 'What the field does not give is read from the beams here; its other figures are under its plots, on the Diffraction tab. ' + note] : [rest, note];
 }
+/* the bench changed by hand: a line kept for a sweep's sake (below) is not kept for a bench that is no longer that one */
+let readRev = 0;
+const rowsAnew = () => { readRev++; };
 function fillReadout(box, el) {
   const kind = box.dataset.readout, lit = !!el && (kind === 'main' || kind === 'screen');
   const live = playing.size > 0;
@@ -56146,7 +56152,7 @@ function fillReadout(box, el) {
   // and while it plays, a line that comes and goes (a reading only shown past a threshold) keeps
   // its place, blank, so the lines below it do not jump; nor does the box shrink and grow
   // (another light model, other rows: none kept from the last one's)
-  if (other || box._light !== lightMode()) { box._light = other ? null : lightMode(); box._rows = box._w = null; }
+  if (other || box._light !== lightMode() || box._of !== readRev) { box._light = other ? null : lightMode(); box._of = readRev; box._rows = box._w = null; }
   if (live && box._rows) {
     const have = new Set(rowKeys(parts[0])), was = rowKeys(box._rows);
     // (a figure said to be in the bench plane, as it is at most of a sweep's steps, goes on being said so at the others: its name does not come and go)
@@ -60689,7 +60695,7 @@ function drawAberPlot(cv, note, el) {
   } else {
     series = [{ H: 0, pts: ok.map(f => [f.f, f.rmsW]) }, { H: 1, pts: ok.map(f => [f.f, f.rmsWbest]) }]; lines = true;
     sx = fT; sy = { kind: 'plain', title: 'RMS wavefront error, waves' };
-    text = 'RMS wavefront error at the screen (blue) and at each field’s best focus (red); 0.07 waves is the Maréchal criterion for diffraction-limited.';
+    text = 'RMS wavefront error at the screen (green) and at each field’s best focus (red); 0.07 waves is the Maréchal criterion for diffraction-limited.';
   }
   const all = series.flatMap(S => S.pts).filter(q => isFinite(q[0]) && isFinite(q[1]));
   if (!all.length) { plotNone(cv, note, 'Nothing to show.'); return; }
@@ -60749,7 +60755,8 @@ function drawRayPlot(cv, note, el) {
     const front = all.filter(t => t.nm === st.nm);
     const L = front.map(t => t.opl + t.n * (centroid - t.y) * t.dly);
     const mean = L.reduce((a, b) => a + b, 0) / (L.length || 1);
-    pts = front.map((t, i) => [t.y, (L[i] - mean) / lam, t]); yl = 'wavefront error (waves)'; sy.title = 'wavefront error, waves';
+    pts = front.map((t, i) => [t.y, (mean - L[i]) / lam, t]);           // (positive where it leads, as on the Aberrations tab)
+    yl = 'wavefront error (waves)'; sy.title = 'wavefront error, waves';
   } else if (vs(el).rayView === 'fan') {
     pts = all.map(t => [t.k, t.y - centroid, t]); xl = 'ray number across the fan'; yl = 'position from centroid (mm)';
     sx = { kind: 'plain', title: 'ray number' }; sy = { kind: 'len', title: 'from the centroid' };
@@ -67153,6 +67160,12 @@ function axisScale(kind, a, b) {
 }
 /* round-number ticks over [a, b], about `target` of them */
 function axisTicks(a, b, spec, target) {
+  // (an axis ruled at a step of its own: a spectrum's decibels a division, down from its top)
+  if (spec.step > 0) {
+    const ticks = [], dec = Math.max(0, -Math.floor(Math.log10(spec.step) + 1e-9));
+    for (let i = 0; i < 40 && spec.from - i * spec.step >= a - 1e-9 * spec.step; i++) ticks.unshift({ at: spec.from - i * spec.step, text: (spec.from - i * spec.step).toFixed(dec) });
+    return { ticks, unit: '' };
+  }
   const [k, unit] = axisScale(spec.kind, a, b);
   const A = a * k, B = b * k, span = B - A, ticks = [];
   // (none over a range that is rounding alone: a step that small cannot be counted by)
@@ -91006,7 +91019,7 @@ const partsMeta = ids => Object.fromEntries([...ids].map(getEl).filter(Boolean).
 function changed(rebuildPanel) {
   hooks.boxChanged();
   hooks.facesChanged();
-  sweepsHandDone();
+  sweepsHandDone(); rowsAnew();
   if (rebuildPanel) renderPanel(); else syncPanel();
   sweepBenchEdited();                                    // a field sweep's frames kept unless the light changed
   updateSweepButtons();
@@ -91770,6 +91783,8 @@ function updateUndoButtons() {
 }
 
 let toastTimer = null;
+/* an Undo or a Redo that has nothing to say takes down what the one before it said */
+function stepSaid() { const t = document.getElementById('toast'); if (/^(Undone|Redone)\b/.test(t.textContent)) t.classList.remove('show'); }
 /* (action: { label, fn }, a button in the note, which then stays longer: an offer to take up) */
 function toast(msg, bad, action) {
   const ws = document.getElementById('lensWs');
@@ -92321,6 +92336,7 @@ function showStep(before, step, word, what) {
   const to = isWhole(before) ? '' : tabOfStep(before);
   if (to) { switchTab(to); toast(word + ' on ' + benchName(to)); }
   else if (UNSEEN.test(what)) toast(word + ': ' + what);
+  else stepSaid();
   pickAgain(before, step);
   for (const id of [...extraSel]) { const e = getEl(id); if (!e || !onTab(e)) extraSel.delete(id); }
   const sel = selectedId && getEl(selectedId);
@@ -94186,7 +94202,7 @@ async function openShareHash(h) {
     const had = project && project.elements.length && !EMBED;
     const mine = had ? benchAside() : null;
     try { openProjectData(data, 'the shared bench'); } catch (err) { asideDrop(); throw err; }
-    if (mine) sharedBar(mine);
+    if (!EMBED) sharedBar(mine);
   } catch (err) { toast('Could not open that link: ' + err.message + '.', true); }
 }
 /* ?embed: the bench alone, filling the frame, with a way to open it in the full tool and to
@@ -94207,16 +94223,17 @@ function playButton(cls = '') {
   const t = setInterval(() => { if (b.isConnected) show(); else clearInterval(t); }, 400);
   return b;
 }
-/* A shared bench opened over the user's own: keep it (and change it as they like), save a copy, or go
+/* A shared bench opened, over nothing of the user's own (someone new, sent a link): what it is, Play for what moves, a copy
+   of it; or over the user's own: keep it (and change it as they like), save a copy, or go
    straight back to their work. Their work is among the versions kept in this browser either way. */
 function sharedBar(mine) {
   const old = document.getElementById('sharedBar');
   if (old) old.remove();
   const shut = () => { bar.remove(); asideDrop(); }, bar = h('div', { class: 'rt-sharedbar', id: 'sharedBar', role: 'status' },
-    h('span', null, h('b', null, 'A shared bench.'), ' Change it as you like; your own work is kept.'), playButton('rt-btn'),
-    h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); asideBack(mine); toast('Back to your work'); } }, 'Back to my work'),
+    h('span', null, h('b', null, 'A shared bench.'), mine ? ' Change it as you like; your own work is kept.' : ' Change it as you like: the one you were sent stays as it is.'), playButton('rt-btn'),
+    mine ? h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); asideBack(mine); toast('Back to your work'); } }, 'Back to my work') : null,
     h('button', { class: 'rt-btn', type: 'button', onclick: () => { shut(); saveSharedCopy(); } }, 'Save a copy'),
-    h('button', { class: 'rt-btn primary', type: 'button', onclick: shut }, 'Keep this bench'));
+    h('button', { class: 'rt-btn primary', type: 'button', onclick: shut }, mine ? 'Keep this bench' : 'Close'));
   document.getElementById('stage').append(bar);
 }
 /* Save a copy: with a plan, a new cloud bench of theirs (their own workspace first, else a team they can save in);
@@ -94239,7 +94256,7 @@ function wireShare() {
     document.getElementById('shareMake').addEventListener('click', e => { e.target.disabled = true; shareLink().catch(failed).finally(() => { e.target.disabled = false; }); });
     document.getElementById('shareClose').addEventListener('click', () => dlg.close());
     for (const [b, t] of [['shareCopy', 'shareUrl'], ['shareEmbedCopy', 'shareEmbed']]) document.getElementById(b).addEventListener('click', e => {
-      const box = document.getElementById(t); box.select();
+      const box = document.getElementById(t); box.select(); for (const [o, l] of [['shareCopy', 'Copy'], ['shareEmbedCopy', 'Copy embed code']]) if (o !== b) document.getElementById(o).textContent = l;
       navigator.clipboard.writeText(box.value).then(() => { e.target.textContent = 'Copied'; }, () => { document.execCommand('copy'); e.target.textContent = 'Copied'; });
     });
   }
@@ -100899,7 +100916,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["The Bench panel’s <b>working f/number of a laser</b> that spreads on its way to a lens is its own cone past the lens. A design lit by a laser says whether the light is within its conditions in every light model.","A <b>servo’s gain or limits changed</b> is worked out up to a third sooner: the bench’s light is kept, and only what the loop does with it is new. Its error is now the light’s own distance from the setpoint.","A Gaussian beam keeps its power past a <b>microlens array</b>, and the Bench panel’s f/number there is a lenslet’s. A screen behind it says the spots are only in Rays and the diffracted field.","A screen’s <b>beam radius and waist</b> are the strongest beam’s. With weak reflections followed they could be a ghost’s.","In Rays, detectors and cameras in a <b>wide bundle of rays</b> read hundreds of times faster, and the <b>wavefront sensor</b> reads a tilt within 1%, as it does in the other light models.","In the diffracted field, a plate, pellicle or lens <b>tipped out of the bench plane</b> passes the power and polarisation it should, and a polarisation set at an angle points the right way in a tight focus.","The Optics designer’s <b>clear radii follow the beam</b> until you type them, so a wider aperture no longer meets a lens too small for it. Press A beside one to let it follow again. Designs made before keep the radii they have.","A design in the Optics designer can <b>start empty or from a concave mirror</b>, beside the singlet and the doublet.","The Optics designer’s File menu <b>opens and saves .zmx files</b>, and saves the layout as a PNG, SVG or PDF.","In the Optics designer the image plane can be set where the <b>spots are smallest</b>, over every field and wavelength, beside the paraxial focus.","The Optics designer shows a telescope’s <b>angular magnification and exit pupil</b> when its light leaves parallel.","In the Optics designer’s table the <b>surfaces’ names stay in view</b> as it is scrolled sideways, and a row has a right-click menu.","<b>Use on a bench</b> gives a design an empty bench tab of its own, and the screen at its image moves with it as the design changes.","The Optics designer’s <b>optimiser stops when it has all but ended</b>: less than 0.1% off the merit in 200 cycles.","The Optics designer’s <b>working F-number</b> is from the real rays at the pupil’s edge, and with it the Airy radius, the FFT PSF and the MTF’s cutoff. At f/1 they could be 23% out. The paraxial F-number is shown beside it.","<b>Ctrl+O</b> opens JEKray’s own Open. The browser’s put the chosen file’s text in place of the page.","A <b>Wavefront sensor</b>, in the Detectors group: a plate of microlenses over a camera’s pixels. Its panel shows the wavefront its spots say, with its tilt, radius, RMS and Zernike terms, and it can be a measure for the optimiser. A <b>Microlens array</b> on its own is in the Shaping and filtering group.","Fixed: a <b>freeform face’s own terms</b> were left out of the diffracted field, which saw the face without them. They are now in it, as they were for rays.","Fixed: a screen’s <b>Strehl ratio</b> could be worked out from the wrong beams, or its figures not come at all, if the bench changed while they were being worked out on a browser without background workers.","<b>New icons for every part</b> in Add and the parts bar’s lists: a line drawing of what each does to the light, in the bar’s own style, in place of a small picture of it on the bench."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],724],
+  ["1.1","12 October 2026",["Fixed: a <b>mirror in a holder</b> could end a few microns off its place after its angle was swept or turned on a slow bench.","Fixed: light that <b>misses two small lenses in a row</b> now goes past both. It was sent through the second.","A <b>shared link</b> shows everyone who opens it that it is a shared bench, with Play for its sweeps.","The Bench panel’s <b>working f/number of a laser</b> that spreads on its way to a lens is its own cone past the lens. A design lit by a laser says whether the light is within its conditions in every light model.","A <b>servo’s gain or limits changed</b> is worked out up to a third sooner: the bench’s light is kept, and only what the loop does with it is new. Its error is now the light’s own distance from the setpoint.","A Gaussian beam keeps its power past a <b>microlens array</b>, and the Bench panel’s f/number there is a lenslet’s. A screen behind it says the spots are only in Rays and the diffracted field.","A screen’s <b>beam radius and waist</b> are the strongest beam’s. With weak reflections followed they could be a ghost’s.","In Rays, detectors and cameras in a <b>wide bundle of rays</b> read hundreds of times faster, and the <b>wavefront sensor</b> reads a tilt within 1%, as it does in the other light models.","In the diffracted field, a plate, pellicle or lens <b>tipped out of the bench plane</b> passes the power and polarisation it should, and a polarisation set at an angle points the right way in a tight focus.","The Optics designer’s <b>clear radii follow the beam</b> until you type them, so a wider aperture no longer meets a lens too small for it. Press A beside one to let it follow again. Designs made before keep the radii they have.","A design in the Optics designer can <b>start empty or from a concave mirror</b>, beside the singlet and the doublet.","The Optics designer’s File menu <b>opens and saves .zmx files</b>, and saves the layout as a PNG, SVG or PDF.","In the Optics designer the image plane can be set where the <b>spots are smallest</b>, over every field and wavelength, beside the paraxial focus.","The Optics designer shows a telescope’s <b>angular magnification and exit pupil</b> when its light leaves parallel.","In the Optics designer’s table the <b>surfaces’ names stay in view</b> as it is scrolled sideways, and a row has a right-click menu.","<b>Use on a bench</b> gives a design an empty bench tab of its own, and the screen at its image moves with it as the design changes.","The Optics designer’s <b>optimiser stops when it has all but ended</b>: less than 0.1% off the merit in 200 cycles.","The Optics designer’s <b>working F-number</b> is from the real rays at the pupil’s edge, and with it the Airy radius, the FFT PSF and the MTF’s cutoff. At f/1 they could be 23% out. The paraxial F-number is shown beside it.","<b>Ctrl+O</b> opens JEKray’s own Open. The browser’s put the chosen file’s text in place of the page.","A <b>Wavefront sensor</b>, in the Detectors group: a plate of microlenses over a camera’s pixels. Its panel shows the wavefront its spots say, with its tilt, radius, RMS and Zernike terms, and it can be a measure for the optimiser. A <b>Microlens array</b> on its own is in the Shaping and filtering group."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],727],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -105015,7 +105032,7 @@ function traceLater() {
   const bg = (dragging && TW.away || (dragging || anim) && litMs() > asyncMs() || firstSteps() && !traceAtHand()) && traceWorker();
   if (bg && dragging) TW.away = true;
   // (let go of, with the worker on this very bench already: the trace on its way is taken as the bench's own)
-  if (!dragging && !anim && TW.away && TW.busy && TW.busy.key === key) return true;
+  if (!dragging && !anim && TW.away && TW.busy && TW.busy.key === key) { showActivityNow(); return true; }
   // a slow bench let go of: the full trace too is done in the worker, and the page carries on
   if (!dragging && !anim && TW.refused !== key && fullOffload() && traceWorker()) {
     if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, was: benchPose(), t0: now }; twPump(); showActivityNow(); setTimeout(() => requestRender(), BEHIND_MS + 10); }

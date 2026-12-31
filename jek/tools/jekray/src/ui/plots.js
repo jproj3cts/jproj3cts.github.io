@@ -44,6 +44,12 @@ export function axisScale(kind, a, b) {
 }
 /* round-number ticks over [a, b], about `target` of them */
 function axisTicks(a, b, spec, target) {
+  // (an axis ruled at a step of its own: a spectrum's decibels a division, down from its top)
+  if (spec.step > 0) {
+    const ticks = [], dec = Math.max(0, -Math.floor(Math.log10(spec.step) + 1e-9));
+    for (let i = 0; i < 40 && spec.from - i * spec.step >= a - 1e-9 * spec.step; i++) ticks.unshift({ at: spec.from - i * spec.step, text: (spec.from - i * spec.step).toFixed(dec) });
+    return { ticks, unit: '' };
+  }
   const [k, unit] = axisScale(spec.kind, a, b);
   const A = a * k, B = b * k, span = B - A, ticks = [];
   // (none over a range that is rounding alone: a step that small cannot be counted by)

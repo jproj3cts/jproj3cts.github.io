@@ -82,3 +82,16 @@ test('a design’s fields side by side are not said to overlap; two lasers in on
   await open([s('A', 0, {}), s('B', 1, { angle: 5 })]); assert.equal(V.overlapping().length, 0);
   await open([s('A', 0, { gauss: true, w0: 2 }), s('B', 1, { gauss: true, w0: 2 })]); assert.equal(V.overlapping().length, 1);
 });
+
+test('light that has gone past one small lens goes past the next one it misses too, and no more than all of it is said to land there', async () => {
+  // a beam of 4 mm on two discs of 10 mm one behind the other, off its axis: above them, only what neither meets
+  const L = (id, x, y) => ({ id, type: 'lens', name: id, x, y, angle: 0, diameter: 10, surfaces: [{ R: 100 }, { R: null }], gaps: [2], materials: [{ glass: 'custom', n: 1.5 }], coat: { mode: 'custom', R: 0 } });
+  for (const y of [-3, -4]) {
+    // by hand: the share of the beam between the discs' top edge and a strip 0.05 to 5.95 mm above it, over the strip's width; the disc's shadow leaves its corners
+    const inStrip = far => { let s = 0; for (let v = -16; v < 16; v += 0.02) for (let w = -16; w < 16; w += 0.02) if (Math.abs(v - (y + 8)) < 2.95 && (far ? true : Math.abs(w) < 2.95)) s += Math.exp(-2 * (v * v + w * w) / 16) * 4e-4; return s * 2 / (Math.PI * 16); };
+    await open([las({ w0: 4, width: 12 }), L('A', 0, y), L('B', 20, y), { id: 'T', type: 'screen', name: 'T', x: 60, y: y + 8, angle: 180, length: 5.9 }]);
+    const got = E.STATS.screenStats(E.EL.getEl('T')).power, lo = inStrip(false), hi = inStrip(true);
+    assert.ok(got > 0.95 * lo && got < 1.05 * hi, 'lenses at ' + y + ': ' + got + ' between ' + lo + ' and ' + hi);
+    assert.ok(Object.values(E.TRACE.lastTrace.caught || {}).every(v => v <= 1));
+  }
+});

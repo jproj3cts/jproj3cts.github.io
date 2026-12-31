@@ -18,7 +18,7 @@ import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { nameInput } from './tours.js';
-import { changed, markUnsaved, showCtxMenu, toast, unsaved, updateUndoButtons } from './actions.js';
+import { changed, markUnsaved, showCtxMenu, stepSaid, toast, unsaved, updateUndoButtons } from './actions.js';
 import { lightMenuShown } from './panel-cavity.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
 import { benchEdited } from '../io/nudges.js';
@@ -361,6 +361,7 @@ function showStep(before, step, word, what) {
   const to = isWhole(before) ? '' : tabOfStep(before);
   if (to) { switchTab(to); toast(word + ' on ' + benchName(to)); }
   else if (UNSEEN.test(what)) toast(word + ': ' + what);
+  else stepSaid();
   pickAgain(before, step);
   for (const id of [...extraSel]) { const e = getEl(id); if (!e || !onTab(e)) extraSel.delete(id); }
   const sel = selectedId && getEl(selectedId);

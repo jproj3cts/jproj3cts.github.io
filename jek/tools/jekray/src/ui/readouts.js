@@ -312,6 +312,9 @@ function lightParts(kind, el, parts, dark) {
   const note = el.type === 'mirror' ? parts[1].replace(/\bscreen\b/g, 'mirror') : parts[1];
   return F ? [[['Read from', 'the Gaussian beams'], ...rest], 'What the field does not give is read from the beams here; its other figures are under its plots, on the Diffraction tab. ' + note] : [rest, note];
 }
+/* the bench changed by hand: a line kept for a sweep's sake (below) is not kept for a bench that is no longer that one */
+let readRev = 0;
+export const rowsAnew = () => { readRev++; };
 function fillReadout(box, el) {
   const kind = box.dataset.readout, lit = !!el && (kind === 'main' || kind === 'screen');
   const live = playing.size > 0;
@@ -595,7 +598,7 @@ function fillReadout(box, el) {
   // and while it plays, a line that comes and goes (a reading only shown past a threshold) keeps
   // its place, blank, so the lines below it do not jump; nor does the box shrink and grow
   // (another light model, other rows: none kept from the last one's)
-  if (other || box._light !== lightMode()) { box._light = other ? null : lightMode(); box._rows = box._w = null; }
+  if (other || box._light !== lightMode() || box._of !== readRev) { box._light = other ? null : lightMode(); box._of = readRev; box._rows = box._w = null; }
   if (live && box._rows) {
     const have = new Set(rowKeys(parts[0])), was = rowKeys(box._rows);
     // (a figure said to be in the bench plane, as it is at most of a sweep's steps, goes on being said so at the others: its name does not come and go)

@@ -30,3 +30,11 @@ someone who did not make the visit. Each says what happens, how to see it, and w
 | NB-23 | missing | A design lit by a laser showed whether the light is within its conditions in Rays alone | C53S | fixed, browser check |
 | NB-24 | wrong | "Parts overlapping: Field 0° and Field 5°" for the sources Use on a bench places | C53S | fixed, `physics-qa4.test.mjs` |
 | NB-25 | small | 0 mA and 0 V while the field is worked out; the last optimiser run's curve left up in a new one; the scan's line of values under its buttons; the search's "edge" finding the wedged sampler first | A53E, B55E, B51Q, E52N | fixed |
+| NB-26 | wrong | A mirror in a holder, its angle swept or turned by hand on a slow bench, ended up to 15 µm off its place: what sets its holder was shared with the copy the worker's light is taken up behind | D54E | fixed, `trace-behind.test.mjs` |
+| NB-27 | wrong | Light past one small lens was sent whole through the next one it missed too (0.042 mW beside them for 0.13), and "170% lands on it" | D51S | fixed, `physics-qa4.test.mjs` |
+| NB-28 | wrong | Wavefront error on a screen's Rays tab had the opposite sign to the Aberrations tab's; now positive where the light leads, on both | G5S | fixed |
+| NB-29 | wrong | A spectrum set to 20 dB a division drew its lines every 50 dB | E53E | fixed, `plot-axes.test.mjs` |
+| NB-30 | unsaid | A link to a bench with a sweep, opened by someone new, gave no sign of the sweep: the shared bench's bar, with Play, is now shown to everyone | H4S | fixed. The Sweeps panel is not reopened: for the owner |
+| NB-31 | wrong | Blank "Outside N-BK7's range" rows stayed after a wavelength was typed while a sweep played | H4S | fixed |
+| NB-32 | wrong | The diffracted field's notice stayed over Gaussian beams in 3D; "Undone: …" named the step before; both Copy buttons read Copied; a field plot's words named the wrong colour | D51S, J3D, F9E, H4S, G5S | fixed |
+| NB-33 | unsaid | A part let go of on a slow bench: the wait for the light on its way had no bar | D51S | fixed |

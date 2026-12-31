@@ -1658,7 +1658,7 @@ export function activityNow() {
   if (scr.length) jobs.push((J0[0].finishing ? 'the figures at ' : 'the field at ') + scr[0] + (scr.length > 1 ? ' and ' + (scr.length - 1) + ' more screen' + (scr.length > 2 ? 's' : '') : ''));
   if (cavJob && !cavJob.done) jobs.push('the cavity’s steady state');
   if (spmAsked.size) jobs.push('the pulse through the fibre');
-  if (TW.full) jobs.push('the rays');
+  if (TW.full || (TW.away && TW.busy && !midDrag() && !playing.size && TW.busy.key !== lastTraceKey)) jobs.push('the rays');         // (or a drag's last trace, waited for once it is let go)
   // (the steady light of what is too quick to see is asked for afresh at each moment while the drives or a sweep play: it is
   // the playing, not something to wait for, and the bar was up nearly all the time)
   const seen = viewTime() !== null || playing.size > 0, busy = fwBusy().filter(k => !(k === 'steady' && seen)), at0 = busy.includes('loop') ? 'loop' : busy[0];

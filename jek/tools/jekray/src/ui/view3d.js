@@ -3784,6 +3784,7 @@ export const V3D = (() => {
     // not render the field play, the last one held (as the 2D bench holds its field), and while one is being worked
     // out, the last one shown until it comes (not a bench gone dark for a moment at every step)
     const vb = R.boardBox, fb = lightOf().field && vb && !aheadNow ? sweepVol.box() : null, held = !!fb && fieldHeld();
+    if (!lightOf().field) fieldCutShown(null);          // (its notice goes with the field)
     let VL = !fb ? { data: null, busy: false } : held ? { data: null, busy: false } : volLater(fb.bb);
     const last = R.volLast && R.volLast.tab === project.tab && lightOnTab() ? R.volLast.data : null;
     // (held, a sweep's field still rendering: none, rather than the last, which lies where the beams no longer go)

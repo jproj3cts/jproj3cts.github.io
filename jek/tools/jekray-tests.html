@@ -9735,6 +9735,23 @@ const TESTS = [
     },
   },
   {
+    name: 'Paste here puts what was copied on the grid',
+    why: 'a lens copied and pasted from the menu at a place between the grid\u2019s points, with a 1 mm grid: its x and y are whole mm, under 1 mm from the place; a lens and a mirror 10.5 mm apart pasted together: still 10.5 mm apart, the first on the grid (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), whole = v => Number.isInteger(v);
+      const at = (x, y) => { const c = doc.getElementById('bench'), b = c.getBoundingClientRect(); c.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: b.left + x, clientY: b.top + y, button: 2, bubbles: true, cancelable: true })); [...doc.querySelectorAll('#ctxMenu button, #ctxMenu [role=menuitem]')].find(b => /^Paste here/.test(b.textContent)).click(); };
+      const copy = () => { doc.querySelector('[data-edit="copy"]').click(); };
+      J.load({ format: 'jekray', version: 1, name: 'p', snap: 1, view: { cx: 0, cy: 0, scale: 3.37 }, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'lens', id: 'A', name: 'A', x: 0, y: 0, angle: 0, f: 50 }, { type: 'mirror', id: 'B', name: 'B', x: 10.5, y: 0, angle: 0 }] });
+      await wait(80); const n0 = J.serialize().elements.length;
+      doc.querySelector('[data-edit="all"]').click(); copy(); at(301.9, 233.1); await wait(80); const [b, c] = J.serialize().elements.slice(n0);
+      J.select('A'); copy(); at(211.3, 157.7); await wait(80); const a = J.serialize().elements[n0 + 2];
+      const ok = !!a && whole(a.x) && whole(a.y) && !!c && whole(b.x) && whole(b.y) && Math.abs(c.x - b.x - 10.5) < 1e-9 && c.y === b.y;
+      if (!ok) console.log('paste here', JSON.stringify([a, b, c].map(e => e && [e.name, e.x, e.y])));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The time view outlives the last drive, another tab leaves the bench where it was, and a wire is called a wire',
     why: 'a generator on an amplitude EOM in Slow motion, the generator deleted and brought back by Undo: Slow motion again within half a second, and Steady state after it is picked and the same is done. The scope chosen with its panel open, a new tab made and the first one shown again, its panel shut: the EOM is where it was across the page before the panel, to a pixel. A right click on the wire offers Delete wire. Play in the generator’s panel has room at either side of its word (1 when all hold)',
     want: 1, tol: 0, unit: '',

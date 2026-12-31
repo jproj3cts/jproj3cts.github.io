@@ -2,7 +2,7 @@ import { filmAmps, isPellicle, pellicleRingParts } from '../core/pellicle.js';
 import { withDiodes } from '../core/det-pair.js';
 import { beamAxes } from './phase-screen.js';
 import { bxDue, bxHoles, bxLightKey, bxWallMargin, bxWallParts, setBxDue } from '../core/boxes.js';
-import { detHoused, detHousingParts } from '../core/det-housing.js';
+import { cameraHousingParts, detHoused, detHousingParts } from '../core/det-housing.js';
 import { laserHoused } from '../core/laser-housing.js';
 import { beamBlockParts, isHoused, laserHousingParts, rotatorHousingParts } from '../core/rotator-housing.js';
 import { BEAM_Z, EPS, FAR, TRACE_BUDGET, Z_MAX } from '../core/constants.js';
@@ -1206,7 +1206,7 @@ export function rayPattern(src, n) {
 }
 export const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 export function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, Z_MAX); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isPellicle(e) || isHoused(e) || laserHoused(e) || e.type === 'block' || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || isPellicle(e) || isHoused(e) || laserHoused(e) || e.type === 'block' || e.type === 'ccd' || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 export const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -1881,8 +1881,8 @@ function benchSurfs() {
   // link planes and their partners: the first two sharing a pair name
   const linkTo = new Map(), linkSurf = new Map();
   // (with the bench's parts, the walls and lids of its covered boxes: core/boxes.js)
-  // (and each amplified photodetector's housing: core/det-housing.js; each Faraday rotator's and isolator's, a solid: core/rotator-housing.js; each laser's that has one: core/laser-housing.js)
-  for (const el of withDiodes(coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), rotatorHousingParts(project), laserHousingParts(project), beamBlockParts(project), pellicleRingParts(project))) {
+  // (and each amplified photodetector's housing, and each camera's and wavefront sensor's: core/det-housing.js; each Faraday rotator's and isolator's, a solid: core/rotator-housing.js; each laser's that has one: core/laser-housing.js)
+  for (const el of withDiodes(coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project), cameraHousingParts(project), rotatorHousingParts(project), laserHousingParts(project), beamBlockParts(project), pellicleRingParts(project))) {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
     if (!surfs) continue;
     const f = frame(el);

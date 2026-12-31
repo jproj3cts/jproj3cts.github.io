@@ -20,7 +20,7 @@ import { tableEdges } from '../core/bench-size.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshAcross, meshHull, meshRay } from '../core/stl.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
-import { arrDepth } from '../parts/ccd.js';
+import { ccdBody } from '../parts/ccd.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmWay, asmMembers, assemblies } from '../core/assembly.js';
 import { exporting, lastTrace, traceOther, zOf } from '../engines/trace.js';
@@ -1282,7 +1282,6 @@ export function bodyOutline(el) {
   if (el.type === 'chopper') return rect(-2.5, 2.5, r);
   if (el.type === 'particle') return rect(-r, r, r);
   if (el.type === 'spectrometer') return rect(-SPEC_L, 0, SPEC_W / 2);
-  if (el.type === 'ccd') return rect(-1.6 - arrDepth(el), 0, r + 1.5);
   if (el.type === 'fibre') return rect(portsOfOptic(el)[0].x, 0, Math.max(el.length / 2, 0.6));      // its ferrule, and the fibre out of its back as far as its port
   if (el.retro) return [[0, -r], [-elementSurfaces(el)[0].retro, 0], [0, r]];       // a corner cube: the triangle its mirrors close
   const views = partBody(el);
@@ -1334,6 +1333,7 @@ export function halfSize(el) {
   if (el.type === 'crystal') { const o = crystalGeom(el).outline; return Math.max(...o.map(v => Math.hypot(v[0], v[1]))); }
   if (detHoused(el)) { const B = detBox(el); return Math.max(-B.y0, B.y1); }
   if (isHoused(el)) return rotatorOD(el) / 2;
+  if (el.type === 'ccd') return ccdBody(el)[3];
   if (el.type === 'detector') return Math.max(el.length / 2 + 1.5, 4);
   if (el.type === 'spectrometer') return SPEC_L;
   if (el.type === 'fibre') return Math.max(el.length / 2, 3);
@@ -2833,12 +2833,12 @@ export function bodyViews(el, make, grid = 256) {
 const SOLID_LEVEL = new Set(['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'block', 'screen', 'grating', 'aom', 'eom', 'nlc', 'detector', 'spectrometer', 'ccd', 'source', 'lens', 'cube', 'prism', 'crystal']);
 /* level, these are their body alone with a mark or two on it (an active area, an arrow): the body carries the selection
    and the lines over the light */
-const BODY_ONLY = new Set(['block', 'gain', 'faraday', 'isolator', 'aom', 'detector', 'spectrometer', 'source']);
+const BODY_ONLY = new Set(['block', 'gain', 'faraday', 'isolator', 'aom', 'detector', 'spectrometer', 'ccd', 'source']);
 /* level, glass already drawn as its true outline: the body gives its tone and shadow, the symbol its lines (its own
    fills left out, symFillOff) */
 const BODY_GLASS = new Set(['lens', 'cube', 'prism', 'crystal']);
 let symFillOff = false;
-/* a housing (a detector's, a spectrometer's, a laser's), near black in the 3D view: one grey on the bench, which
+/* a housing (a detector's, a spectrometer's, a camera's, a laser's), near black in the 3D view: one grey on the bench, which
    shows on both plates */
 const HOUSING = { '#2b3338': '#737e86', '#2b2622': '#737e86', '#1b1f22': '#5a646b' };
 /* words on a detector's housing, in whichever of a near black and a near white stands out more from it as it is drawn (its

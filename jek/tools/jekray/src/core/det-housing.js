@@ -1,5 +1,7 @@
 import { isPair } from './det-pair.js';
 import { PDVA, isPdva, pdvaPlace } from './pd-model.js';
+import { kinTurn } from './holders.js';
+import { ccdBody } from '../parts/ccd.js';
 
 /* An amplified photodetector's housing (a free-space Photodetector; a bare Photodiode has none): a closed box round
    the diode (standing upright: it does not take the detector's own tip or roll), of typical figures for an amplified detector (mm): 50 across, 70 tall, 22 deep behind the diode's face,
@@ -91,6 +93,29 @@ export function detHousingParts(doc) {
     part(3, at(xc, W / 2), el.angle + 90, H.d, Hh, mid, 0, []);
     part(4, at(xc, 0), el.angle, W, H.d, mid + Hh / 2, 90, []);                                           // its top and bottom
     part(5, at(xc, 0), el.angle, W, H.d, mid - Hh / 2, 90, []);
+  }
+  return out;
+}
+/* a camera's or a wavefront sensor's body (parts/ccd.js ccdBody) as the trace meets it: six plates, a closed box behind the
+   face its light is read on, turned, tipped and rolled with it. Light that misses that face stops on them, from the front,
+   the side or behind; the light the sensor reads meets the face first, and none of them. */
+export function cameraHousingParts(doc) {
+  const out = [], deg = Math.PI / 180;
+  for (const el of doc.elements || []) {
+    if (el.type !== 'ccd') continue;
+    const [x0, x1, y0, y1, z0, z1] = ccdBody(el), xc = (x0 + x1) / 2, d = x1 - x0, w = y1 - y0, h = z1 - z0, z = el.z !== undefined ? el.z : 75;
+    const turn = q => kinTurn({ tilt: el.angle, tip: el.tip, roll: el.roll }, q);
+    // a plate by its middle, the way it faces, and the ways its length and its height run (each in the body's own frame)
+    const plate = (k, mid, n, u, v, len, outer) => {
+      const [X, Y, Z] = turn(mid), N = turn(n), U = turn(u), V = turn(v), flat = Math.hypot(N[0], N[1]) < 1e-9;
+      const angle = (flat ? Math.atan2(-U[0], U[1]) : Math.atan2(N[1], N[0])) / deg, tip = Math.asin(Math.max(-1, Math.min(1, N[2]))) / deg, roll = flat ? 0 : Math.atan2(U[2], V[2]) / deg;
+      out.push({ id: el.id + ':housing' + k, type: 'stop', name: el.name, bench: el.bench, x: el.x + X, y: el.y + Y, z: z + Z, angle, ...(Math.abs(tip) > 1e-9 ? { tip } : {}), ...(Math.abs(roll) > 1e-9 ? { roll } : {}),
+        shape: 'wall', aperture: 0, outer, offset: 0, height: 0, sep: 0, pitch: 1, count: 2, side: 1, housing: el.id, wall: { len, holes: [] } });
+    };
+    const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], back = [-1, 0, 0];
+    plate(0, [x1, 0, 0], X, Y, Z, w, h); plate(1, [x0, 0, 0], X, Y, Z, w, h);          // its front and its back
+    plate(2, [xc, y0, 0], Y, back, Z, d, h); plate(3, [xc, y1, 0], Y, back, Z, d, h);      // its sides
+    plate(4, [xc, 0, z0], Z, Y, back, w, d); plate(5, [xc, 0, z1], Z, Y, back, w, d);      // its bottom and its top
   }
   return out;
 }

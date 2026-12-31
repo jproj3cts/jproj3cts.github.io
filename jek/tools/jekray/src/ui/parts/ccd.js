@@ -1,6 +1,6 @@
 import { frame, toWorld } from '../../core/mask.js';
 import { lastTrace } from '../../engines/trace.js';
-import { CCD_BAYER, arrDepth, ccdHeight, ccdWidth } from '../../parts/ccd.js';
+import { CCD_BAYER, arrDepth, ccdBody, ccdHeight, ccdWidth } from '../../parts/ccd.js';
 import { tileSag } from '../../core/lenslets.js';
 import { lensletTicks } from './cube.js';
 import { wfsSection, wfsSetup } from './wfs.js';
@@ -21,6 +21,7 @@ import { setProp } from '../say.js';
 export const CCD_BACK = 1.2;                     // mm: the chip and its carrier behind the face, as drawn
 
 function drawCcd(el, sel) {
+  // (its body is drawn under this, from above; here what is in the front of it)
   const L = ccdWidth(el) / 2, k = 1 / V().scale, f = frame(el);
   if (el.arr) {
     // the plate of lenslets on its face, and its pixels behind it
@@ -48,7 +49,7 @@ function drawCcd(el, sel) {
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   for (const t of hits) { if (t.chief) continue; const [x1, y1] = toWorld(f, 0, t.y); ctx.fillRect(sx(x1) - 1.5, sy(y1) - 1.5, 3, 3); }
 }
-const hitCcd = (el, lx, ly, tol) => lx <= tol + 0.4 && lx >= -arrDepth(el) - CCD_BACK - tol && Math.abs(ly) <= ccdWidth(el) / 2 + 0.6 + tol;
+const hitCcd = (el, lx, ly, tol) => { const [x0, , y0, y1] = ccdBody(el); return lx <= tol + 0.4 && lx >= x0 - tol && ly >= y0 - tol && ly <= y1 + tol; };
 
 const ccdFmtMw = v => { if (!(v > 0)) return '0 mW'; for (const [k, u] of [[1, 'mW'], [1e-3, 'µW'], [1e-6, 'nW'], [1e-9, 'pW']]) if (v >= k) return +(v / k).toPrecision(3) + ' ' + u; return +(v * 1e12).toPrecision(3) + ' fW'; };
 const ccdFmtN = v => (v >= 1e6 ? v.toExponential(2) : String(+v.toPrecision(4)));

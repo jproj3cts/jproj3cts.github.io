@@ -16,7 +16,7 @@ It is in the Detectors group. It is a [CCD sensor](/jek/docs/jekray/free-space/c
 
 With Gaussian beams or the diffracted field, the field on the plate's front takes the path each lenslet's glass gives it. It is then carried to the pixels as the plane waves it is made of. Neighbouring lenslets' light adds as fields. With rays, each ray refracts at the lenslet it lands on and at the plate's back, and brings the spot a square opening of one pitch makes, centred where it lands. A lamp's light arrives as rays in every light model.
 
-The watts on each pixel become counts through the CCD sensor's own chain, with its noise.
+The watts on each pixel become counts through the CCD sensor's own chain, with its noise. Light that misses the plate of lenslets stops on the sensor's body, as it does on a [CCD sensor's](/jek/docs/jekray/free-space/ccd/#its-body).
 
 ### The wavefront
 
@@ -60,6 +60,7 @@ A flat beam of 2 mm radius reads a faint bowl, about 6 nm RMS, from its neighbou
 ## Assumptions
 
 <div class="dx-warn" markdown="1">
+- Its body is a box of typical size that absorbs all the light that lands on it: 5 mm wider than the pixels on each side, at least 28 mm across and tall, and 24 mm deep behind the pixels.
 - The plate is fused silica and its faces reflect nothing.
 - Its middle lenslet is exactly over the middle of the pixels.
 - In Rays, each ray is taken to fill its lenslet: its spot is the whole lenslet's, however little of the lenslet the light covers. A fan of rays in the plane of the bench lights one row of lenslets, which gives a tilt and a radius only.

@@ -7,6 +7,10 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'The <b>wavefront sensor</b> reads a flat beam as flat to the edge, holds its tilt steady in noise, and says when Gaussian beams leave a lens’s aberration out of its reading.',
+    'A setting typed <b>past what a part can be</b> is held to its limit at once, with a word beside it.',
+    'A bench <b>saved or shared while a sweep plays</b> keeps its holders where they belong.',
+    'A <b>slow sweep</b> says how many seconds each step takes. The scale bar stays clear of the map, and a connector’s name can be read in both themes.',
     'Fixed: a <b>mirror in a holder</b> could end a few microns off its place after its angle was swept or turned on a slow bench.',
     'Fixed: light that <b>misses two small lenses in a row</b> now goes past both. It was sent through the second.',
     'A <b>shared link</b> shows everyone who opens it that it is a shared bench, with Play for its sweeps.',

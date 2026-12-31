@@ -9,7 +9,7 @@ import { tipReading } from './steady.js';
 import { studyNow } from '../core/study.js';
 import { isNetPd } from './detector.js';
 import { specReading } from './spectrometer.js';
-import { ccdRead, wfsRead } from './ccd.js';
+import { ccdWhole, wfsRead } from './ccd.js';
 import { linkBudget, rfSweep } from './rf-sweep.js';
 import { antennaNow } from './antenna-field.js';
 import { diffraction, pctOfSources, strehlOf, viaCavity } from './pd-cavity.js';
@@ -157,7 +157,7 @@ export function readoutsData() {
       add(el, 'Power', r.mw, 'mW'); add(el, 'Photocurrent', r.mA, 'mA'); add(el, 'Output', r.V, 'V'); if (r.V !== null) add(el, 'Saturated', r.sat);
       add(el, 'Noise, rms', r.noiseV, 'V'); add(el, 'Signal to noise', r.snr, 'dB');
     } else if (el.type === 'ccd') {
-      const r = ccdRead(el);
+      const r = ccdWhole(el);
       add(el, 'Light on its pixels', r.mW, 'mW'); add(el, 'Signal in the brightest pixel', Math.min(r.S.well, r.peak), 'e⁻'); add(el, 'Signal to noise there', r.snr, '');
       add(el, 'Highest count', r.max, 'counts'); add(el, 'Mean count', r.mean, 'counts'); add(el, 'Pixels at the full well', r.full, ''); add(el, 'Pixels at the last count', r.top, '');
       add(el, 'Gain', r.gain, 'e⁻/count');
@@ -238,7 +238,7 @@ export function screensData() {
   }
   // each sensor's exposure: its counts, a row of the array a row of pixels (the top row first)
   for (const el of project.elements.filter(e => e.type === 'ccd')) {
-    const r = ccdRead(el);
+    const r = ccdWhole(el);
     ids.add(el.id);
     items.push({ kind: 'array', name: el.name + ' frame', unit: 'counts', dtype: 'f8', shape: [r.ny, r.nx], data: r.counts,
       about: 'one exposure of ' + el.name + ': counts, row j from the top down, column i along the sensor; pixel pitch ' + el.pitch + ' µm' + (el.bayer !== 'none' ? '; colour mosaic ' + el.bayer : '') });

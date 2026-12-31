@@ -349,7 +349,8 @@ export function pasteClip(clip, at) {
   // at the point given; else on top of the originals, nudged if they are on this tab, or at the nearest free place if that
   // is on a part
   let dx = 0, dy = 0;
-  if (at) { dx = at[0] - cx; dy = at[1] - cy; }
+  // (on the grid by the first of them, the others as far from it as they were)
+  if (at) { const q = clip.elements[0], x0 = num(q.x, 0), y0 = num(q.y, 0); dx = snapVal(x0 + at[0] - cx) - x0; dy = snapVal(y0 + at[1] - cy) - y0; }
   else if (clip.from === project.tab && project.elements.some(e => clip.elements.some(c => c.id === e.id))) { dx = 5; dy = -5; }
   for (const c of clip.elements) {
     const e = normElement(Object.assign({}, c, { id: undefined, bench: project.tab, locked: false }));

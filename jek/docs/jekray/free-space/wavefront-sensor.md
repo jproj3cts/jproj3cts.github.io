@@ -47,7 +47,7 @@ $$W$$ is how far the light is ahead of a flat wavefront. A radius is said to be 
 
 ## Readout
 
-**Show** has the wavefront, the spots found, and the frame. **Taken off** removes the tilt, or the tilt and the curve, from the wavefront shown and from its RMS.
+**Show** has the wavefront, the spots found, and the frame. **Taken off** removes the tilt, or the tilt and the curve, from the wavefront shown and from its RMS. A slope that moves the spots by less than a millionth of a pixel is only the rounding of the sums, and reads 0.
 
 In the optimiser it has the measures *Wavefront tilt*, *Wavefront curvature* and *Wavefront error, RMS*. In a script, use `JEKray.wavefront(name)`.
 

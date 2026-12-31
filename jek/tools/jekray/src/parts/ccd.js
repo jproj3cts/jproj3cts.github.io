@@ -90,5 +90,3 @@ export const CCD = {
     },
   },
 };
-/* a sensor after a setting of it is changed: every field in range again, its width following its pixels */
-export const ccdSettle = el => CCD.norm(el, el);

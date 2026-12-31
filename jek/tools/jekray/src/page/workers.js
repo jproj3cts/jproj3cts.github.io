@@ -145,7 +145,7 @@ export function fwDrop(slot) {
 }
 /* The bench's accuracy set: every field under way or waiting is of the old one, and is dropped, each asked for again at the
    new. (A screen's was let finish, a Fine field's many seconds, before the one wanted began.) A study's own are left. */
-const FIELD_SLOT = /^(bench$|vol3d$|closeup|(screen|strehl|screentrap|detector|face):)/;
+const FIELD_SLOT = /^(bench$|vol3d$|closeup|(screen|strehl|screentrap|detector|face|ccd):)/;
 export function fwFieldsDrop() {
   for (const L of [FW, FW2]) {
     const old = L.queue.filter(j => FIELD_SLOT.test(j.slot));
@@ -159,7 +159,8 @@ export const midDrag = () => !!(typeof drag !== 'undefined' && drag && drag.star
 function lanePump(L) {
   // A new file may reuse part IDs. Treat old requests as abandoned, including queued ones.
   while (L.queue.length && L.queue[0].generation !== loadGen) L.queue.shift().resolve(null);
-  const at = midDrag() ? L.queue.findIndex(j => j.slot === 'bench') : 0;
+  // (in a drag the bench's field, and a camera's exposure, which asks for one at a time itself: engines/ccd.js)
+  const at = midDrag() ? L.queue.findIndex(j => j.slot === 'bench' || j.kind === 'ccd') : 0;
   if (L.busy || !L.queue.length || at < 0 || !laneWorker(L)) return;
   const job = L.queue.splice(at, 1)[0];
   L.busy = job; job.t0 = performance.now(); job.id = ++L.seq;

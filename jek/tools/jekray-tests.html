@@ -6225,8 +6225,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A prism\u2019s Silvered faces says why it does not take a word or a face there is not, and leaves no step to undo',
+    why: 'banana typed: the box says it is not a face\u2019s number and the faces are as they were; 7 on a prism of three faces is said too; neither, nor the same faces typed again, is a step of Undo; 1 is taken, and Undo takes it back (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      J.load(bench('silver', [src({ id: 'L', name: 'L', x: -60, y: 0 })])); const n = J.add('prism'); J.select(n, 'params'); await wait();
+      const undo = () => D.getElementById('btnUndo') || [...D.querySelectorAll('button')].find(b => /^Undo/.test(b.title || b.getAttribute('aria-label') || ''));
+      const type = async v => { const i = D.querySelector('#panel input[aria-label="Silvered faces"]'); i.value = v; i.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); await wait(); const t = D.querySelector('.rt-boxnote'); return [t && !t.hidden ? t.textContent : '', D.querySelector('#panel input[aria-label="Silvered faces"]').value, JSON.stringify(J.byName(n).mirrored || [])]; };
+      const word = await type('banana'), past = await type('7'), took = await type('1'), same = await type(' 1 ');
+      undo().click(); await wait(); const back = JSON.stringify((J.byName(n) || {}).mirrored || []);
+      const ok = /banana.*not a face/.test(word[0]) && word[1] === '' && word[2] === '[]' && /0 to 2/.test(past[0]) && past[2] === '[]' && took[2] === '[1]' && same[2] === '[1]' && back === '[]';
+      if (!ok) console.log('silvered', JSON.stringify({ word, past, took, same, back }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A wavefront sensor and a microlens array are added from their groups, and the sensor reads a tilt',
-    why: 'Add › Microlens array makes a window with Lenslets rows; Add › Wavefront sensor one whose Readout draws the wavefront and says its tilt, 2 mrad for a beam turned by 2 mrad, whose Spots view draws the frame, and whose Setup has Lenslets and Reading (1 when all hold)',
+    why: 'Add › Microlens array makes a window with Lenslets rows; Add › Wavefront sensor one whose Readout draws the wavefront and says its tilt, 2 mrad for a beam turned by 2 mrad, whose Spots view draws the frame and Counts view a square sensor square, and whose Setup has Lenslets and Reading (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), txt = () => D.getElementById('panel').textContent, wait = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
@@ -6237,8 +6253,115 @@ const TESTS = [
       const W = J.wavefront(n), tilt = Math.abs(Math.abs(W.tilt) - 2) < 0.03 && Math.abs(W.tiltUp) < 0.01, cv = D.querySelector('#panel canvas'), map = cv.width === 160 && /Tilt across/.test(txt()) && /Coma/.test(txt());
       J.byName(n).arr.show = 'spots'; J.select(null); J.select(n, 'frame'); await wait(); await wait();
       const spots = D.querySelector('#panel canvas').getAttribute('aria-label').includes('spots');
-      if (!(mla && set && tilt && map && spots)) console.log('wfs', JSON.stringify({ mla, set, tilt, map, spots, W }));
-      return mla && set && tilt && map && spots ? 1 : 0;
+      J.byName(n).arr.show = 'counts'; J.select(null); J.select(n, 'frame'); await wait(); await wait();
+      const cb = D.querySelector('#panel canvas').getBoundingClientRect(), square = Math.abs(cb.width - cb.height) <= 1.5 && cb.width > 100;
+      if (!(mla && set && tilt && map && spots && square)) console.log('wfs', JSON.stringify({ mla, set, tilt, map, spots, square, wide: cb.width, tall: cb.height, W }));
+      return mla && set && tilt && map && spots && square ? 1 : 0;
+    },
+  },
+  {
+    name: 'A wavefront sensor is read off the page: its panel says so until the reading comes, and has it at once for another Show',
+    why: 'the page as a reader has it (workers on), in a frame of its own. Selected, the line under the name says its light is being worked out and the page has read nothing itself; then the counts are those the page works out when a script asks; Show and Taken off changed ask for nothing (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1100px;height:700px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?layers';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.sweepAudit); i++) await wait(100);
+        const J = W.JEKray, P = () => W.document.getElementById('panel'), late = () => [...P().querySelectorAll('p')].some(p => !p.hidden && /Its light is being worked out/.test(p.textContent));
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'L', name: 'L', x: -100, y: 0, angle: 0.05, wavelength: 633, power: 1, rays: 1, width: 1, gauss: true, w0: 1 }, { type: 'ccd', id: 'W', name: 'WFS', x: 0, y: 0, angle: 180, arr: {} }] });
+        await wait(800); J.select('WFS', 'frame'); const first = late();
+        const until = async t => { for (let i = 0; i < 300; i++) { if (t()) return true; await wait(50); } return false; }, got = await until(() => !late() && /Lenslets lit/.test(P().textContent));
+        let asked = false; const set = v => { const s = [...W.document.querySelectorAll('#panel select')].find(q => [...q.options].some(o => o.value === v)); s.value = v; s.dispatchEvent(new W.Event('change', { bubbles: true })); };
+        for (const v of ['counts', 'focus', 'spots']) { set(v); for (let i = 0; i < 8; i++) { await wait(25); asked = asked || late(); } }
+        const show = J.byName('WFS').arr.show; J.select('WFS', 'params'); const m = P().querySelector('.rt-headline').textContent.match(/Highest count (\d+)/), max = m && m[1];
+        const page = String(J.ccd('WFS').max), ok = first && got && !asked && max === page && show === 'spots';
+        if (!ok) console.log('wfs off the page', JSON.stringify({ first, got, asked, max, page }));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
+    name: 'A sensor moved out of sight or read in another light model greys its last picture and says its light is being worked out',
+    why: 'the page as a reader has it (workers on), in a frame of its own. A wavefront sensor and a CCD sensor read, let go of, moved and selected again: the picture is greyed with the words by it, then drawn anew; changed to the diffracted field, the line under the name never says that no light is on its pixels (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1100px;height:700px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?layers';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.sweepAudit); i++) await wait(100);
+        const J = W.JEKray, P = () => W.document.getElementById('panel'), late = () => [...P().querySelectorAll('p')].some(p => !p.hidden && /Its light is being worked out/.test(p.textContent)), grey = () => !!P().querySelector('canvas.rt-stale');
+        const until = async t => { for (let i = 0; i < 600; i++) { if (t()) return true; await wait(50); } return false; }, res = [];
+        for (const arr of [{}, undefined]) {
+          const mk = field => ({ format: 'jekray', version: 1, light: { rays: false, envelope: !field, field }, elements: [{ type: 'source', id: 'L', name: 'L', x: -100, y: 0, angle: 0, wavelength: 633, power: 1, rays: 1, width: 1, gauss: true, w0: 1 }, { type: 'ccd', id: 'W', name: 'Cam', x: 0, y: 0, angle: 180, arr }] });
+          J.select(null); J.load(mk(false)); await wait(600); J.select('Cam', 'frame');
+          const read = await until(() => P().querySelector('.rt-readout dl') && !late()), fresh = !grey();
+          J.select(null); J.byName('Cam').y = 1; J.select('Cam', 'frame'); const old = grey() && late(), then = await until(() => !late() && !grey());
+          J.select(null); J.load(mk(true)); let none = false, said = false; J.select('Cam', 'params');
+          const got = await until(() => { const t = (P().querySelector('.rt-headline') || P()).textContent; none = none || /No light on its pixels/.test(t); said = said || late(); return /Highest count/.test(t); });
+          res.push({ read, fresh, old, then, said, none: !none, got });
+        }
+        const ok = res.every(r => Object.values(r).every(Boolean));
+        if (!ok) console.log('stale sensor', JSON.stringify(res));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
+    name: 'A wavefront sensor says 0 for a slope that is only the sum\u2019s rounding',
+    why: 'a beam straight on, noise off: Tilt across and Tilt up read 0 mrad, no Zernike term reads \u22120.0; turned by 0.01 mrad, the tilt is said (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r))), txt = () => D.getElementById('panel').textContent;
+      const at = async a => { J.load(bench('wfs', [src({ id: 'L', name: 'L', x: -100, y: 0, angle: a * 180 / Math.PI, power: 1, width: 1, rays: 1, gauss: true, w0: 1 })])); const n = J.add('wfs'); Object.assign(J.byName(n), { x: 0, y: 0, angle: 180, noise: false }); J.select(n, 'frame'); await wait(); await wait(); return txt(); };
+      const t = await at(0), u = await at(1e-5), flat = /Tilt across0 mrad/.test(t) && /Tilt up0 mrad/.test(t), zero = !/\u22120\.0(?!\d)/.test(t) && !/\de-\d/.test(t), said = +((u.match(/Tilt across\u2212?([0-9.]+) mrad/) || [])[1]), lean = Math.abs(said - 0.01) < 0.002;
+      if (!(flat && zero && lean)) console.log('wfs rounding', JSON.stringify({ flat, zero, said, t: t.slice(0, 400), u: u.slice(0, 200) }));
+      return flat && zero && lean ? 1 : 0;
+    },
+  },
+  {
+    name: 'A wavefront sensor\u2019s panel follows its settings as they are typed, and its buttons still work after',
+    why: 'Pitch typed 0.2: Spot width and Lenslets are worked out again (5.12 mm of pixels hold 25 \u00d7 25 whole ones); Put the pixels at the focus moves them; the exposure\u2019s tick and Readout\u2019s Show take (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), P = () => D.getElementById('panel'), wait = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      const row = t => { const r = [...P().querySelectorAll('.rt-pt-row')].find(q => q.textContent.trim().startsWith(t)); return r ? r.textContent : ''; };
+      const type = (path, v) => { const i = P().querySelector('input[data-path="' + path + '"]'); if (!i) { console.log('no box for ' + path); return; } i.focus(); i.value = v; i.dispatchEvent(new (rigWin().Event)('input', { bubbles: true })); i.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); i.blur(); };
+      J.load(bench('wfs', [src({ id: 'L', name: 'L', x: -100, y: 0, angle: 0, power: 1, width: 1, rays: 1, gauss: true, w0: 1 })]));
+      const n = J.add('wfs'), A = () => J.byName(n).arr; Object.assign(J.byName(n), { x: 0, y: 0, angle: 180, noise: false }); J.select(n, 'params'); await wait();
+      const w0 = row('Spot width'); type('arr.pitch', '0.2'); await wait();
+      const w1 = row('Spot width'), cells = row('Lenslets'), rows = w1 !== w0 && !/Infinity|NaN/.test(w1 + cells) && /25 \u00d7 25/.test([...P().querySelectorAll('.rt-pt-row')].map(r => r.textContent).join('|'));
+      const g0 = row('Lenslets to pixels'); type('arr.gap', '6'); await wait(); const gap = row('Lenslets to pixels') !== g0;
+      [...P().querySelectorAll('button')].find(b => /Put the pixels at the focus/.test(b.textContent)).click(); await wait(); const focus = A().gap !== 6;
+      type('arr.cut', '12'); await wait();
+      const tick = [...P().querySelectorAll('input[type=checkbox]')].find(i => /Exposure set/.test(i.closest('.rt-pt-row').textContent)); tick.click(); await wait(); const auto = A().auto === false; A().auto = false;
+      J.select(n, 'frame'); await wait(); type('exposure', '2'); await wait();
+      const show = [...P().querySelectorAll('select')].find(q => [...q.options].some(o => o.value === 'spots')); show.value = 'spots'; show.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); await wait(); const shown = A().show === 'spots';
+      if (!(rows && gap && focus && auto && shown)) console.log('wfs panel', JSON.stringify({ rows, gap, focus, auto, shown, w0, w1, cells }));
+      return rows && gap && focus && auto && shown ? 1 : 0;
+    },
+  },
+  {
+    name: 'A value past what a part can be is held as it is typed: the box says so, the settings that moved with it go back, and Undo does',
+    why: 'a pellicle\u2019s Thickness typed \u22122 reads 0.05 with a word that it is limited, its reflectances numbers still; a microlens array\u2019s Pitch typed 10 makes its radius and thickness larger, one Undo takes all three back (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), P = () => D.getElementById('panel'), wait = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      const box = path => P().querySelector('input[data-path="' + path + '"]'), type = async (path, v) => { const i = box(path); i.focus(); i.value = v; i.dispatchEvent(new (rigWin().Event)('input', { bubbles: true })); i.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); await wait(); };
+      J.load(bench('held', []));
+      const p = J.add('pellicle'); J.select(p, 'params'); await wait(); await type('film.um', '-2');
+      const film = J.byName(p).film.um === 0.05 && +box('film.um').value === 0.05 && /Limited to 0.05/.test(D.body.textContent) && !/NaN/.test(P().textContent);
+      const m = J.add('mla'), was = JSON.stringify([J.byName(m).lenslets, J.byName(m).thickness]); J.select(m, 'params'); await wait(); await type('lenslets.pitch', '10');
+      const e = J.byName(m), moved = e.lenslets.R > 7 && e.thickness > 1.2 && +(+box('lenslets.R').value).toPrecision(3) === +e.lenslets.R.toPrecision(3);
+      box('lenslets.pitch') && box('lenslets.pitch').blur(); J.undo(); await wait(); const back = JSON.stringify([J.byName(m).lenslets, J.byName(m).thickness]) === was;
+      if (!(film && moved && back)) console.log('held', JSON.stringify({ film, moved, back, um: box('film.um') && box('film.um').value, e: J.byName(m).lenslets }));
+      return film && moved && back ? 1 : 0;
     },
   },
   {
@@ -9640,6 +9763,41 @@ const TESTS = [
       const back = half(mw()), kept = J.byName('EOM').bias === 90 && J.byName('EOM')._v === undefined;
       const ok = rest && moved && held && listed && back && kept;
       if (!ok) console.warn('played drive', JSON.stringify({ rest, moved, held, listed, back, kept, lo, hi, p }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A wire let go over a part that has no input says why it joined nothing',
+    why: 'a generator\u2019s wire let go on a waveplate: no input, and Set by a signal under Electronics gives one; on a mirror: Steered by signals; on a lens: no input for a wire; no wire is made; on the empty bench nothing is said; ticked, the wire let go beside the waveplate\u2019s input is sent to the dot (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), c = doc.getElementById('bench');
+      const P = (type, x, y, buttons) => { const b = c.getBoundingClientRect(); c.dispatchEvent(new W.PointerEvent(type, { pointerId: 1, isPrimary: true, pointerType: 'mouse', clientX: b.left + x, clientY: b.top + y, button: type === 'pointermove' ? -1 : 0, buttons, bubbles: true, cancelable: true })); };
+      const els = o => [{ type: 'elec', kind: 'sig', id: 'G', name: 'Gen', x: 0, y: 150 }, { type: 'waveplate', id: 'Q', name: 'Plate', x: -60, y: 0, angle: 0, length: 30, ...o }, { type: 'mirror', id: 'M', name: 'Mirror', x: 0, y: 0, angle: 0, length: 30 }, { type: 'lens', id: 'N', name: 'Lens', x: 60, y: 0, angle: 0, f: 50, length: 30 }];
+      const load = o => J.load({ format: 'jekray', version: 1, name: 'w', view: { cx: 0, cy: 80, scale: 1.8 }, light: { rays: true, envelope: false, field: false }, elements: els(o) });
+      const drop = async (x, y) => { const T = doc.getElementById('toast'); T.textContent = ''; const [ax, ay] = J.portScreen('G', 0); P('pointerdown', ax, ay, 1); for (let k = 1; k <= 6; k++) P('pointermove', ax + (x - ax) * k / 6, ay + (y - ay) * k / 6, 1); P('pointerup', x, y, 0); await wait(40); const t = T.textContent; await wait(500); return t; };
+      load(); await wait(80);
+      const on = n => { const [x, y] = J.elScreen(n); return drop(x, y + 14); }, plate = await on('Plate'), mirror = await on('Mirror'), lens = await on('Lens'), [ex, ey] = J.elScreen('Mirror'), empty = await drop(ex + 50, ey + 70), none = J.serialize().fibres.length === 0;
+      load({ driven: true }); await wait(80); const dot = await on('Plate');
+      const ok = /Plate has no input.*Set by a signal/.test(plate) && /Mirror has no input.*Steered by signals/.test(mirror) && /^Lens has no input for a wire$/.test(lens.trim()) && empty === '' && none && /Plate\u2019s input itself/.test(dot);
+      if (!ok) console.log('wire dropped', JSON.stringify({ plate, mirror, lens, empty, none, dot }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Paste here puts what was copied on the grid',
+    why: 'a lens copied and pasted from the menu at a place between the grid\u2019s points, with a 1 mm grid: its x and y are whole mm, under 1 mm from the place; a lens and a mirror 10.5 mm apart pasted together: still 10.5 mm apart, the first on the grid (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), whole = v => Number.isInteger(v);
+      const at = (x, y) => { const c = doc.getElementById('bench'), b = c.getBoundingClientRect(); c.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: b.left + x, clientY: b.top + y, button: 2, bubbles: true, cancelable: true })); [...doc.querySelectorAll('#ctxMenu button, #ctxMenu [role=menuitem]')].find(b => /^Paste here/.test(b.textContent)).click(); };
+      const copy = () => { doc.querySelector('[data-edit="copy"]').click(); };
+      J.load({ format: 'jekray', version: 1, name: 'p', snap: 1, view: { cx: 0, cy: 0, scale: 3.37 }, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'lens', id: 'A', name: 'A', x: 0, y: 0, angle: 0, f: 50 }, { type: 'mirror', id: 'B', name: 'B', x: 10.5, y: 0, angle: 0 }] });
+      await wait(80); const n0 = J.serialize().elements.length;
+      doc.querySelector('[data-edit="all"]').click(); copy(); at(301.9, 233.1); await wait(80); const [b, c] = J.serialize().elements.slice(n0);
+      J.select('A'); copy(); at(211.3, 157.7); await wait(80); const a = J.serialize().elements[n0 + 2];
+      const ok = !!a && whole(a.x) && whole(a.y) && !!c && whole(b.x) && whole(b.y) && Math.abs(c.x - b.x - 10.5) < 1e-9 && c.y === b.y;
+      if (!ok) console.log('paste here', JSON.stringify([a, b, c].map(e => e && [e.name, e.x, e.y])));
       return ok ? 1 : 0;
     },
   },

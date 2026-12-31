@@ -3,11 +3,11 @@ import { hitBlock } from './hits.js';
 import { drawBlock } from './cube.js';
 import { benchNms } from '../../state/elements.js';
 import { refIndex } from '../../core/glass.js';
-import { panel, param, propTable, selectField, readRow } from '../panel.js';
+import { boxNote, panel, param, propTable, refusalText, selectField, readRow } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { blockNote, coatingRows, materialRows, readoutBox } from '../panels.js';
 import { removeSweeps } from '../plots.js';
-import { prismMirrored } from '../../core/geometry.js';
+import { polyVerts, prismMirrored } from '../../core/geometry.js';
 import { changed } from '../actions.js';
 import { checkpoint } from '../tabs.js';
 
@@ -30,7 +30,15 @@ function prismPanel(el) {
     rows.append(h('div', { class: 'rt-f wide' }, h('label', null, 'Corners (x, y mm; …)'), box));
   }
   const mir = h('input', { type: 'text', autocomplete: 'off', value: prismMirrored(el).join(', '), placeholder: 'none', 'aria-label': 'Silvered faces' });
-  mir.addEventListener('change', () => { checkpoint(); el.mirrored = mir.value.split(/[,\s]+/).filter(Boolean).map(Number).filter(i => isFinite(i) && i >= 0 && i < 16).map(Math.round); changed(); });
+  mir.addEventListener('change', () => {
+    // (read whole or not at all, as a number box is)
+    const was = prismMirrored(el), L = mir.value.split(/[,\s]+/).filter(Boolean), n = polyVerts(el).length, bad = L.find(t => !/^\d+$/.test(t)), past = L.find(t => +t >= n);
+    const why = bad !== undefined ? '\u201c' + bad.slice(0, 20) + '\u201d is not a face\u2019s number' : past !== undefined ? 'There is no face ' + past + ': they are 0 to ' + (n - 1) : '';
+    if (why) { mir.value = was.join(', '); boxNote(mir, refusalText(why, was.join(', '))); return; }
+    const to = [...new Set(L.map(Number))];
+    if (to.join() === was.join()) { mir.value = was.join(', '); return; }
+    checkpoint(); el.mirrored = to; changed();
+  });
   rows.append(h('div', { class: 'rt-f wide' }, h('label', null, 'Silvered faces (numbers, the first face 0)'), mir));
   if (el.shape === 'amici') rows.append(h('p', { class: 'note' }, 'On the bench, a right-angle prism: its roof turns the image over out of the bench\u2019s plane, which the 2D bench does not show.'));
   panel.append(rows);

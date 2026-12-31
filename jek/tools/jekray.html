@@ -2351,6 +2351,8 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-lblocked { display: block; color: var(--jek-red, #b42318); }
   .rt-lspot canvas { display: block; max-width: 100%; }
   .rt-lheat { display: block; image-rendering: pixelated; border: 1px solid var(--jek-line); max-width: 100%; height: auto; aspect-ratio: 1; }
+  /* a picture and figures of the bench as it was, its own on the way (a moment first: most come sooner) */
+  .rt-stale { opacity: 0.35; transition: opacity 0.15s 0.15s; }
   .rt-lkeybar { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; margin: 0.4rem 0; max-width: 240px; }
   .rt-lkeybar i { flex: 1; height: 0.6rem; border-radius: 2px; background: linear-gradient(90deg, #2a78d6, #f0efec, #e34948); }
   .rt-lzern { min-width: 0; }
@@ -16481,7 +16483,7 @@ const MIRROR = {
       // its coating (core/mirror-coat.js): a protected metal or a dielectric stack on glass, traced from its layers; left out,
       // the reflectance and transmittance above, set by hand
       ...(e.coat && typeof e.coat === 'object' && !Array.isArray(e.coat) ? { coat: normCoat(e.coat) } : {}),
-      ...(e.film && typeof e.film === 'object' && num(e.film.um, 0) > 0 ? { film: { n: clamp(num(e.film.n, 1.5), 1, 4), um: clamp(num(e.film.um, 2), 0.05, 1000) } } : e.film && typeof e.film === 'object' ? { film: { n: clamp(num(e.film.n, 1.73), 1, 20), t: clamp(num(e.film.t, 0.1), 1e-4, 100) } } : {}),
+      ...(e.film && typeof e.film === 'object' && (num(e.film.um, 0) > 0 || (isFinite(e.film.um) && e.film.um !== null && !(num(e.film.t, 0) > 0))) ? { film: { n: clamp(num(e.film.n, 1.5), 1, 4), um: clamp(num(e.film.um, 2), 0.05, 1000) } } : e.film && typeof e.film === 'object' ? { film: { n: clamp(num(e.film.n, 1.73), 1, 20), t: clamp(num(e.film.t, 0.1), 1e-4, 100) } } : {}),
       // its readouts of the light arriving, as a screen's
       mapScale: e.mapScale === 'log' || e.mapScale === 'log60' ? e.mapScale : 'lin',
       vectorFocus: ['auto', 'on', 'off'].includes(e.vectorFocus) ? e.vectorFocus : 'auto',
@@ -17157,8 +17159,6 @@ const CCD = {
     },
   },
 };
-/* a sensor after a setting of it is changed: every field in range again, its width following its pixels */
-const ccdSettle = el => CCD.norm(el, el);
 /* Faraday rotator: A Faraday rotator (non-reciprocal). */
 const FARADAY = {
   type: 'faraday', label: 'Faraday rotator',
@@ -23160,7 +23160,7 @@ const toWorldDir = (f, x, y) => [x*f.c - y*f.s, x*f.s + y*f.c];
    What a sweep keeps for its steps: one store
    A sweep comes back to the same steps every cycle, so what was worked out for a step is kept and shown again: its
    trace, the bench's diffracted field, each screen's, the close-up's picture, the 3D view's field volume and its built
-   light, each particle's scattering (and, with a trace, the cavities solved for it). They are kept here, in layers,
+   light, each particle's scattering, each CCD and wavefront sensor's reading (and, with a trace, the cavities solved for it). They are kept here, in layers,
    each layer a Map under the key its result depends on (the bench as traced, the light's geometry, the particle's
    state), which is what a result is found by: one kept under a key is shown only for a bench that gives that very key,
    so a kept result is the result a fresh run would give.
@@ -23179,7 +23179,7 @@ const toWorldDir = (f, x, y) => [x*f.c - y*f.s, x*f.s + y*f.c];
    Every answer from a worker is for a generation of the run (stepStore.gen): one that comes back for a run since
    replaced is known by it.
    ========================================================================== */
-const stepMaps = { trace: new Map(), bench: new Map(), screens: new Map(), closeup: new Map(), vol: new Map(), scat: new Map(), light3d: new Map() };
+const stepMaps = { trace: new Map(), bench: new Map(), screens: new Map(), closeup: new Map(), vol: new Map(), scat: new Map(), light3d: new Map(), ccd: new Map() };
 /* the memory a sweep's rendered frames may take (ui/sweeps.js FRAME_BUDGET: an eighth of the computer's, 384 MB to 1.5 GB),
    and what the store may hold beyond it: the steps' 3D volumes, particles' answers and traces */
 const STEP_BUDGET = (() => { const gb = (typeof navigator !== 'undefined' && navigator.deviceMemory) || 8; return clamp(gb * 1024 * 1024 * 1024 / 8, 384e6, 1.5e9); })();
@@ -24660,10 +24660,13 @@ const cosmeticMark = () => project.elements.map(e => { let s = ''; for (const k 
 // how a mount was made and how its optic is held in it: the light meets its bodies where they stand, which are in the key themselves
 const HOLDING = new Set(['stock', 'held']);
 const UNLIT = new Set(['trapRho', 'trapT', 'trapP']);
+// what a camera makes of its light, and how its frame is read and drawn: the light is met by its face alone (engines/ccd.js keeps its readings by these)
+const CCD_READS = new Set(['arr', 'fill', 'sensor', 'qe', 'exposure', 'well', 'read', 'dark', 'gain', 'bits', 'offset', 'noise', 'seed', 'bayer', 'fR', 'fG', 'fB', 'fW', 'fT', 'view']);
 const PLACED = new Set(['x', 'y', 'angle']), DRAWN = new Set(['path', 'ta', 'tb', 'route']);
 function keyCut(k, v) {
   if (COSMETIC.has(k) || HOLDING.has(k)) return undefined;
   if (UNLIT.has(k) && this && this.type === 'particle' && (k === 'trapRho' || this.trapMed !== 'air')) return undefined;
+  if (CCD_READS.has(k) && this && this.type === 'ccd') return undefined;
   if (k === 'mesh' && v && typeof v.data === 'string') return meshMark(v);      // (an imported body: its triangles by their mark, not their megabyte of text)
   if (PLACED.has(k) && this && (this.type === 'fcomp' || this.type === 'pic')) return undefined;
   if (DRAWN.has(k) && this && Array.isArray(this.a) && Array.isArray(this.b)) return undefined;
@@ -32145,7 +32148,12 @@ function endPointer(e) {
       }
       changed(true);
     } else if (F && !to) removeFibre(F);        // pulled off its port: the fibre goes
-    else requestRender();
+    else {
+      // a new wire let go over a part, on no port of it: why it joined nothing
+      const on = !to && ELEC.dirOf(d.from) ? hitTest(e.clientX - rect.left, e.clientY - rect.top) : null;
+      if (on && on.id !== d.from[0] && on.type !== 'draw') toast(noPortSays(on, d.from), true);
+      requestRender();
+    }
     return;
   }
   if (drag.mode === 'box') {
@@ -32708,17 +32716,20 @@ const inTable = (T, el, path) => { const A = T[path.slice(path.lastIndexOf('.') 
 const absentIs = (el, path) => { const v = inTable(ABSENT, el, path); return v !== undefined ? v : inTable(USUAL, el, path); };
 /* whether a setting is one of those and not kept now: its box is blank */
 const notKept = (el, path) => { if (inTable(ABSENT, el, path) === undefined) return false; const keys = path.split('.'), last = keys.pop(); return keys.reduce((o, k) => (o ? o[k] : o), el)?.[last] === undefined; };
-/* a face's settings asked for past what it can reach, kept until this run of settings is over: several set one after
+/* settings asked for past what the part can have (a face past what it can reach), kept until this run of settings is over: several set one after
    another (a sweep's step, a bench put back) are each had once the others allow it, whatever their order */
 let asked = null;
 function reachSet(el, path, v) {
   const h = reachHeld(el, path, v), A = asked && asked.get(el);
   if (A) delete A[path];
   if (!h) return v;
+  askHeldAgain(el, path, v, h.v);
+  return h.v;
+}
+function askHeldAgain(el, path, v, held) {
   if (!asked) { asked = new Map(); queueMicrotask(() => { asked = null; }); }
   if (!asked.has(el)) asked.set(el, {});
-  asked.get(el)[path] = v;
-  return h.v;
+  asked.get(el)[path] = { v, held };
 }
 /* Parts as they are now, and the fibres: the function given back puts them so again, whatever was set since. A setting can
    change more than itself (a lens's diameter clears its faces' own clear radii, a splitter with fewer outputs loses the
@@ -32744,10 +32755,47 @@ function holdSettings(els) {
     for (const m of mounts) { const now = piecesOf(m.o); if (now.length === m.pieces.length && now.every(b => m.pieces.includes(b))) m.was.forEach(back); }
     held.forEach(back); if (project === of) { const F = back(fibres); if (project.fibres !== F) project.fibres = F; } };
 }
-function setParam(el, path, v) {
+/* A part is held to its own norm's ranges as each setting is put (the norm is what a file is read by: what it would
+   change on the way back in is changed at once). The other settings a value moves with it (a finer pitch than a
+   lenslet's radius allows) are kept as they stood, and go back once the value allows them: a sweep's step is the same
+   bench whichever step came before it, and the 1 of a 1.5 typed leaves nothing behind. (sprung: what each stood at, and is held at) */
+const sprung = new WeakMap();
+const FREE_OF_NORM = new Set(['x', 'y', 'z', 'angle', 'tip', 'roll', 'spin']);           // where a part stands: nothing else of it follows
+const NORM_LEAVES = new Set(['id', 'name', 'bench', 'sweeps', 'mesh', 'label', 'held', 'spun', 'was', ...FREE_OF_NORM]);
+const objOf = v => v !== null && typeof v === 'object';
+function heldTo(o, n, at, out) {
+  for (const k in n) {
+    if (!at && NORM_LEAVES.has(k)) continue;
+    const a = o[k], b = n[k];
+    if (a === b || b === undefined) continue;
+    if (objOf(a) && objOf(b)) { if (Array.isArray(b) ? a.length === b.length && !(b.length > 500 && !objOf(b[0])) : !Array.isArray(a)) heldTo(a, b, at + k + '.', out); continue; }
+    if (objOf(a) || objOf(b) || (a !== a && b !== b)) continue;
+    out.push([at + k, k in o, a, b]); o[k] = b;                            // (into the same object: a panel's rows hold on to it)
+  }
+}
+function putAt(el, path, had, v) { const keys = path.split('.'), last = keys.pop(), o = keys.reduce((q, k) => (q ? q[k] : q), el); if (o) { if (had) o[last] = v; else delete o[last]; } }
+const rawAt = (el, path) => path.split('.').reduce((q, k) => (q ? q[k] : q), el);
+function setHeld(el, path, v) {
+  if (FREE_OF_NORM.has(path)) { setOne(el, path, v); return; }
+  const own = path === 'trapD' ? 'trapR' : path, S = sprung.get(el);
+  if (S) { for (const [k, q] of S) if (k !== own && rawAt(el, k) === q.held) putAt(el, k, q.had, q.v); sprung.delete(el); }
   setOne(el, path, v);
+  const N = normElement(Object.assign({}, el, { sweeps: undefined, mesh: undefined })), out = [];
+  if (N) {
+    heldTo(el, N, '', out);
+    // (one the file would leave out: as it is when it is not given, or 0)
+    const now = rawAt(el, own), none = absentIs(el, own);
+    if (typeof now === 'number' && rawAt(N, own) === undefined && now !== (none === undefined ? 0 : none) && !Array.isArray(rawAt(el, own.replace(/\.[^.]*$/, '')))) { putAt(el, own, none === undefined, 0); out.push([own]); }
+  }
+  if (!out.length) return;
+  const T = new Map();
+  for (const [k, had, was, held] of out) if (k !== own) T.set(k, { had, v: was, held }); else if (typeof v === 'number') askHeldAgain(el, path, v, getPath(el, path));
+  if (T.size) sprung.set(el, T);
+}
+function setParam(el, path, v) {
+  setHeld(el, path, v);
   const A = asked && asked.get(el);
-  if (A) for (const q of Object.keys(A)) if (q !== path) { const h = reachHeld(el, q, A[q]); if ((h ? h.v : A[q]) !== getPath(el, q)) setOne(el, q, A[q]); }
+  if (A) for (const q of Object.keys(A)) if (q !== path && getPath(el, q) === A[q].held) { const h = reachHeld(el, q, A[q].v); if ((h ? h.v : A[q].v) !== A[q].held) setHeld(el, q, A[q].v); }
 }
 function setOne(el, path, v) {
   const keys = path.split('.');
@@ -32804,7 +32852,6 @@ function setOne(el, path, v) {
     case 'period': v = Math.max(0, v); break;
     case 'isat': v = Math.max(0, v); break;
     case 'axisAngle': v = clamp(v, -89, 89); break;
-    case 'wedge': v = clamp(v, 5, 60); break;
     case 'extinction': v = clamp(v, 0, 80); break;
     case 'gain': if (!(el.type === 'elec' && el.kind === 'amp')) v = Math.max(0, v); break;     // an electrical amplifier may invert
     case 'dark': case 'ampNoise': case 'resp': case 'power': v = Math.max(0, v); break;
@@ -32849,7 +32896,6 @@ function setOne(el, path, v) {
   if (path === 'trapD') { el.trapR = Math.max(1, v / 2); return; }
   o[last] = v;
   if (isPdva(el)) pdvaSettle(el);                         // a PDVA-Si's gain is one of its knob's, its chip and limit its own
-  if (el.type === 'ccd') ccdSettle(el);                   // its pixels kept in range, its width its pixels' own
   if (keys[0] === 'mount') { el.mount = normMount(el.mount); return; }          // a flange's sizes, kept to what can be made
   if (el.type === 'source' && last === 'wavelength' && el.colourAuto) el.colour = wavelengthColour(v);
   if (el.type === 'source' && el.gauss) {
@@ -36336,7 +36382,7 @@ function fieldArrivals(el) {
   return M.get(k);
 }
 function fieldArrivalsOf(el, legs, n) {
-  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), half = Math.max(el.length || 0, 1e-3) / 2;
+  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), half = Math.max(el.length || 0, 1e-3) / 2 + (el.arr ? 2.5 * el.arr.pitch : 0);        // (a plate of lenslets goes on past the pixels, wfsField)
   return legs.map((h2, i) => {
     const b = h2.sg.b, src = getEl(h2.sg.src);
     if (!src) return null;
@@ -52591,6 +52637,14 @@ function elecChopperPanel(el) {
 const ACT_LABEL = { fmBw: 'Tuning bandwidth (Hz)', fmF0: 'Tuning resonance (Hz)', fmQ: 'Its Q', modBw: 'Modulation bandwidth (Hz)', rfBw: 'RF bandwidth (Hz)',
   steerF0: 'Mount resonance (Hz)', steerQ: 'Its Q', piezoF0: 'Piezo resonance (Hz)', piezoQ: 'Its Q', retBw: 'Bandwidth (Hz)' };
 const actRows = (el, keys) => keys.map(k => param(ACT_LABEL[k], el, k, { wide: true }));
+/* why a wire let go over a part joined nothing (ui/pointer.js), from: the port it came from; and where an input of the part's
+   is had by a tick in its panel (elecOpticPanel, on a bench with electronics), which tick */
+function noPortSays(el, from) {
+  const want = ELEC.dirOf(from) === 'in' ? 'out' : 'in', word = want === 'in' ? 'input' : 'output', P = portsOf(el).filter(q => q.elec);
+  if (P.some(q => q.elec === want || q.elec === 'io')) return 'Let the wire go on ' + el.name + '\u2019s ' + word + ' itself: the dot at its edge';
+  const tick = want === 'out' || !project.elements.some(e => e.type === 'elec') ? '' : el.type === 'waveplate' && !el.mod ? 'Set by a signal' : isLaser(el) && !(el.mmw && el.mmw.tx === 'up') ? 'External control' : el.type === 'mirror' && !el.film && !el.metal && !el.retro ? 'Steered by signals' : '';
+  return el.name + ' has no ' + word + ' for a wire' + (tick ? '. For one, tick \u201c' + tick + '\u201d under Electronics in its Setup' : '');
+}
 /* an optical part's electrical settings and ports, in its panel */
 function elecOpticPanel(el) {
   const X = elecExtra(el);
@@ -54167,7 +54221,15 @@ function prismPanel(el) {
     rows.append(h('div', { class: 'rt-f wide' }, h('label', null, 'Corners (x, y mm; …)'), box));
   }
   const mir = h('input', { type: 'text', autocomplete: 'off', value: prismMirrored(el).join(', '), placeholder: 'none', 'aria-label': 'Silvered faces' });
-  mir.addEventListener('change', () => { checkpoint(); el.mirrored = mir.value.split(/[,\s]+/).filter(Boolean).map(Number).filter(i => isFinite(i) && i >= 0 && i < 16).map(Math.round); changed(); });
+  mir.addEventListener('change', () => {
+    // (read whole or not at all, as a number box is)
+    const was = prismMirrored(el), L = mir.value.split(/[,\s]+/).filter(Boolean), n = polyVerts(el).length, bad = L.find(t => !/^\d+$/.test(t)), past = L.find(t => +t >= n);
+    const why = bad !== undefined ? '\u201c' + bad.slice(0, 20) + '\u201d is not a face\u2019s number' : past !== undefined ? 'There is no face ' + past + ': they are 0 to ' + (n - 1) : '';
+    if (why) { mir.value = was.join(', '); boxNote(mir, refusalText(why, was.join(', '))); return; }
+    const to = [...new Set(L.map(Number))];
+    if (to.join() === was.join()) { mir.value = was.join(', '); return; }
+    checkpoint(); el.mirrored = to; changed();
+  });
   rows.append(h('div', { class: 'rt-f wide' }, h('label', null, 'Silvered faces (numbers, the first face 0)'), mir));
   if (el.shape === 'amici') rows.append(h('p', { class: 'note' }, 'On the bench, a right-angle prism: its roof turns the image over out of the bench\u2019s plane, which the 2D bench does not show.'));
   panel.append(rows);
@@ -54715,13 +54777,13 @@ function wfsSetup(el) {
   ]));
 }
 
-// the width the picture may take: its panel's, not its own, which a small one has shrunk
-const panelWide = cv => (cv.nextSibling ? cv.nextSibling.clientWidth : 0);
+// the width the picture may take: what its panel has inside its padding, not the picture's own, which a small one has shrunk
+const panelWide = cv => { const p = cv.parentNode; if (!p || !p.clientWidth) return 0; const c = getComputedStyle(p); return p.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); };
 
 const OFF_SAYS = { none: 'nothing taken off', tilt: 'tilt taken off', focus: 'tilt and curve taken off' };
 /* the wavefront's height, or the spots on the frame, or the frame */
 function wfsSection(el, picture) {
-  const A = el.arr, cv = h('canvas', { style: 'width:100%;display:block', role: 'img' }), key = h('div', { class: 'rt-lkeybar' }), rows = h('div', { class: 'rt-readout' }), terms = h('div'), busy = h('p', { class: 'rt-lsub', hidden: '' }, 'Working out the field on its face\u2026');
+  const A = el.arr, cv = h('canvas', { style: 'width:100%;display:block', role: 'img' }), key = h('div', { class: 'rt-lkeybar' }), rows = h('div', { class: 'rt-readout' }), terms = h('div'), busy = h('p', { class: 'rt-lsub', hidden: '' }, 'Its light is being worked out\u2026');
   panel.append(cv, key, plotSaveRow(cv), busy, propTable(el, [
     { name: 'Show', choose: [['map', 'Wavefront'], ['spots', 'Spots'], ['counts', 'Counts'], ['log', 'Counts, log']], get: () => A.show, set: v => { A.show = v; }, title: 'Spots: the frame with each lenslet\u2019s cell and the centroid found in it.' },
     { name: 'Taken off', choose: [['none', 'Nothing'], ['tilt', 'Tilt'], ['focus', 'Tilt and curve']], get: () => A.off, set: v => { A.off = v; }, title: 'What is taken off the wavefront before it is shown and its RMS worked out.' },
@@ -54743,7 +54805,7 @@ function wfsSection(el, picture) {
   };
   const frame = (C, W) => {
     key.replaceChildren();
-    const spots = A.show === 'spots' && W && W.spots.length, G = ccdGrid(el), p = A.pitch, w = (cv.parentNode && panelWide(cv)) || 280, k = window.devicePixelRatio || 1;
+    const spots = A.show === 'spots' && W && W.spots.length, G = ccdGrid(C.of), p = C.of.arr.pitch, w = panelWide(cv) || 280, k = window.devicePixelRatio || 1;
     // (the spots: the part of the frame the lit lenslets are over, and one more all round)
     let x0 = 0, x1 = C.nx, y0 = 0, y1 = C.ny, D = C;
     if (spots) {
@@ -54765,37 +54827,43 @@ function wfsSection(el, picture) {
       c.stroke();
     }
     cv.setAttribute('aria-label', 'One exposure of the sensor' + (spots ? ', with the spots found' : ''));
-    if (spots && W) plotCsv(cv, el.name + ' spots', ['lenslet_across_mm', 'lenslet_up_mm', 'spot_across_mm', 'spot_up_mm', 'slope_across_rad', 'slope_up_rad'], () => W.spots.map(q => [q.i * A.pitch, q.j * A.pitch, q.u, q.v, -q.du / W.d, -q.dv / W.d]));
+    if (spots && W) plotCsv(cv, el.name + ' spots', ['lenslet_across_mm', 'lenslet_up_mm', 'spot_across_mm', 'spot_up_mm', 'slope_across_rad', 'slope_up_rad'], () => W.spots.map(q => [q.i * p, q.j * p, q.u, q.v, -q.du / W.d, -q.dv / W.d]));
     else plotCsv(cv, el.name + ' frame', Array.from({ length: C.nx }, (_, i) => 'column_' + i), () => Array.from({ length: C.ny }, (_, j) => Array.from(C.counts.subarray(j * C.nx, (j + 1) * C.nx))));
   };
   let sig = '', shown = null, drawn = '';
   bindSync(cv, () => {
-    const { C, busy: b } = ccdReadLater(el);
-    setProp(busy, 'hidden', !b);
+    const { C, busy: b, old } = ccdReadLater(el);
+    // (while a sweep plays each step waits in its turn: the greyed picture says it, without the rows below jumping)
+    setProp(busy, 'hidden', !b || !!hooks.playing());
+    for (const n of [cv, rows, terms, key]) n.classList.toggle('rt-stale', !!old);
     if (!C) return;
     const W = wfsRead(el, C), F = W && W.fit, r = [];
+    // (under a millionth of a pixel at the pixels, less than one count moves a spot by, a slope is the sum's own rounding: 0)
+    const least = W ? 1e-6 * ccdGrid(C.of).px / W.d : 0, slope = v => (Math.abs(v) < least ? 0 : v), height = v => (F && v < least * F.a ? 0 : v);
     if (!(C.mW > 0)) r.push(['Light', 'None reaches its pixels']);
     else if (!F) r.push(['Lenslets lit', String(W.spots.length)], ['', 'Too few to say how the wavefront lies.']);
     else {
-      r.push(['Lenslets lit', String(W.spots.length)], ['Tilt across', fig(F.tiltU * 1e3) + ' mrad']);
-      if (!F.line) r.push(['Tilt up', fig(F.tiltV * 1e3) + ' mrad']);
+      r.push(['Lenslets lit', String(W.spots.length)], ['Tilt across', fig(slope(F.tiltU) * 1e3) + ' mrad']);
+      if (!F.line) r.push(['Tilt up', fig(slope(F.tiltV) * 1e3) + ' mrad']);
       r.push(['Wavefront radius', Math.abs(F.curv) * F.a * F.a / 2 < W.nm * 1e-6 / 20 ? 'flat, to a twentieth of a wave' : fig(1 / Math.abs(F.curv), 4) + ' mm, ' + (F.curv > 0 ? 'converging' : 'diverging')]);
       if (F.line) r.push(['', 'Its light is a fan of rays in the bench\u2019s plane, on one row of lenslets. For the whole wavefront, use Gaussian beams or the diffracted field.']);
       else {
-        const s = F.rms / (W.nm * 1e-6);
-        r.push(['RMS', fig(F.rms * 1e6) + ' nm (' + fig(s) + ' waves), ' + OFF_SAYS[A.off]], ['Peak to valley', fig(F.pv * 1e6) + ' nm']);
+        const s = height(F.rms) / (W.nm * 1e-6);
+        r.push(['RMS', fig(height(F.rms) * 1e6) + ' nm (' + fig(s) + ' waves), ' + OFF_SAYS[A.off]], ['Peak to valley', fig(height(F.pv) * 1e6) + ' nm']);
         if (s < 0.1) r.push(['Strehl ratio', Math.exp(-((2 * Math.PI * s) ** 2)).toFixed(3) + ' (from the RMS)']);
-        r.push(['Pupil', fig(2 * F.a) + ' mm across'], ['Left of the slopes', fig(F.left * 1e6) + ' \u00b5rad RMS']);
+        r.push(['Pupil', fig(2 * F.a) + ' mm across'], ['Left of the slopes', fig(slope(F.left) * 1e6) + ' \u00b5rad RMS']);
       }
       const near = W.spots.filter(q => Math.max(Math.abs(q.du), Math.abs(q.dv)) > 0.8 * wfsMost(A, W.nm) * W.d).length;
       if (near) r.push(['', near + (near === 1 ? ' spot is near the edge of its cell' : ' spots are near the edges of their cells') + '. A steeper wavefront would move spots into the next cell, and be read wrongly.']);
     }
     if (C.mW > 0) r.push(['Exposure', C.exposure < 1e-3 ? fig(C.exposure * 1e6) + ' ns' : C.exposure < 1 ? fig(C.exposure * 1e3) + ' \u00b5s' : fig(C.exposure) + ' ms']);
+    if (C.mW > 0) r.push(['Read from', { rays: 'the rays', gauss: 'the Gaussian beams', field: 'the diffracted field' }[lightMode()]]);
+    const lost = F && !F.line ? wfsLost(el) : ''; if (lost) r.push(['', lost]);
     if (C.full || C.top) r.push(['', 'Saturated: ' + (A.auto ? 'too bright for the shortest exposure, so dim the light.' : 'shorten the exposure or dim the light.')]);
     const s2 = JSON.stringify([r, F && F.coef]);
     if (s2 !== sig) {
       sig = s2; rows.replaceChildren(h('dl', null, ...r.flatMap(([a, b2]) => [h('dt', null, a), h('dd', null, b2)])));
-      terms.replaceChildren(...(F && F.coef ? [h('h3', null, 'Zernike terms'), h('table', { class: 'rt-ltable rt-lzern' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Term'), h('th', { scope: 'col' }, 'nm'))), h('tbody', null, ...F.coef.map((v, i) => h('tr', null, h('td', null, ZERNIKE_NAMES[i + 1]), h('td', { class: 'mono' }, (v * 1e6).toFixed(1).replace('-', '\u2212'))))))] : []));
+      terms.replaceChildren(...(F && F.coef ? [h('h3', null, 'Zernike terms'), h('table', { class: 'rt-ltable rt-lzern' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Term'), h('th', { scope: 'col' }, 'nm'))), h('tbody', null, ...F.coef.map((v, i) => h('tr', null, h('td', null, ZERNIKE_NAMES[i + 1]), h('td', { class: 'mono' }, (v * 1e6).toFixed(1).replace(/^-(?=0\.0$)/, '').replace('-', '\u2212'))))))] : []));
     }
     const d = A.show + '|' + A.off;
     if (C !== shown || d !== drawn) { shown = C; drawn = d; (A.show === 'map' ? map : frame)(C, W); }
@@ -54863,7 +54931,7 @@ function ccdPicture(el, C, cw, ch) {
 
 /* the Frame tab: the exposure as a picture (a line sensor: counts against pixel), its settings and what it comes to */
 function ccdFrameSection(el) {
-  const cv = h('canvas', { height: '210', style: 'width:100%;display:block;image-rendering:pixelated' }), rows = h('div', { class: 'rt-readout' }), busy = h('p', { class: 'rt-lsub', hidden: '' }, 'Working out the field on its face…');
+  const cv = h('canvas', { height: '210', style: 'width:100%;display:block;image-rendering:pixelated' }), rows = h('div', { class: 'rt-readout' }), busy = h('p', { class: 'rt-lsub', hidden: '' }, 'Its light is being worked out…');
   const colour = CCD_BAYER.includes(el.bayer);
   if (!colour && el.view === 'colour') el.view = 'counts';
   panel.append(cv, plotSaveRow(cv), busy, propTable(el, [
@@ -54887,7 +54955,7 @@ function ccdFrameSection(el) {
       for (let i = 0, j = 0; i < C.nx; i += step, j++) { let m = 0; for (let q = i; q < Math.min(C.nx, i + step); q++) m = Math.max(m, C.counts[q]); const px = X(i + 0.5), py = Y(m); j ? c.lineTo(px, py) : c.moveTo(px, py); }
       c.stroke(); c.restore();
       drawAxes(c, A, xr, yr, sX, sY);
-      plotCsv(cv, el.name + ' line', ['pixel', 'position_mm', 'counts', 'electrons'], () => Array.from(C.counts, (v, i) => [i, (i + 0.5 - C.nx / 2) * el.pitch * 1e-3, v, C.e[i]]));
+      plotCsv(cv, el.name + ' line', ['pixel', 'position_mm', 'counts', 'electrons'], () => { const e = C.e || ccdWhole(el).e; return Array.from(C.counts, (v, i) => [i, (i + 0.5 - C.nx / 2) * el.pitch * 1e-3, v, e[i]]); });
       return;
     }
     const cw = Math.max(1, Math.min(C.nx, Math.round(w * dpr), 512)), ch = Math.max(1, Math.min(C.ny, Math.round(cw * C.ny / C.nx)));
@@ -54898,8 +54966,10 @@ function ccdFrameSection(el) {
   };
   let sig = '', shown = null;
   bindSync(cv, () => {
-    const { C, busy: b } = ccdReadLater(el);
-    setProp(busy, 'hidden', !b);
+    const { C, busy: b, old } = ccdReadLater(el);
+    // (while a sweep plays each step waits in its turn: the greyed picture says it, without the rows below jumping)
+    setProp(busy, 'hidden', !b || !!hooks.playing());
+    for (const n of [cv, rows]) n.classList.toggle('rt-stale', !!old);
     if (!C) return;
     const r = [];
     if (!(C.mW > 0)) r.push(['Light', 'None on its pixels']);
@@ -56572,6 +56642,8 @@ function partHeadline(el) {
   if (field && (field.old || !field.D) && el.type === 'screen') { const p = metricRaw(el, 'power'), why = p > 1e-12 ? '' : darkLine(el); if (why) return why; }
   if (field && !(field.D && !(field.D.power > 1e-14))) return fieldLine(el, field) + (field.D && !field.old ? whenSaid(readingWhen()) : '');
   if (hooks.figWaits(el)) return 'Its light is being worked out\u2026';
+  // (a camera's is worked out off the page: read here before that, it would hold it)
+  if (el.type === 'ccd' && !notRead(el) && ccdReadLater(el).busy) return 'Its light is being worked out\u2026';
   const v = k => metricRaw(el, k), t = (k, x) => (x !== null && isFinite(x) && metricByKey(k).per ? fmtMw(x) : metricText(k, x));      // (a power as the Readout has it)
   // (what a crossed polariser's rounding lets by is nothing)
   // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)
@@ -56593,7 +56665,7 @@ function partHeadline(el) {
   // (held by a servo's loop: read where that leaves the bench)
   const loop = el.type === 'detector' ? loopReading(el) : null;
   if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + (isPair(el) ? ', + less \u2212' : ' on it') + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
-  if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + whenSaid(readingWhen()) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
+  if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + whenSaid(readingWhen()) + ' \u00b7 ' + t('cmw', w) + ' on its pixels' + (el.arr && wfsLost(el) ? '. ' + wfsLost(el) : ''); }
   const spot = () => {
     const r = v('rms'), p = v('power'); if (r === null) return '';
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
@@ -56671,7 +56743,7 @@ const studyGet = read => studyNow(() => { studyTrace(); return read(); });
    have gone by since the page last had its turn. read(put, get, out) sets a step (put) and reads it (get): { v }, or
    { moved: true }; end() puts it all back, as a step that fails does. */
 function studyRun(sliced, els, live, ms = 50) {
-  const as = () => project.tab + '|' + traceKeyRestNow();
+  const as = () => project.tab + '|' + traceKeyRestNow() + ccdMarks();
   let own = null, t0 = performance.now(), held = holdSettings(els);
   const back = () => held();
   if (sliced) { traceScene(); own = holdTrace(); }
@@ -57030,7 +57102,7 @@ function scanBench(el, path, v) {
   let o = el; for (const k of keys) o = o && o[k];
   if (!o) return null;
   const was = o[last]; o[last] = v;
-  try { return project.tab + '|' + traceKeyRestNow().replace(/"sweeps":\{(?:[^{}]|\{[^{}]*\})*\},?/g, ''); } finally { o[last] = was; }
+  try { return project.tab + '|' + traceKeyRestNow().replace(/"sweeps":\{(?:[^{}]|\{[^{}]*\})*\},?/g, '') + ccdMarks(); } finally { o[last] = was; }
 }
 /* ---------- A scan: one swept setting stepped through its range ---------- */
 /* n values evenly from From to To, the bench traced at each and the reading taken; the setting put back after.
@@ -89702,7 +89774,7 @@ const LONG = 60;                                     // parts met past which a b
 
 /* how many times as wide in the bench plane beam i of the trace is at its end with its parts' aberration in, and the part
    that adds most of it, and where along its last stretch it is narrowest so, at mm on from its end, w wide there:
-   { ratio, el, focus: { at, w } or null }, or null where it cannot be told */
+   { ratio, el, bent (how far that part turns its light, of the beam's own divergence), focus: { at, w } or null }, or null where it cannot be told */
 function beamAberration(i) {
   const B = lastTrace.beams || [], chain = [];
   for (let j = i; j >= 0 && chain.length <= LONG; j = B[j].parent) chain.unshift(j);
@@ -89758,7 +89830,7 @@ function beamAberration(i) {
   const on = -(sum * sum - sx * sx - su * su) / (2 * su * su);
   // (only on the stretch it is on: before that stand the parts it came through)
   const at = on * last.n >= -(last.len3 || last.len) ? on * last.n : null;
-  return { ratio: spreadOf(rays, p => p[0]) / spreadOf(free, p => p[0]), el, focus: at === null ? null : { at, w: 2 * unit * spreadOf(rays, p => x(p) + on * u(p)) } };
+  return { ratio: spreadOf(rays, p => p[0]) / spreadOf(free, p => p[0]), el, bent: most, focus: at === null ? null : { at, w: 2 * unit * spreadOf(rays, p => x(p) + on * u(p)) } };
 }
 
 /* the same for the beam a screen's own figures are of, the strongest to arrive: kept for the trace */
@@ -89774,9 +89846,19 @@ function lostSpots(el) {
   for (const b of B) if (b.endEl === el.id && !b.fan) for (let q = b, n = 0; q && n < LONG; q = B[q.parent], n++) if (q.ev && q.ev.mfit && q.ev.surf && q.ev.surf.tile) return q.ev.surf.el.name;
   return '';
 }
+/* the part whose aberration a wavefront read in Gaussian beams leaves out most of: '' where none bends the light by a
+   thousandth of the beam's own divergence, too little for the reading to show */
+function lostFigure(el) { const a = aberrationAt(el), p = a && a.bent > 1e-3 && getEl(a.el); return p ? p.name : ''; }
 /* the part whose aberration a Gaussian beam's figures at a screen leave out, how many times as wide the beam is with it, and
    where it is narrowest, where that changes them by a tenth or more */
 function lostAberration(el) { const a = aberrationAt(el), p = a && getEl(a.el); return p && Math.abs(a.ratio - 1) > 0.1 ? { name: p.name, ratio: a.ratio, focus: a.focus } : null; }
+/* what a wavefront sensor's reading taken from Gaussian beams leaves out, in words, or '' (the optimiser says it too) */
+function wfsLost(el) {
+  if (lightMode() !== 'gauss') return '';
+  const spots = lostSpots(el), lens = spots ? '' : lostFigure(el);
+  return spots ? 'A Gaussian beam goes through ' + spots + ' as one beam, without its spots. Choose Diffracted field to read them.'
+    : lens ? 'A Gaussian beam takes every lens and mirror as perfect, so the aberration of ' + lens + ' is not in this. Choose Diffracted field to read it.' : '';
+}
 /* the wavelengths whose light reaches a part (from the last trace); none reaching it, the bench's sources', and
    whether any reaches it */
 const lasersBy = el => { const all = project.elements.filter(e => e.type === 'source'), here = all.filter(e => e.bench === el.bench); return here.length ? here : all; };      // (its own tab's, where it has any)
@@ -90329,6 +90411,7 @@ const tileOfArr = A => ({ p: A.pitch, c: 1 / A.R, k: A.k });
 
 /* the first Zernike term left when nothing, the tilt, or the tilt and the curve are taken off */
 const WFS_OFF = { none: 2, tilt: 4, focus: 5 };
+const RIM = 2;                                     // the plate's lenslets past those over the pixels: their light spreads onto the outer spots
 const FAINT = 3e-5;                                // light under this of the brightest's is not followed
 const LAG = 6;                                     // points of the coarse grid each fine one is read from, along each axis
 // a grid transformed in place, rows then columns; only rows j0 to j1 hold anything on the way in
@@ -90342,11 +90425,37 @@ function wfsTurn(re, im, N, sign, j0 = 0, j1 = N) {
     for (let j = 0, o = i; j < N; j++, o += N) for (let q = 0; q < B; q++) { re[o + q] = a[q][j]; im[o + q] = b[q][j]; }
   }
 }
+/* The way to the pixels on an N by N grid of step h: exp(-i d (kz - k)), kz each plane wave's own along the axis; nothing where it
+   does not travel. The same either side of the middle and with its axes changed over, so an eighth of it is worked out;
+   the last one is kept, for the other polarisation and the next step of a sweep */
+let wayKept = null;
+function wayTurns(N, lam, h, d) {
+  const key = [N, lam, h, d].join();
+  if (wayKept && wayKept.key === key) return wayKept;
+  const m = N / 2 + 1, k = 2 * Math.PI / lam, c = new Float64Array(m * m), z = new Float64Array(m * m), f1 = Float64Array.from({ length: m }, (_, i) => (i * lam / (N * h)) ** 2);
+  for (let j = 0; j < m; j++) for (let i = 0; i <= j; i++) {
+    const r = f1[i] + f1[j];
+    if (r >= 1) continue;
+    const f = k * d * r / (1 + Math.sqrt(1 - r));
+    c[j * m + i] = c[i * m + j] = Math.cos(f); z[j * m + i] = z[i * m + j] = Math.sin(f);
+  }
+  return (wayKept = { key, c, z });
+}
+/* What the lenslets' glass turns the light by at each lit sample (i0 to i1 across, j0 to j1 up): kept as the way is. on: the
+   grid's own places, (iu, iv) where on them it begins */
+let lensKept = null;
+function lensTurns(T, kn, uOf, vOf, i0, i1, j0, j1, on, iu, iv) {
+  const key = [T.p, T.c, T.k, kn, on, iu + i0, iv + j0, i1 - i0, j1 - j0].join('|');
+  if (lensKept && lensKept.key === key) return lensKept;
+  const w = i1 - i0, c = new Float64Array(w * (j1 - j0)), z = new Float64Array(w * (j1 - j0));
+  for (let j = j0, o = 0; j < j1; j++) { const v = vOf(j); for (let i = i0; i < i1; i++, o++) { const f = kn * tileSag(T, uOf(i), v); c[o] = Math.cos(f); z[o] = Math.sin(f); } }
+  return (lensKept = { key, c, z });
+}
 /* the beams' light on the pixels: G the pixels (ccdGrid), band(nm) the watts on each to add to. One grid over the lit part of
    the face, its samples the pixels' own middles (or finer, so that a lenslet's light is followed two lenslets to either side),
    so the light on it adds up to the light sent on; the way to the pixels taken as plane waves, each its own phase over the distance */
 function wfsField(el, G, band) {
-  const A = el.arr, T = tileOfArr(A), { nu, nv } = arrCells(A, G), p = A.pitch, eU = (nu + 0.5) * p, eV = (nv + 0.5) * p;
+  const A = el.arr, T = tileOfArr(A), { nu, nv } = arrCells(A, G), p = A.pitch, eU = (nu + 0.5 + RIM) * p, eV = (nv + 0.5 + RIM) * p;
   for (const g of groupsOf(faceArrivals(el))) {
     if (!g.length) continue;
     const nm = g[0].nm || g[0].b.nm, lam = nm * 1e-6, k = 2 * Math.PI / lam, n = arrIndex(nm), d = arrDistance(A, nm);
@@ -90373,40 +90482,44 @@ function wfsField(el, G, band) {
     while (N < need() && N < 8192) N *= 2;
     const h = G.px / q, iu = Math.round((u0 + u1) / 2 / h) - N / 2, iv = Math.round((v0 + v1) / 2 / h) - N / 2;         // (sample i across is at (iu + i + 1/2 - shift) h, on the pixels' own places)
     const su = (G.nx * q % 2) / 2, sv = (G.ny * q % 2) / 2, uOf = i => (iu + i + 0.5 - su) * h, vOf = j => (iv + j + 0.5 - sv) * h;
-    const near = (x, e) => { const f = (x - e) / H, i = Math.floor(f) - LAG / 2 + 1, c = []; for (let a = 0; a < LAG; a++) { let l = 1; for (let b = 0; b < LAG; b++) if (b !== a) l *= (f - i - b) / (a - b); c.push(l); } return [i, c]; };
-    const IU = [], IV = []; for (let i = 0; i < N; i++) { const u = uOf(i), v = vOf(i); IU.push(u >= u0 && u <= u1 ? near(u, o0) : null); IV.push(v >= v0 && v <= v1 ? near(v, p0) : null); }
-    const j0 = IV.findIndex(Boolean), j1 = N - [...IV].reverse().findIndex(Boolean), B = band(nm), scale = (g[0].b.lmw || 0) * 1e-3 * h * h * (G.ax * G.ay) / (G.px * G.py);
-    if (j0 < 0) continue;
-    // the way to the pixels: exp(-i d kz), kz the plane wave's own along the axis
-    const f1 = Float64Array.from({ length: N }, (_, i) => ((i < N / 2 ? i : i - N) * lam / (N * h)) ** 2);
+    // (each fine sample's first coarse point and its weights, laid in a row; -1 where there is no light)
+    const near = (at, x0, x1, e0) => { const I = new Int32Array(N).fill(-1), C = new Float64Array(LAG * N); let i0 = N, i1 = 0;
+      for (let q1 = 0; q1 < N; q1++) { const x = at(q1); if (!(x >= x0 && x <= x1)) continue; const f = (x - e0) / H, i = Math.floor(f) - LAG / 2 + 1; for (let a = 0; a < LAG; a++) { let l = 1; for (let b = 0; b < LAG; b++) if (b !== a) l *= (f - i - b) / (a - b); C[LAG * q1 + a] = l; } I[q1] = i; i0 = Math.min(i0, q1); i1 = q1 + 1; }
+      return { I, C, i0, i1 }; };
+    const X = near(uOf, u0, u1, o0), Y = near(vOf, v0, v1, p0), j0 = Y.i0, j1 = Y.i1, i0 = X.i0, i1 = X.i1, B = band(nm), scale = (g[0].b.lmw || 0) * 1e-3 * h * h * (G.ax * G.ay) / (G.px * G.py);
+    if (j0 >= j1 || i0 >= i1) continue;
+    const M = lensTurns(T, k * (n - 1), uOf, vOf, i0, i1, j0, j1, [G.px, q, su, sv].join(), iu, iv), W1 = wayTurns(N, lam, h, d), half = N / 2;
+    // which pixel each sample is on
+    const PX = Int32Array.from({ length: N }, (_, i) => { const x = Math.floor((iu + i - su + G.nx * q / 2 + 1e-6) / q); return x >= 0 && x < G.nx ? x : -1; });
     for (let s = 0; s < 2; s++) {
       if (!(S[s] > 1e-12 * (S[0] + S[1]))) continue;
       const re = new Float64Array(N * N), im = new Float64Array(N * N), Er = E[2 * s], Ei = E[2 * s + 1], lr = new Float64Array(cu), li = new Float64Array(cu);
       for (let j = j0; j < j1; j++) {
-        const [y, cy] = IV[j], v = vOf(j);
+        if (Y.I[j] < 0) continue;
         lr.fill(0); li.fill(0);
-        for (let a = 0; a < LAG; a++) { const r = Math.min(cv - 1, Math.max(0, y + a)) * cu, c = cy[a]; for (let i = 0; i < cu; i++) { lr[i] += c * Er[r + i]; li[i] += c * Ei[r + i]; } }
-        for (let i = 0, o = j * N; i < N; i++, o++) {
-          if (!IU[i]) continue;
-          const [x, cx] = IU[i]; let a = 0, b = 0;
-          for (let e = 0; e < LAG; e++) { const m = Math.min(cu - 1, Math.max(0, x + e)); a += cx[e] * lr[m]; b += cx[e] * li[m]; }
-          const f = k * (n - 1) * tileSag(T, uOf(i), v), c = Math.cos(f), z = Math.sin(f);
+        for (let a = 0; a < LAG; a++) { const r = Math.min(cv - 1, Math.max(0, Y.I[j] + a)) * cu, c = Y.C[LAG * j + a]; for (let i = 0; i < cu; i++) { lr[i] += c * Er[r + i]; li[i] += c * Ei[r + i]; } }
+        for (let i = i0, o = j * N + i0, m0 = (j - j0) * (i1 - i0); i < i1; i++, o++, m0++) {
+          const x = X.I[i]; if (x < 0) continue;
+          let a = 0, b = 0;
+          for (let e = 0, l = LAG * i; e < LAG; e++, l++) { const m = Math.min(cu - 1, Math.max(0, x + e)), w1 = X.C[l]; a += w1 * lr[m]; b += w1 * li[m]; }
+          const c = M.c[m0], z = M.z[m0];
           re[o] = a * c - b * z; im[o] = a * z + b * c;
         }
       }
       wfsTurn(re, im, N, -1, j0, j1);
-      for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o++) {
-        const r = f1[i] + f1[j];
-        if (r >= 1) { re[o] = 0; im[o] = 0; continue; }
-        const f = k * d * r / (1 + Math.sqrt(1 - r)), c = Math.cos(f), z = Math.sin(f), a = re[o], b = im[o];          // (against the wave straight on: kz - k)
-        re[o] = a * c - b * z; im[o] = a * z + b * c;
+      for (let j = 0, o = 0; j < N; j++) {
+        const jj = (j <= half ? j : N - j) * (half + 1);
+        for (let i = 0; i < N; i++, o++) {
+          const t = jj + (i <= half ? i : N - i), c = W1.c[t], z = W1.z[t], a = re[o], b = im[o];
+          re[o] = a * c - b * z; im[o] = a * z + b * c;
+        }
       }
       wfsTurn(re, im, N, 1);
       const c = scale / (N * N) ** 2;
       for (let j = 0; j < N; j++) {
         const y = G.ny - 1 - Math.floor((iv + j - sv + G.ny * q / 2 + 1e-6) / q);
         if (y < 0 || y >= G.ny) continue;
-        for (let i = 0, o = j * N; i < N; i++, o++) { const x = Math.floor((iu + i - su + G.nx * q / 2 + 1e-6) / q); if (x >= 0 && x < G.nx) B[y * G.nx + x] += c * (re[o] * re[o] + im[o] * im[o]); }
+        for (let i = 0, o = j * N; i < N; i++, o++) if (PX[i] >= 0) B[y * G.nx + PX[i]] += c * (re[o] * re[o] + im[o] * im[o]);
       }
     }
   }
@@ -90446,6 +90559,8 @@ function wfsSpots(el, C, G, nm) {
   for (const s of lit) s.share = s.light / most;
   return { spots: lit, d: arrDistance(A, nm), p };
 }
+/* the wavefront's height at a place on the face, from the Zernike term from on (WFS_OFF), by what its fit found */
+const wfsHeight = F => (u, v, from = 2) => { const x = (u - F.cu) / F.a, y = (v - F.cv) / F.a; let w = 0; for (let q = from - 2; q < F.coef.length; q++) w += F.coef[q] * zernike(q + 2, Math.hypot(x, y), Math.atan2(y, x)); return w; };
 /* The wavefront those slopes belong to: its height ahead of flat along the light's way, mm, so light runs down its slope.
    A sum of n Zernike polynomials (Fringe order, from the tilts on) over the circle round the spots (or the pupil set,
    about the sensor's middle), each one's mean slope over a lenslet's cell being its rise from side to side; least squares.
@@ -90461,7 +90576,10 @@ function wfsFit(el, R) {
     const c = (s0 * sxy - sx * sy) / (s0 * sxx - sx * sx);
     return { line: true, tiltU: -sy / s0, tiltV: null, curv: c };
   }
-  const set = A.pupil > 0, cu = set ? 0 : spots.reduce((a, s) => a + s.i * p, 0) / m, cv = set ? 0 : spots.reduce((a, s) => a + s.j * p, 0) / m;
+  const set = A.pupil > 0, light = s => Math.max(0, s.share - A.least / 100), all = spots.reduce((a, s) => a + light(s), 0);
+  // (the pupil's middle is the light's own, each spot counting by its light above the faintest kept: a spot at that edge that
+  // comes or goes with the noise then moves nothing. One counted as much as the rest moved the middle, and a curve read as a tilt)
+  const mid = k => (set ? 0 : spots.reduce((a, s) => a + (all > 0 ? light(s) / all : 1 / m) * s[k] * p, 0)), cu = mid('i'), cv = mid('j');
   const a = set ? A.pupil / 2 : Math.max(...spots.map(s => Math.hypot(s.i * p - cu, s.j * p - cv))) + p / 2;
   const on = set ? spots.filter(s => Math.hypot(s.i * p, s.j * p) <= a) : spots, n = Math.min(A.terms, on.length - 1, 15);
   if (n < 2) return null;
@@ -90478,7 +90596,7 @@ function wfsFit(el, R) {
   if (!c || c.some(v => !isFinite(v))) return null;
   // what the polynomials leave of the slopes, rms, rad
   let res = 0; for (const { s, gu, gv } of J) { let x = s.du / d, y = s.dv / d; for (let q = 0; q < n; q++) { x += gu[q] * c[q]; y += gv[q] * c[q]; } res += x * x + y * y; }
-  const height = (u, v, from = 2) => { const x = (u - cu) / a, y = (v - cv) / a; let w = 0; for (let q = from - 2; q < n; q++) w += c[q] * Z(q + 2, x, y); return w; };
+  const height = wfsHeight({ cu, cv, a, coef: c });
   // rms and peak to valley over the pupil, what the panel takes off (its tilt, or its tilt and curve) taken off
   const from0 = WFS_OFF[A.off] || 4;
   let s1 = 0, s2 = 0, lo = Infinity, hi = -Infinity, k = 0;
@@ -90631,14 +90749,36 @@ function gaussOnSensor(el, G, band) {
   }
 }
 
-/* One exposure: the frame and what it comes to. Kept until the light or the sensor changes. */
-const ccdKept = new WeakMap();
-const CHAIN = ['nx', 'ny', 'line', 'pitch', 'pixH', 'fill', 'sensor', 'qe', 'exposure', 'well', 'read', 'dark', 'gain', 'bits', 'offset', 'noise', 'seed', 'bayer', 'fR', 'fG', 'fB', 'fW', 'fT', 'arr'];
+/* One exposure: the frame and what it comes to, in two parts, each kept by what it depends on: the light on the pixels (the
+   bench's light, the lenslets and the pixels' own grid) and what the sensor makes of it (CCD_READ_BY). So a new exposure, noise or
+   seed is the same light read again, and how a reading is shown is no part of either. */
+const CCD_READ_BY = ['sensor', 'qe', 'exposure', 'well', 'read', 'dark', 'gain', 'bits', 'offset', 'noise', 'seed', 'bayer', 'fR', 'fG', 'fB', 'fW', 'fT'];
+const lensletsOf = el => (el.arr ? [el.arr.pitch, el.arr.R, el.arr.k, el.arr.t, el.arr.gap] : 0);
+// (the bench's by the trace's key without the counts of this page's own answers, so that a worker's key of the same bench is the same)
+const lightKeyOf = el => traceKeyRestNow() + '|' + JSON.stringify([el.id, el.nx, ccdRows(el), el.pitch, el.pixH, el.fill, lensletsOf(el)]);
+// (what else its light goes by, counted on this page alone: which bench is open, its mods, the particles' answers in, what they are to a cavity)
+const hereKey = () => loadGen + '|' + MODS.rev + '|' + scatRevNow() + '|' + cavLoadKey() + '|';
+const readsKeyOf = el => JSON.stringify([CCD_READ_BY.map(k => el[k]), !!(el.arr && el.arr.auto)]);
+/* every sensor's settings that make its readings and are no part of the light (what is only shown is not among them): for what
+   is kept of a reading by the bench's key alone (a study, a scan) */
+const ccdMarks = () => project.elements.filter(e => e.type === 'ccd').map(e => { const { show, ...arr } = e.arr || {}; return e.id + readsKeyOf(e) + JSON.stringify([e.fill, arr]); }).join('|');
+const ccdKeyOf = el => lightKeyOf(el) + '|' + readsKeyOf(el);
+// whether what is on the face now is the light its key says: not the moments of a driven bench gone through, nor a trace the bench has left
+const byKey = el => !STEADY.busy && lastTraceKey !== null && lastTraceKey === traceKeyNow() && !(el.arr && facePending(el));
+const ccdLit = new Map(), ccdKept = new WeakMap();
+const CCD_WORK = { light: 0, frames: 0 };       // (how many times each was worked out here: the tests)
 function ccdOf(el, D) {
-  const c = ccdKept.get(el), key = JSON.stringify(CHAIN.map(k => el[k]));
-  const hits = lastTrace.screens[el.id] || null;
-  if (c && c.key === key && c.D === D && c.hits === hits) return c.out;
-  const S = ccdSensorOf(el), bands = ccdBands(el, D), mu = ccdMean(S, bands);
+  const keyed = byKey(el), light = keyed ? hereKey() + lightKeyOf(el) : '', reads = readsKeyOf(el), c = keyed ? ccdKept.get(el) : null;
+  if (c && c.light === light && c.reads === reads && c.D === D && c.T === (D ? lastTrace : null)) return c.out;
+  let L = keyed ? ccdLit.get(el.id) : null;
+  if (!L || L.light !== light || L.D !== D || L.T !== (D ? lastTrace : null)) { CCD_WORK.light++; L = { light, D, T: D ? lastTrace : null, bands: ccdBands(el, D) }; if (keyed) ccdLit.set(el.id, L); }
+  const out = exposureOf(el, L.bands);
+  if (keyed) ccdKept.set(el, { light, reads, D, T: D ? lastTrace : null, out });
+  return out;
+}
+function exposureOf(el, bands) {
+  CCD_WORK.frames++;
+  const S = ccdSensorOf(el), mu = ccdMean(S, bands);
   // (a wavefront sensor sets its own exposure: its brightest pixel at seven tenths of the full well)
   if (el.arr && el.arr.auto) { let m = 0; for (const v of mu) if (v > m) m = v; if (m > 0) { const f = Math.max(1e-9 / S.exposure, Math.min(3600 / S.exposure, 0.7 * S.well / m)); S.exposure *= f; for (let o = 0; o < mu.length; o++) mu[o] *= f; } }
   const F = ccdFrame(S, mu, { noise: el.noise, seed: el.seed }), n = S.nx * S.ny;
@@ -90646,41 +90786,84 @@ function ccdOf(el, D) {
   for (const b of bands) for (let o = 0; o < n; o++) watts += b.W[o];
   for (let o = 0; o < n; o++) { sig += mu[o]; if (mu[o] > peak) { peak = mu[o]; at = o; } sum += F.counts[o]; }
   const held = Math.min(S.well, peak + S.dark * S.exposure), noise = ccdNoise(S, Math.min(S.well, peak));
-  const out = {
+  return coloured({
     S, nx: S.nx, ny: S.ny, counts: F.counts, e: F.e, mu, gain: F.gain, last: 2 ** S.bits - 1, max: F.max, full: F.full, top: F.top,
     mW: watts * 1e3, electrons: sig, peak, peakAt: [at % S.nx, Math.floor(at / S.nx)], mean: sum / n,
     // the brightest pixel's signal against its noise, and the largest signal against the noise in the dark
     snr: peak > 0 ? Math.min(S.well, peak) / noise : 0, range: S.well / ccdNoise(S, 0), fillOfWell: held / S.well,
     nms: bands.map(b => b.nm), nm: bands.reduce((a, b) => { let s = 0; for (const v of b.W) s += v; return s > a[1] ? [b.nm, s] : a; }, [0, 0])[0], exposure: S.exposure * 1e3,
-    rgb: S.bayer ? () => out.rgbKept || (out.rgbKept = ccdDemosaic(S, F.counts)) : null,
-  };
-  ccdKept.set(el, { key, D, hits, out });
-  return out;
+    // (the sensor it was read on, which what is made of it goes by: one shown a moment longer is not the sensor as it is now)
+    of: { line: el.line, nx: el.nx, ny: el.ny, pitch: el.pitch, pixH: el.pixH, fill: el.fill, noise: el.noise, arr: el.arr ? { ...el.arr } : undefined },
+  });
 }
-/* now (the optimiser, scripts, the export, the tests), and for the panel (the field worked out off the page; busy while it is) */
-// (driven light: its mean, engines/steady.js; one from the worker comes without what makes its colour picture)
-function ccdMeanOf(el) {
-  const C = steadyFig('ccd|' + el.id);
-  if (C && !C.rgb && C.S.bayer) C.rgb = () => C.rgbKept || (C.rgbKept = ccdDemosaic(C.S, C.counts));
-  return C;
+// (one from a worker, or driven light's mean, comes without what makes its colour picture)
+const coloured = C => { if (C && !C.rgb && C.S.bayer) C.rgb = () => C.rgbKept || (C.rgbKept = ccdDemosaic(C.S, C.counts)); return C; };
+/* now (the optimiser, scripts, the export, the tests), and for the panel (worked out off the page; busy while it is).
+   (driven light: its mean, engines/steady.js) */
+const ccdMeanOf = el => coloured(steadyFig('ccd|' + el.id));
+/* with its electrons and mean signal, pixel by pixel; ccdRead: a reading at hand will do, a panel's or a sweep's step's, which has the counts alone */
+const ccdWhole = el => ccdMeanOf(el) || ccdOf(el, el.arr ? null : diffraction(el));
+function ccdRead(el) {
+  const C = ccdMeanOf(el);
+  if (C) return C;
+  if (STEADY.busy || !ccdAway(el)) return ccdWhole(el);
+  const key = hereKey() + ccdKeyOf(el), at = stepMaps.ccd.get(key);
+  if (at) { stepTouch('ccd', key); return at; }
+  // (a sweep's step's is kept with it, for the next time round)
+  return stepNow() !== null && byKey(el) ? keepReading(el, key, ccdSlim(el, ccdOf(el, null))) : ccdOf(el, null);
 }
-const ccdRead = el => ccdMeanOf(el) || ccdOf(el, el.arr ? null : diffraction(el));
+/* a reading as it is kept and as a worker sends it: the counts (whole numbers under 65536) and what they come to, with a
+   wavefront sensor's spots and fit */
+function ccdSlim(el, C) {
+  const { e, mu, rgb, rgbKept, counts, ...o } = C;
+  return Object.assign(o, { counts: Uint16Array.from(counts), ...(el.arr ? { wave: wfsWaveOf(el, C) } : {}) });
+}
+const slimBytes = C => 2 * C.counts.length + 4096;
+/* the field worker's side (worker/main.js) */
+function ccdJob(el) { return { key: ccdKeyOf(el), C: ccdSlim(el, ccdOf(el, null)) }; }
+// (a plain sensor in the diffracted field reads a screen's own figures, which are worked out and kept as a screen's are)
+const ccdAway = el => !!el.arr || lightMode() !== 'field';
+/* Each reading the panel has shown, by its key, a sweep's with the step it is of (engines/sweep-store.js). One is worked out
+   at a time for a sensor: while the bench goes on changing, that one is finished and shown, and the next is of the bench as
+   it is then. old: of the bench as it was */
+const ccdAsked = new Map(), ccdLast = new Map();
+const keepReading = (el, key, C, step) => { ccdLast.set(el.id, { gen: loadGen, key, C }); return stepKeep('ccd', key, C, { bytes: slimBytes(C), step, loose: { count: 8, bytes: 48e6 } }); };
 function ccdReadLater(el) {
   if (lightMode() !== 'field') { const C = ccdMeanOf(el); if (C) return { C, busy: false }; if (steadyWaits()) return { C: null, busy: true }; }
-  if (el.arr) { const busy = facePending(el), C = busy && !fieldArrivals(el) ? null : ccdOf(el, null); return { C, busy }; }
-  const r = diffractionLater(el);
-  return { C: r.D || !r.busy ? ccdOf(el, r.D) : null, busy: r.busy };
+  if (!ccdAway(el)) { const r = diffractionLater(el); return { C: r.D || !r.busy ? ccdOf(el, r.D) : null, busy: r.busy, old: r.busy }; }
+  const key = hereKey() + ccdKeyOf(el), at = stepMaps.ccd.get(key), L = ccdLast.get(el.id);
+  if (at) { if (!L || L.C !== at) { stepTouch('ccd', key); ccdLast.set(el.id, { gen: loadGen, key, C: at }); } return { C: at, busy: false }; }
+  if (!hooks.fieldWorker()) { const busy = !!el.arr && facePending(el); return busy ? { C: null, busy } : { C: keepReading(el, key, ccdSlim(el, ccdOf(el, null))), busy }; }
+  // (a panel left up of a part no longer on the bench asks for nothing: a part of the same id may be there now)
+  if (getEl(el.id) !== el) return { C: L && L.gen === loadGen ? L.C : null, busy: false };
+  if (!ccdAsked.has(el.id)) {
+    const step = stepNow(), J = { key }, here = hereKey();
+    ccdAsked.set(el.id, J);
+    const over = () => { if (ccdAsked.get(el.id) === J) ccdAsked.delete(el.id); hooks.answered(); };
+    hooks.fwRequest('ccd', 'ccd:' + el.id, { id: el.id }).then(o => {
+      if (o) { const k = here + o.key; hooks.fwMismatch(k === key); if (k === key) keepReading(el, key, coloured(o.C), step); }
+      over();
+    }).catch(err => { hooks.fwGiveUp(err); over(); });
+  }
+  return { C: L && L.gen === loadGen ? L.C : null, busy: true, old: true };
 }
 /* A wavefront sensor's reading of an exposure (ccdRead's, or the one given): its spots and the wavefront they say; the light's
-   wavelength, for the distance its lenslets' light goes, is the strongest one's on it */
+   wavelength, for the distance its lenslets' light goes, is the strongest one's on it. The spots go by the lenslets and pixels
+   the exposure was taken with, what is made of them by the settings as they are */
 const wfsKept = new WeakMap();
+const waveKey = A => JSON.stringify([A.cut, A.least, A.terms, A.pupil, A.off]);
+function wfsWaveOf(el, C) {
+  if (!(C.mW > 0)) return null;
+  const nm = C.nm || C.nms[0], as = { ...C.of, arr: { ...C.of.arr, cut: el.arr.cut, least: el.arr.least, terms: el.arr.terms, pupil: el.arr.pupil, off: el.arr.off } }, R = wfsSpots(as, C, ccdGrid(as), nm), fit = wfsFit(as, R);
+  if (fit) delete fit.height;                                    // (a function of what else is there: put back in wfsRead)
+  return { key: waveKey(el.arr), nm, ...R, fit };
+}
 function wfsRead(el, C = ccdRead(el)) {
-  if (!el.arr || !C || !(C.mW > 0)) return null;
-  let W = wfsKept.get(C);
-  if (!W || W.key !== JSON.stringify(el.arr)) {
-    const nm = C.nm || C.nms[0], R = wfsSpots(el, C, ccdGrid(el), nm);
-    wfsKept.set(C, W = { key: JSON.stringify(el.arr), nm, ...R, fit: wfsFit(el, R) });
-  }
+  if (!el.arr || !C || !(C.mW > 0) || !C.of.arr) return null;
+  let W = wfsKept.get(C) || C.wave;
+  if (!W || W.key !== waveKey(el.arr)) W = wfsWaveOf(el, C);
+  if (W.fit && !W.fit.line && !W.fit.height) W.fit.height = wfsHeight(W.fit);
+  wfsKept.set(C, W);
   return W;
 }
 /* ==========================================================================
@@ -90822,7 +91005,7 @@ function readoutsData() {
       add(el, 'Power', r.mw, 'mW'); add(el, 'Photocurrent', r.mA, 'mA'); add(el, 'Output', r.V, 'V'); if (r.V !== null) add(el, 'Saturated', r.sat);
       add(el, 'Noise, rms', r.noiseV, 'V'); add(el, 'Signal to noise', r.snr, 'dB');
     } else if (el.type === 'ccd') {
-      const r = ccdRead(el);
+      const r = ccdWhole(el);
       add(el, 'Light on its pixels', r.mW, 'mW'); add(el, 'Signal in the brightest pixel', Math.min(r.S.well, r.peak), 'e⁻'); add(el, 'Signal to noise there', r.snr, '');
       add(el, 'Highest count', r.max, 'counts'); add(el, 'Mean count', r.mean, 'counts'); add(el, 'Pixels at the full well', r.full, ''); add(el, 'Pixels at the last count', r.top, '');
       add(el, 'Gain', r.gain, 'e⁻/count');
@@ -90903,7 +91086,7 @@ function screensData() {
   }
   // each sensor's exposure: its counts, a row of the array a row of pixels (the top row first)
   for (const el of project.elements.filter(e => e.type === 'ccd')) {
-    const r = ccdRead(el);
+    const r = ccdWhole(el);
     ids.add(el.id);
     items.push({ kind: 'array', name: el.name + ' frame', unit: 'counts', dtype: 'f8', shape: [r.ny, r.nx], data: r.counts,
       about: 'one exposure of ' + el.name + ': counts, row j from the top down, column i along the sensor; pixel pitch ' + el.pitch + ' µm' + (el.bayer !== 'none' ? '; colour mosaic ' + el.bayer : '') });
@@ -91322,7 +91505,8 @@ function pasteClip(clip, at) {
   // at the point given; else on top of the originals, nudged if they are on this tab, or at the nearest free place if that
   // is on a part
   let dx = 0, dy = 0;
-  if (at) { dx = at[0] - cx; dy = at[1] - cy; }
+  // (on the grid by the first of them, the others as far from it as they were)
+  if (at) { const q = clip.elements[0], x0 = num(q.x, 0), y0 = num(q.y, 0); dx = snapVal(x0 + at[0] - cx) - x0; dy = snapVal(y0 + at[1] - cy) - y0; }
   else if (clip.from === project.tab && project.elements.some(e => clip.elements.some(c => c.id === e.id))) { dx = 5; dy = -5; }
   for (const c of clip.elements) {
     const e = normElement(Object.assign({}, c, { id: undefined, bench: project.tab, locked: false }));
@@ -100916,7 +101100,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["Fixed: a <b>mirror in a holder</b> could end a few microns off its place after its angle was swept or turned on a slow bench.","Fixed: light that <b>misses two small lenses in a row</b> now goes past both. It was sent through the second.","A <b>shared link</b> shows everyone who opens it that it is a shared bench, with Play for its sweeps.","The Bench panel’s <b>working f/number of a laser</b> that spreads on its way to a lens is its own cone past the lens. A design lit by a laser says whether the light is within its conditions in every light model.","A <b>servo’s gain or limits changed</b> is worked out up to a third sooner: the bench’s light is kept, and only what the loop does with it is new. Its error is now the light’s own distance from the setpoint.","A Gaussian beam keeps its power past a <b>microlens array</b>, and the Bench panel’s f/number there is a lenslet’s. A screen behind it says the spots are only in Rays and the diffracted field.","A screen’s <b>beam radius and waist</b> are the strongest beam’s. With weak reflections followed they could be a ghost’s.","In Rays, detectors and cameras in a <b>wide bundle of rays</b> read hundreds of times faster, and the <b>wavefront sensor</b> reads a tilt within 1%, as it does in the other light models.","In the diffracted field, a plate, pellicle or lens <b>tipped out of the bench plane</b> passes the power and polarisation it should, and a polarisation set at an angle points the right way in a tight focus.","The Optics designer’s <b>clear radii follow the beam</b> until you type them, so a wider aperture no longer meets a lens too small for it. Press A beside one to let it follow again. Designs made before keep the radii they have.","A design in the Optics designer can <b>start empty or from a concave mirror</b>, beside the singlet and the doublet.","The Optics designer’s File menu <b>opens and saves .zmx files</b>, and saves the layout as a PNG, SVG or PDF.","In the Optics designer the image plane can be set where the <b>spots are smallest</b>, over every field and wavelength, beside the paraxial focus.","The Optics designer shows a telescope’s <b>angular magnification and exit pupil</b> when its light leaves parallel.","In the Optics designer’s table the <b>surfaces’ names stay in view</b> as it is scrolled sideways, and a row has a right-click menu.","<b>Use on a bench</b> gives a design an empty bench tab of its own, and the screen at its image moves with it as the design changes.","The Optics designer’s <b>optimiser stops when it has all but ended</b>: less than 0.1% off the merit in 200 cycles.","The Optics designer’s <b>working F-number</b> is from the real rays at the pupil’s edge, and with it the Airy radius, the FFT PSF and the MTF’s cutoff. At f/1 they could be 23% out. The paraxial F-number is shown beside it.","<b>Ctrl+O</b> opens JEKray’s own Open. The browser’s put the chosen file’s text in place of the page.","A <b>Wavefront sensor</b>, in the Detectors group: a plate of microlenses over a camera’s pixels. Its panel shows the wavefront its spots say, with its tilt, radius, RMS and Zernike terms, and it can be a measure for the optimiser. A <b>Microlens array</b> on its own is in the Shaping and filtering group."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],727],
+  ["1.1","12 October 2026",["The <b>wavefront sensor</b> reads a flat beam as flat to the edge, holds its tilt steady in noise, and says when Gaussian beams leave a lens’s aberration out of its reading.","A setting typed <b>past what a part can be</b> is held to its limit at once, with a word beside it.","A bench <b>saved or shared while a sweep plays</b> keeps its holders where they belong.","A <b>slow sweep</b> says how many seconds each step takes. The scale bar stays clear of the map, and a connector’s name can be read in both themes.","Fixed: a <b>mirror in a holder</b> could end a few microns off its place after its angle was swept or turned on a slow bench.","Fixed: light that <b>misses two small lenses in a row</b> now goes past both. It was sent through the second.","A <b>shared link</b> shows everyone who opens it that it is a shared bench, with Play for its sweeps.","The Bench panel’s <b>working f/number of a laser</b> that spreads on its way to a lens is its own cone past the lens. A design lit by a laser says whether the light is within its conditions in every light model.","A <b>servo’s gain or limits changed</b> is worked out up to a third sooner: the bench’s light is kept, and only what the loop does with it is new. Its error is now the light’s own distance from the setpoint.","A Gaussian beam keeps its power past a <b>microlens array</b>, and the Bench panel’s f/number there is a lenslet’s. A screen behind it says the spots are only in Rays and the diffracted field.","A screen’s <b>beam radius and waist</b> are the strongest beam’s. With weak reflections followed they could be a ghost’s.","In Rays, detectors and cameras in a <b>wide bundle of rays</b> read hundreds of times faster, and the <b>wavefront sensor</b> reads a tilt within 1%, as it does in the other light models.","In the diffracted field, a plate, pellicle or lens <b>tipped out of the bench plane</b> passes the power and polarisation it should, and a polarisation set at an angle points the right way in a tight focus.","The Optics designer’s <b>clear radii follow the beam</b> until you type them, so a wider aperture no longer meets a lens too small for it. Press A beside one to let it follow again. Designs made before keep the radii they have.","A design in the Optics designer can <b>start empty or from a concave mirror</b>, beside the singlet and the doublet.","The Optics designer’s File menu <b>opens and saves .zmx files</b>, and saves the layout as a PNG, SVG or PDF.","In the Optics designer the image plane can be set where the <b>spots are smallest</b>, over every field and wavelength, beside the paraxial focus.","The Optics designer shows a telescope’s <b>angular magnification and exit pupil</b> when its light leaves parallel.","In the Optics designer’s table the <b>surfaces’ names stay in view</b> as it is scrolled sideways, and a row has a right-click menu.","<b>Use on a bench</b> gives a design an empty bench tab of its own, and the screen at its image moves with it as the design changes."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],731],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -101702,7 +101886,7 @@ function scriptCalls() {
     linkBudget(name) { return linkBudget(this.byName(name)); },
     /* a CCD sensor's exposure: what it comes to, and with { frame: true } its counts and electrons, row by row from the top */
     ccd(name, opts) {
-      traceScene(); const el = this.byName(name); if (!el || el.type !== 'ccd') return null; const r = ccdRead(el);
+      traceScene(); const el = this.byName(name); if (!el || el.type !== 'ccd') return null; const r = ccdWhole(el);
       return { nx: r.nx, ny: r.ny, mw: r.mW, max: r.max, last: r.last, mean: r.mean, gain: r.gain, peak: Math.min(r.S.well, r.peak), peakAt: r.peakAt, snr: r.snr, full: r.full, top: r.top,
         ...(opts && opts.frame ? { counts: Array.from(r.counts), electrons: Array.from(r.e) } : {}) };
     },
@@ -104713,7 +104897,7 @@ function fwDrop(slot) {
 }
 /* The bench's accuracy set: every field under way or waiting is of the old one, and is dropped, each asked for again at the
    new. (A screen's was let finish, a Fine field's many seconds, before the one wanted began.) A study's own are left. */
-const FIELD_SLOT = /^(bench$|vol3d$|closeup|(screen|strehl|screentrap|detector|face):)/;
+const FIELD_SLOT = /^(bench$|vol3d$|closeup|(screen|strehl|screentrap|detector|face|ccd):)/;
 function fwFieldsDrop() {
   for (const L of [FW, FW2]) {
     const old = L.queue.filter(j => FIELD_SLOT.test(j.slot));
@@ -104727,7 +104911,8 @@ const midDrag = () => !!(typeof drag !== 'undefined' && drag && drag.started && 
 function lanePump(L) {
   // A new file may reuse part IDs. Treat old requests as abandoned, including queued ones.
   while (L.queue.length && L.queue[0].generation !== loadGen) L.queue.shift().resolve(null);
-  const at = midDrag() ? L.queue.findIndex(j => j.slot === 'bench') : 0;
+  // (in a drag the bench's field, and a camera's exposure, which asks for one at a time itself: engines/ccd.js)
+  const at = midDrag() ? L.queue.findIndex(j => j.slot === 'bench' || j.kind === 'ccd') : 0;
   if (L.busy || !L.queue.length || at < 0 || !laneWorker(L)) return;
   const job = L.queue.splice(at, 1)[0];
   L.busy = job; job.t0 = performance.now(); job.id = ++L.seq;
@@ -105253,6 +105438,11 @@ function workerMain() {
         // a fibre tip's, a horn's or a spectrometer's arriving field (engines/pd-cavity.js faceFieldResult)
         const el = getEl(args.id);
         out = el ? faceFieldJob(el) : null;
+      } else if (kind === 'ccd') {
+        // a camera's or a wavefront sensor's exposure, for its panel (engines/ccd.js ccdReadLater)
+        const el = getEl(args.id);
+        out = el && el.type === 'ccd' ? ccdJob(el) : null;
+        if (out) transfer.push(out.C.counts.buffer);
       } else if (kind === 'detlevels') {
         // field-sampled detectors at each level of the drives the page traced them at (engines/elec.js askLevels)
         out = { mw: detLevels(args.states) };

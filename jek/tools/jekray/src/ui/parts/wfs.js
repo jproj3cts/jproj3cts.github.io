@@ -1,8 +1,10 @@
 import { ccdGrid, ccdReadLater, wfsRead } from '../../engines/ccd.js';
 import { WFS_OFF, arrCells, arrDistance, arrFocal, arrIndex, wfsMost } from '../../engines/wfs.js';
 import { ZERNIKE_NAMES } from '../../engines/lens-analysis.js';
-import { benchNms } from '../../state/elements.js';
+import { benchNms, lightMode } from '../../state/elements.js';
 import { diverge } from '../lens-analyses.js';
+import { hooks } from '../../core/hooks.js';
+import { wfsLost } from '../../engines/aberration.js';
 import { bindSync, helpLine, panel, propTable } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { plotCsv, plotSaveRow } from '../plots.js';
@@ -38,13 +40,13 @@ export function wfsSetup(el) {
   ]));
 }
 
-// the width the picture may take: its panel's, not its own, which a small one has shrunk
-const panelWide = cv => (cv.nextSibling ? cv.nextSibling.clientWidth : 0);
+// the width the picture may take: what its panel has inside its padding, not the picture's own, which a small one has shrunk
+const panelWide = cv => { const p = cv.parentNode; if (!p || !p.clientWidth) return 0; const c = getComputedStyle(p); return p.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); };
 
 const OFF_SAYS = { none: 'nothing taken off', tilt: 'tilt taken off', focus: 'tilt and curve taken off' };
 /* the wavefront's height, or the spots on the frame, or the frame */
 export function wfsSection(el, picture) {
-  const A = el.arr, cv = h('canvas', { style: 'width:100%;display:block', role: 'img' }), key = h('div', { class: 'rt-lkeybar' }), rows = h('div', { class: 'rt-readout' }), terms = h('div'), busy = h('p', { class: 'rt-lsub', hidden: '' }, 'Working out the field on its face\u2026');
+  const A = el.arr, cv = h('canvas', { style: 'width:100%;display:block', role: 'img' }), key = h('div', { class: 'rt-lkeybar' }), rows = h('div', { class: 'rt-readout' }), terms = h('div'), busy = h('p', { class: 'rt-lsub', hidden: '' }, 'Its light is being worked out\u2026');
   panel.append(cv, key, plotSaveRow(cv), busy, propTable(el, [
     { name: 'Show', choose: [['map', 'Wavefront'], ['spots', 'Spots'], ['counts', 'Counts'], ['log', 'Counts, log']], get: () => A.show, set: v => { A.show = v; }, title: 'Spots: the frame with each lenslet\u2019s cell and the centroid found in it.' },
     { name: 'Taken off', choose: [['none', 'Nothing'], ['tilt', 'Tilt'], ['focus', 'Tilt and curve']], get: () => A.off, set: v => { A.off = v; }, title: 'What is taken off the wavefront before it is shown and its RMS worked out.' },
@@ -66,7 +68,7 @@ export function wfsSection(el, picture) {
   };
   const frame = (C, W) => {
     key.replaceChildren();
-    const spots = A.show === 'spots' && W && W.spots.length, G = ccdGrid(el), p = A.pitch, w = (cv.parentNode && panelWide(cv)) || 280, k = window.devicePixelRatio || 1;
+    const spots = A.show === 'spots' && W && W.spots.length, G = ccdGrid(C.of), p = C.of.arr.pitch, w = panelWide(cv) || 280, k = window.devicePixelRatio || 1;
     // (the spots: the part of the frame the lit lenslets are over, and one more all round)
     let x0 = 0, x1 = C.nx, y0 = 0, y1 = C.ny, D = C;
     if (spots) {
@@ -88,37 +90,43 @@ export function wfsSection(el, picture) {
       c.stroke();
     }
     cv.setAttribute('aria-label', 'One exposure of the sensor' + (spots ? ', with the spots found' : ''));
-    if (spots && W) plotCsv(cv, el.name + ' spots', ['lenslet_across_mm', 'lenslet_up_mm', 'spot_across_mm', 'spot_up_mm', 'slope_across_rad', 'slope_up_rad'], () => W.spots.map(q => [q.i * A.pitch, q.j * A.pitch, q.u, q.v, -q.du / W.d, -q.dv / W.d]));
+    if (spots && W) plotCsv(cv, el.name + ' spots', ['lenslet_across_mm', 'lenslet_up_mm', 'spot_across_mm', 'spot_up_mm', 'slope_across_rad', 'slope_up_rad'], () => W.spots.map(q => [q.i * p, q.j * p, q.u, q.v, -q.du / W.d, -q.dv / W.d]));
     else plotCsv(cv, el.name + ' frame', Array.from({ length: C.nx }, (_, i) => 'column_' + i), () => Array.from({ length: C.ny }, (_, j) => Array.from(C.counts.subarray(j * C.nx, (j + 1) * C.nx))));
   };
   let sig = '', shown = null, drawn = '';
   bindSync(cv, () => {
-    const { C, busy: b } = ccdReadLater(el);
-    setProp(busy, 'hidden', !b);
+    const { C, busy: b, old } = ccdReadLater(el);
+    // (while a sweep plays each step waits in its turn: the greyed picture says it, without the rows below jumping)
+    setProp(busy, 'hidden', !b || !!hooks.playing());
+    for (const n of [cv, rows, terms, key]) n.classList.toggle('rt-stale', !!old);
     if (!C) return;
     const W = wfsRead(el, C), F = W && W.fit, r = [];
+    // (under a millionth of a pixel at the pixels, less than one count moves a spot by, a slope is the sum's own rounding: 0)
+    const least = W ? 1e-6 * ccdGrid(C.of).px / W.d : 0, slope = v => (Math.abs(v) < least ? 0 : v), height = v => (F && v < least * F.a ? 0 : v);
     if (!(C.mW > 0)) r.push(['Light', 'None reaches its pixels']);
     else if (!F) r.push(['Lenslets lit', String(W.spots.length)], ['', 'Too few to say how the wavefront lies.']);
     else {
-      r.push(['Lenslets lit', String(W.spots.length)], ['Tilt across', fig(F.tiltU * 1e3) + ' mrad']);
-      if (!F.line) r.push(['Tilt up', fig(F.tiltV * 1e3) + ' mrad']);
+      r.push(['Lenslets lit', String(W.spots.length)], ['Tilt across', fig(slope(F.tiltU) * 1e3) + ' mrad']);
+      if (!F.line) r.push(['Tilt up', fig(slope(F.tiltV) * 1e3) + ' mrad']);
       r.push(['Wavefront radius', Math.abs(F.curv) * F.a * F.a / 2 < W.nm * 1e-6 / 20 ? 'flat, to a twentieth of a wave' : fig(1 / Math.abs(F.curv), 4) + ' mm, ' + (F.curv > 0 ? 'converging' : 'diverging')]);
       if (F.line) r.push(['', 'Its light is a fan of rays in the bench\u2019s plane, on one row of lenslets. For the whole wavefront, use Gaussian beams or the diffracted field.']);
       else {
-        const s = F.rms / (W.nm * 1e-6);
-        r.push(['RMS', fig(F.rms * 1e6) + ' nm (' + fig(s) + ' waves), ' + OFF_SAYS[A.off]], ['Peak to valley', fig(F.pv * 1e6) + ' nm']);
+        const s = height(F.rms) / (W.nm * 1e-6);
+        r.push(['RMS', fig(height(F.rms) * 1e6) + ' nm (' + fig(s) + ' waves), ' + OFF_SAYS[A.off]], ['Peak to valley', fig(height(F.pv) * 1e6) + ' nm']);
         if (s < 0.1) r.push(['Strehl ratio', Math.exp(-((2 * Math.PI * s) ** 2)).toFixed(3) + ' (from the RMS)']);
-        r.push(['Pupil', fig(2 * F.a) + ' mm across'], ['Left of the slopes', fig(F.left * 1e6) + ' \u00b5rad RMS']);
+        r.push(['Pupil', fig(2 * F.a) + ' mm across'], ['Left of the slopes', fig(slope(F.left) * 1e6) + ' \u00b5rad RMS']);
       }
       const near = W.spots.filter(q => Math.max(Math.abs(q.du), Math.abs(q.dv)) > 0.8 * wfsMost(A, W.nm) * W.d).length;
       if (near) r.push(['', near + (near === 1 ? ' spot is near the edge of its cell' : ' spots are near the edges of their cells') + '. A steeper wavefront would move spots into the next cell, and be read wrongly.']);
     }
     if (C.mW > 0) r.push(['Exposure', C.exposure < 1e-3 ? fig(C.exposure * 1e6) + ' ns' : C.exposure < 1 ? fig(C.exposure * 1e3) + ' \u00b5s' : fig(C.exposure) + ' ms']);
+    if (C.mW > 0) r.push(['Read from', { rays: 'the rays', gauss: 'the Gaussian beams', field: 'the diffracted field' }[lightMode()]]);
+    const lost = F && !F.line ? wfsLost(el) : ''; if (lost) r.push(['', lost]);
     if (C.full || C.top) r.push(['', 'Saturated: ' + (A.auto ? 'too bright for the shortest exposure, so dim the light.' : 'shorten the exposure or dim the light.')]);
     const s2 = JSON.stringify([r, F && F.coef]);
     if (s2 !== sig) {
       sig = s2; rows.replaceChildren(h('dl', null, ...r.flatMap(([a, b2]) => [h('dt', null, a), h('dd', null, b2)])));
-      terms.replaceChildren(...(F && F.coef ? [h('h3', null, 'Zernike terms'), h('table', { class: 'rt-ltable rt-lzern' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Term'), h('th', { scope: 'col' }, 'nm'))), h('tbody', null, ...F.coef.map((v, i) => h('tr', null, h('td', null, ZERNIKE_NAMES[i + 1]), h('td', { class: 'mono' }, (v * 1e6).toFixed(1).replace('-', '\u2212'))))))] : []));
+      terms.replaceChildren(...(F && F.coef ? [h('h3', null, 'Zernike terms'), h('table', { class: 'rt-ltable rt-lzern' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Term'), h('th', { scope: 'col' }, 'nm'))), h('tbody', null, ...F.coef.map((v, i) => h('tr', null, h('td', null, ZERNIKE_NAMES[i + 1]), h('td', { class: 'mono' }, (v * 1e6).toFixed(1).replace(/^-(?=0\.0$)/, '').replace('-', '\u2212'))))))] : []));
     }
     const d = A.show + '|' + A.off;
     if (C !== shown || d !== drawn) { shown = C; drawn = d; (A.show === 'map' ? map : frame)(C, W); }

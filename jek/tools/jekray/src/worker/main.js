@@ -22,6 +22,7 @@ import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep, trapKeep,
 import { detFieldKey, detectorField, faceFieldJob } from '../engines/pd-cavity.js';
 import { detLevels, opticalJob } from '../engines/elec.js';
 import { STEADY, steadyJob } from '../engines/steady.js';
+import { ccdJob } from '../engines/ccd.js';
 import { setCavExperimental } from '../engines/scatter-cavity.js';
 import { antennaJob } from '../engines/antenna-field.js';
 import { optRun } from '../engines/lens-opt.js';
@@ -145,6 +146,11 @@ export function workerMain() {
         // a fibre tip's, a horn's or a spectrometer's arriving field (engines/pd-cavity.js faceFieldResult)
         const el = getEl(args.id);
         out = el ? faceFieldJob(el) : null;
+      } else if (kind === 'ccd') {
+        // a camera's or a wavefront sensor's exposure, for its panel (engines/ccd.js ccdReadLater)
+        const el = getEl(args.id);
+        out = el && el.type === 'ccd' ? ccdJob(el) : null;
+        if (out) transfer.push(out.C.counts.buffer);
       } else if (kind === 'detlevels') {
         // field-sampled detectors at each level of the drives the page traced them at (engines/elec.js askLevels)
         out = { mw: detLevels(args.states) };

@@ -1139,7 +1139,7 @@ export function fieldArrivals(el) {
   return M.get(k);
 }
 function fieldArrivalsOf(el, legs, n) {
-  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), half = Math.max(el.length || 0, 1e-3) / 2;
+  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), half = Math.max(el.length || 0, 1e-3) / 2 + (el.arr ? 2.5 * el.arr.pitch : 0);        // (a plate of lenslets goes on past the pixels, wfsField)
   return legs.map((h2, i) => {
     const b = h2.sg.b, src = getEl(h2.sg.src);
     if (!src) return null;

@@ -7,7 +7,7 @@ import { clamp } from '../../../shared/core/limits.js';
    What a sweep keeps for its steps: one store
    A sweep comes back to the same steps every cycle, so what was worked out for a step is kept and shown again: its
    trace, the bench's diffracted field, each screen's, the close-up's picture, the 3D view's field volume and its built
-   light, each particle's scattering (and, with a trace, the cavities solved for it). They are kept here, in layers,
+   light, each particle's scattering, each CCD and wavefront sensor's reading (and, with a trace, the cavities solved for it). They are kept here, in layers,
    each layer a Map under the key its result depends on (the bench as traced, the light's geometry, the particle's
    state), which is what a result is found by: one kept under a key is shown only for a bench that gives that very key,
    so a kept result is the result a fresh run would give.
@@ -26,7 +26,7 @@ import { clamp } from '../../../shared/core/limits.js';
    Every answer from a worker is for a generation of the run (stepStore.gen): one that comes back for a run since
    replaced is known by it.
    ========================================================================== */
-export const stepMaps = { trace: new Map(), bench: new Map(), screens: new Map(), closeup: new Map(), vol: new Map(), scat: new Map(), light3d: new Map() };
+export const stepMaps = { trace: new Map(), bench: new Map(), screens: new Map(), closeup: new Map(), vol: new Map(), scat: new Map(), light3d: new Map(), ccd: new Map() };
 /* the memory a sweep's rendered frames may take (ui/sweeps.js FRAME_BUDGET: an eighth of the computer's, 384 MB to 1.5 GB),
    and what the store may hold beyond it: the steps' 3D volumes, particles' answers and traces */
 export const STEP_BUDGET = (() => { const gb = (typeof navigator !== 'undefined' && navigator.deviceMemory) || 8; return clamp(gb * 1024 * 1024 * 1024 / 8, 384e6, 1.5e9); })();

@@ -821,10 +821,13 @@ export const cosmeticMark = () => project.elements.map(e => { let s = ''; for (c
 // how a mount was made and how its optic is held in it: the light meets its bodies where they stand, which are in the key themselves
 const HOLDING = new Set(['stock', 'held']);
 const UNLIT = new Set(['trapRho', 'trapT', 'trapP']);
+// what a camera makes of its light, and how its frame is read and drawn: the light is met by its face alone (engines/ccd.js keeps its readings by these)
+const CCD_READS = new Set(['arr', 'fill', 'sensor', 'qe', 'exposure', 'well', 'read', 'dark', 'gain', 'bits', 'offset', 'noise', 'seed', 'bayer', 'fR', 'fG', 'fB', 'fW', 'fT', 'view']);
 const PLACED = new Set(['x', 'y', 'angle']), DRAWN = new Set(['path', 'ta', 'tb', 'route']);
 function keyCut(k, v) {
   if (COSMETIC.has(k) || HOLDING.has(k)) return undefined;
   if (UNLIT.has(k) && this && this.type === 'particle' && (k === 'trapRho' || this.trapMed !== 'air')) return undefined;
+  if (CCD_READS.has(k) && this && this.type === 'ccd') return undefined;
   if (k === 'mesh' && v && typeof v.data === 'string') return meshMark(v);      // (an imported body: its triangles by their mark, not their megabyte of text)
   if (PLACED.has(k) && this && (this.type === 'fcomp' || this.type === 'pic')) return undefined;
   if (DRAWN.has(k) && this && Array.isArray(this.a) && Array.isArray(this.b)) return undefined;

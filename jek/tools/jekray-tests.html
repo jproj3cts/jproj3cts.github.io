@@ -21057,6 +21057,15 @@ const TESTS = [
     },
   },
   {
+    name: 'Over the empty 2D bench the pointer is the plain arrow, as a left drag there draws a selection box',
+    why: 'it was an open hand, which says that a drag slides the bench (as in 3D, SP-325); over a part it is still the hand that takes hold of one. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), was = cv.className, look = c => { cv.className = c; return W.getComputedStyle(cv).cursor; };
+      try { const out = [look(''), look('over')]; if (out[0] !== 'default' || out[1] === 'default') { console.log('pointer', JSON.stringify(out)); return 0; } return 1; } finally { cv.className = was; }
+    },
+  },
+  {
     name: 'What is typed in a number box is on the bench before anything reads it: Ctrl+S, the page closed, a click elsewhere, Undo and a call; and the digits of “300 mV” never stay on it as volts',
     why: 'a generator’s amplitude typed a key at a time to “300 mV”: from the space on the bench has the 1 V it had, and the file Ctrl+S saves with the caret still in the box has 0.3 V (it had 300); “2k” and pagehide; a servo’s integral gain, whose 0.7 s wait lost it, by Ctrl+S, pagehide, the page hidden, a button’s click with the caret left in the box, a script’s call and Undo (which then takes that very entry back); Ctrl+C takes nothing. Expected: 1',
     want: 1, tol: 0, unit: '',

@@ -714,6 +714,9 @@
   /* on a phone the bar is full: the mark alone (its name in its title and label) */
 
   /* a pinned panel being dragged to a new place by its title */
+  /* a drag begun on the bar, or on a panel's edge or a setting's name, marks none of the page's words; a figure, a table and an explanation can still be marked and copied */
+  .rt-toolbar, .rt-grid { user-select: none; -webkit-user-select: none; }
+  .rt-grid :is(input, textarea, dl, table, p:not(.rt-welcome *), pre, output, .rt-readout, .rt-pt-val), .rt-toolbar :is(input, dialog), .rt-grid dialog { user-select: text; -webkit-user-select: text; }
   .rt-pinned h2 { touch-action: none; user-select: none; -webkit-user-select: none; }
   .rt-pinned.moving { position: relative; z-index: 6; box-shadow: 0 10px 28px rgba(0,0,0,0.28); cursor: grabbing; }
 

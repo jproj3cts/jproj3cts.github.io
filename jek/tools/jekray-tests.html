@@ -4494,8 +4494,8 @@ const TESTS = [
     why: '50.0001539 read 50.000153, another valid number (visit B51S); a wavefront sensor was measured with Fibre and detector on a bench with no fibre (E53S); 85 typed as the lens moved about 80 left only Undo (E11S). 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [], pen = document.createElement('canvas').getContext('2d');
-      const fits = i => { const c = W.getComputedStyle(i); pen.font = c.font; return pen.measureText(i.value).width <= i.offsetWidth - 2 - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) + 0.5; };
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [], wide = [];
+      const fits = i => { wide.push([i.scrollWidth, i.clientWidth, W.getComputedStyle(i).fontSize]); return i.scrollWidth <= i.clientWidth; };      // (the box's own word for it, in whatever font it has)
       J.load(bench('scanends', [src({ name: 'HeNe', width: 2, rays: 5 }), { type: 'mirror', id: 'M', name: 'M', x: 50.0001589, y: 0, angle: 180, length: 25, sweeps: { x: { min: 50.0001539, max: 50.0001639, freq: 0.5, phase: 0, wave: 'sine' } } },
         { type: 'ccd', id: 'W', name: 'WFS', x: 20, y: 60, angle: -90, arr: {} }, { type: 'detector', id: 'P', name: 'PD', x: 0, y: 60, angle: -90, length: 3.6 }])); J.trace();
       D.getElementById('btnScan').click(); await wait(100);
@@ -4508,7 +4508,7 @@ const TESTS = [
       box.focus(); box.value = '85'; for (const e of ['input', 'change']) box.dispatchEvent(new W.Event(e, { bubbles: true })); await wait(100);
       out.push(J.byName('Lens').y === 85, !back().hidden && /^Back to 80 mm/.test(back().textContent)); if (!back().hidden) back().click(); await wait(60); out.push(J.byName('Lens').y === 80, back().hidden);
       D.getElementById('sweepsClose').click();
-      if (!out.every(Boolean)) console.log('scan ends', JSON.stringify(out), fams('W'), fams('P'));
+      if (!out.every(Boolean)) console.log('scan ends', JSON.stringify(out), JSON.stringify(wide), fams('W'), fams('P'));
       return out.every(Boolean) ? 1 : 0;
     },
   },

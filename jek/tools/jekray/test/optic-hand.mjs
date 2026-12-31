@@ -17,6 +17,7 @@ const b = await pw.chromium.launch(); let failed = 0;
 const say = (name, ok, more) => { if (!ok) failed++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + name + (ok ? '' : ': ' + JSON.stringify(more))); };
 const page = async () => {
   const p = await (await b.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
+  p.on('filechooser', () => {});       // (file choosers heard of from the start: the first waitForEvent asks the browser for them as the key goes down, and lost the race)
   await p.goto(`http://localhost:${srv.address().port}/jek/tools/jekray.html?optic`);
   await p.locator('.rt-ldata input[aria-label*="adius"]').first().waitFor(); await p.waitForTimeout(800);
   return p;
@@ -174,11 +175,11 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
 }
 {
   // Ctrl+O is the page's own Open, from a box of the table, with nothing in focus, and on the bench (the browser's own puts the file's text in the page's place)
-  const p = await page(), out = [], asks = async () => { const w = p.waitForEvent('filechooser', { timeout: 3000 }).then(() => true, () => false); await p.keyboard.press('Control+o'); return w; };
+  const p = await page(), out = [], asks = async () => { const w = p.waitForEvent('filechooser', { timeout: 10000 }).then(() => true, () => false); await p.keyboard.press('Control+o'); return w; };
   await p.locator('.rt-ldata input[aria-label*="adius"]').first().focus(); out.push(await asks());
   await p.evaluate(() => document.activeElement.blur()); out.push(await asks());
   out.push(await p.evaluate(() => { const e = new KeyboardEvent('keydown', { key: 'o', ctrlKey: true, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; }));
-  await p.goto(`http://localhost:${srv.address().port}/jek/tools/jekray.html`); await p.locator('#bench').waitFor(); await p.waitForTimeout(1500);
+  await p.goto(`http://localhost:${srv.address().port}/jek/tools/jekray.html`); await p.locator('#bench').waitFor(); await p.waitForFunction(() => window.JEKray); await p.waitForTimeout(1500);
   await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); out.push(await asks());
   say('10 Ctrl+O is the page\u2019s own Open', out.every(Boolean), out);
 }

@@ -7,6 +7,8 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'The <b>Aberrations</b> summary gives the best focus at each edge of the field where the two differ, and a <b>balanced detector</b> past its limit reads the limit everywhere.',
+    'The menu bar no longer turns red under the pointer in a narrow window.',
     'Moving a part to another tab with <b>On tab</b> takes its mount and post with it, and a part <b>duplicated while its sweep plays</b> is copied from where the sweep began.',
     'A <b>wavefront sensor</b> says apart when only the faint edge of the light runs past the field’s grid: its reading stands, and more points are not asked for.',
     'Pick a <b>camera or a wavefront sensor</b> while a sweep plays in the diffracted field, and what it reads at every step is worked out in turn, with a count and the time left.',

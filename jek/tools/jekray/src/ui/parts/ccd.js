@@ -74,7 +74,7 @@ function ccdPicture(el, C, cw, ch) {
   return img;
 }
 
-/* the Frame tab: the exposure as a picture (a line sensor: counts against pixel), its settings and what it comes to */
+/* its Readout: the exposure as a picture (a line sensor: counts against pixel), its settings and what it comes to */
 function ccdFrameSection(el) {
   const cv = h('canvas', { height: '210', style: 'width:100%;display:block;image-rendering:pixelated' }), rows = h('div', { class: 'rt-readout' }), busy = h('p', { class: 'rt-lsub', hidden: '' }, 'Its light is being worked out…');
   const colour = CCD_BAYER.includes(el.bayer);
@@ -165,7 +165,7 @@ function ccdPanel(el) {
     { name: 'Noise in the dark', unit: 'e⁻', read: () => String(+ccdNoise(S(), 0).toPrecision(3)), title: 'rms: the dark charge’s shot noise, the read noise and the step between counts.' },
     { name: 'Dynamic range', unit: 'dB', read: () => (20 * Math.log10(el.well / ccdNoise(S(), 0))).toFixed(1), title: 'The full well over the noise in the dark.' },
   ]));
-  panel.append(helpLine('What it reads, and how.', ['Each beam arrives as its diffracted field on the face, added up over each pixel’s sensitive area; a lamp, which has no field, arrives ray by ray. The watts become photons, the photons electrons at the quantum efficiency, with shot noise; dark charge adds; the well clips; the read adds its noise; the converter gives whole counts. The Frame tab shows one exposure.']));
+  panel.append(helpLine('What it reads, and how.', ['Each beam arrives as its diffracted field on the face, added up over each pixel’s sensitive area; a lamp, which has no field, arrives ray by ray. The watts become photons, the photons electrons at the quantum efficiency, with shot noise; dark charge adds; the well clips; the read adds its noise; the converter gives whole counts. Its Readout shows one exposure.']));
 }
 
 export const CCD_UI = {

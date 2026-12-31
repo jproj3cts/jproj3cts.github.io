@@ -280,7 +280,8 @@ export function wireShare() {
     document.getElementById('shareMake').addEventListener('click', e => { e.target.disabled = true; shareLink().catch(failed).finally(() => { e.target.disabled = false; }); });
     document.getElementById('shareClose').addEventListener('click', () => dlg.close());
     for (const [b, t] of [['shareCopy', 'shareUrl'], ['shareEmbedCopy', 'shareEmbed']]) document.getElementById(b).addEventListener('click', e => {
-      const box = document.getElementById(t); box.select(); for (const [o, l] of [['shareCopy', 'Copy'], ['shareEmbedCopy', 'Copy embed code']]) if (o !== b) document.getElementById(o).textContent = l;
+      const box = document.getElementById(t); box.select(); e.target.style.minWidth = e.target.offsetWidth + 'px';      // (its word changes: the button keeps its size, and the ones beside it their places)
+      for (const [o, l] of [['shareCopy', 'Copy'], ['shareEmbedCopy', 'Copy embed code']]) if (o !== b) document.getElementById(o).textContent = l;
       navigator.clipboard.writeText(box.value).then(() => { e.target.textContent = 'Copied'; }, () => { document.execCommand('copy'); e.target.textContent = 'Copied'; });
     });
   }

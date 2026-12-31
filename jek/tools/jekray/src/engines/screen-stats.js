@@ -210,6 +210,8 @@ export function rayCount(hits) {
   for (const f of by.values()) n += Math.max(...f.values());
   return n;
 }
+/* a spot read from a few rays is a rough one, and says how many: under ten */
+export const fewRays = st => { const n = !st ? 0 : lightMode() === 'rays' ? st.count : st.beams ? 0 : st.rays; return n > 0 && n < 10 ? ' from ' + n + (n === 1 ? ' ray' : ' rays') : ''; };
 /* what a screen's figures (screenStats) are read from: the rays, or in the other light models the Gaussian beams; rays
    too where a source with no beam (a lamp) lands with them, or alone. (Its diffracted field is read by diffraction().) */
 export const screenReadFrom = st => (lightMode() === 'rays' || st && st.rays && !st.beams ? ['rays'] : ['Gaussian beams', ...(st && st.rays ? ['rays'] : [])]);

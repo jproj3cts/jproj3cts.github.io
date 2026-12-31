@@ -1,3 +1,4 @@
+import { lensletWhy } from '../../core/lenslets.js';
 import { ccdGrid, ccdReadLater, wfsFigures, wfsRead } from '../../engines/ccd.js';
 import { WFS_OFF, arrCells, arrDistance, arrFocal, arrIndex, wfsMost } from '../../engines/wfs.js';
 import { ZERNIKE_NAMES } from '../../engines/lens-analysis.js';
@@ -27,9 +28,9 @@ export function wfsSetup(el) {
   const A = el.arr, nm = nmOf(), G = () => ccdGrid(el), at = 'At ' + (+nm.toPrecision(5)) + ' nm.';
   panel.append(h('h3', null, 'Lenslets'), propTable(el, [
     { name: 'Pitch', path: 'arr.pitch', unit: 'mm', dflt: 0.15, title: 'From one lenslet to the next, across and up: square cells with no gap between them.' },
-    { name: 'Radius', path: 'arr.R', unit: 'mm', dflt: 2.3, title: 'Each lenslet\u2019s radius of curvature, in fused silica, facing the light.' },
+    { name: 'Radius', path: 'arr.R', unit: 'mm', dflt: 2.3, opts: { limit: v => lensletWhy(el.arr, 'R', v) }, title: 'Each lenslet\u2019s radius of curvature, in fused silica, facing the light.' },
     { name: 'Conic', path: 'arr.k', dflt: 0 },
-    { name: 'Plate', path: 'arr.t', unit: 'mm', dflt: 1, title: 'The plate\u2019s thickness.' },
+    { name: 'Plate', path: 'arr.t', unit: 'mm', dflt: 1, opts: { limit: v => lensletWhy(el.arr, 't', v) }, title: 'The plate\u2019s thickness.' },
     { name: 'Plate to pixels', path: 'arr.gap', unit: 'mm', dflt: 4.346 },
     { name: 'Focal length', unit: 'mm', read: () => fig(arrFocal(A, nm), 4), title: at },
     { name: 'Lenslets to pixels', unit: 'mm', read: () => fig(arrDistance(A, nm), 4), title: 'As the light goes: the plate\u2019s thickness over its index, and the gap. The spots are sharpest where this is the focal length.' },

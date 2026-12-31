@@ -1362,8 +1362,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-heavy-acts { display: flex; flex-wrap: wrap; gap: 0.35rem; }
   .rt-heavy .rt-btn { font-size: 0.78rem; padding: 0.3rem 0.6rem; color: #fff; background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.3); }
   .rt-heavy .rt-btn:hover { background: rgba(255,255,255,0.18); }
-  .rt-act-text { display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.3rem; line-height: 1.3; white-space: nowrap; }
-  .rt-act-text span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .rt-act-text { display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.3rem; line-height: 1.3; text-wrap: balance; }          /* (on as many lines as it takes: the time left is at its end) */
   .rt-act-pct { font-family: var(--jek-mono); font-variant-numeric: tabular-nums; }
   .rt-act-bar { position: relative; height: 2px; overflow: hidden; background: rgba(127,127,127,0.28); }
   .rt-act-bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--jek-ink-soft); transition: width 0.15s linear; }
@@ -1533,6 +1532,9 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-views { flex-wrap: nowrap; justify-content: space-between; }
   .rt-views > .rt-link.rt-view[data-short] { font-size: 0; }
   .rt-views > .rt-link.rt-view[data-short]::before { content: attr(data-short); font-size: 0.8125rem; }
+  /* (a panel drawn out wide enough has the whole word) */
+  .rt-views:has(> .rt-link.rt-view[data-short]) { container-type: inline-size; }
+  @container (min-width: 345px) { .rt-views > .rt-link.rt-view[data-short^="Polar"] { font-size: 0.8125rem; } .rt-views > .rt-link.rt-view[data-short^="Polar"]::before { content: none; } }
   .rt-zb[data-short] { font-size: 0; }
   .rt-zb[data-short]::before { content: attr(data-short); font-size: 0.75rem; }
   .rt-views > .rt-link.rt-view { padding: 0.35rem 0.32rem; white-space: nowrap; font-size: 0.8125rem; font-weight: 600; color: var(--jek-ink-soft); text-decoration: none !important; border-bottom: 2px solid transparent; }
@@ -2339,6 +2341,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-lanabody { margin-top: 0.4rem; }
   .rt-lplot { position: relative; min-width: 0; }
   .rt-lplot canvas { display: block; width: 100%; }
+  .rt-panel .rt-lread[data-at] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* (one line: under a moving pointer the panel must not jump) */
   .rt-lread { font-size: 0.75rem; color: var(--jek-ink-soft); min-height: 1.1rem; margin-top: 0.2rem; overflow-wrap: anywhere; }
 
   .rt-llegend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.8rem; color: var(--jek-ink); margin: 0.4rem 0; }
@@ -2544,6 +2547,11 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-dock[hidden] { display: none; }
   /* a panel or the dock put away, sliding out over the bench (ui/motion.js) */
   .rt-slideout { position: fixed; z-index: 40; background: var(--jek-panel); pointer-events: none; }
+  /* the edge of a side panel, dragged to widen it (ui/panel.js panelColumns) */
+  .rt-grid { position: relative; }
+  .rt-panelgrip { position: absolute; top: 0; bottom: 0; width: 7px; margin: 0 -3px; cursor: ew-resize; z-index: 3; touch-action: none; }
+  .rt-panelgrip[hidden], .rt-kiosk .rt-panelgrip, body.rt-embed .rt-panelgrip { display: none; }
+  .rt-panelgrip:hover, .rt-panelgrip:focus-visible { background: linear-gradient(90deg, transparent 2px, var(--jek-cyan) 2px 5px, transparent 5px); outline: none; }
   .rt-dock.rt-folded { flex-basis: auto; }
   .rt-dock.rt-folded .rt-dock-body { display: none; }
   .rt-dock-grip { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: ns-resize; z-index: 3; touch-action: none; }
@@ -2568,7 +2576,9 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-swbusy { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; align-self: center; height: 1.6rem; font-size: 0.85rem; flex: 1 1 0; min-width: 0; }
   .rt-dock-head .rt-tabs:has(+ .rt-swbusy:not([hidden])) { flex: 0 1 auto; }
   .rt-swbusy[hidden] { display: none; }
-  .rt-swbusy > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rt-swbusy > span { flex: 0 1 auto; min-width: 0; display: flex; gap: 0.25rem; white-space: nowrap; }
+  .rt-swbusy > span > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .rt-swbusy > span > b { flex: none; font-weight: inherit; }
   .rt-swbusy > .rt-pbar { flex: 0 1 8rem; min-width: 2.5rem; }
   .rt-swbusy > .rt-dock-btn { flex: none; width: 1.6rem; height: 1.6rem; }
   .rt-swbusy:not(.rt-stoppable) > .rt-dock-btn { display: none; }
@@ -2602,7 +2612,8 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
     .rt-dock-head .rt-tabs { min-width: 0; }
     .rt-dock-head > .rt-dock-btn, .rt-swhead-acts { flex: none; }
     .rt-swbusy { flex: 1 0 10rem; gap: 0.3rem; }
-    .rt-swbusy > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 0.7rem; line-height: 1.1; }
+    .rt-swbusy > span { align-items: center; font-size: 0.7rem; line-height: 1.1; }
+    .rt-swbusy > span > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
     .rt-swbusy > .rt-pbar { display: none; }
     #swPlayList { overflow-x: auto; }
   }
@@ -2630,6 +2641,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   /* (its From and To: two boxes and the unit) */
   #sweepsDock .rt-scanrange { display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; font-size: 0.8125rem; color: var(--jek-ink-soft); white-space: pre; }
   #sweepsDock .rt-scanrange input[type="text"] { width: 5rem; height: 1.35rem; padding: 0 0.3rem; text-align: right; font: 0.8125rem var(--jek-mono); border: 1px solid var(--jek-line-2); border-radius: 4px; background: var(--jek-well); color: inherit; }
+  #sweepsDock .rt-scanrange input[type="text"].rt-long { font-size: min(0.8125rem, calc(6.95rem / var(--ch))); flex: none; }        /* smaller type, so that every figure of it shows: 50.0001539 */
   #sweepsDock .rt-rows > .rt-f > select.rt-two { height: 2.4rem; line-height: 1.15; white-space: normal; }
   [data-swpane="scan"] .rt-lread { line-height: 1.75rem; height: 1.75rem; margin: 0; padding-right: 13rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   [data-swpane="scan"] .rt-lread:has(+ .rt-saverow [data-need]) { padding-right: 19rem; }                /* (the buttons with what they need beside them) */
@@ -2638,6 +2650,9 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   #scanPlot[style*="display: block"] ~ .rt-scan-what { display: none; }          /* (what the tab does, said where its plot will be) */
   [data-swpane="scan"] > div > .rt-actions { flex-wrap: wrap; gap: 0.3rem 0.4rem; }
   [data-swpane="scan"] > div > .rt-actions .rt-btn { padding: 0.15rem 0.7rem; max-width: 100%; box-sizing: border-box; }
+  /* (its three buttons on one line where the dock is narrow) */
+  [data-swpane="tol"] > div > .rt-actions { gap: 0.3rem 0.4rem; }
+  [data-swpane="tol"] > div > .rt-actions .rt-btn { padding-left: 0.4rem; padding-right: 0.4rem; }
   /* a study's plot fills the height its column has (redrawn as it changes: plotSize in ui/optimise.js) */
   .rt-dock-two > div:last-child { display: flex; flex-direction: column; }
   .rt-dock-two > div:last-child > * { flex: none; }
@@ -3116,8 +3131,8 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
             <div class="rt-tabs" id="swTabs" role="tablist">
               <button class="rt-tab on" type="button" role="tab" data-swtab="play" aria-selected="true">Play</button>
               <button class="rt-tab" type="button" role="tab" data-swtab="scan" aria-selected="false">Scan</button>
-              <button class="rt-tab" type="button" role="tab" data-swtab="opt" aria-selected="false">Optimise</button>
-              <button class="rt-tab" type="button" role="tab" data-swtab="tol" aria-selected="false">Tolerance</button>
+              <button class="rt-tab" type="button" role="tab" data-swtab="opt" data-need="pro" data-what="optimise the bench" aria-selected="false">Optimise</button>
+              <button class="rt-tab" type="button" role="tab" data-swtab="tol" data-need="pro" data-what="tolerance the bench" aria-selected="false">Tolerance</button>
             </div>
             <div class="rt-swbusy" id="swBusy" hidden role="status">
               <span id="swBusyText"></span>
@@ -3125,6 +3140,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
               <button class="rt-dock-btn rt-ico" type="button" id="swBusyStop" title="Stop: the bench goes back as it was" aria-label="Stop"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 4h8v8H4z"/></svg></button>
             </div>
             <div class="rt-swhead-acts" id="swPlayActs" role="group" aria-label="Every sweep">
+              <button class="rt-dock-btn rt-ico" type="button" id="swStopAll" hidden title="Stop: the steps being worked out are dropped, and every setting goes back to where its sweep began" aria-label="Stop every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 4h8v8H4z"/></svg></button>
               <button class="rt-dock-btn rt-ico" type="button" id="swPlayAll" title="Play every sweep" aria-label="Play every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4.5 3v10l8.5-5z"/></svg></button>
               <button class="rt-dock-btn rt-ico" type="button" id="swPauseAll" title="Pause every sweep" aria-label="Pause every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
               <button class="rt-dock-btn rt-ico" type="button" id="swSync" title="Zero phases: set the phase of every sweep to 0&#176; and start the shared clock again" aria-label="Zero phases"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.8 1.5V14.5 M5.8 4.5A4.3 3.6 0 1 1 5.79 4.5 M13 9.5A1.6 2.4 0 1 1 12.99 9.5"/></svg></button>
@@ -3183,20 +3199,21 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
             </section>
             <section data-swpane="tol" role="tabpanel" class="rt-dock-two" hidden>
               <div>
-                <p class="rt-hint">Moves the ticked settings within their spread, ± about where each is set, to see how far the reading moves.</p>
+                <p class="rt-hint">Moves the ticked settings within their spread, ± about where each is set, to see how far the reading moves. To add a setting, press <b>∿</b> beside it in its part’s panel. It need not be played.</p>
                 <div id="tolVars" class="rt-tol-vars"></div>
                 <div class="rt-rows">
                   <div class="rt-f"><label for="tolTarget">Measured on</label><select id="tolTarget"></select></div>
                   <div class="rt-f"><label for="tolFam">Measured with</label><select id="tolFam"></select></div>
                   <div class="rt-f"><label for="tolMetric">Metric</label><select id="tolMetric"></select></div>
-                  <div class="rt-f"><label for="tolDist">Distribution</label><select id="tolDist">
-                    <option value="gauss">Gaussian, the spread 3 sigma</option>
+                  <div class="rt-f"><label for="tolDist">Distribution</label><select id="tolDist" title="How Monte Carlo draws each setting. Gaussian: the edge of the spread is 3 sigma from where it is set, and a draw past it (1 in 370) is held at the edge. Uniform: anywhere in the spread alike">
+                    <option value="gauss">Gaussian, cut at the spread (3 sigma)</option>
                     <option value="uniform">Uniform across the spread</option>
                   </select></div>
                   <div class="rt-f"><label for="tolN">Trials</label><input id="tolN" type="text" inputmode="numeric" value="200"></div>
                 </div>
                 <div class="rt-actions">
-                  <button class="rt-btn" type="button" id="tolSensRun">Sensitivity</button>
+                  <button class="rt-btn" type="button" id="tolSensRun" title="Each setting alone at each end of its spread">Sensitivity</button>
+                  <button class="rt-btn" type="button" id="tolWorstRun" title="Every setting at an end of its spread at once, the bench traced there. Up to 8 settings, every combination of ends; with more, a search for the worst">Worst case</button>
                   <button class="rt-btn primary" type="button" id="tolRun">Monte Carlo</button>
                 </div>
               </div>
@@ -3210,6 +3227,8 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
         </section>
       </div>
       <aside class="rt-panel" id="panel" aria-label="Properties"></aside>
+      <div class="rt-panelgrip" id="benchGrip" role="separator" aria-orientation="vertical" aria-label="Drag to make the Bench panel wider or narrower" title="Drag to make the panel wider; double-click for its usual width" tabindex="0" hidden></div>
+      <div class="rt-panelgrip" id="panelGrip" role="separator" aria-orientation="vertical" aria-label="Drag to make the settings wider or narrower" title="Drag to make the panel wider; double-click for its usual width" tabindex="0" hidden></div>
     </div>
   </div>
 
@@ -3247,7 +3266,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
 
   <dialog class="rt-dialog rt-wide" id="helpDialog" aria-labelledby="helpTitle">
     <h2 id="helpTitle">Shortcuts</h2>
-    <div class="rt-keycols"><h3>Selecting</h3><dl class="rt-shortcuts"><dt>Click</dt><dd>select an element, a fibre or a tab</dd><dt>Shift- or Ctrl-click</dt><dd>add to the selection, or take out</dd><dt>Drag on empty bench</dt><dd>select a boxful (Shift adds)</dd><dt>Ctrl+A</dt><dd>everything on this tab</dd><dt>Esc</dt><dd>select nothing</dd></dl><h3>Adding</h3><dl class="rt-shortcuts"><dt>A or /</dt><dd>add a part: search, or pick from the tabs</dd><dt>Shift-click a part</dt><dd>add several, the list staying open</dd><dt>Drag a part</dt><dd>from its list onto the bench, to put it there (each button of the rail opens a list)</dd><dt>View › Display… › Parts rail</dt><dd>show or hide the parts rail</dd></dl><h3>Changing</h3><dl class="rt-shortcuts"><dt>Drag</dt><dd>move (the whole selection); the handle turns one</dd><dt>Arrow keys</dt><dd>nudge selected parts by the snap step; Shift: 10 mm</dd><dt>Ctrl+C, Ctrl+X, Ctrl+V</dt><dd>copy, cut, paste, between tabs too</dd><dt>R, Shift+R</dt><dd>turn 90° anticlockwise, clockwise</dd><dt>Ctrl+D</dt><dd>duplicate</dd><dt>Delete</dt><dd>remove</dd><dt>Right-click</dt><dd>rotate, turn round, lock, move to a tab and more</dd><dt>Ctrl+Z, Ctrl+Shift+Z</dt><dd>undo, redo</dd><dt>Tab, Enter</dt><dd>in a part’s number box: the next box</dd><dt>Shift+Enter</dt><dd>in a part’s number box: sweep it, or open its sweep (its ∿)</dd></dl><h3>Looking</h3><dl class="rt-shortcuts"><dt>Arrow keys</dt><dd>pan in 2D or 3D with no part selected. Hold Space to pan with a selection.</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>Right-drag, middle-drag, or Space and drag</dt><dd>pan (one finger on a touch screen); a right-click that does not drag opens the menu</dd><dt>F</dt><dd>fit the view to the bench</dd><dt>Z</dt><dd>zoom to the selection</dd><dt>Point at a beam</dt><dd>its radius there and its waist, in Gaussian beams</dd><dt>Minimap</dt><dd>click or drag it to move about</dd></dl><h3>3D view</h3><dl class="rt-shortcuts"><dt>Drag a part</dt><dd>move it on the table (snapped)</dd><dt>Click a part</dt><dd>its arrows, out of both sides: orange along x, green along y, blue up (in the snap's steps; up, Shift: 0.1 mm)</dd><dt>Click it again</dt><dd>its rings, crossing: drag a ring or its dot; blue turns it (facing), green tips it, orange rolls it about its own axis; Shift: 15° steps, Alt: a tenth as fast</dd><dt>Click it a third time</dt><dd>its arrows again</dd><dt>Right-drag</dt><dd>turn (or drag, set to Trackpad)</dd><dt>Middle-drag, Ctrl+right-drag</dt><dd>pan</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>F, Z</dt><dd>fit, zoom to the selection</dd><dt>Shift+1 to 7</dt><dd>front, back, left, right, top, bottom, isometric</dd></dl><h3>Measuring</h3><dl class="rt-shortcuts"><dt>M</dt><dd>measure: drag a ruler, or pick Angle and click three points</dd><dt>On a beam’s centre line</dt><dd>the ruler gives the optical path too: it snaps to the line within 8 pixels</dd><dt>Shift</dt><dd>place a point freely, not snapped</dd><dt>Delete, Esc</dt><dd>remove the last one, stop measuring</dd></dl><h3>Plots</h3><dl class="rt-shortcuts"><dt>Scroll, drag</dt><dd>zoom and pan (Shift: across only, Alt: up only)</dd><dt>Double-click</dt><dd>back to the whole plot</dd><dt>PNG, CSV</dt><dd>save the plot, or the numbers behind it</dd></dl><h3>Files</h3><dl class="rt-shortcuts"><dt>Ctrl+O</dt><dd>open a file from this computer</dd><dt>Ctrl+S</dt><dd>save a .jekray file</dd><dt>Drop a .zmx or .jekray</dt><dd>onto the bench to open it</dd><dt>Ctrl+K</dt><dd>search every command in the menus</dd><dt>?</dt><dd>this list</dd></dl></div>
+    <div class="rt-keycols"><h3>Selecting</h3><dl class="rt-shortcuts"><dt>Click</dt><dd>select an element, a fibre or a tab</dd><dt>Shift- or Ctrl-click</dt><dd>add to the selection, or take out</dd><dt>Drag on empty bench</dt><dd>select a boxful (Shift adds)</dd><dt>Ctrl+A</dt><dd>everything on this tab</dd><dt>Esc</dt><dd>select nothing</dd></dl><h3>Adding</h3><dl class="rt-shortcuts"><dt>A or /</dt><dd>add a part: search, or pick from the tabs</dd><dt>Shift-click a part</dt><dd>add several, the list staying open</dd><dt>Drag a part</dt><dd>from its list onto the bench, to put it there (each button of the rail opens a list)</dd><dt>View › Display… › Parts rail</dt><dd>show or hide the parts rail</dd></dl><h3>Changing</h3><dl class="rt-shortcuts"><dt>Drag</dt><dd>move (the whole selection); the handle turns one</dd><dt>Arrow keys</dt><dd>nudge selected parts by the snap step; Shift: 10 mm</dd><dt>Ctrl+C, Ctrl+X, Ctrl+V</dt><dd>copy, cut, paste, between tabs too</dd><dt>R, Shift+R</dt><dd>turn 90° anticlockwise, clockwise</dd><dt>Ctrl+D</dt><dd>duplicate</dd><dt>Delete</dt><dd>remove</dd><dt>Right-click</dt><dd>rotate, turn round, lock, move to a tab and more</dd><dt>Ctrl+Z, Ctrl+Shift+Z</dt><dd>undo, redo</dd><dt>Tab</dt><dd>in a part’s number box: the next box</dd><dt>Enter</dt><dd>in a part’s number box: take the value and stay there</dd><dt>Up, Down</dt><dd>in a part’s number box: the row above or below</dd><dt>Shift+Enter</dt><dd>in a part’s number box: sweep it, or open its sweep (its ∿)</dd></dl><h3>Looking</h3><dl class="rt-shortcuts"><dt>Arrow keys</dt><dd>pan in 2D or 3D with no part selected. Hold Space to pan with a selection.</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>Right-drag, middle-drag, or Space and drag</dt><dd>pan (one finger on a touch screen); a right-click that does not drag opens the menu</dd><dt>F</dt><dd>fit the view to the bench</dd><dt>Z</dt><dd>zoom to the selection</dd><dt>Point at a beam</dt><dd>its radius there and its waist, in Gaussian beams</dd><dt>Minimap</dt><dd>click or drag it to move about</dd></dl><h3>3D view</h3><dl class="rt-shortcuts"><dt>Drag a part</dt><dd>move it on the table (snapped)</dd><dt>Click a part</dt><dd>its arrows, out of both sides: orange along x, green along y, blue up (in the snap's steps; up, Shift: 0.1 mm)</dd><dt>Click it again</dt><dd>its rings, crossing: drag a ring or its dot; blue turns it (facing), green tips it, orange rolls it about its own axis; Shift: 15° steps, Alt: a tenth as fast</dd><dt>Click it a third time</dt><dd>its arrows again</dd><dt>Right-drag</dt><dd>turn (or drag, set to Trackpad)</dd><dt>Middle-drag, Ctrl+right-drag</dt><dd>pan</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>F, Z</dt><dd>fit, zoom to the selection</dd><dt>Shift+1 to 7</dt><dd>front, back, left, right, top, bottom, isometric</dd></dl><h3>Measuring</h3><dl class="rt-shortcuts"><dt>M</dt><dd>measure: drag a ruler, or pick Angle and click three points</dd><dt>On a beam’s centre line</dt><dd>the ruler gives the optical path too: it snaps to the line within 8 pixels</dd><dt>Shift</dt><dd>place a point freely, not snapped</dd><dt>Delete, Esc</dt><dd>remove the last one, stop measuring</dd></dl><h3>Plots</h3><dl class="rt-shortcuts"><dt>Scroll, drag</dt><dd>zoom and pan (Shift: across only, Alt: up only)</dd><dt>Double-click</dt><dd>back to the whole plot</dd><dt>PNG, CSV</dt><dd>save the plot, or the numbers behind it</dd></dl><h3>Files</h3><dl class="rt-shortcuts"><dt>Ctrl+O</dt><dd>open a file from this computer</dd><dt>Ctrl+S</dt><dd>save a .jekray file</dd><dt>Drop a .zmx or .jekray</dt><dd>onto the bench to open it</dd><dt>Ctrl+K</dt><dd>search every command in the menus</dd><dt>?</dt><dd>this list</dd></dl></div>
     <p class="rt-aihint">Want an AI assistant to design a bench, or rebuild one from a paper? Give it <a href="jekray-ai-guide.md" download>the JEKray guide for AI assistants</a>, ask for a .jekray file, and paste its answer onto the bench with Ctrl+V.</p>
     <div class="rt-actions"><button class="rt-btn primary" id="helpClose">Close</button></div>
   </dialog>
@@ -18958,11 +18977,19 @@ const tileSteep = T => Math.hypot(...tileGrad(T, T.p / 2 * (1 - 1e-9), T.p / 2 *
 function tileCurv(T, y) { const u = cellOff(T, y), g = tileGrad(T, u, 0)[0], q = Math.max(1e-12, 1 - (1 + T.k) * T.c * T.c * u * u); return T.c / (q * Math.sqrt(q)) / Math.pow(1 + g * g, 1.5); }
 /* the lenslets of a part (el.lenslets: pitch, R, k), as the face's tile; dir -1 where the face's own +x runs out of the glass */
 const tileOf = (L, dir) => (L && L.R ? { p: L.pitch, c: dir / L.R, k: L.k || 0 } : null);
+/* the tightest radius that reaches a cell's corners, and the thinnest plate that holds lenslets that deep, with why */
+const lensletTightest = (p, k) => p * Math.SQRT1_2 * Math.sqrt(Math.max(0, 1 + k)) * 1.02;
+function lensletWhy(L, what, v) {
+  const f = x => String(+x.toPrecision(4));
+  if (what === 'R') return !v ? 'A lenslet needs a radius: ' + f(L.R) + ' mm kept' : Math.abs(v) < lensletTightest(L.pitch, L.k) ? 'Limited to ' + f(L.R) + ' mm, the tightest that reaches the corners of a ' + f(L.pitch) + ' mm cell' : '';
+  const deep = Math.abs(tileDepth(tileOf(L, 1)));
+  return v < 1.2 * deep ? 'Limited to ' + f(1.2 * deep) + ' mm: the lenslets are ' + f(deep) + ' mm deep at their corners, and the plate is at least 1.2 times that' : '';
+}
 /* what the file keeps: a pitch, and a radius no tighter than reaches a cell's corners (R: over 0 a bump, under it a dimple) */
 function normLenslets(L) {
   if (!L || typeof L !== 'object') return undefined;
   const p = Math.max(LENSLET_MIN, Math.min(50, isFinite(L.pitch) ? +L.pitch : 0.3)), k = isFinite(L.k) ? Math.max(-100, Math.min(100, +L.k)) : 0;
-  const least = p * Math.SQRT1_2 * Math.sqrt(Math.max(0, 1 + k)) * 1.02, R = isFinite(L.R) && +L.R ? +L.R : 7;
+  const least = lensletTightest(p, k), R = isFinite(L.R) && +L.R ? +L.R : 7;
   return { pitch: p, R: Math.sign(R) * Math.max(least, Math.abs(R)), k };
 }
 /* ==========================================================================
@@ -32795,6 +32822,8 @@ function overlapRows() {
   const O = overlapping(); if (!O.length) return [];
   return [['Parts overlapping', O.slice(0, 3).map(([a, b]) => a.name + ' and ' + b.name).join('; ') + (O.length > 3 ? '; and ' + (O.length - 3) + ' more' : '')]];
 }
+/* the names of the parts one part stands in, for its own panel */
+const overlapsOf = el => (SOLID.has(el.type) ? overlapping().filter(p => p.includes(el)).map(([a, b]) => (a === el ? b : a).name) : []);
 /* ==========================================================================
    Parameters: every numeric setting has a path (e.g. "surfaces.0.R"), so the
    panel and the sweep animator share one way of reading and writing it
@@ -33257,6 +33286,10 @@ function cavityRange(path, v, el) {
   }
   return null;
 }
+/* a mirror's Angle starts at this either way (degrees): at each end the returned beam is tilted by twice it, some 3 fringes
+   across each millimetre of a red beam in an interferometer. (Light longer than 0.1 mm, an RF bench's, has no fringes that
+   close: as any other part's) */
+const MIRROR_TURN = 0.05;
 /* the range a setting's sweep starts with: v what it is set to, el its part */
 function sweepDefault(path, v, el) {
   const last = path.split('.').pop();
@@ -33267,6 +33300,7 @@ function sweepDefault(path, v, el) {
   }
   const cav = cavityRange(path, v, el);
   if (cav) return { min: cav[0], max: cav[1], freq: 0.5, phase: 0, wave: 'sine' };
+  if (path === 'angle' && el && el.type === 'mirror' && !el.mmw && !benchNms().some(nm => nm > 1e5)) return { min: +(v - MIRROR_TURN).toFixed(6), max: +(v + MIRROR_TURN).toFixed(6), freq: 0.5, phase: 0, wave: 'sine' };
   let lo, hi;
   if (last === 'R' && v === null) { lo = 100; hi = 1000; }
   else if (last === 'reflect') { lo = 0; hi = 100; }
@@ -33528,6 +33562,12 @@ function sweepBack(el, path) {
   const r = began.get(el) && began.get(el)[path];
   return r && r.on && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : undefined;
 }
+/* the same as its row offers it: also from a value typed as it played, which paused it there. (A value typed is one chosen:
+   the next play begins from it, and the sweep removed leaves it, so sweepBack does not count it.) */
+function sweepOffer(el, path) {
+  const r = beganOf(el, path);
+  return r && r.over && !isPlaying(el, path) && getPath(el, path) !== r.v ? r.v : sweepBack(el, path);
+}
 /* While a sweep plays (or the bench stands at a step being rendered for one), its setting is the clock's. What is kept of
    the bench, saved or for Undo, has each as it was before its sweep began: these are those settings, "id|path" → value.
    A paused sweep's setting is the bench's own again, where it stopped (sweepBack is the way back).
@@ -33625,7 +33665,7 @@ function startLoop() {
     const el = getEl(p.id); if (!el) continue;
     const R = began.get(el) || {}, now = getPath(el, p.path);
     if (!R[p.path] || R[p.path].at !== now) R[p.path] = { v: now, at: now };
-    R[p.path].on = true;
+    R[p.path].on = true; delete R[p.path].over;
     if (R[p.path].from === undefined) R[p.path].from = now;
     began.set(el, R);
   }
@@ -33921,11 +33961,35 @@ function sweepsGiveWay(els, paths) {
 function sweepTypedOver(el, path) {
   if (!isPlaying(el, path) && !jobHas(sweepJob, el, path)) return;
   pause(el, path);
+  if (beganOf(el, path)) beganOf(el, path).over = true;
   toast('The sweep of ' + el.name + ': ' + paramLabel(path) + ' is paused, as you have set a value for it. Play it again in the Sweeps panel');
 }
 /* what a move changes of a part, by kind */
 const MOVES = { slide: ['x', 'y'], turn: ['angle', 'held.post', 'held.base'], any: ['x', 'y', 'z', 'angle', 'tip', 'roll', 'held.post', 'held.base'] };
+/* a reload stops the sweeps that play (their settings are kept where they began): how many, left in the tab's own store as
+   the page goes, and said once as it is back */
+const PLAYED_KEY = 'jek-sweeps-played';
+function wireReloadSaid() { window.addEventListener('pagehide', () => { try { sessionStorage.setItem(PLAYED_KEY, String(playing.size)); } catch (err) { /* not said */ } }); }
+function reloadSaid(restored) {
+  let n = 0;
+  try { n = +sessionStorage.getItem(PLAYED_KEY) || 0; sessionStorage.removeItem(PLAYED_KEY); } catch (err) { return; }
+  if (restored && n && allSweeps().length) toast((n === 1 ? 'The sweep that was playing' : 'The ' + n + ' sweeps that were playing') + ' stopped as the page was reloaded. Play ' + (n === 1 ? 'it' : 'them') + ' again in the Sweeps panel');
+}
 function pauseAll() { drivesHold(); stopStep(stopAll); updateSweepButtons(); }
+/* whether a sweep's steps are being worked out: its field, its traces, a sensor's readings, a particle's light or the steps between */
+const stepsWorking = () => !!sweepJob || HOLD.on || playing.size > 0 && !!(TRACES.run || FINER.run || AHEAD.run || scatAheadOn());
+/* Stop: what is being worked out is dropped, and each sweep it stops goes back to where it began (as its row's Back to does).
+   One Undo step, and none where every setting is back where it was before this play */
+function stopSweeps() {
+  const list = [...playing.values()].map(p => [getEl(p.id), p.path]);
+  for (const q of sweepJob ? sweepJob.list : []) if (!list.some(([e, p]) => e === q[0] && p === q[1])) list.push(q);
+  drivesHold();
+  stopStep(() => {
+    stopAll();
+    for (const [el, path] of list) { const v = el && el.sweeps && el.sweeps[path] ? sweepBack(el, path) : undefined; if (v !== undefined) setParam(el, path, v); }
+  });
+  changed(false); updateSweepButtons();
+}
 /* (another bench takes this one's place, its own step kept: they stop with no step of theirs) */
 function stopAll() {
   if (sweepJob) sweepJob.cancel();
@@ -52483,6 +52547,7 @@ function elecPanelFor(el) {
       box.append(param(label.replace('V or A', el.input && el.input[0] === 'i' ? 'A' : 'V'), el, k),
         readRow({ name: 'Outputs carry', read: () => (el.sens > 0 ? 'X and Y, 10 V at full scale' : 'X and Y themselves'), title: 'With a sensitivity of 0 the x and y outputs carry X and Y as they are; with a full scale, 10 V where X or Y equals it.' }));
     } else box.append(param(label, el, k));
+    if (el.kind === 'servo' && k === 'sign') box.lastElementChild.title = 'The error is the input less the setpoint, times this sign. +: the output rises while the input is above the setpoint, which locks where more output gives less input. \u2212: the output falls, which locks where more output gives more input.';
   }
   // a figure or two that follow from a block's settings alone, among them
   const sg = v => String(+(+v).toPrecision(4)), pick = { amp: () => [{ name: 'Gain, in decibels', unit: 'dB', read: () => (el.gain > 0 ? sg(20 * Math.log10(el.gain)) : null) }],
@@ -54394,7 +54459,7 @@ function prismPanel(el) {
     selectField('Shape', Object.entries(PRISM_SHAPES), () => el.shape, v => { removeSweeps(el, 'thickness'); el.shape = v; }, { wide: true }),
     param(el.shape === 'window' || el.shape === 'dove' ? 'Height (mm)' : el.shape === 'right' || el.shape === 'amici' ? 'Leg length (mm)' : el.shape === 'polygon' ? 'Height (mm)' : el.shape === 'penta' || el.shape === 'pellin' ? 'First face (mm)' : 'Side (mm)', el, 'size', { wide: el.shape !== 'window' }),
   );
-  if (el.shape === 'window') rows.append(param('Thickness (mm)', el, 'thickness'), param('Wedge (\u00b0)', el, 'wedge', el.sampler ? {} : { blank: 0, placeholder: 'none' }));
+  if (el.shape === 'window') rows.append(param('Thickness (mm)', el, 'thickness', el.lenslets ? { limit: v => lensletWhy(el.lenslets, 't', v) } : {}), param('Wedge (\u00b0)', el, 'wedge', el.sampler ? {} : { blank: 0, placeholder: 'none' }));
   if (el.shape === 'window') rows.append(selectField('Weak front reflection', [['', 'as the bench'], ['1', 'always followed']], () => (el.sampler ? '1' : ''), v => { if (v) el.sampler = true; else delete el.sampler; }));
   // (a right-angle prism's long face: its leg times \u221a2)
   if (el.shape === 'right' || el.shape === 'amici') rows.append(readRow({ name: 'Hypotenuse', unit: 'mm', read: () => String(+(el.size * Math.SQRT2).toPrecision(5)), title: 'Its long face: the leg length times \u221a2.' }));
@@ -54421,7 +54486,7 @@ function prismPanel(el) {
     const L = el.lenslets, nm = benchNms()[0], f = () => Math.abs(L.R) / (refIndex(el.material, nm) - 1);
     panel.append(h('h3', null, 'Lenslets'), propTable(el, [
       { name: 'Pitch', path: 'lenslets.pitch', unit: 'mm', dflt: 0.3, title: 'From one lenslet to the next, across and up: square cells with no gap between them, on the face towards the light.' },
-      { name: 'Radius', path: 'lenslets.R', unit: 'mm', dflt: 7, title: 'Each lenslet\u2019s radius of curvature. Over 0 a bump, which focuses; under 0 a dimple. No tighter than reaches the cell\u2019s corners.' },
+      { name: 'Radius', path: 'lenslets.R', unit: 'mm', dflt: 7, opts: { limit: v => lensletWhy(el.lenslets, 'R', v) }, title: 'Each lenslet\u2019s radius of curvature. Over 0 a bump, which focuses; under 0 a dimple. No tighter than reaches the cell\u2019s corners.' },
       { name: 'Conic', path: 'lenslets.k', dflt: 0 },
       { name: 'Focal length', unit: 'mm', read: () => (L.R < 0 ? '\u2212' : '') + f().toPrecision(4), title: 'At ' + (+nm.toPrecision(5)) + ' nm.' },
       { name: 'Focal ratio', read: () => 'f/' + (f() / L.pitch).toPrecision(3) },
@@ -54951,9 +55016,9 @@ function wfsSetup(el) {
   const A = el.arr, nm = nmOf(), G = () => ccdGrid(el), at = 'At ' + (+nm.toPrecision(5)) + ' nm.';
   panel.append(h('h3', null, 'Lenslets'), propTable(el, [
     { name: 'Pitch', path: 'arr.pitch', unit: 'mm', dflt: 0.15, title: 'From one lenslet to the next, across and up: square cells with no gap between them.' },
-    { name: 'Radius', path: 'arr.R', unit: 'mm', dflt: 2.3, title: 'Each lenslet\u2019s radius of curvature, in fused silica, facing the light.' },
+    { name: 'Radius', path: 'arr.R', unit: 'mm', dflt: 2.3, opts: { limit: v => lensletWhy(el.arr, 'R', v) }, title: 'Each lenslet\u2019s radius of curvature, in fused silica, facing the light.' },
     { name: 'Conic', path: 'arr.k', dflt: 0 },
-    { name: 'Plate', path: 'arr.t', unit: 'mm', dflt: 1, title: 'The plate\u2019s thickness.' },
+    { name: 'Plate', path: 'arr.t', unit: 'mm', dflt: 1, opts: { limit: v => lensletWhy(el.arr, 't', v) }, title: 'The plate\u2019s thickness.' },
     { name: 'Plate to pixels', path: 'arr.gap', unit: 'mm', dflt: 4.346 },
     { name: 'Focal length', unit: 'mm', read: () => fig(arrFocal(A, nm), 4), title: at },
     { name: 'Lenslets to pixels', unit: 'mm', read: () => fig(arrDistance(A, nm), 4), title: 'As the light goes: the plate\u2019s thickness over its index, and the gap. The spots are sharpest where this is the focal length.' },
@@ -56205,7 +56270,7 @@ function fillReadout(box, el) {
       rows = [model, ...(el.absorb && missedSide(el) === 'back' ? [['Light on its back', 'some, stopped there']] : []), ...(st.beams ? [[stops ? 'Beams arriving' : 'Beams crossing', String(st.beams)], ...behindRow(el)] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
         [stops ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + lightShare(el, st.powerPct, 'what its sources emit') + countedFrom(countedRays(el))],
         ...cavityRow(el), ...(st.beams && beamWasCut(el) ? [['Beam', 'cut on its way; its spread from the cut is in the diffracted field']] : []),
-        ...(st.dark ? [['Spot', 'none: the beams cancel'], ['Power without interference', fmtMw(st.incMw)]] : [['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid, st.centroidV), ['RMS spot', fmtLen(st.rms)], [widthName(st), fmtLen(st.full)]]),
+        ...(st.dark ? [['Spot', 'none: the beams cancel'], ['Power without interference', fmtMw(st.incMw)]] : [['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid, st.centroidV), ['RMS spot', fmtLen(st.rms) + fewRays(st)], [widthName(st), fmtLen(st.full)]]),
         ['Mean optical path', fmtLen(st.oplMean)]];
       const K = st.stokes;
       if (K.S0 > 0) {
@@ -56852,18 +56917,22 @@ function mainMeasure(el) {
   const own = metricsOf(el).filter(m => !metricWhy(el, m)).map(m => m.key), lead = { field: ['fw', 'psca'], gauss: ['bw'], rays: ['rms'] }[lightMode()] || [];
   return [...lead, 'dmw', 'cmw', 'nmw', 'couple', 'blocked', 'efl'].find(k => own.includes(k)) || own[0] || '';
 }
+// (what a device reads is named for the device: a wavefront sensor on a bench with no fibre was measured with "Fibre and detector")
+const deviceName = el => (el.type === 'fibre' ? 'Fibre' : el.type !== 'ccd' ? 'Detector' : el.arr ? 'Wavefront sensor' : 'Camera');
 /* the measures' families as this light model has them: in the diffracted field its own come first, and those of the beams
    and rays under it say that they are */
 const metricFams = el => {
-  if (lightMode() !== 'field') return METRIC_FAMS;
-  const own = METRIC_FAMS.filter(([f]) => f === 'field');
-  return [...own, ...METRIC_FAMS.filter(([f]) => f !== 'field').map(([f, t]) => [f, f === 'rays' && metricKind(el) === 'screen' ? t + ', from the ' + (screenReadFrom(screenStats(el)).join(' and the ') || 'beams') : t])];
+  const all = METRIC_FAMS.map(([f, t]) => [f, f === 'device' && el ? deviceName(el) : t]);
+  if (lightMode() !== 'field') return all;
+  const own = all.filter(([f]) => f === 'field');
+  return [...own, ...all.filter(([f]) => f !== 'field').map(([f, t]) => [f, f === 'rays' && metricKind(el) === 'screen' ? t + ', from the ' + (screenReadFrom(screenStats(el)).join(' and the ') || 'beams') : t])];
 };
 /* The far end of a tolerance study's trials (sorted, lowest first), by which way the reading is wanted: large (power, coupling),
    small (a spot), or at what the bench as set gives (a place, a tilt: either side of it is as bad). most: what 90% of them
    keep to, says: in what words; worst: the trial furthest gone */
+const wantedWay = (M, nominal) => (!M || M.absolute || !isFinite(nominal) || nominal === null ? 'match' : M.goals[0]);
 function trialsWorst(samples, nominal, M) {
-  const n = samples.length, want = !M || M.absolute || !isFinite(nominal) || nominal === null ? 'match' : M.goals[0];
+  const n = samples.length, want = wantedWay(M, nominal);
   if (want === 'max') return { most: samples[Math.min(n - 1, Math.floor(0.1 * n))], says: ', 90% at least ', worst: samples[0] };
   if (want === 'min') return { most: samples[Math.min(n - 1, Math.floor(0.9 * n))], says: ', 90% at most ', worst: samples[n - 1] };
   const at = nominal !== null && isFinite(nominal) ? nominal : samples[n >> 1], off = samples.map(v => Math.abs(v - at)).sort((a, b) => a - b);
@@ -56919,7 +56988,7 @@ function partHeadline(el) {
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
     const inBeams = lightMode() !== 'rays' && screenStats(el).beam, lost = inBeams ? lostAberration(el) : null, spots = inBeams && lightMode() === 'gauss' ? lostSpots(el) : '';
     // (rays' powers add as powers, where by two paths of one laser they would interfere)
-    return 'Spot ' + t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + (spots ? ', without the spots of ' + spots : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + (p > 100.05 ? lightShare(el, p, whoseLight(screenStats(el))) : t('power', p) + ' of ' + whoseLight(screenStats(el))) + countedFrom(countedRays(el)) : '')
+    return 'Spot ' + t('rms', r) + ' RMS' + fewRays(screenStats(el)) + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + (spots ? ', without the spots of ' + spots : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + (p > 100.05 ? lightShare(el, p, whoseLight(screenStats(el))) : t('power', p) + ' of ' + whoseLight(screenStats(el))) + countedFrom(countedRays(el)) : '')
       + (lightMode() === 'rays' && twoPaths(el) ? '. Its power and spot add the paths as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '')
       + (lightMode() === 'field' ? ' \u00b7 from the ' + screenReadFrom(screenStats(el)).join(' and the ') : '');
   };
@@ -57513,6 +57582,60 @@ function* monteCarloGen(vars, target, key, trials, dist) {
   }
   run.end();
   return { samples: samples.sort((a, b) => a - b), nominal, met, done: i };
+}
+
+/* The worst case: every setting at one end or the other of its spread at once, the bench traced there. Up to WORST_ALL
+   settings, every combination of ends (2 to the number of them). With more, a search: each setting's two ends are traced
+   alone, then all together, from the ends that were worst alone and from the opposite ones; from both, one setting at a
+   time is turned to its other end wherever that is worse, until none is. A reading that is bad either way (trialsWorst)
+   is searched up and down. Returns { nominal, samples (sorted), worst, at: [{ hi, v }] a setting, where it stood at the
+   worst, tried, of (how many combinations there are), met, none }, or null with the bench changed meanwhile. met: the
+   combinations that ran a part into another, none: those with no reading. */
+const WORST_ALL = 8;
+function* worstCaseGen(vars, target, key) {
+  pauseAll();
+  const n = vars.length, ends = vars.map(([el, path]) => tolSpread(el, path, getPath(el, path))), whole = n <= WORST_ALL, M = metricByKey(key);
+  const run = studyRun(true, vars.map(([el]) => el), () => vars.every(([el]) => getEl(el.id) === el) && getEl(target.id) === target);
+  const was = overlapping(), seen = new Map();
+  let traces = 0, moved = false;
+  const now = () => ({ i: traces, n: whole ? 2 ** n + 1 : 0 });
+  // c: an end a setting, 0 or 1 (null: left where it is set)
+  const at = function* (c) {
+    const k = c.map(e => e ?? '-').join('');
+    if (seen.has(k)) return seen.get(k);
+    if (moved) return { v: null };
+    let meet = '', stood = null;
+    const r = yield* run.read(() => vars.forEach(([el, path], i) => { if (c[i] !== null) setParam(el, path, ends[i][c[i]]); }),
+      () => { stood = vars.map(([el, path]) => getPath(el, path)); return (meet = nowMeet(was)) ? null : metricRaw(target, key); }, now);
+    if (r.moved) { moved = true; return { v: null }; }
+    const q = { c: c.slice(), v: r.v !== null && isFinite(r.v) ? r.v : null, meet, stood };
+    seen.set(k, q); traces++;
+    if (!(yield* run.turn(now))) moved = true;
+    return q;
+  };
+  const nominal = (yield* at(vars.map(() => null))).v;
+  if (whole) for (let m = 0; m < 2 ** n && !moved; m++) yield* at(vars.map((_, i) => m >> i & 1));
+  else {
+    const alone = [];
+    for (let i = 0; i < n; i++) { const one = e => vars.map((_, j) => (j === i ? e : null)); alone.push([(yield* at(one(0))).v, (yield* at(one(1))).v]); }
+    const want = wantedWay(M, nominal);
+    for (const way of want === 'max' ? [-1] : want === 'min' ? [1] : [1, -1]) {
+      const bad = v => (v === null ? -Infinity : way * v), first = alone.map(([a, b]) => (bad(b) > bad(a) ? 1 : 0));
+      for (const from of [first, first.map(e => 1 - e)]) {
+        let best = yield* at(from);
+        for (let i = 0, still = 0; still < n && !moved; i = (i + 1) % n) {
+          const q = yield* at(best.c.map((e, j) => (j === i ? 1 - e : e)));
+          if (bad(q.v) > bad(best.v)) { best = q; still = 0; } else still++;
+        }
+        if (moved) break;
+      }
+    }
+  }
+  if (moved) return null;
+  run.end();
+  const all = [...seen.values()].filter(q => !q.c.includes(null)), read = all.filter(q => q.v !== null), samples = read.map(q => q.v).sort((a, b) => a - b);
+  const worst = samples.length ? trialsWorst(samples, nominal, M).worst : null, q = read.find(x => x.v === worst);
+  return { nominal, samples, worst, at: q ? q.c.map((e, i) => ({ hi: !!e, v: q.stood[i] })) : [], tried: all.length, of: 2 ** n, met: all.filter(x => x.meet).length, none: all.filter(x => x.v === null && !x.meet).length };
 }
 
 function drawHistogram(cv, samples, key) {
@@ -59237,13 +59360,12 @@ let refs = [];          // { node, sync() }, refreshed while dragging or animati
 /* Tabs and plot choices belong to each element, so two pinned screens can show different plots */
 const viewState = new Map();
 /* another bench opened: a tab its parts' namesakes gave way from (tabLeft, ui/panels.js) is not theirs to open again */
-function forgetTabsLeft() { for (const v of viewState.values()) v.tabLeft = null; panelSide = null; }
+function forgetTabsLeft() { for (const v of viewState.values()) v.tabLeft = null; }
 /* ---------- A part's two sides ----------
    A part that reads the light has its panel in two: Setup (screenTab 'params': its name, place and settings, its colours
-   and holder) and Readout (any other screenTab: what it reads). The side last chosen by hand goes with the selection from
-   part to part; until one is, each part opens as it was left, or as its bench was saved. */
-let panelSide = null, freshPick = false;
-function sideForgotten() { panelSide = null; }
+   and holder) and Readout (any other screenTab: what it reads). Each part opens on the side it was left on, or as its bench was
+   saved: a side chosen on one part went with the selection to the next, so a lens opened on Readout after a sensor's was
+   read, and a sensor on Setup after a lens was set. */
 /* the parts whose Readout is in tabs of their own making; every other part's own panel is written whole and split here
    (splitSides). An instrument (a scope, an analyser, a lock-in, a servo) keeps its screen beside the knobs it is turned by, and
    a component written by hand what it says of its code beside the code */
@@ -59256,8 +59378,7 @@ function showSide(el, side) {
   else if (side === 'setup' && on) { V.readTab = V.screenTab; V.screenTab = 'params'; V.tabLeft = null; }
 }
 function sideSwitch(el) {
-  const on = vs(el).screenTab !== 'params', mine = panel === mainPanel;
-  const go = side => () => { if (mine) panelSide = side; showSide(el, side); renderPanel(); };
+  const on = vs(el).screenTab !== 'params', go = side => () => { showSide(el, side); renderPanel(); };
   const b = (side, text, lit, title) => h('button', { class: 'rt-side' + (lit ? ' on' : ''), type: 'button', 'data-keep': '', 'aria-pressed': String(lit), title, onclick: go(side) }, text);
   return h('div', { class: 'rt-sides', role: 'group', 'aria-label': 'What the panel shows' },
     b('setup', 'Setup', !on, 'Its name, place and settings'), b('read', 'Readout', on, 'What it reads of the light that reaches it'));
@@ -59656,8 +59777,8 @@ function param(label, el, path, opts = {}) {
   return wrap;
 }
 /* A part's settings as a table: a row a setting, its name, its value, its unit and its sweep's \u223f each in a column of
-   their own, under section rows. A value reads as plain text until it is pointed at or typed in; Enter and the up and
-   down arrows go from row to row, as in a spreadsheet. rows: a string (a section's name), or
+   their own, under section rows. A value reads as plain text until it is pointed at or typed in; Enter takes it, and
+   the up and down arrows go from row to row. rows: a string (a section's name), or
      { name, path, unit, opts, dflt, title }   a setting (dflt: its value on a new plain part: a row still at it is dimmed,
                                                so what has been set stands out)
      { name, read: () => text, unit, title }   a figure worked out from the settings, shown among them, not typed
@@ -59723,9 +59844,10 @@ function propTable(el, rows) {
   }
   return T;
 }
-/* From box to box down a panel, whichever of its tables they are in: Enter on through every number and word, a table of
-   numbers' cells among them, the up and down arrows from row to row. What was typed is taken first, which may make the
-   panel afresh (a focal length does): the next box is then found again, by its setting and its place. */
+/* Enter takes what was typed and stays in its box, nothing scrolled; the up and down arrows go from row to row down a
+   panel, whichever of its tables they are in. What was typed is taken first, which may make the panel afresh (a focal
+   length does): the box is then found again, by its setting and its place. */
+function enterStays(box) { box.blur(); if (box.isConnected) { box.focus({ preventScroll: true }); box.select(); } }
 const STEP_BOXES = 'input[type="text"]:not(:disabled)', stepsHeld = new WeakSet();
 function panelSteps(box) {
   if (stepsHeld.has(box)) return;
@@ -59736,13 +59858,13 @@ function panelSteps(box) {
     const row = e.key !== 'Enter', from = e.target;
     if (row && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!from.matches || !from.matches(row ? '.rt-pt-row > input' : 'input[inputmode="decimal"], .rt-pt-row > input') || from.closest('.rt-readout')) return;
-    const all = boxes(row), k = all.indexOf(from) + (e.key === 'ArrowUp' ? -1 : 1), to = all[k];
+    const all = boxes(row), k = all.indexOf(from) + (!row ? 0 : e.key === 'ArrowUp' ? -1 : 1), to = all[k];
     if (k < 0 || !to) return;
     e.preventDefault();
     const name = named(to);
     from.blur();
     const now = to.isConnected ? null : boxes(row), next = !now ? to : now.filter(i => named(i) === name).sort((a, b) => Math.abs(now.indexOf(a) - k) - Math.abs(now.indexOf(b) - k))[0] || now[k];
-    if (next) { next.focus(); next.select(); }
+    if (next) { next.focus(row ? undefined : { preventScroll: true }); next.select(); }
   });
 }
 /* Which parts' panels are tables: every free-space part (and an imported body), every fibre component, every circuit
@@ -60030,6 +60152,51 @@ function sheetReveal(el) {
 }
 /* (a part put somewhere after it was selected, a drop: shown above the sheet where it now is) */
 const sheetShows = el => sheetReveal(el);
+/* The side panels' columns: 330 px each, or as wide as an edge was dragged to (kept in this browser), never so wide that the
+   bench between them has under 360 px. bench, right: whether the Bench panel is out, and how many are on the right */
+const PANEL_W = 330, PANEL_KEY = appStoreKey('jek-panel-widths');
+let panelWas = null, columnsNow = null;
+function panelWidths() {
+  if (!panelWas) { try { panelWas = JSON.parse(localStorage.getItem(PANEL_KEY) || '{}') || {}; } catch (err) { panelWas = {}; } }
+  return panelWas;
+}
+function panelColumns(grid, phone, bench, right) {
+  columnsNow = { grid, phone, bench, right };
+  const W = panelWidths(), all = grid.clientWidth || 0, ask = k => Math.max(PANEL_W, +W[k] || PANEL_W);
+  let b = bench ? ask('bench') : 0, r = right ? ask('part') : 0;
+  // (no room for both as asked: what is over the usual width is given up, the Bench panel's first)
+  const over = () => b + r * right - (all - 360);
+  if (over() > 0 && b) b = Math.max(PANEL_W, b - over());
+  if (over() > 0 && r) r = Math.max(PANEL_W, r - over() / right);
+  b = Math.round(b); r = Math.floor(r);
+  grid.style.gridTemplateColumns = phone ? '' : (b ? b + 'px ' : '') + 'minmax(240px, 1fr)' + (r ? ' repeat(' + right + ', ' + r + 'px)' : '');
+  const bg = document.getElementById('benchGrip'), pg = document.getElementById('panelGrip');
+  bg.hidden = phone || !b; bg.style.left = b + 'px';
+  pg.hidden = phone || !r; pg.style.right = r * right + 'px';
+}
+function wirePanelGrips() {
+  const keep = () => { try { localStorage.setItem(PANEL_KEY, JSON.stringify(panelWidths())); } catch (err) { /* private window: not kept */ } };
+  const put = (k, w) => { panelWidths()[k] = Math.max(PANEL_W, Math.min(900, Math.round(w))); const C = columnsNow; if (C) panelColumns(C.grid, C.phone, C.bench, C.right); };
+  for (const [id, k, way] of [['benchGrip', 'bench', 1], ['panelGrip', 'part', -1]]) {
+    const grip = document.getElementById(id), now = () => (k === 'bench' ? parseFloat(grip.style.left) : parseFloat(grip.style.right) / Math.max(1, columnsNow.right));
+    // (the plots in a panel are drawn at the width it has: again once the edge is let go)
+    const done = () => { panelWidths()[k] = now(); keep(); renderPanel(); };
+    grip.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault(); grip.setPointerCapture(e.pointerId);
+      const x0 = e.clientX, w0 = now(), n = k === 'bench' ? 1 : Math.max(1, columnsNow.right);
+      const move = ev => put(k, w0 + way * (ev.clientX - x0) / n);
+      const up = () => { grip.removeEventListener('pointermove', move); for (const t of ['pointerup', 'pointercancel']) grip.removeEventListener(t, up); done(); };
+      grip.addEventListener('pointermove', move); for (const t of ['pointerup', 'pointercancel']) grip.addEventListener(t, up);
+    });
+    grip.addEventListener('dblclick', () => { put(k, PANEL_W); done(); });
+    grip.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault(); e.stopPropagation(); put(k, now() + way * (e.key === 'ArrowRight' ? 24 : -24)); done();
+    });
+  }
+  window.addEventListener('resize', () => { const C = columnsNow; if (C) panelColumns(C.grid, phoneSheet(), C.bench, C.right); });
+}
 function setPanelClosed(v) { if (!v) hidBy = null; return (panelClosed = v); }
 /* View › Side panels, ticked while a panel is out: it puts them all away (the Bench panel, the selection's, the pinned ones),
    the selection kept, and brings back what it put away, or what a × closed last. They stay away, whatever is picked, till
@@ -60088,13 +60255,12 @@ function renderPanel() {
   const grid = mainPanel.parentElement, right = (mainShows ? 1 : 0) + (hidBy ? 0 : pins.length);
   grid.style.setProperty('--rt-cols', String(Math.max(1, right)));
   grid.classList.toggle('rt-nopanel', !right && !benchShows);          // the bench across the whole width
-  grid.style.gridTemplateColumns = phone ? '' : (benchShows ? '330px ' : '') + 'minmax(240px, 1fr)' + (right ? ' repeat(' + right + ', 330px)' : '');
+  panelColumns(grid, phone, benchShows, right);
   if (benchShows) { renderInto(benchBox, null); holdScroll(benchBox, benchScroll); }
   // (another part's panel starts at its top; the same one's keeps its place)
   const now = panelOf();
-  if (now !== mainFor) { mainFor = now; freshPick = true; mainPanel._hold = null; mainPanel.scrollTop = 0; }
+  if (now !== mainFor) { mainFor = now; mainPanel._hold = null; mainPanel.scrollTop = 0; }
   if (mainShows) renderInto(mainPanel, sel);
-  freshPick = false;
   mainPanel.classList.toggle('rt-tall', sheetTall);
   // newly selected on a phone: kept clear of the sheet
   if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); if (opens && !phone) showBesidePanel(selection().length ? selection().map(e => e.id) : [sel.id]); requestRender(); }
@@ -60211,7 +60377,7 @@ function showSection(name) {
   if (panelsAsked()) renderPanel();
   const look = () => [...mainPanel.querySelectorAll('.rt-sech')].find(q => q.textContent.trim() === name), sel = selected();
   let h3 = look();
-  if (!h3 && sel && twoSided(sel) && vs(sel).screenTab !== 'params') { panelSide = 'setup'; showSide(sel, 'setup'); renderPanel(); h3 = look(); }      // (on its Setup, with its Readout open)
+  if (!h3 && sel && twoSided(sel) && vs(sel).screenTab !== 'params') { showSide(sel, 'setup'); renderPanel(); h3 = look(); }      // (on its Setup, with its Readout open)
   if (!h3) return false;
   if (h3.parentElement.classList.contains('shut')) h3.click();
   h3.scrollIntoView({ block: 'start' });
@@ -60342,7 +60508,7 @@ function setStockHolder(o, style, step = true) {      // (step false: part of a 
    it, stock or imported. H: the mounted optic it is, or null */
 const HOLDS = { fixed: () => 'This holder holds it level: its tip and roll stay at 0. Its Angle is the post turned in its holder.',
   kin: o => (holderKind(o) === 'ring'
-    ? 'This holder tips it and tilts it, up to ' + kinLimit(o) + '° either way each, on its two adjusters, about the ball at the plate’s corner. Its Angle is Post + Tilt: typed there, a change within the adjuster’s reach is the Tilt, and a larger one puts the holder down again facing the new way.'
+    ? 'This holder tips it and tilts it, up to ' + kinLimit(o) + '° either way each, on its two adjusters, about the ball at the plate’s corner, so its X and Y move as it tilts, and its height as it tips. Its Angle is Post + Tilt: typed there, a change within the adjuster’s reach is the Tilt, and a larger one puts the holder down again facing the new way.'
     : 'This holder tips it and rolls it, up to ' + KIN_TIP + '° either way each, on its two adjusters, about the ball at the plate’s corner. Its Angle is the post turned in its holder.'),
   turn: () => 'This holder lets it turn about its own axis (its roll), the ring turning with it. Its tip stays at 0. Its Angle is the post turned in its holder.' };
 function holderSection(o, H) {
@@ -60412,7 +60578,6 @@ function renderPanelBody(el) {
 
   if (el.suppressed) { suppressedPanel(el); return; }
   const asTable = tablePart(el), sided = twoSided(el);
-  if (sided && freshPick && panelSide && panel === mainPanel) showSide(el, panelSide);
   const reading = sided && vs(el).screenTab !== 'params';
   // (a readout tab, Rays, Diffraction, Pulse…, starts with its own view: no Name row there)
   const onSub = reading;
@@ -60432,6 +60597,10 @@ function renderPanelBody(el) {
   pinTitle(title, el.id, () => selectEl(el));
   panel.append(title);
   if (locked) panel.append(h('div', { class: 'rt-locknote' }, 'Locked as designed in ' + des.name + '. Open the padlock to edit here, or open its lens design.'));
+  // (also on the Bench panel's first line, out of sight while a part is picked in a narrow window)
+  const meets = h('p', { class: 'rt-locknote', hidden: '' });
+  bindSync(meets, () => { const L = overlapsOf(el); meets.hidden = !L.length; sayText(meets, L.length ? 'Overlaps ' + L.slice(0, 3).join(', ') + (L.length > 3 ? ' and ' + (L.length - 3) + ' more' : '') + ': two solid parts in one place.' : ''); });
+  panel.append(meets);
   const sides = sided ? sideSwitch(el) : null;
   if (sides) panel.append(sides);
   const asm = assumedBox(el);
@@ -60518,7 +60687,7 @@ function renderPanelBody(el) {
     const own = ownTabs(el), n = splitSides(from, own && reading ? mid : undefined, reading);
     // (nothing of the light is read off it: its panel is its settings alone)
     if (!own && !n) {
-      if (reading) { vs(el).screenTab = 'params'; freshPick = false; refs = []; renderPanelBody(el); return; }
+      if (reading) { vs(el).screenTab = 'params'; refs = []; renderPanelBody(el); return; }
       sides.remove();
     }
     if (reading && (el.type !== 'detector' || horn || vs(el).screenTab === 'figs') && (el.type !== 'particle' || vs(el).screenTab === 'scatter')) { const box = panel.querySelector('.rt-readout'), scan = scanRow(el);      // (with the figures it scans)
@@ -60853,7 +61022,7 @@ function readoutTabs(el, stabs) {
   });
   panel.append(tabs);
   const tab = vs(el).screenTab;
-  if (tab === 'figs') { panel.append(readoutBox('screen'), el.type === 'mirror' && el.mmw && el.R ? readoutBox('mirror') : '', h('div', { class: 'rt-actions' }, acctMark(h('button', { class: 'rt-btn', onclick: () => exportScreen(el) }, 'Export data (CSV)'), 'export a ' + el.type + '\u2019s data'))); return true; }
+  if (tab === 'figs') { panel.append(readoutBox('screen'), el.type === 'mirror' && el.mmw && el.R ? readoutBox('mirror') : '', h('div', { class: 'rt-actions' }, acctMark(dataBtn(el, 'rt-btn'), 'export a ' + el.type + '\u2019s data'))); return true; }
   if (tab === 'plots') { screenPlots(el); return true; }
   if (tab === 'rays') { rayPlots(el); return true; }
   if (tab === 'aber') { aberSection(el); return true; }
@@ -60922,14 +61091,14 @@ function rayPlots(el) {
   const cv = h('canvas', { height: '170', style: 'width:100%;display:block' });
   const note = h('p', { class: 'note', style: 'margin-top:0.4rem' });
   const getZ = () => plotZoom(el, 'ray-' + vs(el).rayView), redraw = () => drawRayPlot(cv, note, el);
-  panel.append(h('div', { style: 'margin-top:0.35rem' }, plotFrame(cv, () => 'ray-' + vs(el).rayView, getZ, redraw)),
-    zoomControls(cv, getZ, redraw, () => vs(el).rayView === 'power', dataBtn(el)), note);
+  panel.append(h('div', { style: 'margin-top:0.35rem' }, plotFrame(cv, () => 'ray-' + vs(el).rayView, getZ, redraw)), plotReading(cv),
+    zoomControls(cv, getZ, redraw, () => vs(el).rayView === 'power', dataBtn(el)), note, note._more = h('p', { class: 'note' }));
   bindSync(cv, () => drawRayPlot(cv, note, el));
 }
 
 const ABER_PLOTS = [
   ['spots', 'Spot diagram across the field'],
-  ['fan', 'Ray fans: landing point against pupil'],
+  ['fan', 'Ray fans across the field'],
   ['wave', 'Wavefront error against pupil'],
   ['curv', 'Field curvature: best focus against field'],
   ['dist', 'Distortion against field'],
@@ -60954,7 +61123,7 @@ function aberSection(el) {
   const note = h('p', { class: 'note', style: 'margin-top:0.4rem' });
   const box = h('div', { class: 'rt-readout' });
   const getZ = () => plotZoom(el, 'aber-' + vs(el).aberView), redraw = () => drawAberPlot(cv, note, el);
-  panel.append(h('div', { style: 'margin-top:0.35rem' }, plotFrame(cv, () => 'aber-' + vs(el).aberView, getZ, redraw)),
+  panel.append(h('div', { style: 'margin-top:0.35rem' }, plotFrame(cv, () => 'aber-' + vs(el).aberView, getZ, redraw)), plotReading(cv),
     zoomControls(cv, getZ, redraw), note, box);
   let sig = '';
   bindSync(cv, () => {
@@ -61016,11 +61185,8 @@ function plotNone(cv, note, why) {
 }
 function drawAberPlot(cv, note, el) {
   plotNone(cv, note, '');
-  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 200;
-  cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
-  const c = cv.getContext('2d');
-  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
-  cv._full = null; cv._csv = null;
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, c = cv.getContext('2d');
+  cv._full = null; cv._csv = null; cv._at = null;
   const A = aberrations(el), view = vs(el).aberView;
   const ok = A ? A.fields.filter(f => f.ok) : [];
   if (!ok.length) { plotNone(cv, note, A ? 'Too few rays reach this screen.' : (tabWhy(el).aber || 'No rays of a fan reach this screen') + '.'); return; }
@@ -61034,7 +61200,7 @@ function drawAberPlot(cv, note, el) {
   } else if (view === 'fan') {
     series = ok.map(f => ({ H: f.H, pts: f.rho.map((r, i) => [r, f.spot[i]]) })); lines = true;
     sx = { kind: 'plain', title: 'pupil, ρ' }; sy = { kind: 'len', title: 'landing point from the chief ray' };
-    text = 'Transverse ray aberration against pupil coordinate, a line a field (blue to red, one edge of the field to the other).';
+    text = 'Transverse ray aberration against pupil coordinate, a line a field.';
   } else if (view === 'wave') {
     series = ok.map(f => ({ H: f.H, pts: f.rho.map((r, i) => [r, f.W[i]]) })); lines = true;
     sx = { kind: 'plain', title: 'pupil, ρ' }; sy = { kind: 'plain', title: 'wavefront error, waves' };
@@ -61048,9 +61214,9 @@ function drawAberPlot(cv, note, el) {
     sx = fT; sy = { kind: 'plain', title: 'distortion, %' };
     text = 'The chief ray’s height against the paraxial one, as a percentage of it.';
   } else {
-    series = [{ H: 0, pts: ok.map(f => [f.f, f.rmsW]) }, { H: 1, pts: ok.map(f => [f.f, f.rmsWbest]) }]; lines = true;
+    series = [{ H: 0, name: 'at the screen', pts: ok.map(f => [f.f, f.rmsW]) }, { H: 1, name: 'at best focus', pts: ok.map(f => [f.f, f.rmsWbest]) }]; lines = true;
     sx = fT; sy = { kind: 'plain', title: 'RMS wavefront error, waves' };
-    text = 'RMS wavefront error at the screen (green) and at each field’s best focus (red); 0.07 waves is the Maréchal criterion for diffraction-limited.';
+    text = 'RMS wavefront error at the screen and at each field’s best focus; 0.07 waves is the Maréchal criterion for diffraction-limited.';
   }
   const all = series.flatMap(S => S.pts).filter(q => isFinite(q[0]) && isFinite(q[1]));
   if (!all.length) { plotNone(cv, note, 'Nothing to show.'); return; }
@@ -61058,24 +61224,59 @@ function drawAberPlot(cv, note, el) {
   let x0 = Math.min(...all.map(q => q[0])), x1 = Math.max(...all.map(q => q[0])), y0 = Math.min(...all.map(q => q[1])), y1 = Math.max(...all.map(q => q[1]));
   if (x1 - x0 < 1e-12) { const m = Math.abs(x0) * 0.1 + 1e-6; x0 -= m; x1 += m; }
   if (y1 - y0 < 1e-12) { const m = Math.abs(y0) * 0.1 + 1e-6; y0 -= m; y1 += m; }
+  // (room for the dots at the edges, which were half cut off)
+  { const m = (x1 - x0) * DOT_ROOM; if (!lines) { x0 -= m; x1 += m; } }
   if (view === 'spots') { const m = (y1 - y0) / Math.max(2, ok.length - 1) * 0.6; y0 -= m; y1 += m; }
   const Z = plotZoom(el, 'aber-' + view), [xa, xb] = zoomRange(Z, 'x', x0, x1), [ya, yb] = zoomRange(Z, 'y', y0, y1);
-  const Ar = plotArea(c, w, hgt, [ya, yb], sy);
+  // which line is which: a field's angle or object height, or the name of its curve
+  const fName = v => (A.point ? fmtLen(v) : (+v.toPrecision(3)) + '°'), said = S => S.name || fName(ok.find(f => f.H === S.H).f);
+  for (const S of series) S.colour = series.length === 1 ? getCss('--jek-cyan') : col(S.H);
+  const K = keyRows(c, w, lines ? series.map(S => ({ name: series.length > 1 ? said(S) : '', colour: S.colour })) : []), hgt = 200 + K.h;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
+  const Ar = plotArea(c, w, hgt, [ya, yb], sy, { top: K.top });
   cv._area = Ar; cv._full = { x: [x0, x1], y: [y0, y1] };
   const X = v => Ar.l + (v - xa) / (xb - xa) * Ar.w, Y = v => Ar.t + Ar.h - (v - ya) / (yb - ya) * Ar.h;
   c.save(); c.beginPath(); c.rect(Ar.l, Ar.t - 3, Ar.w + 3, Ar.h + 6); c.clip();
   if (ya < 0 && yb > 0) { c.strokeStyle = inkA(0.15); c.beginPath(); c.moveTo(Ar.l, Y(0)); c.lineTo(Ar.l + Ar.w, Y(0)); c.stroke(); }
   for (const S of series) {
-    const cS = series.length === 1 ? getCss('--jek-cyan') : col(S.H);
-    c.strokeStyle = cS; c.fillStyle = cS; c.lineWidth = 1.4;
+    c.strokeStyle = S.colour; c.fillStyle = S.colour; c.lineWidth = 1.4;
     if (lines) { c.beginPath(); S.pts.forEach(([x, y], i) => { if (i) c.lineTo(X(x), Y(y)); else c.moveTo(X(x), Y(y)); }); c.stroke(); }
     if (!lines || series.length === 1) for (const [x, y] of S.pts) { c.beginPath(); c.arc(X(x), Y(y), view === 'spots' ? 1.6 : 2.2, 0, 2 * Math.PI); c.fill(); }
   }
   c.restore();
-  drawAxes(c, Ar, [xa, xb], [ya, yb], sx, sy);
+  drawCurveKey(c, K);
+  drawAxes(c, Ar, [xa, xb], [ya, yb], sx, sy, { titleAt: K.titleAt });
+  // (a curve's points can be far apart: the nearest, however far)
+  const near = series.flatMap(S => S.pts.map(([x, y]) => ({ px: X(x), py: Y(y), say: () => (lines ? (series.length > 1 ? said(S) + ', ' : '') + nameSaid(x, sx) + ': ' + valueSaid(y, sy) : pointSaid(x, y, sx, sy)) })));
+  cv._at = (x, y) => nearestSaid(near, x, y, lines ? 400 : 16);
+  cv._reads();
   updateSyncButtons();
   sayText(note, text);
 }
+
+/* a dot's room inside a plot's edges, as a share of its range; and a plotted point in words, each figure after its axis's name */
+const DOT_ROOM = 0.04;
+const valueSaid = (v, s) => (s.kind === 'len' ? fmtLen(v) : (+v.toPrecision(4)) + ((/, ([^,ρ]*)$/.exec(s.title || '') || [])[1] || '').replace(/^(?!°)(?=.)/, ' '));
+const nameSaid = (v, s) => (s.title || 'position').replace(/, [^,]*$| \(.*$/, '') + ' ' + valueSaid(v, s);
+const pointSaid = (x, y, sx, sy) => nameSaid(x, sx) + ', ' + nameSaid(y, sy);
+/* how far across its source's beam each ray left it, from −1 at one edge to 1 at the other: the pupil a ray fan is drawn
+   against (a lamp's rays, which leave in every direction from all over its face, are in the order they were sent) */
+function pupilOf(hits) {
+  const kept = new Map();
+  return t => {
+    const sid = t.sid || t.id.split(':')[0];
+    if (!kept.has(sid)) {
+      const s = getEl(sid), at = new Map();
+      if (s && s.type === 'source' && !lampEmits(s)) for (const [p, , i] of rayPattern(s, s.rays)) at.set(i, 2 * p);
+      const n = Math.max(...hits.filter(q => (q.sid || q.id.split(':')[0]) === sid).map(q => q.k));
+      kept.set(sid, k => (at.has(k) ? at.get(k) : n > 0 ? 2 * k / n - 1 : 0));
+    }
+    return kept.get(sid)(t.k);
+  };
+}
+/* an unpolarised source sends each ray as two halves, one polarised up (s) and one in the bench plane (p): which this is */
+const rayHalf = t => { const s = getEl(t.sid || t.id.split(':')[0]); return s && s.type === 'source' && sourcePol(s).length === 2 ? (/:1(@|$)/.test(t.fam) ? 'p' : 's') : ''; };
 
 function drawRayPlot(cv, note, el) {
   plotNone(cv, note, '');
@@ -61089,7 +61290,7 @@ function drawRayPlot(cv, note, el) {
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, w, hgt);
-  cv._full = null; cv._csv = null;
+  cv._full = null; cv._csv = null; cv._at = null;
   updateSyncButtons();
   if (!all.length || !st || st.empty) { plotNone(cv, note, (tabWhy(el).rays || 'Nothing has reached this screen') + '.'); return; }
 
@@ -61113,8 +61314,9 @@ function drawRayPlot(cv, note, el) {
     pts = front.map((t, i) => [t.y, (mean - L[i]) / lam, t]);           // (positive where it leads, as on the Aberrations tab)
     yl = 'wavefront error (waves)'; sy.title = 'wavefront error, waves';
   } else if (vs(el).rayView === 'fan') {
-    pts = all.map(t => [t.k, t.y - centroid, t]); xl = 'ray number across the fan'; yl = 'position from centroid (mm)';
-    sx = { kind: 'plain', title: 'ray number' }; sy = { kind: 'len', title: 'from the centroid' };
+    const pupil = pupilOf(all);
+    pts = all.map(t => [pupil(t), t.y - centroid, t]); xl = 'pupil (−1 to 1)'; yl = 'position from centroid (mm)';
+    sx = { kind: 'plain', title: 'pupil (−1 to 1)' }; sy = { kind: 'len', title: 'from the centroid' };
   } else if (vs(el).rayView === 'angle') {
     pts = all.map(t => [t.y, Math.asin(clamp(t.dly, -1, 1)) / deg, t]); yl = 'angle from the normal (deg)'; sy.title = 'angle from the normal, °';
   } else {
@@ -61122,12 +61324,19 @@ function drawRayPlot(cv, note, el) {
   }
   pts = pts.filter(q => isFinite(q[0]) && isFinite(q[1]));
   if (!pts.length) { plotNone(cv, note, 'That plot has nothing to show for these rays.'); return; }
-  plotCsv(cv, plotName(el, RAY_PLOTS, vs(el).rayView), [xl, yl, ...(st.mixed ? ['wavelength (nm)'] : [])], pts.map(([x, y, t]) => st.mixed ? [x, y, t.nm] : [x, y]));
+  // (an unpolarised ray's two halves land as one, but each has a power of its own: told apart on that plot)
+  const split = vs(el).rayView === 'power' && pts.some(q => rayHalf(q[2]));
+  plotCsv(cv, plotName(el, RAY_PLOTS, vs(el).rayView), [xl, yl, ...(st.mixed ? ['wavelength (nm)'] : []), ...(split ? ['half'] : [])], pts.map(([x, y, t]) => [x, y, ...(st.mixed ? [t.nm] : []), ...(split ? [rayHalf(t)] : [])]));
 
   const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (x1 - x0 < 1e-12) { x0 -= 1; x1 += 1; }
+  // (a fan has no height of its own: a spot's own width, up as across, or its view was 0.2 mm whatever its size)
+  const flat = vs(el).rayView === 'spot' && x1 - x0 > 1e-9 && y1 - y0 < 1e-12;
+  if (flat) { const m = (x1 - x0) / 8; y0 -= m; y1 += m; }
   if (y1 - y0 < 1e-12) { y0 -= Math.abs(y0 || 1) * 0.1 + 1e-9; y1 += Math.abs(y1 || 1) * 0.1 + 1e-9; }
+  // (room for the dots at the edges, which were half cut off)
+  { const mx = (x1 - x0) * DOT_ROOM, my = (y1 - y0) * DOT_ROOM; x0 -= mx; x1 += mx; y0 -= my; y1 += my; }
   // (a spot's shape is its own: the full view as many millimetres to a pixel up as across, about the middle of the spot;
   // twice, as the labels up the side are measured over the range they are for)
   if (vs(el).rayView === 'spot') for (let k = 0; k < 2; k++) {
@@ -61135,7 +61344,8 @@ function drawRayPlot(cv, note, el) {
     x0 = mx - s * B.w; x1 = mx + s * B.w; y0 = my - s * B.h; y1 = my + s * B.h;
   }
   const [xa, xb] = zoomRange(Z, 'x', x0, x1), [ya, yb] = zoomRange(Z, 'y', y0, y1);
-  const A = plotArea(c, w, hgt, [ya, yb], sy);
+  const K = keyRows(c, w, split ? [{ name: 's half', dot: true, colour: getCss('--jek-cyan') }, { name: 'p half', ring: true, colour: getCss('--jek-cyan') }] : []);
+  const A = plotArea(c, w, hgt, [ya, yb], sy, { top: K.top });
   cv._area = A; cv._full = { x: [x0, x1], y: [y0, y1] };
   const X = v => A.l + (v - xa) / (xb - xa) * A.w;
   const Y = v => A.t + A.h - (v - ya) / (yb - ya) * A.h;
@@ -61146,9 +61356,14 @@ function drawRayPlot(cv, note, el) {
   }
   // (light of more than one wavelength: each in its own colour)
   c.fillStyle = getCss('--jek-cyan');
-  for (const [x, y, t] of pts) { const px = X(x), py = Y(y); if (st.mixed) c.fillStyle = wavelengthColour(t.nm); if (px < A.l - 3 || px > A.l + A.w + 3) continue; c.beginPath(); c.arc(px, py, 1.8, 0, Math.PI * 2); c.fill(); }
+  for (const [x, y, t] of pts) { const px = X(x), py = Y(y); if (st.mixed) c.fillStyle = wavelengthColour(t.nm); if (px < A.l - 3 || px > A.l + A.w + 3) continue; c.beginPath();
+    if (split && rayHalf(t) === 'p') { c.strokeStyle = c.fillStyle; c.lineWidth = 1.2; c.arc(px, py, 3.4, 0, Math.PI * 2); c.stroke(); } else { c.arc(px, py, 1.8, 0, Math.PI * 2); c.fill(); } }
   c.restore();
-  drawAxes(c, A, [xa, xb], [ya, yb], sx, sy);
+  drawCurveKey(c, K);
+  drawAxes(c, A, [xa, xb], [ya, yb], sx, sy, { titleAt: K.titleAt });
+  const near = pts.map(([x, y, t]) => ({ px: X(x), py: Y(y), say: () => pointSaid(x, y, sx, sy) + (split && rayHalf(t) ? ' (' + rayHalf(t) + ' half)' : '') + (st.mixed ? ', ' + (+t.nm.toPrecision(6)) + ' nm' : '') }));
+  cv._at = (x, y) => nearestSaid(near, x, y);
+  cv._reads();
   updateSyncButtons();
   // (the words give a length in the unit its axis is in; the CSV keeps to mm)
   const inUnit = (t, s, a, b) => (s.kind === 'len' ? t.replace(/\(mm\)$/, '(' + axisUnit('len', a, b) + ')') : t);
@@ -61157,11 +61372,15 @@ function drawRayPlot(cv, note, el) {
     (st.mixed && vs(el).rayView === 'wave' ? ', ' + (+st.nm.toPrecision(6)) + ' nm only' : '') + '.' +
     (vs(el).rayView === 'spot' ? (all.some(t => t.z) ? ' Every ray is traced exactly in 3D, up and down as across, so the spot shows the aberrations as they are.'
       : ' Every ray lands at the beam height: give a source a pattern across the beam (a cross, a grid or hexapolar rings, with the 3D view on) to spread them up and down.') : ''));
+  // (longer words of their own, so that the line above stays short enough to be shown under the plot)
+  if (note._more) sayText(note._more, split ? 'This light is unpolarised, so each ray is two dots, each with half of the power it was sent with: a dot for the half polarised up from the bench (s), a ring for the half polarised in the bench plane (p).'
+    : vs(el).rayView === 'fan' ? 'The pupil here is the source\u2019s beam: \u22121 and 1 are the rays that left its two edges.' : '');
 }
 
 /* a part's data saved from beside a plot's own PNG and CSV: the same small button, in words that say it is not this
    plot's numbers alone */
-const dataBtn = el => h('button', { class: 'rt-zb', type: 'button', title: 'Everything this ' + el.type + ' records in one file: its rays, its plots and what it reads. CSV, beside it, is this plot alone', onclick: () => exportScreen(el) }, 'All ' + el.type + ' data (CSV)');
+const dataBtn = (el, cls = 'rt-zb') => h('button', { class: cls, type: 'button', title: 'One file of the rays this ' + el.type + ' records, its binned intensity and, in the diffracted field, its profile, enclosed energy and MTF. The maps are not in it: save each by CSV, beside its plot',
+  onclick: () => exportScreen(el) }, 'All ' + el.type + ' data (CSV)');
 function screenPlots(el) {
   panel.append(propTable(el, [{ name: 'MTF quoted at', path: 'mtfFreq', unit: 'lp/mm' },
     { name: 'Focus model', choose: [['auto', 'Vector when steep'], ['on', 'Always vector'], ['off', 'Paraxial only']], get: () => el.vectorFocus, set: v => { el.vectorFocus = v; },
@@ -67597,7 +67816,7 @@ function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
     c.fillText(t.text, x0 - 5, p); last = p - 5;
   }
   const titleY = axisTitle(sy, ty.unit);
-  if (titleY && A.t >= 16) {
+  if (titleY && A.t >= 16) {                                      // (opt.titleAt: over a key to the curves, which is over the plot)
     // clear of the top tick's label, and of the sync button in the corner: a long title shrinks, then is cut short
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     const room = opt.titleRoom || (c.canvas.clientWidth || right + 6) - 30;
@@ -67606,9 +67825,57 @@ function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
     // (its unit is kept: what is cut short is the name before it)
     const unit = (/(, [^,()]+| \([^()]*\))$/.exec(titleY) || [''])[0], end = '\u2026' + unit;
     if (c.measureText(t).width > room) { t = titleY.slice(0, titleY.length - unit.length); while (c.measureText(t + end).width > room && t.length > 4) t = t.slice(0, -1); t = t.trimEnd() + end; }
-    c.fillText(t, 2, A.t - 8);
+    c.fillText(t, 2, opt.titleAt || A.t - 8);
   }
   c.restore();
+}
+
+/* The key to a plot's curves, in rows between the up axis's title and the plot (over the curves it hid them): items
+   { name, colour, dash, faint, or dot or ring for plotted points }. keyRows lays them out for the plot's width, before its canvas is sized for them */
+const KEY_ROW = 13, KEY_TOP = 29, KEY_SWATCH = 18;
+function keyRows(c, w, items) {
+  c.save(); c.font = axisFont();
+  const at = []; let x = 2, row = 0;
+  for (const S of items.length > 1 ? items : []) {
+    const wt = KEY_SWATCH + 4 + c.measureText(S.name).width;
+    if (x > 2 && x + wt > w - 4) { x = 2; row++; }
+    at.push({ S, x, row }); x += wt + 10;
+  }
+  c.restore();
+  return { at, h: at.length ? KEY_ROW * (row + 1) : 0, top: 26 + (at.length ? KEY_ROW * (row + 1) : 0), titleAt: 18 };
+}
+function drawCurveKey(c, K) {
+  c.save(); c.font = axisFont(); c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 1.5;
+  for (const { S, x, row } of K.at) {
+    const y = KEY_TOP + KEY_ROW * row;
+    c.strokeStyle = S.colour; c.setLineDash(S.dash ? [4, 3] : S.faint ? [1, 3] : []);
+    c.beginPath();
+    if (S.dot || S.ring) { c.arc(x + KEY_SWATCH - 5, y, S.dot ? 1.8 : 3.4, 0, 2 * Math.PI); c.fillStyle = S.colour; if (S.dot) c.fill(); else c.stroke(); } else { c.moveTo(x, y); c.lineTo(x + KEY_SWATCH, y); c.stroke(); }
+    c.fillStyle = getCss('--jek-ink-soft'); c.fillText(S.name, x + KEY_SWATCH + 4, y);
+  }
+  c.restore();
+}
+/* The value at the pointer, on a line of its own under a plot: each draw leaves cv._at, the words for a point of the canvas */
+function plotReading(cv) {
+  const line = h('div', { class: 'rt-lread mono', 'aria-live': 'off', 'data-at': '' }, '\u00a0');
+  let at = null;
+  cv._reads = () => { const t = at && cv._at && cv._at(...at) || '\u00a0'; if (line.textContent !== t) line.textContent = t; };
+  cv.addEventListener('pointermove', e => { const q = cv.getBoundingClientRect(); at = [e.clientX - q.left, e.clientY - q.top]; cv._reads(); });
+  cv.addEventListener('pointerleave', () => { at = null; cv._reads(); });
+  return line;
+}
+/* the words for the plotted point nearest the pointer, within reach (px) of it: pts { px, py, say } */
+function nearestSaid(pts, x, y, reach = 16) {
+  let best = null, d = reach * reach;
+  for (const q of pts) { const e = (q.px - x) ** 2 + (q.py - y) ** 2; if (e < d) { d = e; best = q; } }
+  return best ? best.say() : '';
+}
+/* a curve's height at x, between its two points either side; null off its ends */
+function curveAt(xs, ys, x) {
+  const n = xs.length; if (!(n > 1) || x < xs[0] || x > xs[n - 1]) return null;
+  let i = 1; while (i < n - 1 && xs[i] < x) i++;
+  const f = (x - xs[i - 1]) / ((xs[i] - xs[i - 1]) || 1);
+  return ys[i - 1] + f * (ys[i] - ys[i - 1]);
 }
 
 /* ---------- Matching one plot's axes on the others like it ----------
@@ -67781,7 +68048,8 @@ function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       // (bes
   const xAt = Z => { const F = Z.freeze && Z.freeze.x || cv._full && cv._full.x; return F && F[0] === 0 && Z.cx - 0.5 / Z.kx < 1e-9 ? 0 : 0.5; };
   const area = () => cv._area || { l: 0, t: 0, w: cv.clientWidth || 1, h: cv.clientHeight || 1 };
   const tip = 'Ctrl+scroll, or pinch, to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan, double-click to reset. Scroll alone moves the panel';
-  cv.style.cursor = 'crosshair'; cv.title = tip;
+  // (the plot's own tip is short: the whole of it, over a map, hid the map. It is on the row of buttons)
+  cv.style.cursor = 'crosshair'; cv.title = cv._reads ? 'Ctrl+scroll to zoom, drag to pan' : tip;
   cv.addEventListener('wheel', e => {
     if (!(e.ctrlKey || e.metaKey)) return;
     const Z = getZ(); if (!Z) return;
@@ -67901,7 +68169,7 @@ function diffractionSection(el, more) {
     cv.style.opacity = box.style.opacity = late ? '0.5' : '';
     // (nothing to draw: why, where the plot would be, and no plot or buttons for it. Its field on the way: the plot keeps its place)
     const none = !D && !busy;
-    why.hidden = !none; frame.hidden = zoom.hidden = none;
+    why.hidden = !none; frame.hidden = zoom.hidden = reads.hidden = none;
     if (!D) {
       keyBox.style.display = 'none';
       if (none) scaleRow.style.display = 'none';
@@ -67914,7 +68182,7 @@ function diffractionSection(el, more) {
     drawDiff(cv, D, el, busy);
     const two = !D.symmetric;
     const rows2 = [];
-    if (keyed) keyBox.replaceChildren(...diffKey(vs(el).diffView, el));
+    if (keyed) keyBox.replaceChildren(...diffKey(vs(el).diffView, el, D));
     if (vs(el).diffView === 'phase') {
       rows2.push(['Phase of', D.launches > 1 ? 'the strongest beam\u2019s laser' : 'the light'], ['Along', 'its polarisation at its brightest point']);
     }
@@ -67969,7 +68237,7 @@ function diffractionSection(el, more) {
         : 'the light from its steepest part lands in the wrong place and these figures are only roughly right. ')
       + steepHint(D.engine === 'round', gaussSrcs(), 'Raise the source\u2019s grid points') + '.' : '';
     if (vs(el).diffView === 'phase') notes.unshift('The phase of the field across the screen, \u2212\u03c0 to \u03c0 as hue, brightness by its amplitude: taken along the polarisation of its brightest point, whose phase is zero. A beam meeting the screen at an angle shows tilt fringes; a diverging or converging one, rings of its curvature; a vortex, its turns of phase round a dark core.' + (D.launches > 1 ? ' Only the strongest laser\u2019s light has a phase here; the others add to the irradiance alone.' : ''));
-    if (vs(el).diffView === 'pol') notes.unshift('The polarisation at each point: the colour is how circular it is (S3/S0: red right-handed, blue left-handed, white linear), its brightness the irradiance, and each ellipse the shape the field traces there, its long axis the direction of the polarisation (across the map is in the bench plane, p; up it, out of the plane, s). Separate lasers add as Stokes parameters, so where they overlap the light is partly polarised and the ellipses shrink by its degree of polarisation.');
+    if (vs(el).diffView === 'pol') notes.unshift('The polarisation at each point: the colour is how circular it is (S3/S0: red right-handed, blue left-handed, white linear), its brightness the irradiance, and each ellipse the shape the field traces there, its long axis the direction of the polarisation (across the map is in the bench plane, p; up it, out of the plane, s). Separate lasers add as Stokes parameters, so where they overlap the light is partly polarised and the ellipses shrink by its degree of polarisation. Light less than 5% polarised has none, and is white as well.');
     if (late) notes.push('Updating\u2026');
     box.replaceChildren(...(steep ? [h('p', { class: 'note' }, steep)] : []), h('dl', null, ...rows2.flatMap(([a, b2]) => [h('dt', null, a), h('dd', null, b2)])),
       ...notes.map(t => h('p', { class: 'note' }, t)));
@@ -67977,15 +68245,18 @@ function diffractionSection(el, more) {
   const getZ = () => plotZoom(el, vs(el).diffView), redraw = () => { const { D, busy } = diffractionLater(el); drawDiff(cv, D, el, busy); };
   const why = h('p', { class: 'rt-plotnone', hidden: true }), frame = plotFrame(cv, () => 'diff-' + vs(el).diffView, getZ, redraw);
   // (no zoom while nothing is drawn: the plot would come up later zoomed to where the wheel had been)
-  const zoom = zoomControls(cv, () => (cv._full ? getZ() : null), redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more, face);
-  panel.append(tabs, scaleRow, why, frame, keyBox, curveKey, zoom, box);
+  const reads = plotReading(cv), zoom = zoomControls(cv, () => (cv._full ? getZ() : null), redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more, face);
+  panel.append(tabs, scaleRow, why, frame, reads, keyBox, curveKey, zoom, box);
   bindSync(cv, refresh);
 }
 
+/* light less polarised than this is drawn and named as unpolarised */
+const UNPOL = 0.05;
 /* the line under the curves (Profiles, MTF, Enclosed energy): which line is which way and, with more than one light
    arriving, whose curves they are and where their 0 is */
 function curveWords(D, view) {
-  if (['map', 'phase', 'pol'].includes(view)) return '';
+  if (view === 'pol') return D.dop !== null && D.dop < UNPOL ? 'This light is unpolarised, so no ellipses are drawn on it: white is no polarisation here.' : '';
+  if (view === 'map' || view === 'phase') return '';
   const out = [], bands = (D.map.bands || []).length;
   if (!D.symmetric && view !== 'ee') out.push('Solid: in the bench plane. Dashed: out of it.');
   if (D.laser && (D.lasers > 1 || bands > 1 || D.moments > 1 || D.arrivals > (D.unpol ? 2 : 1))) {
@@ -68007,14 +68278,14 @@ function polRgb(c, a) {
 }
 /* the key under the phase and polarisation maps */
 /* (a map's: its colours against the brightest point, in dB on a logarithmic scale) */
-function diffKey(view, el) {
+function diffKey(view, el, D) {
   const bar = document.createElement('canvas'); bar.width = 240; bar.height = 1;
   const g = bar.getContext('2d'), im = g.createImageData(240, 1);
   for (let i = 0; i < 240; i++) { const t = i / 239, q = view === 'map' ? magma(t) : view === 'phase' ? phaseRgb(-Math.PI + 2 * Math.PI * t, 1) : polRgb(2 * t - 1, 1); im.data.set([q[0], q[1], q[2], 255], i * 4); }
   g.putImageData(im, 0, 0);
   // (while sweeps or drives play the map's scale is the whole sweep's or cycle's, unless each step's own is asked for: holdScale)
   const dB = 10 * fieldDec(el.mapScale), top = sweepTop(el) || (playing.size || cycleShown() ? 'this step\u2019s peak' : 'the peak');
-  const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, ' + top]] : [[0, '0'], [0.5, 'half'], [1, top]]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'not circular'], [1, 'right circular']];
+  const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, ' + top]] : [[0, '0'], [0.5, 'half'], [1, top]]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, D && D.dop !== null && D.dop < UNPOL ? 'unpolarised' : 'not circular'], [1, 'right circular']];
   return [bar, h('div', { class: 'tk' }, ...ticks.map(([f, t]) => h('span', { style: 'left:' + (100 * f) + '%' }, t)))];
 }
 /* A map's picture, a pixel a sample, kept with the map for as long as it is asked for in the same way (view, peak, decades):
@@ -68062,7 +68333,7 @@ function drawDiff(cv, D, el, late) {
   const dpr = window.devicePixelRatio || 1, view = vs(el).diffView, Z = plotZoom(el, view);
   const w = cv.clientWidth || 280, square = ['map', 'phase', 'pol'].includes(view);
   const c = cv.getContext('2d');
-  cv._full = null; cv._csv = null;
+  cv._full = null; cv._csv = null; cv._at = null;
   updateSyncButtons();
   const size = hgt => {
     cv.style.height = hgt + 'px';
@@ -68127,6 +68398,7 @@ function drawDiff(cv, D, el, late) {
         const q = j * M + i, S0 = P.v[q];
         if (!(S0 > 0.04 * pk)) continue;
         const S1 = P.s1[q], S2 = P.s2[q], S3 = P.s3[q], Sp = Math.hypot(S1, S2, S3), dop = Math.min(1, Sp / S0);
+        if (dop < UNPOL) continue;                     // (what is left of an unpolarised beam's halves is no ellipse: it drew dots)
         const psi = 0.5 * Math.atan2(S2, S1), chi = 0.5 * Math.asin(clamp(S3 / (Sp || 1), -1, 1));
         const a = 0.42 * cell * dop * Math.sqrt(Math.min(1, S0 / pk) * 0.6 + 0.4), x = ux(mu((i + 0.5) / M)), y = vy(mv((j + 0.5) / M));
         c.beginPath(); c.ellipse(x, y, Math.max(0.6, a * Math.cos(chi)), Math.max(0.6, a * Math.abs(Math.sin(chi))), -psi, 0, 2 * Math.PI); c.stroke();
@@ -68142,11 +68414,23 @@ function drawDiff(cv, D, el, late) {
       c.fillStyle = '#ffd9a8'; say.forEach((t, i) => c.fillText(t, A.l + 6, A.t + 3 + lh * (i + 0.5), side - 12)); c.restore();
     }
     drawAxes(c, A, [xa, xb], [ya, yb], sx, sy, { noGrid: true });
+    cv._at = (x, y) => {
+      const u = xa + (x - A.l) / side * (xb - xa), v = yb - (y - A.t) / side * (yb - ya);
+      if (x < A.l || x > A.l + side || y < A.t || y > A.t + side) return '';
+      const at = fmtLen(u) + ' along, ' + fmtLen(v) + ' up: ', i = Math.floor((u - u0) / (u1 - u0) * M), j = Math.floor((v - v0) / (v1 - v0) * M);
+      if (i < 0 || j < 0 || i >= M || j >= M) return at + 'outside the light';
+      const q = j * M + i, share = pctTxt(peak > 0 ? 100 * P.v[q] / peak : 0) + ' of its peak';
+      if (view === 'phase' && P.ph) return at + 'phase ' + (+(P.ph[q] / Math.PI).toFixed(2) || 0) + '\u03c0';
+      if (view === 'pol' && P.s3) {
+        const S0 = P.v[q], dop = S0 > 0 ? Math.min(1, Math.hypot(P.s1[q], P.s2[q], P.s3[q]) / S0) : 0;
+        return at + (!(S0 > 0) ? 'dark' : dop < UNPOL ? 'unpolarised' : pctTxt(100 * dop) + ' polarised, S3/S0 ' + (+(P.s3[q] / S0).toFixed(2) || 0));
+      }
+      return at + share;
+    };
+    if (cv._reads) cv._reads();
     updateSyncButtons();
     return;
   }
-  const hgt = 150;
-  size(hgt);
   const series = [];
   let xs0, xs1, sx = { kind: 'len' }, top = 1, marker = null, yName = 'of the peak';
   if (view === 'mtf') {
@@ -68177,7 +68461,10 @@ function drawDiff(cv, D, el, late) {
   // up is always a share of the full scale, so plots of different screens compare by shape
   const [xa, xb] = zoomRange(Z, 'x', xs0, xs1), [fa, fb] = zoomRange(Z, 'y', 0, 1);
   const sy = { kind: 'plain', title: yName };
-  const A = plotArea(c, w, hgt, [fa, fb], sy);
+  for (const S of series) S.colour = S.faint ? inkA(0.45) : getCss(S.dash ? '--jek-orange' : '--jek-cyan');
+  const K = keyRows(c, w, series), hgt = 150 + K.h;
+  size(hgt);
+  const A = plotArea(c, w, hgt, [fa, fb], sy, { top: K.top });
   cv._area = A; cv._full = { x: [xs0, xs1], y: [0, 1], top };
   const X = v => A.l + (v - xa) / ((xb - xa) || 1) * A.w;
   const Y = v => A.t + A.h - (v / (top || 1) - fa) / ((fb - fa) || 1) * A.h;
@@ -68188,7 +68475,7 @@ function drawDiff(cv, D, el, late) {
     c.moveTo(X(marker), A.t); c.lineTo(X(marker), A.t + A.h); c.stroke(); c.setLineDash([]);
   }
   for (const S of series) {
-    c.strokeStyle = S.faint ? 'rgba(0,0,0,0.25)' : getCss('--jek-cyan');
+    c.strokeStyle = S.colour;
     c.lineWidth = S.faint ? 1 : 1.5;
     c.setLineDash(S.dash ? [4, 3] : S.faint ? [1, 3] : []);
     c.beginPath();
@@ -68196,22 +68483,23 @@ function drawDiff(cv, D, el, late) {
     c.stroke();
   }
   c.restore();
-  // what each line is: the upright one named beside it, and more than one curve in a list at the right
+  drawCurveKey(c, K);
+  // (the upright line is named beside it)
   c.font = axisFont(); c.textBaseline = 'middle'; c.fillStyle = getCss('--jek-ink-soft');
-  let ly = A.t + 7;
-  if (series.length > 1) for (const S of series) {
-    const wt = c.measureText(S.name).width, xr = A.l + A.w - 4;
-    c.textAlign = 'right'; c.fillText(S.name, xr, ly);
-    c.strokeStyle = S.faint ? 'rgba(0,0,0,0.45)' : getCss('--jek-cyan'); c.lineWidth = 1.5; c.setLineDash(S.dash ? [4, 3] : S.faint ? [1, 3] : []);
-    c.beginPath(); c.moveTo(xr - wt - 24, ly); c.lineTo(xr - wt - 5, ly); c.stroke(); ly += 12;
-  }
   c.setLineDash([]);
   if (marker !== null && marker > xa && marker < xb) {
     const t = 'Airy radius ' + fmtLen(marker), x = X(marker), left = x + 5 + c.measureText(t).width > A.l + A.w;
-    c.textAlign = left ? 'right' : 'left'; c.fillText(t, x + (left ? -5 : 5), view === 'ee' ? A.t + A.h - 8 : ly);
+    c.textAlign = left ? 'right' : 'left'; c.fillText(t, x + (left ? -5 : 5), view === 'ee' ? A.t + A.h - 8 : A.t + 7);
     cv._mark = t;
   }
-  drawAxes(c, A, [xa, xb], [fa, fb], sx, sy);
+  drawAxes(c, A, [xa, xb], [fa, fb], sx, sy, { titleAt: K.titleAt });
+  cv._at = (x, y) => {
+    const v = xa + (x - A.l) / A.w * (xb - xa);
+    if (x < A.l || x > A.l + A.w || y < A.t || y > A.t + A.h) return '';
+    const got = series.map(S => [S.name, curveAt(S.x, S.y, v)]).filter(q => q[1] !== null);
+    return (sx.kind === 'len' ? fmtLen(v) : (+v.toPrecision(4)) + ' lp/mm') + ': ' + (got.length ? got.map(([n, q]) => (series.length > 1 ? n.replace(/^MTF /, '').replace('in the plane', 'in plane').replace('out of the plane', 'out').replace('diffraction limit', 'limit') + ' ' : '') + (+(view === 'mtf' || view === 'ee' ? q : q / (top || 1)).toFixed(3))).join(', ') + (view === 'mtf' ? '' : ' ' + yName) : 'past the curves');
+  };
+  if (cv._reads) cv._reads();
   updateSyncButtons();
 }
 
@@ -90479,6 +90767,8 @@ function rayCount(hits) {
   for (const f of by.values()) n += Math.max(...f.values());
   return n;
 }
+/* a spot read from a few rays is a rough one, and says how many: under ten */
+const fewRays = st => { const n = !st ? 0 : lightMode() === 'rays' ? st.count : st.beams ? 0 : st.rays; return n > 0 && n < 10 ? ' from ' + n + (n === 1 ? ' ray' : ' rays') : ''; };
 /* what a screen's figures (screenStats) are read from: the rays, or in the other light models the Gaussian beams; rays
    too where a source with no beam (a lamp) lands with them, or alone. (Its diffracted field is read by diffraction().) */
 const screenReadFrom = st => (lightMode() === 'rays' || st && st.rays && !st.beams ? ['rays'] : ['Gaussian beams', ...(st && st.rays ? ['rays'] : [])]);
@@ -91224,7 +91514,7 @@ const DATA_KINDS = [['readouts', 'Readouts'], ['plots', 'Plots'], ['screens', 'S
 
 /* What the bench's studies found, kept for the export as they are run (ui/tours.js): the sensitivity table,
    the Monte Carlo's trials and the optimiser's search, each with what it measured. Plain data: names, not parts */
-const STUDIES = { sensitivity: null, tolerance: null, optimiser: null, scan: null };
+const STUDIES = { sensitivity: null, tolerance: null, worst: null, optimiser: null, scan: null };
 /* the bench they are of: another project on the page (loadProject, New bench) is another number, and they go; Undo back
    over that brings the number back with the bench (ui/tabs.js snapshot), and the studies of the one left go too */
 let studyBench = 0, studyBenches = 0;
@@ -91483,6 +91773,9 @@ function sweepsData() {
   const M = STUDIES.tolerance;
   if (M) items.push({ kind: 'table', name: 'monte carlo', about: 'Sweeps › Tolerance › Monte Carlo: ' + M.samples.length + ' trials of ' + M.metric + ' on ' + M.target + ' (' + M.dist + '), sorted; nominal ' + M.nominal + (M.met ? '; ' + M.met + ' more trials left out, as parts met in them' : ''),
     cols: [col('trial', '', M.samples.map((_, i) => i + 1), 'int'), col(M.metric, '', M.samples.slice())] });
+  const W = STUDIES.worst;
+  if (W) items.push({ kind: 'table', name: 'worst case', about: 'Sweeps › Tolerance › Worst case: every setting at an end of its spread at once, ' + W.tried + ' of the ' + W.combinations + ' combinations of ends traced; the worst ' + W.metric + ' on ' + W.target + ' is ' + W.worst + ' (nominal ' + W.base + '), with the settings here',
+    cols: [col('part', '', W.rows.map(r => r.part), 'str'), col('parameter', '', W.rows.map(r => r.path), 'str'), col('value at the worst', '', W.rows.map(r => r.at)), col('end', '', W.rows.map(r => (r.hi ? 'high' : 'low')), 'str')] });
   const Sc = STUDIES.scan;
   if (Sc) items.push({ kind: 'table', name: 'scan', about: 'Sweeps › Scan: ' + Sc.setting + ' stepped through its range, the bench traced at each step, and ' + Sc.metric + ' on ' + Sc.target + ' (set at ' + Sc.start + ')',
     cols: [col(Sc.setting, Sc.unit || '', Sc.points.map(q => q.v)), col(Sc.metric, '', Sc.points.map(q => (q.raw === null ? NaN : q.raw)))] });
@@ -91524,7 +91817,7 @@ function sweepsHeld() {
   const E = project.elements, out = [];
   if (E.some(el => Object.keys(el.sweeps || {}).length)) out.push('the sweeps set');
   if (E.some(el => el.type === 'detector' && el.mmw && !el.mmw.part)) out.push('RF frequency sweeps');
-  for (const [k, t] of [['scan', 'the last scan'], ['sensitivity', 'the sensitivities'], ['tolerance', 'the Monte Carlo trials'], ['optimiser', 'the optimiser’s search']]) if (STUDIES[k]) out.push(t);
+  for (const [k, t] of [['scan', 'the last scan'], ['sensitivity', 'the sensitivities'], ['tolerance', 'the Monte Carlo trials'], ['worst', 'the worst case'], ['optimiser', 'the optimiser’s search']]) if (STUDIES[k]) out.push(t);
   return out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out.join('');
 }
 /* the kinds named, gathered: { items, parts } (the plots left to the page) */
@@ -92739,16 +93032,33 @@ function adoptBench(data, whole) {
 
 /* What an Undo or a Redo would do, in a few words ("move Laser", "delete 3 parts"), worked out when it is
    asked for by comparing the step kept with the bench as it is (so no change needs to name itself) */
+/* one setting of one part changed, by its name: "change Lens 1: thickness"; '' where more than one did, or it has no name here */
+const STEP_NAMED = { fillColour: 'fill colour', lineColour: 'line colour', beamColour: 'beam colour', label: 'label' };
+function oneSetting(o, e) {
+  const paths = [], walk = (p, q, at) => {
+    if (JSON.stringify(p) === JSON.stringify(q)) return;
+    const deep = v => v && typeof v === 'object';
+    if (deep(p) && deep(q)) for (const k of new Set([...Object.keys(p), ...Object.keys(q)])) walk(p[k], q[k], at.concat(k)); else paths.push(at.join('.'));
+  };
+  for (const k of new Set([...Object.keys(o), ...Object.keys(e)])) if (k !== 'mesh' && k !== 'named') walk(o[k], e[k], [k]);
+  if (paths.length !== 1) return '';
+  if (paths[0] === 'name') return 'rename ' + (o.name || 'a part') + ' to ' + e.name;
+  const name = STEP_NAMED[paths[0]] || (paramNamed(paths[0]) ? paramLabel(paths[0]) : '');
+  return name ? 'change ' + (e.name || 'a part') + ': ' + name : '';
+}
 const POSE_KEYS = new Set(['x', 'y', 'z', 'tip', 'roll']);
 function stepWords(beforeStr, afterStr) {
   let A, B;
   try { A = JSON.parse(beforeStr); B = JSON.parse(afterStr); } catch (err) { return ''; }
   const a = new Map((A.e || []).map(e => [e.id, e])), b = new Map((B.e || []).map(e => [e.id, e]));
   const added = [...b.keys()].filter(id => !a.has(id)), gone = [...a.keys()].filter(id => !b.has(id));
+  // (a stock holder's pieces go with their optic: they are named only where nothing else changed)
+  const same = id => a.has(id) && JSON.stringify(a.get(id)) === JSON.stringify(b.get(id)), held = e => e.type === 'stl' && !!e.stock;
+  const optics = [...b].some(([id, e]) => a.has(id) && !held(e) && !same(id));
   let moved = [], turned = [], edited = [], sup = [], grp = [], swept = [], raised = [], locks = [];
   for (const [id, e] of b) {
     const o = a.get(id);
-    if (!o || JSON.stringify(o) === JSON.stringify(e)) continue;
+    if (!o || JSON.stringify(o) === JSON.stringify(e) || optics && held(e)) continue;
     const keys = new Set([...Object.keys(o), ...Object.keys(e)].filter(k => JSON.stringify(o[k]) !== JSON.stringify(e[k])));
     if (keys.size === 1 && keys.has('suppressed')) sup.push(id);
     else if ([...keys].every(k => k === 'group' || k === 'within')) grp.push(id);
@@ -92779,7 +93089,7 @@ function stepWords(beforeStr, afterStr) {
   if (sup.length && !edited.length && !moved.length && !turned.length) return (b.get(sup[0]).suppressed ? 'suppress ' : 'unsuppress ') + who(sup, b);
   if (grp.length && !sup.length && !edited.length && !moved.length && !turned.length) { const deep = e => (e.within ? 2 : 0) + (e.group ? 1 : 0); return (deep(b.get(grp[0])) && deep(b.get(grp[0])) >= deep(a.get(grp[0])) ? 'group ' : 'ungroup ') + who(grp, b); }
   edited = edited.concat(sup, grp);
-  if (edited.length) return edited.length + moved.length + turned.length === 1 ? 'change ' + who(edited, b) : 'change ' + (edited.length + moved.length + turned.length) + ' parts';
+  if (edited.length) return edited.length + moved.length + turned.length === 1 ? oneSetting(a.get(edited[0]), b.get(edited[0])) || 'change ' + who(edited, b) : 'change ' + (edited.length + moved.length + turned.length) + ' parts';
   if (turned.length) return 'turn ' + who(turned.concat(moved), b);
   if (moved.length) return 'move ' + who(moved, b);
   if (JSON.stringify(A.f || []) !== JSON.stringify(B.f || [])) return 'change a fibre';
@@ -92858,12 +93168,11 @@ function pickAgain(before, step) {
   if (!isWhole(before) && list.length && ids(before) !== ids(step)) setSelection(list);
 }
 /* the changes the bench's parts show nothing of, by their words: an Undo or a Redo of one says what it was */
-const UNSEEN = /^((add|remove|change) a sweep |lock |unlock |group |ungroup |change the (light|accuracy|power floor|bench\u2019s settings)$)/;
 /* after a step: the view goes to the tab the change is on, and says so, and the panel of a part not on show closes */
 function showStep(before, step, word, what) {
   const to = isWhole(before) ? '' : tabOfStep(before);
   if (to) { switchTab(to); toast(word + ' on ' + benchName(to)); }
-  else if (UNSEEN.test(what)) toast(word + ': ' + what);
+  else if (what) toast(word + ': ' + what);
   else stepSaid();
   pickAgain(before, step);
   for (const id of [...extraSel]) { const e = getEl(id); if (!e || !onTab(e)) extraSel.delete(id); }
@@ -93022,6 +93331,7 @@ function exportScreen(el) {
   L.push('JEKray screen export');
   L.push('bench,' + JSON.stringify(project.name));
   L.push('screen,' + JSON.stringify(el.name));
+  L.push('light model,' + LIGHT_NAMES[lightMode()]);
   L.push('');
   L.push('section,rays');
   L.push('position_mm,power,optical_path_mm,wavelength_nm,s_power,p_power');
@@ -93052,7 +93362,7 @@ function exportScreen(el) {
     L.push(D.symmetric ? 'frequency_lp_per_mm,mtf' : 'frequency_lp_per_mm,mtf_in_plane,mtf_out_of_plane');
     for (let i = 0; i < D.freq.length; i++) L.push((+D.freq[i].toPrecision(8)) + ',' + (+D.mtf[i].toPrecision(6)) + (D.symmetric ? '' : ',' + (+D.mtfY[i].toPrecision(6))));
   }
-  const name = safeFileName(project.name + ' ' + el.name) + '.csv';
+  const name = safeFileName(project.name) + ' - ' + safeFileName(el.name + ' all data, ' + LIGHT_NAMES[lightMode()].toLowerCase().replace('gaussian', 'Gaussian')) + '.csv';
   downloadFile(name, new Blob([L.join('\n')], { type: 'text/csv' }));
   toast('Saved ' + name);
 }
@@ -101448,7 +101758,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["Parts <b>grouped</b> with their holders on stay mounted: each is still one part of the group, and Ungroup gives it back whole.","A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.","A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.","A photodetector’s Readout says what share of the light <b>misses its chip</b>.","Setting a waveplate, laser or mirror <b>by a signal</b> is always offered in its panel, which says what it needs.","A <b>wavefront sensor</b>’s figures and Zernike terms can be saved, and its picture keeps one scale while a sweep plays.","Light built up in a <b>cavity</b> is given as so many times the light sent.","Display › Field intensity on a <b>logarithmic</b> scale brings up weak beams: a reflection 22 dB down is drawn at 63% on 60 dB. It had widened each beam and left the weak ones dark.","The page no longer stops for a moment as a large <b>diffracted field</b> finishes: a bench of hundreds of beams could hold it for a second or two.","A setting that a <b>playing sweep</b> moves is shown to a readable number of figures in its panel, and in full once the sweep stops.","Playing a sweep on a bench with <b>mounts</b> no longer holds the page still for a moment as it starts.","Optics designer: a <b>telescope</b>’s image plane stays by its exit pupil where the light leaves parallel, so the layout keeps its lenses in view.","The <b>Aberrations</b> summary gives the best focus at each edge of the field where the two differ, and a <b>balanced detector</b> past its limit reads the limit everywhere.","The menu bar no longer turns red under the pointer in a narrow window.","Moving a part to another tab with <b>On tab</b> takes its mount and post with it, and a part <b>duplicated while its sweep plays</b> is copied from where the sweep began.","A <b>wavefront sensor</b> says apart when only the faint edge of the light runs past the field’s grid: its reading stands, and more points are not asked for.","Pick a <b>camera or a wavefront sensor</b> while a sweep plays in the diffracted field, and what it reads at every step is worked out in turn, with a count and the time left.","The <b>optimiser</b> says it has settled only when a fresh start from its best gains nothing. It could stop part way along a slow slope.","A <b>tolerance study</b> gives its 90% figure and its worst trial on the side that is bad for the reading: the lowest power, the largest spot, or the furthest from nominal either way.","Fixed: <b>unpolarised rays</b> were drawn brighter after a coated plate or a pellicle than before it."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],752],
+  ["1.1","12 October 2026",["<b>Tolerancing</b> traces a worst case with every setting at its limit, names its distribution, and marks results that are out of date.","<b>Stop</b> a sweep while its steps are being worked out: it goes back to where it began.","<b>Enter</b> in a number box takes the value and stays in the box; the arrows go from row to row.","A mirror’s <b>angle sweep</b> starts at ±0.05°, small enough to see fringes move.","<b>Side panels</b> widen by dragging their edge, and each part’s panel opens on the side you left it on.","<b>Undo</b> and <b>Redo</b> say what they did.","A <b>screen’s plots</b> give the value at the pointer, with their keys clear of the curves, and the spot diagram fits its spot.","Parts <b>grouped</b> with their holders on stay mounted: each is still one part of the group, and Ungroup gives it back whole.","A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.","A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.","A photodetector’s Readout says what share of the light <b>misses its chip</b>.","Setting a waveplate, laser or mirror <b>by a signal</b> is always offered in its panel, which says what it needs.","A <b>wavefront sensor</b>’s figures and Zernike terms can be saved, and its picture keeps one scale while a sweep plays.","Light built up in a <b>cavity</b> is given as so many times the light sent.","Display › Field intensity on a <b>logarithmic</b> scale brings up weak beams: a reflection 22 dB down is drawn at 63% on 60 dB. It had widened each beam and left the weak ones dark.","The page no longer stops for a moment as a large <b>diffracted field</b> finishes: a bench of hundreds of beams could hold it for a second or two.","A setting that a <b>playing sweep</b> moves is shown to a readable number of figures in its panel, and in full once the sweep stops.","Playing a sweep on a bench with <b>mounts</b> no longer holds the page still for a moment as it starts.","Optics designer: a <b>telescope</b>’s image plane stays by its exit pupil where the light leaves parallel, so the layout keeps its lenses in view.","The <b>Aberrations</b> summary gives the best focus at each edge of the field where the two differ, and a <b>balanced detector</b> past its limit reads the limit everywhere."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],759],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -102850,6 +103160,7 @@ function swSlow(el, path) {
 function swBusyNow() {
   const box = document.getElementById('swBusy'), dock = swDock();
   if (!box || dock.hidden) return;
+  setProp(document.getElementById('swStopAll'), 'hidden', !stepsWorking());
   const j = studyJob, onRow = dock.dataset.tab === 'play' && !dock.classList.contains('rt-folded');
   const slow = !j && !onRow && !sweepJob && allSweeps().map(([el, path]) => swSlow(el, path)).find(s => s);
   const a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : onRow ? null : sweepJob ? sweepJobSaid() : slow ? { text: slow[1], title: slow[0] } : null;
@@ -102857,8 +103168,9 @@ function swBusyNow() {
   for (const t of dock.querySelectorAll('[data-swtab]')) t.classList.toggle('rt-working', !!j && t.dataset.swtab === j.tab);
   if (!a) return;
   box.classList.toggle('rt-stoppable', !!j || !!sweepJob);
+  // (the time left apart, so that a narrow head cuts the words before it and never it)
   const said = document.getElementById('swBusyText');
-  if (said.textContent !== a.text) said.textContent = a.text;
+  if (said.textContent !== a.text) { const k = a.text.search(/\(?about [\d.]+ (s|min|h)\b.* left/); said.replaceChildren(h('span', null, k < 0 ? a.text : a.text.slice(0, k)), h('b', null, k < 0 ? '' : a.text.slice(k))); }
   said.title = a.title || a.text;
   const bar = box.querySelector('.rt-pbar'), f = a.frac === null || a.frac === undefined ? null : Math.max(0, Math.min(1, a.frac));
   bar.hidden = !!a.title;
@@ -103024,6 +103336,17 @@ function fillDrives() {
     return h('div', { class: 'rt-driveline', 'data-drive': g.id }, B.btn, h('b', null, driveFrom(g)), h('span', null, 'moves ' + driveTo(g)), B.say);
   })));
 }
+/* what a sweep moves besides its setting: an optic in a kinematic mount turns about the mount's ball, off its middle (within
+   the adjuster's reach: turned further, the holder is put down again facing the new way), '' for any other */
+function pivotSaid(el, path) {
+  const tilt = path === 'angle' || path === 'held.tilt';
+  if (!tilt && path !== 'tip' || holderKind(el) !== 'ring') return '';
+  const H = holderOf(el), sw = el.sweeps[path], lim = kinLimit(el), from = path === 'angle' && el.held ? el.held.post || 0 : 0;
+  if (!H || H.optic !== el || !H.bodies.some(b => b.stock && b.stock.piece === 'mount' && b.stock.pivot)) return '';
+  const off = v => Math.abs(((v - from) % 360 + 540) % 360 - 180);
+  if (Math.max(off(sw.min), off(sw.max)) > lim) return '';
+  return 'Its mount turns it about the ball at the plate\u2019s corner, so its ' + (tilt ? 'X and Y move' : 'X, Y and Z move') + ' as well.';
+}
 function fillPlay() {
   const box = document.getElementById('swPlayList'), note = document.getElementById('swPlayNote');
   const list = allSweeps();
@@ -103085,7 +103408,7 @@ function fillPlay() {
       const status = h('span'), pfill = h('i'), pbar = h('div', { class: 'rt-pbar', role: 'progressbar', 'aria-label': 'Rendering the field for ' + label }, pfill);
       // paused away from where it began: the way back
       const back = h('button', { class: 'rt-link', type: 'button', hidden: '', title: 'Pause leaves the setting where it stopped. This puts it back to its value when the sweep began to play',
-        onclick: () => { const v = sweepBack(el, path); if (v === undefined) return; checkpoint(); setParam(el, path, v); changed(false); } });
+        onclick: () => { const v = sweepOffer(el, path); if (v === undefined) return; checkpoint(); setParam(el, path, v); changed(false); } });
       const sub = h('tr', { class: 'rt-swsub', 'data-k': key + '#' }, h('td'), h('td', { colspan: '9' }, status, ' ', pbar, back));
       sub.hidden = true;
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
@@ -103098,11 +103421,12 @@ function fillPlay() {
         status.textContent = r ? sweepJobSaid().text + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '')
           : slow ? slow[0]
             : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + (stoppedChanged(stop) ? '. The bench has changed since, so Play may start it again from the first step.' : '. Play takes it up again.') : '';
-        const v0 = r ? undefined : sweepBack(el, path);
+        const v0 = r ? undefined : sweepOffer(el, path);
         back.hidden = v0 === undefined;
         if (v0 !== undefined) back.textContent = 'Back to ' + (typeof v0 === 'number' ? fmtNum(v0) : swNone(path)) + (unit && typeof v0 === 'number' ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
         // (its line kept for as long as it plays: how fast it goes is said and unsaid as it does, and the rows under it moved each time)
         sub.hidden = !status.textContent && back.hidden && !isPlaying(el, path);
+        if (!status.textContent) { const p = pivotSaid(el, path); if (p) { status.textContent = p; sub.hidden = false; } }
         if (!sub.hidden && !status.textContent && back.hidden) status.textContent = '\u00a0';
         const f = r ? sweepJobSaid().frac : 0;
         pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
@@ -103118,13 +103442,14 @@ function fillPlay() {
         h('th', null, 'Waveform'), h('th', null, 'Hz'), h('th', null, 'Phase (\u00b0)'), h('th', null, 'Position'), h('th', null, '')),
       ...rows));
   });
-  // from box to box, as in a part's panel: Enter to the next along the row (From to To), then on to the next sweep's; the
-  // up and down arrows to the same setting of the sweep above or below
+  // as in a part's panel: Enter takes what was typed and stays; the up and down arrows go to the same setting of the sweep
+  // above or below
   const table = box.firstChild, SEL = 'td > input:not([type="range"])';
   table.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || !e.target.matches(SEL)) return;
+    if (e.key === 'Enter') { if (!e.shiftKey) { e.preventDefault(); enterStays(e.target); } return; }
     const trs = [...table.querySelectorAll('tr')].map(r => [...r.querySelectorAll(SEL)]).filter(r => r.length), i = trs.findIndex(r => r.includes(e.target)), k = trs[i].indexOf(e.target);
-    const to = e.key === 'Enter' ? trs[i][k + 1] || (trs[i + 1] || [])[0] : (trs[i + (e.key === 'ArrowUp' ? -1 : 1)] || [])[k];
+    const to = (trs[i + (e.key === 'ArrowUp' ? -1 : 1)] || [])[k];
     if (to) { e.preventDefault(); to.focus(); to.select(); }
   });
   // the bench shows the diffracted field: what Play does about it, said once for every sweep, for as long as it does
@@ -103173,6 +103498,7 @@ function wireSweepsWindow() {
   document.getElementById('btnScan').addEventListener('click', () => openSweeps('scan'));
   document.getElementById('swPlayAll').addEventListener('click', playAll);
   document.getElementById('swPauseAll').addEventListener('click', pauseAll);
+  document.getElementById('swStopAll').addEventListener('click', () => { stopSweeps(); swBusyNow(); });
   document.getElementById('swSync').addEventListener('click', syncPhases);
   // the bar of what is being worked out: read a few times a second while the dock is open; Stop ends a study, or the
   // render of a sweep's field
@@ -103491,6 +103817,16 @@ function fillTargets(sel) {
   const lit = swept.size && measurable().find(e => e.type !== 'lens' && e.type !== 'mirror' && beams.some(b => b.endEl === e.id && met(b)));
   if (lit) sel.value = lit.id;
 }
+/* lists whose choice is too long for their box, on two lines (a closed box cuts what does not fit) */
+let fitPen = null;
+function fitSelects(lists) {
+  fitPen = fitPen || document.createElement('canvas').getContext('2d');
+  for (const s of lists) {
+    const o = s.selectedOptions[0]; if (!s.clientWidth || !o) continue;
+    const cs = getComputedStyle(s); fitPen.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    s.classList.toggle('rt-two', fitPen.measureText(o.textContent).width > s.clientWidth - 30);      // (30: its arrow and padding)
+  }
+}
 const NOTHING_READS = 'Nothing on the bench can be measured: add a screen, a detector, a camera or a fibre photodetector.';
 /* "Measured with": a choice of each kind of measurement the chosen element offers; the metric list shows that kind
    only, the metric picked kept where the kind still offers it. The kind is remembered across openings and other parts
@@ -103689,7 +104025,32 @@ function wireTours() {
     const famBox = document.getElementById('tolFam');
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
     // each swept setting: ticked, and its spread, ± about where it is (blank: its From–To range)
-    SW_SYNC.tol = () => { if (famBox._again) famBox._again(); for (const pm of varsBox.querySelectorAll('.rt-tolpm')) pm._show(); };
+    SW_SYNC.tol = () => {
+      if (famBox._again) famBox._again();
+      for (const pm of varsBox.querySelectorAll('.rt-tolpm')) pm._show();
+      if (studyJob || !shown || playing.size) return;
+      const old = oldSays(shown);
+      if (old !== shownOld) showTol(true);
+    };
+    // what a study is made with, to tell a result of anything else by: the bench and each setting's spread, and what is chosen here
+    const distSel = document.getElementById('tolDist'), trialsIn = document.getElementById('tolN');
+    const trialsNow = () => Math.round(clamp(Number(trialsIn.value) || 200, 10, 5000));
+    const madeWith = vars => {
+      const [el, path] = vars[0] || [];
+      return { of: JSON.stringify([el ? scanBench(el, path, getPath(el, path)) : '', vars.map(([e, p]) => [e.id, p, spreadSaid(e, p)])]), chosen: [targetSel.value, metricSel.value].join('|') };
+    };
+    let shownOld = '';
+    const oldSays = S => {
+      const m = madeWith(pickedVars());
+      return m.of !== S.of ? 'Out of date: the bench, the settings ticked or their spreads have changed since. Run it again. '
+        : m.chosen !== S.chosen || S === STUDIES.tolerance && (S.shape !== distSel.value || S.asked !== trialsNow()) ? 'Out of date: made with what was chosen before. Run it again for what is chosen now. ' : '';
+    };
+    const spreadSaid = (el, path) => {
+      const sw = el.sweeps[path], u = swUnit(el, path), unit = u === '\u00b0' ? u : u ? ' ' + u : '';
+      return settingName(el, path) + (sw.tol > 0 ? ' \u00b1' + fmtNum(sw.tol) : ' ' + fmtNum(sw.min) + ' to ' + fmtNum(sw.max)) + unit;
+    };
+    const overSaid = vars => vars.slice(0, 6).map(([el, path]) => sweptPart(el) + ': ' + spreadSaid(el, path)).join('; ') + (vars.length > 6 ? '; and ' + (vars.length - 6) + ' more' : '');
+    for (const s of [targetSel, famBox, metricSel, distSel, trialsIn, varsBox]) s.addEventListener('change', () => SW_SYNC.tol());      // (after their own)
     SW_GATE.tol = () => designPro('tolerance the bench');
     SW_FILL.tol = keep => {
       // (the ticks kept as they were for the settings still swept; a new one ticked)
@@ -103718,9 +104079,12 @@ function wireTours() {
     };
     // what was last found with these settings, the sensitivities or the trials: as it ends, and again when the tab is filled
     const showTol = keep => {
-      if (!keep || shown !== STUDIES.sensitivity && shown !== STUDIES.tolerance) shown = null;
-      if (!shown) { result.textContent = ''; plotGone(hist); sens.replaceChildren(); }
-      else if (shown === STUDIES.sensitivity) showSens(); else showTrials();
+      if (!keep || ![STUDIES.sensitivity, STUDIES.tolerance, STUDIES.worst].includes(shown)) shown = null;
+      shownOld = shown ? oldSays(shown) : '';
+      hist.style.opacity = sens.style.opacity = shownOld ? '0.55' : '';
+      if (!shown) { result.textContent = ''; plotGone(hist); sens.replaceChildren(); return; }
+      if (shown === STUDIES.sensitivity) showSens(); else if (shown === STUDIES.worst) showWorst(); else showTrials();
+      result.textContent = shownOld + result.textContent;
     };
     const showSens = () => {
       const S = STUDIES.sensitivity, key = S.key;
@@ -103742,7 +104106,18 @@ function wireTours() {
       sens.replaceChildren(table);
       const [base, all, rss] = metricTexts(key, [S.base, S.rows.reduce((a, r) => a + r.worst, 0), S.rss]);
       result.textContent = 'Nominal ' + base + '. The worst swings added up: ' + all + '; in quadrature, which is the realistic figure: ' + rss +
-        '.' + (S.rows.length > 1 ? ' Each was changed alone: two settings that act on the same thing can do more together, as the Monte Carlo trials show.' : '') + (S.rows.some(r => r.meetLo || r.meetHi) ? ' An end where the parts meet cannot be built, and is left out.' : '') + readSaid(S);
+        '.' + (S.rows.length > 1 ? ' Each was changed alone: two settings that act on the same thing can do more together, which Worst case traces.' : '') + (S.rows.some(r => r.meetLo || r.meetHi) ? ' An end where the parts meet cannot be built, and is left out.' : '') + ' Moved: ' + S.over + '.' + readSaid(S);
+    };
+    const showWorst = () => {
+      const S = STUDIES.worst, key = S.key, all = S.tried === S.combinations;
+      plotGone(hist);
+      sens.replaceChildren(h('table', { class: 'rt-sens' }, h('tr', null, h('th', null, 'Parameter'), h('th', null, 'At the worst'), h('th', null, '')),
+        ...S.rows.map(r => h('tr', null, h('td', null, r.part + ': ' + r.name), h('td', { class: 'n' }, fmtNum(r.at) + (r.unit === '\u00b0' ? '' : ' ') + r.unit), h('td', null, r.hi ? 'high end' : 'low end')))));
+      const [base, worst, off, lo, hi] = metricTexts(key, [S.base, S.worst, S.base === null ? null : S.worst - S.base, S.samples[0], S.samples[S.samples.length - 1]]);
+      result.textContent = 'Worst case ' + worst + (S.base === null ? '' : ', ' + (S.worst > S.base ? '+' : '') + off + ' from the nominal ' + base) + ', with every setting at an end of its spread at once. ' +
+        (all ? (S.combinations > 2 ? 'All ' + S.combinations + ' combinations of ends' : 'Both ends') + ' were traced' : 'There are ' + S.combinations.toLocaleString('en-GB') + ' combinations of ends; ' + S.tried + ' were traced, from the ends worst alone and from their opposites, turning one setting at a time while the reading got worse. Another could be worse still') +
+        '. They read from ' + lo + ' to ' + hi + '.' + (S.none ? ' At ' + S.none + ' of them nothing read.' : '') + (S.met ? ' At ' + S.met + ' of them the parts meet, which cannot be built.' : '') +
+        ' Places between the ends are not tried: Monte Carlo tries those. Moved: ' + S.over + '.' + readSaid(S);
     };
     const showTrials = () => {
       const { samples, nominal, key } = STUDIES.tolerance, S = STUDIES.tolerance;
@@ -103755,18 +104130,18 @@ function wireTours() {
       hist.style.display = 'block';
       drawHistogram(hist, samples, key);
       const t = metricTexts(key, [nominal, mean, sd, pick(0.5), bad.most, bad.worst]);
-      result.textContent = (S.asked > S.done ? 'Stopped after ' + S.done + ' of ' + S.asked + '. ' : '') + n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + bad.says + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
+      result.textContent = (S.asked > S.done ? 'Stopped after ' + S.done + ' of ' + S.asked + '. ' : '') + n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + ', ' + S.dist + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + bad.says + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + ' Moved: ' + S.over + '.' + readSaid(S);
     };
     document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
-    const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun');
+    const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun'), worstBtn = document.getElementById('tolWorstRun');
     // either study run on the page (runStudy), and its answer kept and shown; what was found before stays until then.
     // part: what a study stopped has to show for itself, of its last slice (Monte Carlo's trials so far), if anything
     const run = (gen, what, n, unit, keep, part = () => null) => {
       const of = studiesOf();
       let had = null;
-      senBtn.disabled = mcBtn.disabled = true;
+      senBtn.disabled = mcBtn.disabled = worstBtn.disabled = true;
       runStudy(gen, what, n, (r, stopped) => {
-        senBtn.disabled = mcBtn.disabled = false;
+        senBtn.disabled = mcBtn.disabled = worstBtn.disabled = false;
         changed(false);
         const got = r || stopped && had && part(had), other = studiesOf() !== of;
         if (got && !other) { keep(got); return; }
@@ -103782,11 +104157,24 @@ function wireTours() {
       const vars = pickedVars();
       const target = getEl(targetSel.value), key = metricSel.value;
       if (!vars.length || !target || !key) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
-      const read = metricRead([[target, key]]);
+      const read = metricRead([[target, key]]), made = { ...madeWith(vars), over: overSaid(vars) };
       run(sensitivityGen(vars, target, key, true), 'Sensitivity', vars.length, '', S => {
-        keepStudy('sensitivity', { target: target.name, metric: metricName(key, target) || key, base: S.base, rss: S.rss, key, read,
+        keepStudy('sensitivity', { target: target.name, metric: metricName(key, target) || key, base: S.base, rss: S.rss, key, read, ...made,
           rows: S.rows.map(r => ({ part: r.el.name, path: r.path, name: settingName(r.el, r.path), lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst, meetLo: r.meetLo, meetHi: r.meetHi })) });
-        shown = STUDIES.sensitivity; showSens();
+        shown = STUDIES.sensitivity; showTol(true);
+      });
+    });
+    worstBtn.addEventListener('click', () => {
+      if (!designPro('tolerance the bench')) return;
+      if (studyJob) return;
+      const vars = pickedVars(), target = getEl(targetSel.value), key = metricSel.value;
+      if (!vars.length || !target || !key) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
+      const read = metricRead([[target, key]]), made = { ...madeWith(vars), over: overSaid(vars) };
+      run(worstCaseGen(vars, target, key), 'Worst case', 0, 'traces', W => {
+        if (!W.samples.length) { shown = null; showTol(); result.textContent = 'No combination of the settings\u2019 ends gave a reading' + (W.met ? ': the parts met in ' + (W.met === W.tried ? 'every one' : W.met + ' of ' + W.tried) : '') + '.'; return; }
+        keepStudy('worst', { target: target.name, metric: metricName(key, target) || key, base: W.nominal, worst: W.worst, samples: W.samples, tried: W.tried, combinations: W.of, met: W.met, none: W.none, key, read, ...made,
+          rows: vars.map(([el, path], i) => ({ part: el.name, path, name: settingName(el, path), unit: swUnit(el, path), at: W.at[i].v, hi: W.at[i].hi })) });
+        shown = STUDIES.worst; showTol(true);
       });
     });
     mcBtn.addEventListener('click', () => {
@@ -103795,14 +104183,13 @@ function wireTours() {
       const vars = pickedVars();
       const target = getEl(targetSel.value);
       const key = metricSel.value;
-      const trials = Math.round(clamp(Number(document.getElementById('tolN').value) || 200, 10, 5000));
-      const dist = document.getElementById('tolDist').value;
+      const trials = trialsNow(), dist = distSel.value;
       if (!vars.length || !target || !key) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
-      const read = metricRead([[target, key]]);
+      const read = metricRead([[target, key]]), made = { ...madeWith(vars), over: overSaid(vars), shape: dist };
       run(monteCarloGen(vars, target, key, trials, dist), 'Tolerance study', trials, 'trials', ({ samples, nominal, met, done }) => {
         if (!samples.length) { shown = null; showTol(); result.textContent = met ? 'No trial could be built: the parts met in ' + (met === trials ? 'every one.' : met + ' of ' + trials + ', and the rest gave no reading.') : 'No trial produced a reading there.'; return; }
-        keepStudy('tolerance', { target: target.name, metric: metricName(key, target) || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', key, read, samples: samples.slice(), met, done, asked: trials });
-        shown = STUDIES.tolerance; showTrials();
+        keepStudy('tolerance', { target: target.name, metric: metricName(key, target) || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma and a draw past it held at its edge', key, read, ...made, samples: samples.slice(), met, done, asked: trials });
+        shown = STUDIES.tolerance; showTol(true);
       }, q => (q.samples && q.samples.length > 1 ? { samples: q.samples.slice().sort((a, b) => a - b), nominal: q.nominal, met: q.met, done: q.i } : null));
     });
   }
@@ -103869,6 +104256,9 @@ function wireTours() {
     };
     // weights and Remove only mean something with more than one goal
     const relabel = () => { const rows = [...termsBox.children]; rows.forEach(r => { r.querySelector('.rt-opt-del').hidden = rows.length < 2; r.querySelectorAll('.rt-f')[5].hidden = rows.length < 2; }); };
+    const fitGoals = () => fitSelects(termsBox.querySelectorAll('select'));
+    termsBox.addEventListener('change', fitGoals);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fitGoals)).observe(termsBox);
     document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow()); relabel(); });
     SW_GATE.opt = () => designPro('optimise the bench');
     document.getElementById('btnOptimise').addEventListener('click', () => openSweeps('opt'));
@@ -103960,14 +104350,7 @@ function wireTours() {
     };
     // a choice too long for its box's line on two (a closed box cuts what does not fit): asked again as it changes, and as
     // the box does
-    const lists = [varSel, targetSel, famBox, metricSel], pen = document.createElement('canvas').getContext('2d');
-    const fitWords = () => {
-      for (const s of lists) {
-        const o = s.selectedOptions[0]; if (!s.clientWidth || !o) continue;
-        const cs = getComputedStyle(s); pen.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-        s.classList.toggle('rt-two', pen.measureText(o.textContent).width > s.clientWidth - 30);      // (30: its arrow and padding)
-      }
-    };
+    const lists = [varSel, targetSel, famBox, metricSel], fitWords = () => fitSelects(lists);
     for (const s of lists) s.addEventListener('change', fitWords);
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fitWords)).observe(varSel.closest('.rt-rows'));
     metricSel.addEventListener('change', () => { sweepsPref('scanFam' + inField(), famBox.dataset.fam); sweepsPref('scanMetric' + inField(), metricSel.value); });
@@ -104031,7 +104414,7 @@ function wireTours() {
       box.setAttribute('aria-label', 'Scan ' + name); ends.push(box);
     } });
     range.append(ends[0], ' to ', ends[1], ' ', unitOf);
-    ends[0].addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ends[1].focus(); ends[1].select(); } });
+    for (const box of ends) box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); enterStays(box); } });
     const nameRange = () => {
       const q = varNow();
       range.parentElement.hidden = !q;
@@ -107943,7 +108326,7 @@ installHooks({
   figWaits, fieldWorker, fwRequest, fwDrop, accuracySet: fwFieldsDrop, fwMismatch, fwGiveUp, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wirePanelSweeps(sweepPressed);
+wirePanelGrips(); wirePanelSweeps(sweepPressed);
 wireTyped(); wireSecondPress(); wireBoxes(); wireBoxFiles(); wireRender(); wireDrives(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wireOpticFiles(); wirePicker(); wireRail(); wireMotion(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
@@ -107999,6 +108382,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   // the Optics designer: its design open, the page its workspace; a bench: its designs in the cloud that moved on, offered
   if (DESIGNER) opticShow();
   else if (restored && accountsOn()) whenAccount(() => setTimeout(opticOffers, 2500));
+  if (!TEST_MODE && !EMBED) { reloadSaid(restored && !blankFirst); wireReloadSaid(); }
   // restored on a later visit, signed out: what keeping it here alone means, once the account is known
   if (restored && accountsOn()) Promise.resolve(accountLoaded).then(() => setTimeout(() => returnNudge(again, arrived), 1500));
   usageStart(shared || short ? 'share' : /[#?&]demo=/.test(location.hash + '&' + location.search) ? 'example' : restored ? 'restored' : 'fresh');
@@ -108210,7 +108594,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     shownCavity() { const [k, v] = [...cavSolved.entries()].pop() || []; return v && v.res ? { k, P: v.res.at(v.delta).P, Plock: v.res.Plock, delta: v.delta, dLock: v.res.dLock, others: (v.others || []).length, current: v.trace === lastTrace } : null; },
     // select an element by name, and optionally which tab of a screen's panel to show
     // (nothing named, select(null) or select(): the selection cleared, as Escape clears it)
-    select(name, tab) { if (name === null || name === undefined) { selectOne(null); renderPanel(); requestRender(); return true; } const el = this.byName(name); if (!el) return false; if (tab) { vs(el).screenTab = tab; sideForgotten(); } traceScene(); selectOne(el.id); renderPanel(); requestRender(); return true; },
+    select(name, tab) { if (name === null || name === undefined) { selectOne(null); renderPanel(); requestRender(); return true; } const el = this.byName(name); if (!el) return false; if (tab) { vs(el).screenTab = tab; } traceScene(); selectOne(el.id); renderPanel(); requestRender(); return true; },
     // vapour cells: a line's transitions, and what a cell does at a frequency (Hz), with pumps { nu, I W/m^2 }
     atomLines: (atom, line) => atomLines(atom, line).map(a => ({ iso: a.iso, Fg: a.Fg, Fe: a.Fe, nu: a.nu, S: a.S, share: a.share, Isat: a.Isat, A: a.A })),
     cellAt(name, nu, pumps, q) { return cellResponse(this.byName(name), nu, pumps || null, q); },

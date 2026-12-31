@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>752 changes</small></summary>
+<summary>3D benches, STL models and data export <small>759 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,13 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li><b>Tolerancing</b> traces a worst case with every setting at its limit, names its distribution, and marks results that are out of date.</li>
+<li><b>Stop</b> a sweep while its steps are being worked out: it goes back to where it began.</li>
+<li><b>Enter</b> in a number box takes the value and stays in the box; the arrows go from row to row.</li>
+<li>A mirror’s <b>angle sweep</b> starts at ±0.05°, small enough to see fringes move.</li>
+<li><b>Side panels</b> widen by dragging their edge, and each part’s panel opens on the side you left it on.</li>
+<li><b>Undo</b> and <b>Redo</b> say what they did.</li>
+<li>A <b>screen’s plots</b> give the value at the pointer, with their keys clear of the curves, and the spot diagram fits its spot.</li>
 <li>Parts <b>grouped</b> with their holders on stay mounted: each is still one part of the group, and Ungroup gives it back whole.</li>
 <li>A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.</li>
 <li>A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.</li>
@@ -44,6 +51,10 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>Playing a sweep on a bench with <b>mounts</b> no longer holds the page still for a moment as it starts.</li>
 <li>Optics designer: a <b>telescope</b>’s image plane stays by its exit pupil where the light leaves parallel, so the layout keeps its lenses in view.</li>
 <li>The <b>Aberrations</b> summary gives the best focus at each edge of the field where the two differ, and a <b>balanced detector</b> past its limit reads the limit everywhere.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>739</small></summary>
+<ul>
 <li>The menu bar no longer turns red under the pointer in a narrow window.</li>
 <li>Moving a part to another tab with <b>On tab</b> takes its mount and post with it, and a part <b>duplicated while its sweep plays</b> is copied from where the sweep began.</li>
 <li>A <b>wavefront sensor</b> says apart when only the faint edge of the light runs past the field’s grid: its reading stands, and more points are not asked for.</li>
@@ -51,10 +62,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The <b>optimiser</b> says it has settled only when a fresh start from its best gains nothing. It could stop part way along a slow slope.</li>
 <li>A <b>tolerance study</b> gives its 90% figure and its worst trial on the side that is bad for the reading: the lowest power, the largest spot, or the furthest from nominal either way.</li>
 <li>Fixed: <b>unpolarised rays</b> were drawn brighter after a coated plate or a pellicle than before it.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>732</small></summary>
-<ul>
 <li>A wavefront sensor’s reading says when the diffracted field’s grid is <b>too coarse</b> to trust it.</li>
 <li>The <b>wavefront sensor</b> reads a flat beam as flat to the edge, holds its tilt steady in noise, and says when Gaussian beams leave a lens’s aberration out of its reading.</li>
 <li>A setting typed <b>past what a part can be</b> is held to its limit at once, with a word beside it.</li>

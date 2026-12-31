@@ -1,3 +1,4 @@
+import { lensletWhy } from '../../core/lenslets.js';
 import { PRISM_SHAPES } from '../../state/project.js';
 import { hitBlock } from './hits.js';
 import { drawBlock } from './cube.js';
@@ -19,7 +20,7 @@ function prismPanel(el) {
     selectField('Shape', Object.entries(PRISM_SHAPES), () => el.shape, v => { removeSweeps(el, 'thickness'); el.shape = v; }, { wide: true }),
     param(el.shape === 'window' || el.shape === 'dove' ? 'Height (mm)' : el.shape === 'right' || el.shape === 'amici' ? 'Leg length (mm)' : el.shape === 'polygon' ? 'Height (mm)' : el.shape === 'penta' || el.shape === 'pellin' ? 'First face (mm)' : 'Side (mm)', el, 'size', { wide: el.shape !== 'window' }),
   );
-  if (el.shape === 'window') rows.append(param('Thickness (mm)', el, 'thickness'), param('Wedge (\u00b0)', el, 'wedge', el.sampler ? {} : { blank: 0, placeholder: 'none' }));
+  if (el.shape === 'window') rows.append(param('Thickness (mm)', el, 'thickness', el.lenslets ? { limit: v => lensletWhy(el.lenslets, 't', v) } : {}), param('Wedge (\u00b0)', el, 'wedge', el.sampler ? {} : { blank: 0, placeholder: 'none' }));
   if (el.shape === 'window') rows.append(selectField('Weak front reflection', [['', 'as the bench'], ['1', 'always followed']], () => (el.sampler ? '1' : ''), v => { if (v) el.sampler = true; else delete el.sampler; }));
   // (a right-angle prism's long face: its leg times \u221a2)
   if (el.shape === 'right' || el.shape === 'amici') rows.append(readRow({ name: 'Hypotenuse', unit: 'mm', read: () => String(+(el.size * Math.SQRT2).toPrecision(5)), title: 'Its long face: the leg length times \u221a2.' }));
@@ -46,7 +47,7 @@ function prismPanel(el) {
     const L = el.lenslets, nm = benchNms()[0], f = () => Math.abs(L.R) / (refIndex(el.material, nm) - 1);
     panel.append(h('h3', null, 'Lenslets'), propTable(el, [
       { name: 'Pitch', path: 'lenslets.pitch', unit: 'mm', dflt: 0.3, title: 'From one lenslet to the next, across and up: square cells with no gap between them, on the face towards the light.' },
-      { name: 'Radius', path: 'lenslets.R', unit: 'mm', dflt: 7, title: 'Each lenslet\u2019s radius of curvature. Over 0 a bump, which focuses; under 0 a dimple. No tighter than reaches the cell\u2019s corners.' },
+      { name: 'Radius', path: 'lenslets.R', unit: 'mm', dflt: 7, opts: { limit: v => lensletWhy(el.lenslets, 'R', v) }, title: 'Each lenslet\u2019s radius of curvature. Over 0 a bump, which focuses; under 0 a dimple. No tighter than reaches the cell\u2019s corners.' },
       { name: 'Conic', path: 'lenslets.k', dflt: 0 },
       { name: 'Focal length', unit: 'mm', read: () => (L.R < 0 ? '\u2212' : '') + f().toPrecision(4), title: 'At ' + (+nm.toPrecision(5)) + ' nm.' },
       { name: 'Focal ratio', read: () => 'f/' + (f() / L.pitch).toPrecision(3) },

@@ -7,6 +7,13 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    '<b>Tolerancing</b> traces a worst case with every setting at its limit, names its distribution, and marks results that are out of date.',
+    '<b>Stop</b> a sweep while its steps are being worked out: it goes back to where it began.',
+    '<b>Enter</b> in a number box takes the value and stays in the box; the arrows go from row to row.',
+    'A mirror’s <b>angle sweep</b> starts at ±0.05°, small enough to see fringes move.',
+    '<b>Side panels</b> widen by dragging their edge, and each part’s panel opens on the side you left it on.',
+    '<b>Undo</b> and <b>Redo</b> say what they did.',
+    'A <b>screen’s plots</b> give the value at the pointer, with their keys clear of the curves, and the spot diagram fits its spot.',
     'Parts <b>grouped</b> with their holders on stay mounted: each is still one part of the group, and Ungroup gives it back whole.',
     'A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.',
     'A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.',

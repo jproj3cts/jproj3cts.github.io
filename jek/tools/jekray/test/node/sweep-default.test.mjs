@@ -56,3 +56,13 @@ test('a mirror at the end of a resonant cavity starts at three widths of its lin
   const D = cavity(30); assert.deepEqual(of(D, 'x'), [240, 260]);
   P.project.elements = P.project.elements.filter(e => e.id !== 'I'); T.traceScene(); assert.deepEqual(of(D, 'x'), [240, 260]);
 });
+
+/* An interferometer's mirror (visit D54S): -105 to -75 degrees was of no use there */
+test('a mirror\u2019s Angle starts 0.05\u00b0 either way: a few fringes across a beam; other parts, its Tip and an RF bench\u2019s mirror as before', () => {
+  const of = (o, nm, path = 'angle') => { loadProject({ format: 'jekray', version: 1, elements: [{ type: 'source', name: 'S', x: -50, y: 0, wavelength: nm, ...(nm > 1e5 ? { mmw: {} } : {}) }, { type: 'mirror', name: 'P', x: 0, y: 0, angle: -90, ...o }] }); const el = P.project.elements.find(e => e.name === 'P'), s = sweepDefault(path, el[path] || 0, el); return [s.min, s.max]; };
+  assert.deepEqual(of({}, 633), [-90.05, -89.95]);
+  assert.deepEqual(of({ angle: 135.1234 }, 633), [135.0734, 135.1734]);
+  assert.deepEqual(of({ type: 'screen' }, 633), [-105, -75]);
+  assert.deepEqual(of({}, 633, 'tip'), [-5, 5]);
+  assert.deepEqual(of({}, 1.25e7), [-105, -75]);
+});

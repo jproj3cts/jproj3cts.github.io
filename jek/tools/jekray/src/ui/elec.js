@@ -210,6 +210,7 @@ function elecPanelFor(el) {
       box.append(param(label.replace('V or A', el.input && el.input[0] === 'i' ? 'A' : 'V'), el, k),
         readRow({ name: 'Outputs carry', read: () => (el.sens > 0 ? 'X and Y, 10 V at full scale' : 'X and Y themselves'), title: 'With a sensitivity of 0 the x and y outputs carry X and Y as they are; with a full scale, 10 V where X or Y equals it.' }));
     } else box.append(param(label, el, k));
+    if (el.kind === 'servo' && k === 'sign') box.lastElementChild.title = 'The error is the input less the setpoint, times this sign. +: the output rises while the input is above the setpoint, which locks where more output gives less input. \u2212: the output falls, which locks where more output gives more input.';
   }
   // a figure or two that follow from a block's settings alone, among them
   const sg = v => String(+(+v).toPrecision(4)), pick = { amp: () => [{ name: 'Gain, in decibels', unit: 'dB', read: () => (el.gain > 0 ? sg(20 * Math.log10(el.gain)) : null) }],

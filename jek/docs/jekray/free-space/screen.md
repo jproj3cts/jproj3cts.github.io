@@ -17,7 +17,7 @@ A screen, detector or camera that no light reaches says why under its name: ther
 
 ### Setup and Readout
 
-The panel is in two. **Setup** has the screen's name, its place and its settings, with its main reading in a line under the name. **Readout** has what it reads: the main figures first, then a tab for each kind of reading. **Figures** lists the rest of the numbers, and the other tabs are Diffraction, Rays, Aberrations, Pulse and Trap. A tab the bench's [light model](/jek/docs/jekray/free-space/#the-light-model) has nothing for is grey, and says why when it is opened. Choose another part and the panel stays on the side you left it.
+The panel is in two. **Setup** has the screen's name, its place and its settings, with its main reading in a line under the name. **Readout** has what it reads: the main figures first, then a tab for each kind of reading. **Figures** lists the rest of the numbers, and the other tabs are Diffraction, Rays, Aberrations, Pulse and Trap. A tab the bench's [light model](/jek/docs/jekray/free-space/#the-light-model) has nothing for is grey, and says why when it is opened. Each part’s panel opens on the side you left that part on.
 
 ### Rays
 
@@ -69,7 +69,7 @@ The MTF ends at its **cut-off frequency**, which the tightest opening on the lig
 
 **Beam radius w** is twice the standard deviation of the irradiance along each direction, the 1/e² radius for a Gaussian. Behind a hard edge that has no limit, since the rings of an Airy pattern fall off too slowly, so the panel gives the **radius at 1/e² of the peak** instead: where the irradiance last falls to 13.5% of its highest.
 
-On this plot, and every plot in a panel, **Ctrl** with the wheel, or a pinch on a trackpad, zooms about the cursor (**Shift** across only, **Alt** up and down only). Drag to pan and double-click to see it whole again. The wheel alone scrolls the panel.
+On this plot, and every plot in a panel, **Ctrl** with the wheel, or a pinch on a trackpad, zooms about the cursor (**Shift** across only, **Alt** up and down only). Drag to pan and double-click to see it whole again. The wheel alone scrolls the panel. The line under a screen's plot gives the value at the pointer: a map's place and its share of the map's peak, a curve's height, or the plotted ray nearest.
 
 **Map scale** draws the map linear, or logarithmic over 30 or 60 dB below its brightest point; the bar under the map says which colour is what. It is the map's alone: **Field intensity** in the **Display** menu is for the field drawn between the parts. On its logarithmic scales a weak beam is drawn as bright as its power is on that scale, so 60 dB brings up a stray reflection. While a sweep plays the map is drawn against the brightest the sweep has shown. **Its top in a sweep** (there once something is swept) set to *Each step's own* draws each step against its own brightest point, so a dim step's shape is seen. While drives play in Live or Slow motion the map and the profiles are drawn to one scale, the brightest of the cycle's moments shown so far, and the key names it **the cycle's peak**; **Its top in a cycle** gives each moment its own instead.
 
@@ -81,7 +81,7 @@ The map is placed where the light lands on the face, above or below its centre t
 
 **Phase** shows the phase of the field across the screen, from −π to π as hue, its brightness the field's amplitude. It is taken along the polarisation of the brightest point, whose phase is zero there. A beam meeting the screen at an angle shows tilt fringes, a diverging or converging one rings of its curvature, and a vortex turns once round its dark core for each unit of its charge. With several lasers, only the strongest one's light has a phase.
 
-**Polarisation** shows the polarisation point by point: the colour is how circular it is (S3/S0, red right-handed, blue left-handed, white linear), its brightness the irradiance, and an ellipse every few pixels traces the field there, its long axis along the polarisation (across the map is in the bench plane, p; up it, out of the plane, s). Separate lasers add as Stokes parameters, so where they overlap the light is partly polarised and the ellipses shrink with its degree of polarisation. The overall Stokes parameters and degree of polarisation are listed under the map.
+**Polarisation** shows the polarisation point by point: the colour is how circular it is (S3/S0, red right-handed, blue left-handed, white linear or unpolarised), its brightness the irradiance, and an ellipse every few pixels traces the field there, its long axis along the polarisation (across the map is in the bench plane, p; up it, out of the plane, s). Separate lasers add as Stokes parameters, so where they overlap the light is partly polarised and the ellipses shrink with its degree of polarisation. The overall Stokes parameters and degree of polarisation are listed under the map.
 
 **Show its diffraction pattern on its face (3D view)** paints the map onto the screen's face in the 3D view, where the light lands, in the same colours and scale as the tab (linear or log). It updates as the field is worked out again.
 

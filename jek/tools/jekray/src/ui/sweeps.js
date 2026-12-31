@@ -35,7 +35,7 @@ import { changed, toast } from './actions.js';
 import { checkpoint, checkpointWith, snapshot } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
 import { ELEC } from '../engines/elec.js';
-import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwGiveUp, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, fwWaiting, midDrag, newAppWorker } from '../page/workers.js';
+import { bodiesOn, fieldWorker, figIds, fwBusy, fwGiveUp, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, fwWaiting, midDrag, newAppWorker, TW, WORKERS_OK } from '../page/workers.js';
 import { track } from '../../../shared/io/usage.js';
 import { clamp } from '../../../shared/core/limits.js';
 import {
@@ -708,7 +708,7 @@ function sweepEdit2(ref, now) {
    traceLater), not the page held for it */
 const SWEEP_CHECK_MS = 250, SWEEP_SLOW_MS = 200;
 // (back: the trace held from before the look, taken up again as it was, its figures with it, where it is this bench's)
-function traceBack(back) { if (back) back(); if (lastTraceKey !== null && lastTraceKey === traceKeyNow()) return; if (TEST_MODE || !(lastTraceMs > SWEEP_SLOW_MS)) traceScene(); else requestRender(); }
+function traceBack(back) { if (back) back(); if (lastTraceKey !== null && lastTraceKey === traceKeyNow()) return; if (TEST_MODE || !(lastTraceMs > SWEEP_SLOW_MS || bodiesOn())) traceScene(); else requestRender(); }
 function sweepRef(list, n, period) {
   if (!popSourcesJoined().length) return { key: '', n, period, tab: project.tab, faces: {} };
   const saved = list.map(([el, path]) => getPath(el, path)), back = holdTrace(), at = CLOCK.at;
@@ -728,7 +728,8 @@ let refMs = 0;
 let refSeen = null;             // (the look an edit was found by, for the render begun at once for it)
 function withRef(list, n, period, wanted, go) {
   if (refSeen && refSeen.n === n && refSeen.period === period && refSeen.tab === project.tab && refSeen.shape === sweepShapes(list)) { go(refSeen); return; }
-  const W = lightMs() > REF_HERE_MS && !MODS.packs.size && popSourcesJoined().length ? swLook() : null;
+  // (an imported body, a mount: the trace now on show has its shadows kept, and the look at another place works them out afresh, many times as long)
+  const W = (lightMs() > REF_HERE_MS || bodiesOn()) && !MODS.packs.size && popSourcesJoined().length ? swLook() : null;
   if (!W) { go(sweepRef(list, n, period)); return; }
   const shape = sweepShapes(list), tab = project.tab, sets = stepSets(list, 0, n, period), t0 = performance.now();
   // (its trace with it, on a bench whose steps the workers trace: a servo's loop solved for the look was solved again for the

@@ -25178,6 +25178,30 @@ const TESTS = [
     },
   },
   {
+    name: 'A sweep of a bench with mounts starts with no trace made on the page as Play is clicked',
+    why: 'the page as a reader has it, the Michelson interferometer, its mirror\u2019s range changed before each of three plays so that its steps are new places: the mounts\u2019 shadows there were worked out inside the click, 130 ms on a quick machine and most of a second on a slow one, as the trace on show, its shadows kept, had been quick. The sweep still moves the mirror (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:800px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?smooth#demo=michelson'; document.body.append(f);
+      try {
+        const W = f.contentWindow, out = [];
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.benches && W.JEKray.view3d && W.document.querySelector('#bench')); i++) await wait(100);
+        const J = W.JEKray, D = W.document; await wait(1500); if (J.view3d.on()) await J.view3d.set(false); await J.settled(8000);
+        const E = J.project().elements.find(e => e.sweeps && e.sweeps.x);
+        for (let k = 1; k <= 3; k++) {
+          E.sweeps.x.min += 0.0011 * k; E.sweeps.x.max += 0.0007 * k;
+          const c = J.traceInfo().count, x = E.x; D.getElementById('btnPlayAll').click(); const traced = J.traceInfo().count - c;
+          let moved = false; for (let i = 0; i < 150 && !moved; i++) { await wait(40); moved = E.x !== x; }
+          await wait(300); D.getElementById('btnPauseAll').click(); await wait(400); out.push([traced, moved]);
+        }
+        const ok = out.every(([n, m]) => n === 0 && m); if (!ok) console.log('traces in the click: ' + JSON.stringify(out));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'Dragging a part, typing a value and playing a sweep keep the page free: no task on it longer than 200 ms',
     why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own, with each example: michelson and fabry-perot in 2D. A part is dragged for 1.5 s by pointer events a frame apart, a number typed into its panel a key at a time, the bench’s sweeps played for 2.5 s; every task on the page’s thread over 50 ms is recorded (PerformanceObserver, longtask). The worst must stay under 200 ms: twice the 100 ms within which a reply to a hand feels immediate, for the slower computers that run the tests. Here a long task is a stall the hand feels, whatever caused it',
     want: 1, tol: 0, unit: '',

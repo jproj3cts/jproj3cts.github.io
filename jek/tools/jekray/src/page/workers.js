@@ -435,7 +435,7 @@ export function traceWaits() {
 }
 // (an imported body: how long the last trace took says nothing of the next, where a beam now lands on one and its shadow is
 // to be worked out, some tens of ms for each of its planes)
-const bodiesOn = () => project.elements.some(e => e.type === 'stl' && e.mesh);
+export const bodiesOn = () => project.elements.some(e => e.type === 'stl' && e.mesh);
 // (so with the first steps of a sweep, played before any worker has traced one ahead: taken to be as quick as the bench at rest,
 // 20 ms, one that brought a beam onto a mount held the page for 160 to 500)
 const firstSteps = () => !!(TRACES.run && TRACES.run.cold && playing.size && !midDrag() && bodiesOn() && traceAdoptable());

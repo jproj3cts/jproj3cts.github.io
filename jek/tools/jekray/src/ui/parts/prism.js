@@ -19,7 +19,7 @@ function prismPanel(el) {
     selectField('Shape', Object.entries(PRISM_SHAPES), () => el.shape, v => { removeSweeps(el, 'thickness'); el.shape = v; }, { wide: true }),
     param(el.shape === 'window' || el.shape === 'dove' ? 'Height (mm)' : el.shape === 'right' || el.shape === 'amici' ? 'Leg length (mm)' : el.shape === 'polygon' ? 'Height (mm)' : el.shape === 'penta' || el.shape === 'pellin' ? 'First face (mm)' : 'Side (mm)', el, 'size', { wide: el.shape !== 'window' }),
   );
-  if (el.shape === 'window') rows.append(param('Thickness (mm)', el, 'thickness'), param('Wedge (\u00b0)', el, 'wedge', { blank: 0, placeholder: 'none' }));
+  if (el.shape === 'window') rows.append(param('Thickness (mm)', el, 'thickness'), param('Wedge (\u00b0)', el, 'wedge', el.sampler ? {} : { blank: 0, placeholder: 'none' }));
   if (el.shape === 'window') rows.append(selectField('Weak front reflection', [['', 'as the bench'], ['1', 'always followed']], () => (el.sampler ? '1' : ''), v => { if (v) el.sampler = true; else delete el.sampler; }));
   // (a right-angle prism's long face: its leg times \u221a2)
   if (el.shape === 'right' || el.shape === 'amici') rows.append(readRow({ name: 'Hypotenuse', unit: 'mm', read: () => String(+(el.size * Math.SQRT2).toPrecision(5)), title: 'Its long face: the leg length times \u221a2.' }));

@@ -4,6 +4,12 @@ import { normPartMake } from '../core/part-make.js';
 import { normLenslets, tileDepth, tileOf } from '../core/lenslets.js';
 
 /* Prism: A glass prism or window. */
+/* a window's wedge, degrees: 20 at most, and no more than its glass is thick enough for (its faces a tenth of its thickness
+   apart at the thin edge) */
+export function wedgeHeld(e) {
+  const most = Math.min(20, Math.atan(1.8 * Math.max(0.1, num(e.thickness, 5)) / Math.max(0.1, num(e.size, 20))) * 180 / Math.PI);
+  return Math.max(-most, Math.min(most, num(e.wedge, 0)));
+}
 export const PRISM = {
   type: 'prism', label: 'Prism',
   picker: [{ key: 'prism', short: 'Prism' }, { key: 'sampler', short: 'Beam sampler', long: 'Beam sampler (a wedged window: its bare face takes off a few percent of a beam)' },
@@ -36,7 +42,7 @@ export const PRISM = {
       source: typeof e.source === 'string' ? e.source : undefined,
       // a window's wedge: degrees between its two faces, the back one turned (thicker towards the side the front faces left of);
       // a coating of its back face's own (left out: coat, as every face's)
-      ...(e.shape === 'window' && num(e.wedge, 0) ? { wedge: Math.max(-20, Math.min(20, num(e.wedge, 0))) } : {}),
+      ...(e.shape === 'window' && num(e.wedge, 0) ? { wedge: wedgeHeld(e) } : {}),
       ...(e.shape === 'window' && e.coatBack && typeof e.coatBack === 'object' ? { coatBack: normCoat(e.coatBack) } : {}),
       // a beam sampler: what its front face reflects is followed, however weak
       ...(e.shape === 'window' && e.sampler === true ? { sampler: true } : {}),

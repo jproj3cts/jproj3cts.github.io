@@ -131,7 +131,9 @@ function setOne(el, path, v) {
   let starWas = null;                                      // a star coupler's counts before, to move its fibres
   let o = el;
   for (const k of keys) { o = o[k]; if (!o) return; }
-  if (last === 'R') v = (v === null || v === 0 || !isFinite(v)) ? null : v;
+  // (a lenslet always has a radius: 0 is held to the tightest its pitch allows, as any too small)
+  if (last === 'R' && (keys[0] === 'lenslets' || keys[0] === 'arr')) { if (v === null || !isFinite(v)) return; v = v || 1e-9; }
+  else if (last === 'R') v = (v === null || v === 0 || !isFinite(v)) ? null : v;
   else if (last === 'semi' && (v === null || !(v > 0))) v = null;      // a surface's clear radius: blank is the lens's own
   else if (v === null && absentIs(el, path) === null) { delete o[last]; return; }       // (none again: its box emptied, a sweep's way back)
   else if (v === null || !isFinite(v)) return;
@@ -142,7 +144,7 @@ function setOne(el, path, v) {
     case 'rays': v = Math.round(clamp(v, 1, 501)); break;
     case 'width': v = Math.max(0, v); break;
     case 'divergence': v = clamp(v, -179, 179); break;
-    case 'length': case 'diameter': v = Math.max(0.1, v); break;
+    case 'length': case 'diameter': v = clamp(v, 0.1, 1e4); break;              // (ten metres: no part is longer)
     case 'hole': v = Math.max(0, v); break;
     case 'n': v = Math.max(1, v); break;
     case 'reflect': v = clamp(v, 0, 100); break;
@@ -209,7 +211,7 @@ function setOne(el, path, v) {
     case 'trapT': v = Math.max(0.001, v); break;
     case 'll': v = Math.round(clamp(v, -10, 10)); break;
     case 'vmax': case 'areaH': v = Math.max(0.01, v); break;
-    case 'size': case 'thickness': v = Math.max(0.1, v); break;
+    case 'size': case 'thickness': v = clamp(v, 0.1, 1e4); break;
     case 'tau': v = Math.max(0, v); break;
     case 'rep': v = Math.max(0.001, v); break;
     // PIC hook: the photonic parts' settings

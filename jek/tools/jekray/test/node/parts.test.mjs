@@ -142,7 +142,9 @@ test('the settings a value moves are put back when it goes back, so a sweep\u201
   const step = (p, r, first) => { for (const [k, v] of first === 'R' ? [['lenslets.R', r], ['lenslets.pitch', p]] : [['lenslets.pitch', p], ['lenslets.R', r]]) setParam(el, k, v); return [L.pitch, L.R, el.thickness].join(); };
   for (const first of ['R', 'pitch']) { step(0.3, 7, first); const a = step(0.4, 7, first); step(10, 7, first); assert.equal(step(0.4, 7, first), a, first + ' first'); }
   // a window's wedge is a window's, not a crystal polariser's
-  const w = makeElement('sampler', 0, 0); setParam(w, 'wedge', 0.7); assert.equal(w.wedge, 0.7); setParam(w, 'wedge', -30); assert.equal(w.wedge, -20);
+  const w = makeElement('sampler', 0, 0); setParam(w, 'wedge', 0.7); assert.equal(w.wedge, 0.7); setParam(w, 'thickness', 12); setParam(w, 'wedge', -30); assert.equal(w.wedge, -20);
+  // (a thinner plate's is less: its faces would cross before 20°)
+  setParam(w, 'thickness', 5); assert.ok(Math.abs(w.wedge + Math.atan(9 / 25.4) * 180 / Math.PI) < 1e-9, String(w.wedge));
   const f = makeElement('pellicle', 0, 0); setParam(f, 'film.um', -2); assert.equal(f.film.um, 0.05); assert.equal(normElement({ ...f, film: { n: 1.5, um: 0 } }).film.um, 0.05, 'a membrane is still one, not a sheet of a millimetre\u2019s tenth');
 });
 test('a bench whose parts were given impossible values opens as it was saved', () => {

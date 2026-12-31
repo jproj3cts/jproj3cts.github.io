@@ -55,3 +55,21 @@ test('a reading of a field too coarse to follow the light says so, and names the
   assert.equal(await said(0), '');
   assert.match(await said(0.3), /too coarse for the light after Array, so this reading is not to be trusted/);
 });
+test('a sampler\u2019s wedge is what its glass allows, a sensor\u2019s plate as thick as its lenslets, and a lenslet\u2019s radius held to the true least', async () => {
+  const { setParam } = await import('../../src/state/params.js'), { wedgeHeld } = await import('../../src/parts/prism.js'), { polyVerts } = await import('../../src/core/geometry.js');
+  await openBench({ format: 'jekray', version: 1, elements: [
+    { id: 'P', type: 'prism', name: 'P', x: 0, y: 0, angle: 0, shape: 'window', sampler: true, size: 25.4, thickness: 5, wedge: 0.5, material: { glass: 'Fused silica' }, coat: { mode: 'bare' } },
+    { id: 'M', type: 'prism', name: 'M', x: 40, y: 0, angle: 0, shape: 'window', size: 12, thickness: 3, material: { glass: 'Fused silica' }, coat: { mode: 'ar', R: 0 }, lenslets: { pitch: 5, R: 7, k: 0 } },
+    { id: 'W', type: 'ccd', name: 'W', x: 80, y: 0, angle: 180, arr: {} }] });
+  const [P, M, W] = ['P', 'M', 'W'].map(E.EL.getEl), near = (a, b, m) => assert.ok(Math.abs(a / b - 1) < 0.01, m + ': ' + a + ', by hand ' + b);
+  setParam(P, 'wedge', 20); setParam(P, 'thickness', 1);
+  near(P.wedge, Math.atan(1.8 / 25.4) * 180 / Math.PI, 'the wedge of a thin plate');
+  // (and the glass drawn and traced is that wedge)
+  const V = polyVerts(P); near(Math.atan((V[0][0] - V[3][0]) / 25.4) * 180 / Math.PI, P.wedge, 'the drawn one');
+  setParam(P, 'thickness', 5); assert.ok(P.wedge <= 20 && wedgeHeld({ thickness: 5, size: 25.4, wedge: 60 }) < 20);
+  setParam(M, 'lenslets.R', 0); near(M.lenslets.R, 5 / Math.SQRT2 * 1.02, 'the tightest radius over a 5 mm cell');
+  // a sensor's: pitch 3, radius 2.3: 1.41 mm deep at a corner
+  setParam(W, 'arr.R', 2.3); setParam(W, 'arr.pitch', 3); setParam(W, 'arr.t', 0);
+  const R = W.arr.R, h = 1.5 * Math.SQRT2; assert.ok(W.arr.t >= R - Math.sqrt(R * R - h * h), 'plate ' + W.arr.t + ' over lenslets ' + (R - Math.sqrt(R * R - h * h)));
+  setParam(P, 'size', 1e9); assert.equal(P.size, 1e4);
+});

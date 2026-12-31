@@ -49,3 +49,6 @@ someone who did not make the visit. Each says what happens, how to see it, and w
 | NB-42 | wrong | Unpolarised rays were drawn brighter after a coated plate than before it: their two halves were stroked one over the other | A52S | fixed, `qa4-light.test.mjs`, in 2D and 3D |
 | NB-43 | wrong | A menu item that is off showed a tick while the pointer was on it | F4S | fixed, `shared/base.css` |
 | NB-44 | rough | The designer's Solve box moved from below its button to above it as a longer kind was chosen; "0 of 0 traces" as a search began; a plot's title lost its unit when cut short; "+0 mm" with a bar in Sensitivity | C55D, B55Q, E54Q, E8E | fixed |
+| NB-45 | wrong | A sampler's wedge box kept 20° on a plate too thin for it (drawn and traced at 4°), and emptied it became 0 | A58E, A58D (second round) | fixed, `qa4-light.test.mjs` |
+| NB-46 | wrong | A lenslet's radius of 0 was "Limited to 7 or more", 7 being what a new one has; a wavefront sensor's plate could be thinner than its lenslets are deep; sizes of a thousand kilometres were taken | A58D (second round) | fixed, `qa4-light.test.mjs` |
+| NB-47 | wrong | What a number was limited to stayed where its box had been when the panel scrolled to the next, beside another setting | A58E, A58D (second round) | fixed: it goes with its box |

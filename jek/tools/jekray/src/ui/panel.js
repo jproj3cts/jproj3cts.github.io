@@ -163,14 +163,24 @@ export function boxNote(inp, text, at) {
   if (!n) {
     n = h('div', { id: 'boxNote', class: 'rt-boxnote', role: 'status' });
     document.addEventListener('pointerdown', () => { setProp(n, 'hidden', true); }, true);
+    document.addEventListener('scroll', () => { if (!n.hidden) n._scrolled(); }, true);
   }
-  const host = inp.closest('dialog') || document.body, r = at || inp.getBoundingClientRect();
+  const host = inp.closest('dialog') || document.body;
   if (n.parentNode !== host) host.append(n);
   sayText(n, text); setProp(n, 'hidden', false);
   // over the box, its right edge on the box's: the box below is the next one typed in
-  const b = n.getBoundingClientRect(), up = r.top - b.height - 4;
-  n.style.left = Math.max(8, Math.min(r.right - b.width, window.innerWidth - b.width - 8)) + 'px';
-  n.style.top = (up < 8 ? r.bottom + 4 : up) + 'px';
+  const place = r => {
+    const b = n.getBoundingClientRect(), up = r.top - b.height - 4;
+    n.style.left = Math.max(8, Math.min(r.right - b.width, window.innerWidth - b.width - 8)) + 'px';
+    n.style.top = (up < 8 ? r.bottom + 4 : up) + 'px';
+  };
+  place(at || inp.getBoundingClientRect());
+  // (the panel scrolled to the next box: it goes with its own, and is gone with it)
+  n._scrolled = () => {
+    const box = inp.isConnected ? inp : inp.id && document.getElementById(inp.id), pane = box && box.closest('.rt-panel');
+    const r = box && box.getBoundingClientRect(), p = pane && pane.getBoundingClientRect();
+    if (!r || !r.height || p && (r.bottom < p.top || r.top > p.bottom)) setProp(n, 'hidden', true); else place(r);
+  };
   boxNoteTimer = setTimeout(() => { setProp(n, 'hidden', true); }, 7000);
 }
 /* what was typed in a number box, read whole or not at all: { v } or { why }. A comma is never guessed at: it is a

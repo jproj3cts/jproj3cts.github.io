@@ -9,7 +9,7 @@ import {
 } from './panel.js';
 import {
   WAVES, allSweeps, playStepsOf, fieldRendered, isPlaying, paramLabel, paramNamed, pause, pauseAll,
-  playAll, studyText, sweepBack, sweepEdited, sweepFrac, sweepJob, sweepJobSaid, sweepKey, sweepFieldSaid, sweepLimit, sweepShowsField,
+  playAll, stepsWorking, stopSweeps, studyText, sweepBack, sweepEdited, sweepFrac, sweepJob, sweepJobSaid, sweepKey, sweepFieldSaid, sweepLimit, sweepShowsField,
   stoppedChanged, sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease, syncPhases
 } from './sweeps.js';
 import { closeupOnShow } from './closeup.js';
@@ -87,6 +87,7 @@ function swSlow(el, path) {
 export function swBusyNow() {
   const box = document.getElementById('swBusy'), dock = swDock();
   if (!box || dock.hidden) return;
+  setProp(document.getElementById('swStopAll'), 'hidden', !stepsWorking());
   const j = studyJob, onRow = dock.dataset.tab === 'play' && !dock.classList.contains('rt-folded');
   const slow = !j && !onRow && !sweepJob && allSweeps().map(([el, path]) => swSlow(el, path)).find(s => s);
   const a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : onRow ? null : sweepJob ? sweepJobSaid() : slow ? { text: slow[1], title: slow[0] } : null;
@@ -94,8 +95,9 @@ export function swBusyNow() {
   for (const t of dock.querySelectorAll('[data-swtab]')) t.classList.toggle('rt-working', !!j && t.dataset.swtab === j.tab);
   if (!a) return;
   box.classList.toggle('rt-stoppable', !!j || !!sweepJob);
+  // (the time left apart, so that a narrow head cuts the words before it and never it)
   const said = document.getElementById('swBusyText');
-  if (said.textContent !== a.text) said.textContent = a.text;
+  if (said.textContent !== a.text) { const k = a.text.search(/\(?about [\d.]+ (s|min|h)\b.* left/); said.replaceChildren(h('span', null, k < 0 ? a.text : a.text.slice(0, k)), h('b', null, k < 0 ? '' : a.text.slice(k))); }
   said.title = a.title || a.text;
   const bar = box.querySelector('.rt-pbar'), f = a.frac === null || a.frac === undefined ? null : Math.max(0, Math.min(1, a.frac));
   bar.hidden = !!a.title;
@@ -410,6 +412,7 @@ export function wireSweepsWindow() {
   document.getElementById('btnScan').addEventListener('click', () => openSweeps('scan'));
   document.getElementById('swPlayAll').addEventListener('click', playAll);
   document.getElementById('swPauseAll').addEventListener('click', pauseAll);
+  document.getElementById('swStopAll').addEventListener('click', () => { stopSweeps(); swBusyNow(); });
   document.getElementById('swSync').addEventListener('click', syncPhases);
   // the bar of what is being worked out: read a few times a second while the dock is open; Stop ends a study, or the
   // render of a sweep's field

@@ -3958,6 +3958,32 @@ const TESTS = [
     },
   },
   {
+    name: 'While a sweep\u2019s steps are worked out the dock has a Stop beside Play and Pause: it drops them and puts every setting back where its sweep began; the bars never cut off the time left',
+    why: 'stopping was Pause and then a link on each row, and the bar read \u201c6 of 48, abou\u2026\u201d (visit D54S). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => D.getElementById(id), sw = (min, max) => ({ min, max, freq: 1, phase: 0, wave: 'triangle', steps: 24 }), out = [];
+      J.load(bench('stopall', [src({ name: 'HeNe', x: -60, gauss: true, w0: 1, popN: 128 }), bk7Lens({ name: 'Lens', sweeps: { x: sw(-4, 4) } }), screen({ name: 'Screen', x: 60, sweeps: { x: sw(50, 70) } })], { light: { rays: false, envelope: false, field: true } }));
+      J.select(null); $('btnSweepsWin').click(); await wait(60);
+      const at = () => [J.getParam('Lens', 'x'), J.getParam('Screen', 'x')].join(), was = at(), up = () => !$('swStopAll').hidden && $('swStopAll').getClientRects().length > 0;
+      out.push(!up());
+      $('swPlayAll').click(); for (let i = 0; i < 400 && !(up() && at() !== was); i++) await wait(10);
+      out.push(up(), at() !== was, J.layers().rendering);
+      $('swStopAll').click(); out.push(at() === was, !J.layers().rendering); await wait(60);
+      out.push(at() === was, !up(), !J.sweepsPlaying || !J.sweepsPlaying());
+      // the bars' words at their longest, in the dock's head and over the bench, on a narrow bench and a wide one
+      const said = 'Playing; working out the steps between, for a smoother cycle: 19 of 48, about 1 min 35 s left';
+      const bar = D.createElement('div'); bar.className = 'rt-activity'; bar.style.width = '15rem'; bar.innerHTML = '<span class="rt-act-text"><span>' + said + '</span> <span class="rt-act-pct">38%</span></span>';
+      $('stage').append(bar); const t = bar.querySelector('.rt-act-text span'), r = t.getBoundingClientRect(), b = bar.getBoundingClientRect();
+      out.push(t.scrollWidth <= t.clientWidth || rigWin().getComputedStyle(t).overflow === 'visible', r.right <= b.right && r.bottom <= b.bottom); bar.remove();
+      const head = $('swBusy').cloneNode(true); head.hidden = false; head.style.cssText = 'width:15rem;flex:none'; head.querySelector('#swBusyText').innerHTML = '<span>' + said.slice(0, said.indexOf('about')) + '</span><b>' + said.slice(said.indexOf('about')) + '</b>';
+      $('swBusy').after(head); const left = head.querySelector('b').getBoundingClientRect(), H = head.getBoundingClientRect(); out.push(left.width > 40 && left.left >= H.left && left.right <= H.right); head.remove();
+      $('sweepsClose').click();
+      if (!out.every(Boolean)) console.log('stop all', JSON.stringify({ out, was, now: at() }));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'The optimiser keeps its ticks, its goals and what it found when Undo puts the bench back or the dock is opened again; another bench starts afresh',
     why: 'it was set up again from nothing at each, one tick and one goal; and a second goal starts where the first is measured, not on the next part in the list (1 when all hold)',
     want: 1, tol: 0, unit: '',

@@ -24,7 +24,7 @@ import { pins, syncPanel, vs } from './panel.js';
 import { tabsJoined } from '../state/tabs.js';
 import { h } from '../../../shared/ui/dom.js';
 import { cavJob, cavOwn } from './panel-cavity.js';
-import { FINER, finerAsk, finerSaid, readsAhead, readsSaid } from './finer.js';
+import { AHEAD, FINER, finerAsk, finerSaid, readsAhead, readsSaid } from './finer.js';
 import { cavitiesOf } from '../engines/cavity.js';
 import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popSourcesJoined, popState, runShare, runSlim } from '../engines/beam-tree.js';
 import { CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
@@ -809,6 +809,20 @@ export function sweepTypedOver(el, path) {
 /* what a move changes of a part, by kind */
 export const MOVES = { slide: ['x', 'y'], turn: ['angle', 'held.post', 'held.base'], any: ['x', 'y', 'z', 'angle', 'tip', 'roll', 'held.post', 'held.base'] };
 export function pauseAll() { drivesHold(); stopStep(stopAll); updateSweepButtons(); }
+/* whether a sweep's steps are being worked out: its field, its traces, a sensor's readings, a particle's light or the steps between */
+export const stepsWorking = () => !!sweepJob || HOLD.on || playing.size > 0 && !!(TRACES.run || FINER.run || AHEAD.run || scatAheadOn());
+/* Stop: what is being worked out is dropped, and each sweep it stops goes back to where it began (as its row's Back to does).
+   One Undo step, and none where every setting is back where it was before this play */
+export function stopSweeps() {
+  const list = [...playing.values()].map(p => [getEl(p.id), p.path]);
+  for (const q of sweepJob ? sweepJob.list : []) if (!list.some(([e, p]) => e === q[0] && p === q[1])) list.push(q);
+  drivesHold();
+  stopStep(() => {
+    stopAll();
+    for (const [el, path] of list) { const v = el && el.sweeps && el.sweeps[path] ? sweepBack(el, path) : undefined; if (v !== undefined) setParam(el, path, v); }
+  });
+  changed(false); updateSweepButtons();
+}
 /* (another bench takes this one's place, its own step kept: they stop with no step of theirs) */
 export function stopAll() {
   if (sweepJob) sweepJob.cancel();

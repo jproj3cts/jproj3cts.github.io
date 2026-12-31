@@ -300,6 +300,7 @@ export function workerMain() {
         }
         else out = { mismatch: true };
       }
+      if (out && out.R && (kind === 'bench' || kind === 'run')) for (const part of fwPackParts(out.R)) self.postMessage({ id, part });
       self.postMessage({ id, ok: true, out, cav: fwPackCavities(before) }, transfer);
     } catch (err) {
       setPopCoarse(0);
@@ -368,6 +369,24 @@ export function fwPackRun(R, transfer, bare, slim) {
     return { i: sg.i, own, src: sg.src.id, eng: sg.eng, F0: slim && sg.eng === '2d' ? fieldSlim(sg.F0) : sg.F0, root: sg.root, clipped: sg.clipped, repr: sg.repr, boost: sg.boost, mode: sg.mode, coh: sg.coh, draw };
   });
   return { segs, notes: R.notes, ms: R.ms };
+}
+
+/* A packed run's starting fields, taken out of it to go ahead of it in lots of about PART_BYTES, [segment, field]: a bench of
+   hundreds of 2D legs has most of a gigabyte of them, and the page, which reads a message in one go, stood still for as
+   long as that took. Between lots it draws and answers. The page puts them back (page/workers.js fwReply). None for a run
+   small enough to go whole */
+const PART_BYTES = 16e6;
+export function fwPackParts(P) {
+  const size = F => { let n = 0; for (const k in F) if (ArrayBuffer.isView(F[k])) n += F[k].byteLength; return n; };
+  const all = P.segs.map(sg => size(sg.F0));
+  if (all.reduce((q, n) => q + n, 0) <= 2 * PART_BYTES) return [];
+  const lots = []; let lot = null, held = 0;
+  P.segs.forEach((sg, i) => {
+    if (!all[i]) return;
+    if (!lot || held + all[i] > PART_BYTES) { lots.push(lot = []); held = 0; }
+    lot.push([i, sg.F0]); held += all[i]; sg.F0 = null;
+  });
+  return lots;
 }
 
 /* a screen's figures without their functions (diffFns puts them back) */

@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'The page no longer stops for a moment as a large <b>diffracted field</b> finishes: a bench of hundreds of beams could hold it for a second or two.',
     'A setting that a <b>playing sweep</b> moves is shown to a readable number of figures in its panel, and in full once the sweep stops.',
     'Playing a sweep on a bench with <b>mounts</b> no longer holds the page still for a moment as it starts.',
     'Optics designer: a <b>telescope</b>’s image plane stays by its exit pupil where the light leaves parallel, so the layout keeps its lenses in view.',

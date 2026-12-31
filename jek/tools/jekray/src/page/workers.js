@@ -174,11 +174,13 @@ function fwReply(L, e) {
   const m = e.data, job = L.busy;
   if (!job || job.id !== m.id) return;
   if (m.prog) { job.prog = m.prog; return; }     // (how far its field run is, for the bar)
+  if (m.part) { (job.parts || (job.parts = [])).push(...m.part); return; }     // (some of a large run's fields, ahead of it: worker/main.js fwPackParts)
   L.busy = null;
   if (job.generation !== loadGen) job.resolve(null);
   else {
     if (!m.ok) { console.warn('JEKray field worker:', m.err); job.reject(new Error(m.err)); fwFail(m.err); return; }
     if (m.cav && m.cav.length) fwCavities(m.cav, job.trace);
+    if (job.parts) for (const [i, F0] of job.parts) m.out.R.segs[i].F0 = F0;
     job.resolve(m.out);
   }
   lanePump(L);

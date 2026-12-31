@@ -185,3 +185,9 @@ test('a reading in words is cut to its first words, with all of it kept; a figur
   // a figure, a short reading, a number and words with no reason after them are left whole
   for (const v of ['1.234 mW, 100% of what its sources emit', '19.93 dB (saturated from 20 dB)', 'dark: they cancel', 0.12, 'no Gaussian beam reaches the face']) assert.equal(S(v), null, String(v));
 });
+
+test('a small number in a box is by its power of ten, not a row of noughts, and reads back as itself', async () => {
+  const { fmtBox } = await import('../../src/core/format.js');
+  assert.deepEqual([0.000001, 0.00001527, -0.00002, 0.0001, 0, 633, null].map(fmtBox), ['1e-6', '1.527e-5', '-2e-5', '0.0001', '0', '633', '']);
+  assert.equal(Number(fmtBox(0.00001527)), 0.00001527);
+});

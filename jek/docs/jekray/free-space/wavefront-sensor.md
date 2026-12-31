@@ -26,7 +26,7 @@ $$
 \frac{\partial W}{\partial u} = -\frac{\Delta_u}{d}, \qquad d = \frac{t}{n} + g,
 $$
 
-with $$t$$ the plate's thickness, $$n$$ its index and $$g$$ the gap to the pixels. The wavefront is the sum of Zernike terms whose mean slopes over the cells fit these best, by least squares.
+with $$t$$ the plate's thickness, $$n$$ its index and $$g$$ the gap to the pixels. The wavefront is the sum of Zernike terms whose mean slopes over the cells fit these best, by least squares. They are Fringe Zernike terms, unnormalised: a term's figure is its height at the edge of the pupil, not its RMS. Defocus of 100 nm has an RMS of $$100/\sqrt 3$$ nm, and spherical of 100 nm one of $$100/\sqrt 5$$ nm.
 
 $$W$$ is how far the light is ahead of a flat wavefront. A radius is said to be converging or diverging. The Strehl ratio is $$\exp(-(2\pi\sigma/\lambda)^2)$$ from the RMS $$\sigma$$, and is shown where $$\sigma$$ is under a tenth of a wave.
 
@@ -40,14 +40,16 @@ $$W$$ is how far the light is ahead of a flat wavefront. A radius is said to be 
 
 **Reading**
 
-- **Exposure set by the light**: the brightest pixel at seven tenths of the full well. Untick it to set the exposure.
+- **Exposure set by the light**: the brightest pixel at seven tenths of the full well. What it comes to is in the Readout. Untick it to set the exposure, under *Charge and read-out*.
 - **Centroid cut**: counts under this share of a cell's brightest are left out of its centroid.
 - **Faintest cell**: lenslets with less light than this share of the brightest one's are left out.
-- **Zernike terms** and **Pupil**: how many terms are fitted, and the circle they are fitted over.
+- **Zernike terms** and **Pupil**: how many terms are fitted, and the circle they are fitted over. The pupil's *auto* is the circle round the lit lenslets.
 
 ## Readout
 
 **Show** has the wavefront, the spots found, and the frame. **Taken off** removes the tilt, or the tilt and the curve, from the wavefront shown and from its RMS. A slope that moves the spots by less than a millionth of a pixel is only the rounding of the sums, and reads 0.
+
+While a sweep or a drive plays, the picture keeps one scale, for its height and for its pupil: the most each has been since it began. **Read at** says where the sweep's settings stood for the reading on show. The CSV under the Zernike terms has them and the figures above them, as *File › Export › Data* does.
 
 In the optimiser it has the measures *Wavefront tilt*, *Wavefront curvature* and *Wavefront error, RMS*. In a script, use `JEKray.wavefront(name)`.
 

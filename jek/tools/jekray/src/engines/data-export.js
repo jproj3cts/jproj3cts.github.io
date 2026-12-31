@@ -9,7 +9,7 @@ import { tipReading } from './steady.js';
 import { studyNow } from '../core/study.js';
 import { isNetPd } from './detector.js';
 import { specReading } from './spectrometer.js';
-import { ccdWhole, wfsRead } from './ccd.js';
+import { ccdWhole, wfsFigures, wfsRead } from './ccd.js';
 import { linkBudget, rfSweep } from './rf-sweep.js';
 import { antennaNow } from './antenna-field.js';
 import { diffraction, pctOfSources, strehlOf, viaCavity } from './pd-cavity.js';
@@ -161,11 +161,7 @@ export function readoutsData() {
       add(el, 'Light on its pixels', r.mW, 'mW'); add(el, 'Signal in the brightest pixel', Math.min(r.S.well, r.peak), 'e⁻'); add(el, 'Signal to noise there', r.snr, '');
       add(el, 'Highest count', r.max, 'counts'); add(el, 'Mean count', r.mean, 'counts'); add(el, 'Pixels at the full well', r.full, ''); add(el, 'Pixels at the last count', r.top, '');
       add(el, 'Gain', r.gain, 'e⁻/count');
-      const W = el.arr && wfsRead(el, r), F = W && W.fit;
-      if (F) {
-        add(el, 'Lenslets lit', W.spots.length, ''); add(el, 'Wavefront tilt across', 1e3 * F.tiltU, 'mrad'); if (!F.line) add(el, 'Wavefront tilt up', 1e3 * F.tiltV, 'mrad'); add(el, 'Wavefront curvature', 1e3 * F.curv, '1/m', 'over 0 converging');
-        if (!F.line) { add(el, 'Wavefront RMS', 1e6 * F.rms, 'nm', { none: 'nothing taken off', tilt: 'tilt taken off', focus: 'tilt and curve taken off' }[el.arr.off]); add(el, 'Wavefront peak to valley', 1e6 * F.pv, 'nm'); }
-      }
+      if (el.arr) for (const [name, x, unit, note] of wfsFigures(el, wfsRead(el, r))) add(el, name, x, unit, note || undefined);
     } else if (el.type === 'spectrometer') {
       const r = studyNow(() => specReading(el));
       add(el, 'Peak', r.peak, 'nm'); add(el, 'Peak width (FWHM)', r.fwhm, 'nm'); add(el, 'Resolution', r.R, 'nm');

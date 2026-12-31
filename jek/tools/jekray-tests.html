@@ -6325,6 +6325,28 @@ const TESTS = [
     },
   },
   {
+    name: 'A wavefront sensor says what its boxes and its pictures mean, and holds its picture\u2019s scale while a sweep plays',
+    why: 'the light setting its exposure, the exposure reads auto, and is a box again once that is unticked; Gain and Pupil at 0 read auto; the Spots picture has a key; the Zernike column says its heights are at the edge; a lens swept towards the sensor: the picture\u2019s scale never falls, and Read at names the lens (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), P = () => D.getElementById('panel'), frames = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r))), ms = t => new Promise(r => setTimeout(r, t));
+      const row = t => [...P().querySelectorAll('.rt-pt-row')].find(q => q.querySelector('.rt-pt-name') && q.querySelector('.rt-pt-name').textContent.startsWith(t) && !/set by the light/.test(q.querySelector('.rt-pt-name').textContent));
+      J.load(bench('wfs', [src({ id: 'L', name: 'L', x: -200, y: 0, angle: 0, power: 1, width: 1, rays: 1, gauss: true, w0: 1 }), { type: 'lens', id: 'N', name: 'Lens', x: -100, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 206 }, { R: -206 }], gaps: [4], materials: [{ glass: 'N-BK7' }], sweeps: { x: { min: -150, max: -20, freq: 0.5, phase: 0, wave: 'triangle' } } }]));
+      const n = J.add('wfs'), el = () => J.byName(n); Object.assign(el(), { x: 0, y: 0, angle: 180, noise: false }); J.select(n, 'params'); await frames();
+      const auto = /auto/.test(row('Exposure').textContent) && !row('Exposure').querySelector('input'), blank = k => { const i = P().querySelector('input[data-path="' + k + '"]'); return i && i.value === '' && i.placeholder === 'auto'; }, boxes = blank('gain') && blank('arr.pupil');
+      el().arr.auto = false; J.select(null); J.select(n, 'params'); await frames(); const byHand = !!row('Exposure').querySelector('input'); el().arr.auto = true;
+      el().arr.show = 'spots'; J.select(null); J.select(n, 'frame'); await frames(); await frames(); const key = /centroid/.test(P().querySelector('.rt-lkeybar').textContent), peak = /at the edge/.test(P().textContent);
+      el().arr.show = 'map'; J.select(null); J.select(n, 'frame'); await frames();
+      const seen = []; let at = '';
+      J.sweepPlay('Lens', 'x');
+      for (let k = 0; k < 40; k++) { await ms(60); const m = /\+([\d.]+)/.exec(P().querySelector('.rt-lkeybar').textContent); if (m) seen.push(+m[1]); at = at || (/Read at(Lens x [\u2212\d.]+)/.exec(P().textContent) || [])[1]; }
+      J.sweepPause();
+      const held = seen.length > 5 && seen.slice(3).every((v, i) => v >= seen[i + 2]), ok = auto && boxes && byHand && key && peak && held && !!at;
+      if (!ok) console.log('wfs words', JSON.stringify({ auto, boxes, byHand, key, peak, held, at, seen }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A wavefront sensor\u2019s panel follows its settings as they are typed, and its buttons still work after',
     why: 'Pitch typed 0.2: Spot width and Lenslets are worked out again (5.12 mm of pixels hold 25 \u00d7 25 whole ones); Put the pixels at the focus moves them; the exposure\u2019s tick and Readout\u2019s Show take (1 when all hold)',
     want: 1, tol: 0, unit: '',

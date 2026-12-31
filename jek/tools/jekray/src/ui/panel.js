@@ -4,7 +4,7 @@ import { tourSweep } from './tours.js';
 import { BEAM_Z } from '../core/constants.js';
 import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
-import { fmtHz, fmtLen, fmtNum, fmtStep } from '../core/format.js';
+import { fmtBox, fmtHz, fmtLen, fmtNum, fmtStep } from '../core/format.js';
 import { labelUnit, readQuantity, stepped } from '../core/units.js';
 import { syncLine } from '../core/pulses.js';
 import {
@@ -268,7 +268,7 @@ function rowsFollowed(was) {
 }
 export function numInput(id, get, onValue, opts = {}) {
   const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', autocomplete: 'off', placeholder: opts.placeholder });
-  const show = opts.fmt || fmtNum;
+  const show = opts.fmt || fmtBox;
   // (its unit: given, or the one in its label or its name)
   const unit = () => inp.dataset.unit ?? labelUnit(inp.labels && inp.labels[0] ? inp.labels[0].textContent : inp.getAttribute('aria-label')), read = b => readEntry(inp.value, b, unit());
   inp._reads = true;

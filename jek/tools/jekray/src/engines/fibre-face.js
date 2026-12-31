@@ -13,7 +13,7 @@ import { beamOn, benchNms, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
 import { beamTurn, sameLine } from './beam-cut.js';
 import { addField, addWhole, cellsIn, cellsLit, cutBoth, roundCut, roundShare, feetOf, footAdd, footHas, footKept } from './face-sum.js';
-import { beamAmp, beamCut, cutBy, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, throughShare, tipFrame, traceIsBench, traceStoreOn, traceBeingMade, zOf, sourceMw } from './trace.js';
+import { beamAmp, beamCut, cutBy, lastTrace, polFrame, rayShares, rollFrame, throughShare, tipFrame, traceIsBench, traceStoreOn, traceBeingMade, zOf, sourceMw } from './trace.js';
 import { beamFrame } from './phase-screen.js';
 import { QEig, QRot, beamQ, beamQM, cavEventABCD, ccInv, mfree, qThrough } from './cavity.js';
 import { gaussCavities } from './gauss-cavity.js';
@@ -1139,7 +1139,7 @@ export function fieldArrivals(el) {
   return M.get(k);
 }
 function fieldArrivalsOf(el, legs, n) {
-  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), half = Math.max(el.length || 0, 1e-3) / 2;
+  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), half = Math.max(el.length || 0, 1e-3) / 2 + (el.arr ? 2.5 * el.arr.pitch : 0);        // (a plate of lenslets goes on past the pixels, wfsField)
   return legs.map((h2, i) => {
     const b = h2.sg.b, src = getEl(h2.sg.src);
     if (!src) return null;
@@ -1444,6 +1444,7 @@ function pairReading(el) {
   return { mw: P, mA: I, V: Math.max(-el.vmax, Math.min(el.vmax, V)), sat, noiseV: noiseI * el.gain, noiseI, pending, field: a.field, pair: [a, b], snr: I && !sat ? 20 * Math.log10(Math.abs(I) * 1e-3 / noiseI) : null };
 }
 /* What a photodiode sees, and what its amplifier makes of it */
+const NO_LIGHT = 1e-20;
 export function detectorReading(el) {
   return deviceMemo(el, () => {
     if (isPair(el)) return pairReading(el);
@@ -1542,13 +1543,16 @@ export function detectorReading(el) {
     // (rays of a source with no beam; in the diffracted field, only of one whose light has no field here, a lamp: an even
     // illumination's fan arrives as its field)
     const asField = new Set(mode === 'field' ? (lastTrace.beams || []).filter(b => b.endEl === el.id).map(b => b.src) : []);
+    const share = rayShares();
     for (const t of hits) {
       const src = getEl(t.id.split(':')[0]);
       if (!src || beamOn(src) || asField.has(src.id)) continue;
-      const mw = t.w * sourceMw(splitRoot(src)) / (raysLaunched(src) * sourceLines(src).length), R = responsivity(el, t.nm);
+      const mw = t.w * sourceMw(splitRoot(src)) * share(src), R = responsivity(el, t.nm);
       P += mw; I += mw * R;
       if (qpd) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, t.y, t.z || 0, mw, g); for (let n = 0; n < 4; n++) { Q4[n] += q4[n]; QI[n] += q4[n] * R; } }
     }
+    // (behind crossed polarisers what is left is the rounding of the sums, some 1e-30 of the laser: no light)
+    if (P < NO_LIGHT * Math.max(0, ...Object.values(lastTrace.srcMw || {}))) { P = I = 0; if (qpd) { Q4.fill(0); QI.fill(0); } }
     // noise: shot noise on the photocurrent and dark current, the feedback resistor's
     // Johnson noise, and the amplifier's own input current noise, all over the noise bandwidth: the
     // bandwidth is a single pole's 3 dB corner (as elec.js filters it), so white noise through it counts (pi/2) B

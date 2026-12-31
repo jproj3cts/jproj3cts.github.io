@@ -3,7 +3,7 @@ import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, future, project, selectedId } from '../state/project.js';
 import { CLOCK, CLOCK_ID, clockT, setClockT, drivesHold, viewTime } from '../state/clock.js';
-import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
+import { fieldDec, getEl, lightOf, holdersFor, serialize } from '../state/elements.js';
 import { loopClosedHere, loopTake } from '../engines/loop.js';
 import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
@@ -24,7 +24,7 @@ import { pins, syncPanel, vs } from './panel.js';
 import { tabsJoined } from '../state/tabs.js';
 import { h } from '../../../shared/ui/dom.js';
 import { cavJob, cavOwn } from './panel-cavity.js';
-import { FINER, finerAsk, finerSaid } from './finer.js';
+import { FINER, finerAsk, finerSaid, readsAhead, readsSaid } from './finer.js';
 import { cavitiesOf } from '../engines/cavity.js';
 import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popSourcesJoined, popState, runShare, runSlim } from '../engines/beam-tree.js';
 import { CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
@@ -35,7 +35,7 @@ import { changed, toast } from './actions.js';
 import { checkpoint, checkpointWith, snapshot } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
 import { ELEC } from '../engines/elec.js';
-import { TW, WORKERS_OK, fieldWorker, figIds, fwBusy, fwGiveUp, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, fwWaiting, midDrag, newAppWorker } from '../page/workers.js';
+import { bodiesOn, fieldWorker, figIds, fwBusy, fwGiveUp, fwJobSaid, fwProg, fwProject, fwRequest, fwUnpackRun, fwWaiting, midDrag, newAppWorker, TW, WORKERS_OK } from '../page/workers.js';
 import { track } from '../../../shared/io/usage.js';
 import { clamp } from '../../../shared/core/limits.js';
 import {
@@ -424,11 +424,12 @@ function restValues(step) {
   if (sweepJob && sweepJob.saved) sweepJob.list.forEach(([el, path], k) => { if (!out.has(sweepKey(el, path))) put(el, path, sweepJob.saved[k]); });
   return out;
 }
-/* the parts given, any with a setting being swept as a copy with it as it was before (the part itself goes on moving) */
+/* the parts given, any with a setting being swept as a copy with it as it was before (the part itself goes on moving), its
+   holder where it stood with it */
 export function restParts(els, step) {
   const rest = restValues(step);
   if (!rest.size) return els;
-  return els.map(el => {
+  const was = new Map(), out = els.map(el => {
     const mine = [...rest].filter(([k]) => k.startsWith(el.id + '|')).map(([k, v]) => [k.slice(el.id.length + 1), v]).filter(([path, v]) => getPath(el, path) !== v);
     if (!mine.length) return el;
     // (a mesh shared, not copied: it can be tens of MB, and Undo keeps it once: ui/tabs.js)
@@ -437,8 +438,10 @@ export function restParts(els, step) {
       // (a count of ports set by setParam moves the bench's fibres too: here it is a copy's, and only the number)
       if (el.type === 'fcomp' && /^(ways|ins|outs)$/.test(path)) c[path] = v; else setParam(c, path, v);
     }
+    was.set(c, el);
     return c;
   });
+  return holdersFor(out, was);
 }
 /* the bench as it is saved: a file, this browser's autosave and earlier versions, a share link, the cloud, the benches
    that use a design. (What is worked out from the bench as it stands, in a worker or a script, is given serialize()) */
@@ -705,7 +708,7 @@ function sweepEdit2(ref, now) {
    traceLater), not the page held for it */
 const SWEEP_CHECK_MS = 250, SWEEP_SLOW_MS = 200;
 // (back: the trace held from before the look, taken up again as it was, its figures with it, where it is this bench's)
-function traceBack(back) { if (back) back(); if (lastTraceKey !== null && lastTraceKey === traceKeyNow()) return; if (TEST_MODE || !(lastTraceMs > SWEEP_SLOW_MS)) traceScene(); else requestRender(); }
+function traceBack(back) { if (back) back(); if (lastTraceKey !== null && lastTraceKey === traceKeyNow()) return; if (TEST_MODE || !(lastTraceMs > SWEEP_SLOW_MS || bodiesOn())) traceScene(); else requestRender(); }
 function sweepRef(list, n, period) {
   if (!popSourcesJoined().length) return { key: '', n, period, tab: project.tab, faces: {} };
   const saved = list.map(([el, path]) => getPath(el, path)), back = holdTrace(), at = CLOCK.at;
@@ -725,7 +728,8 @@ let refMs = 0;
 let refSeen = null;             // (the look an edit was found by, for the render begun at once for it)
 function withRef(list, n, period, wanted, go) {
   if (refSeen && refSeen.n === n && refSeen.period === period && refSeen.tab === project.tab && refSeen.shape === sweepShapes(list)) { go(refSeen); return; }
-  const W = lightMs() > REF_HERE_MS && !MODS.packs.size && popSourcesJoined().length ? swLook() : null;
+  // (an imported body, a mount: the trace now on show has its shadows kept, and the look at another place works them out afresh, many times as long)
+  const W = (lightMs() > REF_HERE_MS || bodiesOn()) && !MODS.packs.size && popSourcesJoined().length ? swLook() : null;
   if (!W) { go(sweepRef(list, n, period)); return; }
   const shape = sweepShapes(list), tab = project.tab, sets = stepSets(list, 0, n, period), t0 = performance.now();
   // (its trace with it, on a bench whose steps the workers trace: a servo's loop solved for the look was solved again for the
@@ -938,8 +942,10 @@ export function sweepFiner(P) {
   const R = fieldRendered;
   if (!R || R.pending || R.preview || R.done || !R.ref || TRACES.edited) return;
   const list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
+  const at = { base: R, n: R.n, P, setsAt: (i, m) => stepSets(list, i, m, P), live: () => fieldRendered === R && playing.size > 0 && !TRACES.edited };
+  readsAhead(at);
   if (list.some(([e, p]) => e.sweeps[p].steps)) return;
-  finerAsk({ base: R, n: R.n, P, setsAt: (i, m) => stepSets(list, i, m, P), live: () => fieldRendered === R && playing.size > 0 && !TRACES.edited,
+  finerAsk({ ...at,
     ready: m => { framesLast = m; sweepRun(list, m, () => P); }, take: m => finerTake(R, m) });
 }
 export let playStep = null, stepSince = 0;    // the rendered step on show while they play, and since when
@@ -1655,12 +1661,12 @@ export function activityNow() {
   if (scr.length) jobs.push((J0[0].finishing ? 'the figures at ' : 'the field at ') + scr[0] + (scr.length > 1 ? ' and ' + (scr.length - 1) + ' more screen' + (scr.length > 2 ? 's' : '') : ''));
   if (cavJob && !cavJob.done) jobs.push('the cavity’s steady state');
   if (spmAsked.size) jobs.push('the pulse through the fibre');
-  if (TW.full) jobs.push('the rays');
+  if (TW.full || (TW.away && TW.busy && !midDrag() && !playing.size && TW.busy.key !== lastTraceKey)) jobs.push('the rays');         // (or a drag's last trace, waited for once it is let go)
   // (the steady light of what is too quick to see is asked for afresh at each moment while the drives or a sweep play: it is
   // the playing, not something to wait for, and the bar was up nearly all the time)
   const seen = viewTime() !== null || playing.size > 0, busy = fwBusy().filter(k => !(k === 'steady' && seen)), at0 = busy.includes('loop') ? 'loop' : busy[0];
   if (!jobs.length && busy.length) jobs.push(KIND_SAID[at0] || 'the field');
-  if (!jobs.length) return finerSaid();
+  if (!jobs.length) return readsSaid() || finerSaid();
   // (a servo's loop at work beside them, on a worker of its own, is what takes the longest: first, with its own count, which
   // is none of the field's)
   const own = jobs.length === 1 && jobs[0] === KIND_SAID[at0], J = loopSaid(fwJobSaid(at0), at0);
@@ -1677,7 +1683,7 @@ export function activityNow() {
 export function loopSaid(at, kind) {
   if (!at) return null;
   if (at.traces !== undefined) return { text: 'the bench traced ' + at.traces + ' time' + (at.traces === 1 ? '' : 's') + (at.part === 'ends' ? ', now for its loop gain where it ends'
-    : at.of > 0 ? (at.part === 'cycle' ? ', round ' + at.round + ' of the bench\u2019s other signals after the run' : at.again ? at.again === 'finer' ? ', run again in finer steps' : ', second run from the light where the first settled' : '') + ', ' + ELEC.fmtSig(Math.min(at.t, at.of), 's') + ' of ' + ELEC.fmtSig(at.of, 's') : ''), frac: null };
+    : at.of > 0 ? (at.part === 'cycle' ? ', round ' + at.round + ' of the bench\u2019s other signals after the run' : at.again ? at.again === 'finer' ? ', run again in finer steps' : ', ' + at.again + ' run from the light where the ' + ({ third: 'second', fourth: 'third' }[at.again] || 'first') + ' settled' : '') + ', ' + ELEC.fmtSig(Math.min(at.t, at.of), 's') + ' of ' + ELEC.fmtSig(at.of, 's') : ''), frac: null };
   return { text: 'level ' + at.level + (at.of ? ' of ' + at.of : at.about ? ' of about ' + at.about : kind === 'loop' ? ' of its drives' : ''), frac: at.of || at.about ? (at.level - 1) / (at.of || at.about) : null };
 }
 /* a field run's count, in words; or, where a servo's loop is solved first for a sweep's step, how far that is */
@@ -1706,7 +1712,7 @@ export function sweepJobSaid(fresh) {
 export function studyText(j) {
   const el = (performance.now() - j.t0) / 1000, left = j.i > 0 && j.i < j.n && el > 1 ? el * (j.n - j.i) / j.i : null;
   const lt = left !== null ? leftText(left) : '';
-  return j.what + ': ' + j.i + ' of ' + j.n + (j.unit ? ' ' + j.unit : '') + (lt ? ' (' + lt + ')' : '');
+  return j.what + ': ' + j.i + (j.n ? ' of ' + j.n : '') + (j.unit ? ' ' + j.unit : '') + (lt ? ' (' + lt + ')' : '');
 }
 /* A picture of the bench asked for while its light is still being worked out waits for it (the plain beams stood in for the field in it, and nothing said so): a line says what for,
    with a button to have it as it stands. true: make it now; false: another bench has come up meanwhile, and this one's picture is not made. Light that plays, a sweep or a drive on

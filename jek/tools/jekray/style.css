@@ -60,6 +60,7 @@
   .rt-v3dkey b.sc { display: block; margin-top: 5px; }
   .rt-v3dkey .rd { margin-top: 3px; color: var(--rt-over-ink); font-weight: 600; min-height: 1.35em; }
   /* the pointer over the empty table: a left drag there draws a selection box, or on a trackpad turns the view (view3d.js) */
+  .rt-stage canvas { cursor: default; }                     /* over the empty bench a left drag draws a selection box */
   .rt-stage canvas.rt-v3d { cursor: default; }
   .rt-stage canvas.rt-v3d.turns { cursor: grab; }
   .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 5;   /* (under the parts' list, .rt-flyout) */ max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
@@ -714,6 +715,9 @@
   /* on a phone the bar is full: the mark alone (its name in its title and label) */
 
   /* a pinned panel being dragged to a new place by its title */
+  /* a drag begun on the bar, or on a panel's edge or a setting's name, marks none of the page's words; a figure, a table and an explanation can still be marked and copied */
+  .rt-toolbar, .rt-grid { user-select: none; -webkit-user-select: none; }
+  .rt-grid :is(input, textarea, dl, table, p:not(.rt-welcome *), pre, output, .rt-readout, .rt-pt-val), .rt-toolbar :is(input, dialog), .rt-grid dialog { user-select: text; -webkit-user-select: text; }
   .rt-pinned h2 { touch-action: none; user-select: none; -webkit-user-select: none; }
   .rt-pinned.moving { position: relative; z-index: 6; box-shadow: 0 10px 28px rgba(0,0,0,0.28); cursor: grabbing; }
 
@@ -764,9 +768,9 @@
   /* a group's name over its choices (View's Light, Accuracy), in line with the items' words */
   /* narrower windows, in 3D: JEKsuite's mark without its word, the menus' names and the icons closer; then without the icons
      that a menu has too (Fly through, View; the 3D view's picture, File › Export) */
-  .rt-app .rt-bar.rt-close .rt-switch .rt-switchword, .rt-app .rt-bar.rt-least #btn3dFly, .rt-app .rt-bar.rt-least #btn3dPng { display: none; }
-  .rt-app .rt-toolbar .rt-bar.rt-close .rt-menubar .rt-btn.rt-mbar { padding-left: 0.32rem; padding-right: 0.32rem; }
-  .rt-app .rt-bar.rt-close .rt-quick .rt-btn.rt-tbi { min-width: 1.8rem; }
+  .rt-app .rt-bar.rt-tight1 .rt-switch .rt-switchword, .rt-app .rt-bar.rt-least #btn3dFly, .rt-app .rt-bar.rt-least #btn3dPng { display: none; }
+  .rt-app .rt-toolbar .rt-bar.rt-tight1 .rt-menubar .rt-btn.rt-mbar { padding-left: 0.32rem; padding-right: 0.32rem; }
+  .rt-app .rt-bar.rt-tight1 .rt-quick .rt-btn.rt-tbi { min-width: 1.8rem; }
   /* (as tall whatever has given way: a bar a pixel shorter in 3D made the bench under it taller, and moved its 2D view) */
   @media (min-width: 961px) { .rt-app .rt-toolbar .rt-bar { min-height: 1.9375rem; } }
   /* the Display menu's 3D settings, in 3D alone; and a submenu greyed, shut */
@@ -1214,6 +1218,8 @@
   .rt-lblocked { display: block; color: var(--jek-red, #b42318); }
   .rt-lspot canvas { display: block; max-width: 100%; }
   .rt-lheat { display: block; image-rendering: pixelated; border: 1px solid var(--jek-line); max-width: 100%; height: auto; aspect-ratio: 1; }
+  /* a picture and figures of the bench as it was, its own on the way (a moment first: most come sooner) */
+  .rt-stale { opacity: 0.35; transition: opacity 0.15s 0.15s; }
   .rt-lkeybar { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; margin: 0.4rem 0; max-width: 240px; }
   .rt-lkeybar i { flex: 1; height: 0.6rem; border-radius: 2px; background: linear-gradient(90deg, #2a78d6, #f0efec, #e34948); }
   .rt-lzern { min-width: 0; }
@@ -1490,9 +1496,10 @@
   #sweepsDock [data-swpane="scan"] .rt-rows > .rt-f > :is(label, .rt-fname) { padding: 0; }
   /* (its From and To: two boxes and the unit) */
   #sweepsDock .rt-scanrange { display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; font-size: 0.8125rem; color: var(--jek-ink-soft); white-space: pre; }
-  #sweepsDock .rt-scanrange input[type="text"] { width: 4.4rem; height: 1.35rem; padding: 0 0.3rem; text-align: right; font: 0.8125rem var(--jek-mono); border: 1px solid var(--jek-line-2); border-radius: 4px; background: var(--jek-well); color: inherit; }
+  #sweepsDock .rt-scanrange input[type="text"] { width: 5rem; height: 1.35rem; padding: 0 0.3rem; text-align: right; font: 0.8125rem var(--jek-mono); border: 1px solid var(--jek-line-2); border-radius: 4px; background: var(--jek-well); color: inherit; }
   #sweepsDock .rt-rows > .rt-f > select.rt-two { height: 2.4rem; line-height: 1.15; white-space: normal; }
   [data-swpane="scan"] .rt-lread { line-height: 1.75rem; height: 1.75rem; margin: 0; padding-right: 13rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  [data-swpane="scan"] .rt-lread:has(+ .rt-saverow [data-need]) { padding-right: 19rem; }                /* (the buttons with what they need beside them) */
   [data-swpane="scan"] .rt-lread + .rt-saverow { margin: -1.75rem 0 0; min-height: 1.75rem; align-self: flex-end; }
   @media (max-width: 900px) { [data-swpane="scan"] .rt-lread { padding-right: 9.6rem; } #scanMore { font-size: 0; } #scanMore::before { content: 'More…'; font-size: 0.75rem; } }
   #scanPlot[style*="display: block"] ~ .rt-scan-what { display: none; }          /* (what the tab does, said where its plot will be) */

@@ -14,7 +14,7 @@ It is in the Detectors group. It is a [CCD sensor](/jek/docs/jekray/free-space/c
 
 ### The light on the pixels
 
-With Gaussian beams or the diffracted field, the field on the plate's front takes the path each lenslet's glass gives it. It is then carried to the pixels as the plane waves it is made of. Neighbouring lenslets' light adds as fields. With rays, each ray refracts at the lenslet it lands on and at the plate's back, and lands on one pixel. A lamp's light arrives as rays in every light model.
+With Gaussian beams or the diffracted field, the field on the plate's front takes the path each lenslet's glass gives it. It is then carried to the pixels as the plane waves it is made of. Neighbouring lenslets' light adds as fields. With rays, each ray refracts at the lenslet it lands on and at the plate's back, and brings the spot a square opening of one pitch makes, centred where it lands. A lamp's light arrives as rays in every light model.
 
 The watts on each pixel become counts through the CCD sensor's own chain, with its noise.
 
@@ -47,7 +47,7 @@ $$W$$ is how far the light is ahead of a flat wavefront. A radius is said to be 
 
 ## Readout
 
-**Show** has the wavefront, the spots found, and the frame. **Taken off** removes the tilt, or the tilt and the curve, from the wavefront shown and from its RMS.
+**Show** has the wavefront, the spots found, and the frame. **Taken off** removes the tilt, or the tilt and the curve, from the wavefront shown and from its RMS. A slope that moves the spots by less than a millionth of a pixel is only the rounding of the sums, and reads 0.
 
 In the optimiser it has the measures *Wavefront tilt*, *Wavefront curvature* and *Wavefront error, RMS*. In a script, use `JEKray.wavefront(name)`.
 
@@ -55,12 +55,14 @@ In the optimiser it has the measures *Wavefront tilt*, *Wavefront curvature* and
 
 With the settings of a new one and a Gaussian beam of 1 mm radius, tilts from 0.5 to 5 mrad read within 0.7 % of the true angle, with noise off. Most of that is the 5 µm pixels: at 2.5 µm the 1.75 mrad reading that was 0.6 % out is 0.02 % out.
 
+A flat beam of 2 mm radius reads a faint bowl, about 6 nm RMS, from its neighbours' light at the edges of each cell. It would be 39 nm with **Centroid cut** at 0.
+
 ## Assumptions
 
 <div class="dx-warn" markdown="1">
 - The plate is fused silica and its faces reflect nothing.
 - Its middle lenslet is exactly over the middle of the pixels.
-- Rays carry no diffraction, so each lands on a single pixel and slopes come in steps. A fan of rays in the plane of the bench lights one row of lenslets, which gives a tilt and a radius only.
+- In Rays, each ray is taken to fill its lenslet: its spot is the whole lenslet's, however little of the lenslet the light covers. A fan of rays in the plane of the bench lights one row of lenslets, which gives a tilt and a radius only.
 - Where light of several wavelengths arrives, the distance $$d$$ is the strongest one's.
 </div>
 

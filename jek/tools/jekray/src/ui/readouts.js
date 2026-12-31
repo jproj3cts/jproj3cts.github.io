@@ -29,7 +29,7 @@ import { partNms } from '../engines/part-light.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
 import { diffractionLater } from '../engines/pd-cavity.js';
-import { lostAberration } from '../engines/aberration.js';
+import { lostAberration, lostSpots } from '../engines/aberration.js';
 import { beamWasCut, detectorReading, facePending, facesTwisted, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
 import { glassTakes, netOnShow, tipReading } from '../engines/steady.js';
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
@@ -312,6 +312,9 @@ function lightParts(kind, el, parts, dark) {
   const note = el.type === 'mirror' ? parts[1].replace(/\bscreen\b/g, 'mirror') : parts[1];
   return F ? [[['Read from', 'the Gaussian beams'], ...rest], 'What the field does not give is read from the beams here; its other figures are under its plots, on the Diffraction tab. ' + note] : [rest, note];
 }
+/* the bench changed by hand: a line kept for a sweep's sake (below) is not kept for a bench that is no longer that one */
+let readRev = 0;
+export const rowsAnew = () => { readRev++; };
 function fillReadout(box, el) {
   const kind = box.dataset.readout, lit = !!el && (kind === 'main' || kind === 'screen');
   const live = playing.size > 0;
@@ -361,11 +364,13 @@ function fillReadout(box, el) {
       }
     }
     if (st && st.beam) {
-      const B = st.beam;
+      const B = st.beam, of = B.strongest ? ', the strongest beam' : '';
       lost = lostAberration(el);
-      rows.push(B.wy ? ['Beam radius w (in, out of plane)', fmtLen(B.w) + ', ' + fmtLen(B.wy)] : ['Beam radius w', fmtLen(B.w)],
+      const spots = lostSpots(el);
+      if (spots) rows.push(['Spots of ' + spots, 'only in Rays and the diffracted field']);
+      rows.push(B.wy ? ['Beam radius w' + of + ' (in, out of plane)', fmtLen(B.w) + ', ' + fmtLen(B.wy)] : ['Beam radius w' + of, fmtLen(B.w)],
         ['Wavefront radius', fmtLen(B.R)],
-        ['Waist', fmtLen(B.w0)], ['Waist at', Math.abs(B.waistDist) < 1e-6 ? 'here' : fmtLen(Math.abs(B.waistDist)) + (B.waistDist > 0 ? ' ahead' : ' behind')], ['Rayleigh range', fmtLen(B.zR)]);
+        ['Waist', fmtLen(B.w0)], ['Waist at', Math.abs(B.waistDist) < 1e-6 ? 'here' : fmtLen(Math.abs(B.waistDist)) + (B.waistDist > 0 ? ' further on' : ' before it')], ['Rayleigh range', fmtLen(B.zR)]);
       if (lost) rows.splice(rows.findIndex(r => /^Beam radius w/.test(r[0])) + 1, 0, ['w with ' + lost.name + '\u2019s aberration', 'about ' + fmtLen(+(B.w * lost.ratio).toPrecision(2))]);
     }
     // (rays have these and no beam, beams these and no wavefront's spread)
@@ -481,7 +486,7 @@ function fillReadout(box, el) {
       ...lateRows(late, r.qpd ? qpdRows(r.qpd, f) : []),
       ...lateRows(late, r.pair && !(r.off && !isFinite(r.mw)) ? [['Light on +', fmtMw(r.pair[0].mw)], ['Light on \u2212', fmtMw(r.pair[1].mw)]] : []),
       r.mw > 0 && !r.pair ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
-      ...lateRows(late, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : r.off && !isFinite(r.mw) ? [] : [['Photocurrent' + of, f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + of, Number.isNaN(r.V) ? 'not worked out: ' + r.off : f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ...swingRow(r.span && r.span.V, v => f(v) + ' V'),
+      ...lateRows(late, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : r.off && !isFinite(r.mw) ? [] : [['Photocurrent' + of, r.pending && !isLit ? '\u2014' : f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + of, r.pending && !isLit ? '\u2014' : Number.isNaN(r.V) ? 'not worked out: ' + r.off : f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ...swingRow(r.span && r.span.V, v => f(v) + ' V'),
       ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', snrSaid(r)]])],
       (isLit || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each, as their drives have it. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (!L ? '' : L.unsure ? ' The servo\u2019s loop is not worked out to its end: read where its run stopped.' : L.no ? ' The servo\u2019s loop does not hold this light (' + L.no + '): read where it ends.' : ' The servo\u2019s loop is closed: read where it ends.')];
   } else if (el.type === 'aom') {
@@ -593,7 +598,7 @@ function fillReadout(box, el) {
   // and while it plays, a line that comes and goes (a reading only shown past a threshold) keeps
   // its place, blank, so the lines below it do not jump; nor does the box shrink and grow
   // (another light model, other rows: none kept from the last one's)
-  if (other || box._light !== lightMode()) { box._light = other ? null : lightMode(); box._rows = box._w = null; }
+  if (other || box._light !== lightMode() || box._of !== readRev) { box._light = other ? null : lightMode(); box._of = readRev; box._rows = box._w = null; }
   if (live && box._rows) {
     const have = new Set(rowKeys(parts[0])), was = rowKeys(box._rows);
     // (a figure said to be in the bench plane, as it is at most of a sweep's steps, goes on being said so at the others: its name does not come and go)

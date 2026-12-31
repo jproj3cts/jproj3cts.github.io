@@ -187,7 +187,7 @@ export function designPrescription(asm) {
   // the image distance is the design's alone: kept at focus, or the image plane held where it is, whatever changed the parts on the bench
   const si = D.solves['t:image'];
   if (si && si.kind === 'hold') P.image = D.image = imageHeld(P, si.v);
-  else if (si) { const b = imageSolved(P, asm.cond, si); if (isFinite(b)) P.image = D.image = b; }
+  else if (si) { const b = imageSolved(P, asm.cond, si); if (isFinite(b) && !noFocus(asm, P, b)) P.image = D.image = b; else if (farOff(D.image, P)) P.image = D.image = pastTelescope(asm, P); }
   return P;
 }
 /* the image distance a focus solve gives: the paraxial focus of the primary wavelength ('focus'), or where the rays' mean
@@ -329,7 +329,7 @@ export function solveDesign(asm, P) {
   if (si && si.kind === 'hold') P.image = imageHeld(P, si.v);
   else if (si) {
     const b = imageSolved(P, c, si);
-    if (isFinite(b)) P.image = b; else notes.push('The system is afocal: it has no ' + (si.kind === 'spot' ? '' : 'paraxial ') + 'focus.');
+    if (isFinite(b) && !noFocus(asm, P, b)) P.image = b; else notes.push('The system is afocal: it has no ' + (si.kind === 'spot' ? '' : 'paraxial ') + 'focus.');
   }
   // the stop opens to suit the entrance pupil the conditions set
   if (P.stopIndex >= 0) {
@@ -872,6 +872,8 @@ function imageHeight(S, fmax, d, image) {
 
 /* ---------- What the design gives ----------
    First order at the primary wavelength and the Seidel sums over the largest field */
+/* a focus so far from the last surface, against the system's own length, that a telescope has none */
+const farOff = (b, P) => !(Math.abs(b) < 1000 * Math.max(1, P.gaps.reduce((a, g) => a + Math.abs(g), 0)));
 /* light that leaves parallel, as a telescope's does (none, from an object at infinity, comes to a focus): its angular
    magnification, the angle a field leaves at over the angle it came in at (paraxial; negative upside down, its size alone
    where mirrors turn the light), and the exit pupil, where the eye goes: its width and its distance after the last surface.
@@ -883,15 +885,24 @@ export function telescopeOf(S, P) {
   if (!(u < 1e-9 || (u < 0.005 && Math.abs(Math.abs(m) - 1) > 0.05)) || !P.surfaces.some(s => s.R)) return null;
   return { mag: m, xpd: 2 * S.epr * S.par.xpr, xpz: S.par.xpz - S.z[S.N - 1] };
 }
+/* a focus b that is no focus: a telescope's, so far off that its image plane there would leave the lenses a dot in the drawing */
+const noFocus = (asm, P, b) => farOff(b, P) && !!telescopeOf(designSystem(asm, P), P);
+/* where a telescope's image plane stands when it has no place of its own: at the exit pupil, where the eye goes, or if that is
+   inside, a tenth of the system's length on */
+function pastTelescope(asm, P) {
+  const T = telescopeOf(designSystem(asm, P), P), z = T ? T.xpz : NaN;
+  return z > 0 && !farOff(z, P) ? z : Math.max(1, 0.1 * P.gaps.reduce((a, g) => a + Math.abs(g), 0));
+}
 export function designFigures(asm, P) {
   const c = asm.cond, nms = c.waves.map(w => w.nm), S = designSystem(asm, P);
   const lo = Math.min(...nms), hi = Math.max(...nms), o = objOpts(c, { epd: 2 * S.epr, image: P.image });
   const Ss = hi > lo ? lensSystem(P, lo, o) : null, Sl = hi > lo ? lensSystem(P, hi, o) : null;
   const fmax = Math.max(...c.fields.map(f => Math.abs(f.deg)));
-  const efl = S.par.efl, d = objectOf(c);
+  // (a telescope whose radii are typed to a few figures: its light is parallel but for their rounding, and meets nowhere that matters)
+  const scope = telescopeOf(S, P), far = scope && farOff(S.par.bfl, P), efl = far ? Infinity : S.par.efl, d = objectOf(c);
   // the F-number, paraxial, from the marginal ray's last angle (from infinity, the focal length over the pupil); the working one, wfno, from the real edge rays'
-  const fno = Math.abs(S.par.uEp) > 0 ? 1 / (2 * S.epr * Math.abs(S.par.uEp)) : Infinity;
-  return { S, scope: telescopeOf(S, P), epd: 2 * S.epr, efl, bfl: S.par.bfl, fno, wfno: workingCone(S).fw, track: P.gaps.reduce((a, b) => a + b, 0) + P.image,
+  const fno = !far && Math.abs(S.par.uEp) > 0 ? 1 / (2 * S.epr * Math.abs(S.par.uEp)) : Infinity;
+  return { S, scope, epd: 2 * S.epr, efl, bfl: far ? Infinity : S.par.bfl, fno, wfno: workingCone(S).fw, track: P.gaps.reduce((a, b) => a + b, 0) + P.image,
     epz: S.par.epz, xpz: S.par.xpz - S.z[S.N - 1], imgH: imageHeight(S, fmax, d, P.image), fmax, seidel: seidel(S, fmax, Ss, Sl), lo, hi,
     object: d, mag: d ? S.par.mag : 0, imgDist: S.par.back, na: d ? Math.sin(Math.atan(S.epr / (d + S.par.epz))) : 0 };
 }

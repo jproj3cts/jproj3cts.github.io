@@ -33,10 +33,10 @@ export const PART_USES = {
   cube: USE_SPLIT + ' cube plate pbs polarising',
   prism: 'window flat glass plate disperse refract bend deviate spectrum rainbow wavelength separate',
   halfwave: 'rotate polarisation retarder half wave hwp lambda/2 power control',
-  waveplate: 'rotate polarisation retarder half wave quarter wave circular',
+  waveplate: 'rotate polarisation retarder half wave quarter wave circular set by a voltage liquid crystal retarder lcvr variable attenuator pockels',
   polariser: USE_POL + ' polarizer polariser block',
   block: 'beam block dump trap stop absorb terminate end safety stray reflection',
-  stop: 'aperture iris slit double slit comb grating knife edge block limit stop pinhole spatial filter clip beam dump obstacle card',
+  stop: 'aperture iris slit double slit comb grating knife edge block limit stop pinhole spatial filter clip clean edges beam dump obstacle card',
   mask: 'aperture pattern formula custom block phase plate vortex diffraction mask',
   screen: 'view see image spot profile camera beam profile observe pattern ccd',
   lamp: 'light bulb lighthouse all round 360 omnidirectional point lamp shine every direction torch candle circular flat 2d plane fast',
@@ -54,7 +54,7 @@ export const PART_USES = {
   collimator: 'fibre fiber collimate launch couple out to free space connect',
   detector: USE_DETECT + ' amplified transimpedance voltage housing',
   photodiode: USE_DETECT + ' bare current no amplifier',
-  balanced: USE_DETECT + ' two diodes difference subtract homodyne heterodyne interferometer common mode rejection shot noise',
+  balanced: USE_DETECT + ' compare two beams two diodes difference subtract homodyne heterodyne interferometer common mode rejection shot noise',
   qpd: USE_DETECT + ' quadrant position beam pointing optical lever tracking alignment X Y sum',
   ccd: 'camera image sensor pixels picture frame counts noise exposure cmos array detector photograph colour bayer',
   wfs: 'wavefront sensor shack hartmann lenslets microlens aberration zernike tilt focus collimation curvature strehl adaptive optics',
@@ -62,7 +62,7 @@ export const PART_USES = {
   spectrometer: 'spectrum measure wavelength colour spectral analyse analyze',
   chopper: 'chop modulate modulator on off pulse lock in reference wheel',
   aom: 'modulate shift frequency deflect switch acousto optic diffract pulse',
-  eom: 'modulate phase sidebands electro optic pockels pdh',
+  eom: 'modulate phase sidebands electro optic pockels voltage pdh',
   link: USE_LINK + ' plane',
   // fibre
   laser: USE_LASER + ' fibre fiber dfb',
@@ -72,7 +72,7 @@ export const PART_USES = {
   combiner: 'combine merge join nx1 add',
   pd: USE_DETECT + ' amplified transimpedance voltage',
   pdiode: USE_DETECT + ' pigtailed bare current no amplifier',
-  bpd: USE_DETECT + ' balanced differential subtract noise cancel heterodyne',
+  bpd: USE_DETECT + ' compare balanced differential subtract noise cancel heterodyne',
   pbs: USE_SPLIT + ' ' + USE_POL,
   fmir: 'reflect mirror partial reflector end loop back',
   osa: 'spectrum measure wavelength spectral analyse analyze',
@@ -146,4 +146,6 @@ export const PART_USES = {
    as "la" may be a lamp) */
 const PART_CALLED = { source: 'laser' };
 export const partCalled = (key, q) => q.length > 2 && (PART_CALLED[key] || '').startsWith(q.toLowerCase());
+/* whether each of the words typed begins a word of a text, and is not only somewhere in one */
+export const beginsWord = (text, words) => { const T = ' ' + text.replace(/[^\p{L}\p{N}.]+/gu, ' '); return words.every(w => T.includes(' ' + w)); };
 export const partWords = (p, palName) => (p.short + ' ' + p.long + ' ' + (palName || '') + ' ' + (PART_USES[p.key] || '')).toLowerCase();

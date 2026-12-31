@@ -226,7 +226,7 @@ export async function openShareHash(h) {
     const had = project && project.elements.length && !EMBED;
     const mine = had ? benchAside() : null;
     try { openProjectData(data, 'the shared bench'); } catch (err) { asideDrop(); throw err; }
-    if (mine) sharedBar(mine);
+    if (!EMBED) sharedBar(mine);
   } catch (err) { toast('Could not open that link: ' + err.message + '.', true); }
 }
 /* ?embed: the bench alone, filling the frame, with a way to open it in the full tool and to
@@ -247,16 +247,17 @@ function playButton(cls = '') {
   const t = setInterval(() => { if (b.isConnected) show(); else clearInterval(t); }, 400);
   return b;
 }
-/* A shared bench opened over the user's own: keep it (and change it as they like), save a copy, or go
+/* A shared bench opened, over nothing of the user's own (someone new, sent a link): what it is, Play for what moves, a copy
+   of it; or over the user's own: keep it (and change it as they like), save a copy, or go
    straight back to their work. Their work is among the versions kept in this browser either way. */
 function sharedBar(mine) {
   const old = document.getElementById('sharedBar');
   if (old) old.remove();
   const shut = () => { bar.remove(); asideDrop(); }, bar = h('div', { class: 'rt-sharedbar', id: 'sharedBar', role: 'status' },
-    h('span', null, h('b', null, 'A shared bench.'), ' Change it as you like; your own work is kept.'), playButton('rt-btn'),
-    h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); asideBack(mine); toast('Back to your work'); } }, 'Back to my work'),
+    h('span', null, h('b', null, 'A shared bench.'), mine ? ' Change it as you like; your own work is kept.' : ' Change it as you like: the one you were sent stays as it is.'), playButton('rt-btn'),
+    mine ? h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); asideBack(mine); toast('Back to your work'); } }, 'Back to my work') : null,
     h('button', { class: 'rt-btn', type: 'button', onclick: () => { shut(); saveSharedCopy(); } }, 'Save a copy'),
-    h('button', { class: 'rt-btn primary', type: 'button', onclick: shut }, 'Keep this bench'));
+    h('button', { class: 'rt-btn primary', type: 'button', onclick: shut }, mine ? 'Keep this bench' : 'Close'));
   document.getElementById('stage').append(bar);
 }
 /* Save a copy: with a plan, a new cloud bench of theirs (their own workspace first, else a team they can save in);
@@ -279,7 +280,8 @@ export function wireShare() {
     document.getElementById('shareMake').addEventListener('click', e => { e.target.disabled = true; shareLink().catch(failed).finally(() => { e.target.disabled = false; }); });
     document.getElementById('shareClose').addEventListener('click', () => dlg.close());
     for (const [b, t] of [['shareCopy', 'shareUrl'], ['shareEmbedCopy', 'shareEmbed']]) document.getElementById(b).addEventListener('click', e => {
-      const box = document.getElementById(t); box.select();
+      const box = document.getElementById(t); box.select(); e.target.style.minWidth = e.target.offsetWidth + 'px';      // (its word changes: the button keeps its size, and the ones beside it their places)
+      for (const [o, l] of [['shareCopy', 'Copy'], ['shareEmbedCopy', 'Copy embed code']]) if (o !== b) document.getElementById(o).textContent = l;
       navigator.clipboard.writeText(box.value).then(() => { e.target.textContent = 'Copied'; }, () => { document.execCommand('copy'); e.target.textContent = 'Copied'; });
     });
   }

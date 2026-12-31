@@ -2,7 +2,7 @@ import { clamp } from '../../../shared/core/limits.js';
 import { num } from '../core/maths.js';
 import { nextName } from '../state/project.js';
 import { SPEC_SENSORS } from './spectrometer.js';
-import { normLenslets } from '../core/lenslets.js';
+import { normLenslets, tileDepth, tileOf } from '../core/lenslets.js';
 
 export const CCD_MOST = 2 ** 22;                  // pixels at most (2048 by 2048): each is kept as a number or four
 export const CCD_BAYER = ['RGGB', 'BGGR', 'GRBG', 'GBRG'];
@@ -18,7 +18,7 @@ export const arrDepth = el => (el.arr ? el.arr.t + el.arr.gap : 0);
    counts are read. A new one's focus on the pixels at 633 nm */
 function normArr(a) {
   const L = normLenslets({ pitch: isFinite(a.pitch) ? a.pitch : 0.15, R: isFinite(a.R) && +a.R > 0 ? a.R : 2.3, k: a.k });
-  return { ...L, pitch: Math.max(0.05, L.pitch), t: clamp(num(a.t, 1), 0.01, 20), gap: clamp(num(a.gap, 4.346), 0.01, 500),
+  return { ...L, pitch: Math.max(0.05, L.pitch), t: clamp(num(a.t, 1), Math.max(0.01, 1.2 * tileDepth(tileOf({ ...L, pitch: Math.max(0.05, L.pitch) }, 1))), 20), gap: clamp(num(a.gap, 4.346), 0.01, 500),
     auto: a.auto !== false,                                      // the exposure set so the brightest pixel is at seven tenths of the well
     cut: clamp(num(a.cut, 10), 0, 90),                           // %: counts under this much of a cell's brightest left out of its centroid
     least: clamp(num(a.least, 5), 0.01, 100),                    // %: cells with less light than this of the brightest cell's left out
@@ -90,5 +90,3 @@ export const CCD = {
     },
   },
 };
-/* a sensor after a setting of it is changed: every field in range again, its width following its pixels */
-export const ccdSettle = el => CCD.norm(el, el);

@@ -24,6 +24,8 @@ export function hideWelcome() {
   if (w) w.remove();
   try { localStorage.setItem(WELCOMED, '1'); } catch (err) { /* shown again next time: fine */ }
 }
+/* another bench on the page: the line about the first one goes with it (a visit that never had it is not counted as had) */
+export function welcomeGone() { if (document.getElementById('welcome')) hideWelcome(); }
 /* can the bench be shown in 3D here: with a graphics card to draw it (without one the browser draws it itself, some 10
    pictures a second, and every click waits), and without its download being unwelcome (a browser asked to save data).
    Where not, it plays in 2D, and 3D is a click away as on any bench */

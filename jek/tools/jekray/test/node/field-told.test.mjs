@@ -30,7 +30,8 @@ test('the field worker tells the page how far a heavy field is before it answers
   const lens = i => ({ type: 'lens', id: 'L' + i, name: 'Lens ' + i, x: -50 + 10 * i, y: 0, angle: 0, f: 200, length: 20 });
   await openBench({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [src, ...[0, 1, 2, 3, 4, 5].map(lens)] });
   const got = []; let end; const ended = new Promise(r => { end = r; });
-  self.postMessage = m => { got.push(m.prog ? { prog: m.prog } : { ok: m.ok, err: m.err }); if (!m.prog) end(); };
+  // (a large run's fields go ahead of it in lots: field-parts.test.mjs)
+  self.postMessage = m => { if (m.part) return; got.push(m.prog ? { prog: m.prog } : { ok: m.ok, err: m.err }); if (!m.prog) end(); };
   workerMain(); self.onmessage({ data: { id: 5, kind: 'bench', proj: JSON.stringify(EL.serialize()), args: {} } }); await ended;
   assert.equal(got.at(-1).ok, true, got.at(-1).err);
   const P = got.slice(0, -1).map(m => m.prog);
@@ -49,7 +50,8 @@ test('a field run given up on the way ends within a slice, and the next begins w
   await openBench({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [src, ...[0, 1, 2, 3, 4, 5].map(lens)] });
   const proj = JSON.stringify(EL.serialize()), got = []; let end;
   const { workerMain } = await import('../../src/worker/main.js');
-  self.postMessage = m => { got.push(m); if (!m.prog) end(m); };
+  const parts = [];                      // (the run's fields sent ahead of it, put back as the page does)
+  self.postMessage = m => { if (m.part) { parts.push(...m.part); return; } got.push(m); if (m.out && m.out.R) for (const [i, F0] of parts.splice(0)) m.out.R.segs[i].F0 = F0; if (!m.prog) end(m); };
   workerMain();
   const answer = () => new Promise(r => { end = r; });
   // (the bench a job is for loads and is traced first; the cancel is there before the run is a slice old)
@@ -59,5 +61,5 @@ test('a field run given up on the way ends within a slice, and the next begins w
   const kept = C.map.size; assert.ok(kept > 0, 'its steps so far are kept');
   C.hits = 0;
   const next = answer(); self.onmessage({ data: { id: 12, kind: 'bench', args: {} } }); const b = await next;
-  assert.equal(b.ok, true, b.err); assert.ok(b.out.R.segs.length >= 7, 'the next run is whole'); assert.ok(C.hits > 0, 'and takes them up');
+  assert.equal(b.ok, true, b.err); assert.ok(b.out.R.segs.length >= 7 && b.out.R.segs.every(g => g.F0 && g.F0.re.length), 'the next run is whole'); assert.ok(C.hits > 0, 'and takes them up');
 });

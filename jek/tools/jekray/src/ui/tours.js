@@ -15,7 +15,7 @@ import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, metricFams, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
   closedKey, closedName, scanBench, metricBare, metricRaw, metricRead, metricText, metricTexts, metricsOf, monteCarloGen, plotGone, optimiseGen, optimiseSaid, runStudy, scanGen, scanPeaks,
-  scanValue, sensitivityGen, studyJob
+  scanValue, sensitivityGen, studyJob, trialsWorst
 } from './optimise.js';
 import { SW_AIM, SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
@@ -40,7 +40,7 @@ import { layoutPalette } from './rail.js';
 import { packInstallText } from '../io/packs.js';
 import { saveBench, saver } from '../io/cloud.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
-import { hideWelcome } from './welcome.js';
+import { hideWelcome, welcomeGone } from './welcome.js';
 import { track } from '../../../shared/io/usage.js';
 import { account, accountsOn, signInRow } from '../../../shared/io/account.js';
 import { noteRecent } from '../io/recent.js';
@@ -396,6 +396,7 @@ export function startNewBench() { if (project.elements.length) keepSnapshot('Bef
 /* which light a study's figures were read from, said after them (metricRead, kept with the study) */
 const readSaid = S => S.read ? ' R' + S.read.slice(1) : '';
 export function newProject() {
+  welcomeGone();
   const text = cloud ? JSON.stringify(benchToSave()) : '', name = project.name;     // (the bench that leaves, for its own cloud copy)
   // (the step kept before the sweeps stop: a setting a sweep is moving is kept as it was before it, as opening a bench has it)
   checkpoint(true);
@@ -596,30 +597,32 @@ export function wireTours() {
       const table = h('table', { class: 'rt-sens' }, head);
       const top = S.rows.length ? S.rows[0].worst : 0;
       for (const r of S.rows) {
-        const d = (v, meet) => meet ? 'the parts meet' : v === null ? 'no reading' : (v > 0 ? '+' : '') + metricText(key, v), end = (v, meet) => h('td', Object.assign({ class: 'n' }, meet ? { title: meet } : null), d(v, meet));
+        const none = 1e-9 * Math.max(Math.abs(S.base) || 0, top), zero = v => (Math.abs(v) <= none ? 0 : v);
+        const d = (v, meet) => meet ? 'the parts meet' : v === null ? 'no reading' : (zero(v) > 0 ? '+' : '') + metricText(key, zero(v)), end = (v, meet) => h('td', Object.assign({ class: 'n' }, meet ? { title: meet } : null), d(v, meet));
         table.append(h('tr', null,
           h('td', null, r.part + ': ' + r.name),
           end(r.dLo, r.meetLo),
           end(r.dHi, r.meetHi),
-          h('td', { class: 'n' }, r.meetLo && r.meetHi ? '' : metricText(key, r.worst)),
-          h('td', { style: 'width:28%' }, r.meetLo && r.meetHi ? '' : h('span', { class: 'bar', style: 'width:' + (top ? Math.max(2, 100 * r.worst / top) : 2) + '%' }))));
+          h('td', { class: 'n' }, r.meetLo && r.meetHi ? '' : metricText(key, zero(r.worst))),
+          h('td', { style: 'width:28%' }, r.meetLo && r.meetHi || !zero(r.worst) ? '' : h('span', { class: 'bar', style: 'width:' + (top ? Math.max(2, 100 * r.worst / top) : 2) + '%' }))));
       }
       sens.replaceChildren(table);
       const [base, all, rss] = metricTexts(key, [S.base, S.rows.reduce((a, r) => a + r.worst, 0), S.rss]);
-      result.textContent = 'Nominal ' + base + '. Worst case if every tolerance went the wrong way at once: ' + all + ' of change; ' + rss +
-        ' added in quadrature, which is the realistic figure.' + (S.rows.some(r => r.meetLo || r.meetHi) ? ' An end where the parts meet cannot be built, and is left out.' : '') + readSaid(S);
+      result.textContent = 'Nominal ' + base + '. The worst swings added up: ' + all + '; in quadrature, which is the realistic figure: ' + rss +
+        '.' + (S.rows.length > 1 ? ' Each was changed alone: two settings that act on the same thing can do more together, as the Monte Carlo trials show.' : '') + (S.rows.some(r => r.meetLo || r.meetHi) ? ' An end where the parts meet cannot be built, and is left out.' : '') + readSaid(S);
     };
     const showTrials = () => {
       const { samples, nominal, key } = STUDIES.tolerance, S = STUDIES.tolerance;
       const n = samples.length;
       const mean = samples.reduce((a, b) => a + b, 0) / n;
       const sd = Math.sqrt(samples.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n);
+      const bad = trialsWorst(samples, nominal, metricByKey(key));
       const pick = q => samples[Math.min(n - 1, Math.floor(q * n))];
       sens.replaceChildren();
       hist.style.display = 'block';
       drawHistogram(hist, samples, key);
-      const t = metricTexts(key, [nominal, mean, sd, pick(0.5), pick(0.9), samples[n - 1]]);
-      result.textContent = (S.asked > S.done ? 'Stopped after ' + S.done + ' of ' + S.asked + '. ' : '') + n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + ', 90% within ' + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
+      const t = metricTexts(key, [nominal, mean, sd, pick(0.5), bad.most, bad.worst]);
+      result.textContent = (S.asked > S.done ? 'Stopped after ' + S.done + ' of ' + S.asked + '. ' : '') + n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + bad.says + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
     };
     document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
     const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun');
@@ -772,7 +775,7 @@ export function wireTours() {
       if (terms.some(q => q.goal === 'match' && !isFinite(q.targetVal))) { result.textContent = 'Give each Match goal a target value.'; return; }
       const of = studiesOf(), read = metricRead(terms.map(q => [q.target, q.key]));
       const gen = optimiseGen(vars, terms, { wait: true, stop: () => me.stopped || studiesOf() !== of, beforeApply: checkpoint });       // (a step of Undo only when it changes the bench)
-      runBtn.disabled = true; table.hidden = true;
+      runBtn.disabled = true; table.hidden = true; plotGone(scanCv);
       const finish = r => {
         runBtn.disabled = false;
         changed(true);
@@ -1017,7 +1020,7 @@ export function wireTours() {
        width), wherever it then clears both sides; else back in the gap */
     const centreName = () => {
       const file = nameInput.closest('.rt-file'), bar = file && file.parentElement;
-      if (bar) bar.classList.remove('rt-short', 'rt-shorter', 'rt-shortest', 'rt-close', 'rt-least');
+      if (bar) bar.classList.remove('rt-short', 'rt-shorter', 'rt-shortest', 'rt-tight1', 'rt-least');
       if (!bar || window.innerWidth <= 960) { if (file) file.classList.remove('rt-centred'); return; }
       file.classList.remove('rt-centred');
       const before = [...bar.children].slice(0, [...bar.children].indexOf(file)), right = bar.querySelector('.rt-right');
@@ -1028,9 +1031,9 @@ export function wireTours() {
       // too little room between the two sides to read it: the bar's own words and icons give way, one lot at a time
       const give = (room, ...words) => { for (const c of words) { const [a, b] = ends(); if (b - a >= room) return true; bar.classList.add(c); } const [a, b] = ends(); return b - a >= room; };
       // (first for the name with a word or two on whether it is saved, where Share's word and two icons are enough for that)
-      if (!give(112 + 24 + 96, 'rt-short', 'rt-shorter')) { bar.classList.remove('rt-short', 'rt-shorter'); give(112 + 24, 'rt-short', 'rt-shorter', 'rt-shortest', 'rt-close'); }
+      if (!give(112 + 24 + 96, 'rt-short', 'rt-shorter')) { bar.classList.remove('rt-short', 'rt-shorter'); give(112 + 24, 'rt-short', 'rt-shorter', 'rt-shortest', 'rt-tight1'); }
       // (and where even the least of the name does not fit, the bar's end would be off the window)
-      if (bar.classList.contains('rt-close')) give(56 + 40, 'rt-least');
+      if (bar.classList.contains('rt-tight1')) give(56 + 40, 'rt-least');
       const B = bar.getBoundingClientRect(), F = file.getBoundingClientRect(), [leftEnd, rightStart] = ends();
       const l = B.left + B.width / 2 - F.width / 2;
       if (l > leftEnd + 12 && l + F.width < rightStart - 12) file.classList.add('rt-centred');

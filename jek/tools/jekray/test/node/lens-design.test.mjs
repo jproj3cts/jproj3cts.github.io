@@ -205,3 +205,21 @@ test('the image plane held still: the image distance takes up what the gaps befo
   assert.ok(Math.abs(D.trackOf(P) - track) < 1e-9, 'held through the optimiser: ' + D.trackOf(P) + ' against ' + track);
   assert.ok(out.merit <= out.start + 1e-12);
 });
+
+test('a telescope whose radii are typed to a few figures is afocal, and its image plane stays where it can be drawn', () => {
+  const f = R => ({ R, k: 0 }), lens = (id, x, R, t, d) => ({ type: 'lens', id, name: id, x, y: 0, angle: 0, diameter: d, surfaces: [f(R), { R: null }], gaps: [t], materials: [{ glass: 'N-BK7' }], group: 'g1' });
+  const cond = { aperture: { kind: 'epd', v: 10 }, fields: [{ deg: 0 }], waves: [{ nm: 587.56, w: 1 }] };
+  // the spacing at which it is exactly afocal, then rounded to a tenth of a micrometre
+  const at = gap => { loadProject({ format: 'jekray', version: 1, elements: [lens('A', 2, 103.36, 4, 25.4), lens('B', 4 + gap + 1.5, 12.92, 3, 12.7)], assemblies: [{ id: 'g1', name: 'T', ref: 'A', cond }] }); return ST.project.assemblies[0]; };
+  let lo = 200, hi = 240; const pow = g => { const a = at(g); return 1 / D.designSystem(a, D.designPrescription(a)).par.efl; };
+  const s0 = Math.sign(pow(lo)); assert.notEqual(s0, Math.sign(pow(hi))); for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (Math.sign(pow(m)) === s0) lo = m; else hi = m; }
+  const asm = at(+lo.toFixed(4)), P = D.designPrescription(asm), raw = D.designSystem(asm, P).par;
+  assert.ok(isFinite(raw.efl) && Math.abs(raw.efl) > 1e5, 'all but afocal: ' + raw.efl);
+  const F = D.designFigures(asm, P); assert.equal(F.efl, Infinity); assert.equal(F.bfl, Infinity); assert.ok(F.scope);
+  D.designOf(asm).solves['t:image'] = { kind: 'focus' }; const was = P.image, said = D.solveDesign(asm, P);
+  assert.equal(P.image, was); assert.ok(said.some(t => /afocal/.test(t)), said.join());
+  // and read back, as the page does at every change: it stays, and one sent off before is brought back to the exit pupil
+  assert.equal(D.designPrescription(asm).image, was); assert.equal(F.fno, Infinity);
+  D.designOf(asm).image = -2.9e7; const Q = D.designPrescription(asm), G = D.designFigures(asm, Q);
+  assert.ok(Math.abs(Q.image - G.scope.xpz) < 1e-6 && Q.image > 20 && Q.image < 40, 'at the exit pupil: ' + Q.image);
+});

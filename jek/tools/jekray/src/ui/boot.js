@@ -3,7 +3,7 @@ import { shownLight } from '../engines/steady.js';
 import { shownBeams } from '../engines/travel.js';
 import { keptNote } from '../../../shared/ui/stay-note.js';
 import { wireVersionsLink } from '../../../shared/io/earlier.js';
-import { FINER } from './finer.js';
+import { AHEAD, FINER } from './finer.js';
 import { benchView, CLOCK, drivesRest, viewTime } from '../state/clock.js';
 import { labelBoxes } from './drawings.js';
 import { wireBoxes } from './boxes.js';
@@ -132,7 +132,7 @@ import {
 } from '../io/designs.js';
 import { setQuoting, wireCart } from '../io/order.js';
 import { APP_VERSION, EXAMPLES, wireNews } from './news.js';
-import { firstVisit, hideWelcome, openWelcome } from './welcome.js';
+import { firstVisit, hideWelcome, openWelcome, welcomeGone } from './welcome.js';
 import { wireGuidedLabs } from './guided-labs.js';
 import { scriptCalls } from './script-calls.js';
 import { runScript, scriptRunning, stopScript, wireScripts } from './scripts.js';
@@ -282,7 +282,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // one frame at a size of its own: { width, height, view: { cx, cy, scale }, labels }: a PNG data URL (a Promise)
     renderPNG(o) { return renderFrame(o); },
     // (another bench in place of a cloud bench's: no longer that bench's, as File › Open, so it is never saved over it)
-    load(data) { takeTyped(); const left = cloud && !cloudOpening ? [JSON.stringify(benchToSave()), project.name] : null; drivesRest(); loadProject(data); if (left) saver.leave(...left); forgetTabsLeft(); panelsAsked(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
+    load(data) { takeTyped(); const left = cloud && !cloudOpening ? [JSON.stringify(benchToSave()), project.name] : null; drivesRest(); loadProject(data); if (left) saver.leave(...left); forgetTabsLeft(); panelsAsked(); welcomeGone(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
     // sweeps: play one (resolving once any rendering of its field is done), pause them all, and
     // how many of the rendered steps, at the rates the sweeps have now, find their field ready
     sweepPlay(name, path) { play(this.byName(name), path); return new Promise(r => { const w = () => sweepJob ? setTimeout(w, 20) : r(playing.size); w(); }); },
@@ -313,7 +313,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     quoting: on => setQuoting(on),
     // (tests) a sweep's traces kept while it plays, as off the tests they are (TEST_MODE keeps none unless asked)
     /* (tests) the steps between of a cycle that plays (ui/finer.js): how many cycles were made finer, and how far the one under way is; false: none are made */
-    finer(on) { if (on !== undefined) FINER.off = !on; return { done: FINER.done, run: FINER.run ? { n: FINER.run.n, i: FINER.run.i, of: FINER.run.of } : null, steps: playing.size ? (fieldRendered ? fieldRendered.n : 0) : driveSteps() }; },
+    finer(on) { if (on !== undefined) FINER.off = !on; return { done: FINER.done, reads: { done: AHEAD.done, run: AHEAD.run ? { i: AHEAD.run.i, of: AHEAD.run.of } : null }, run: FINER.run ? { n: FINER.run.n, i: FINER.run.i, of: FINER.run.of } : null, steps: playing.size ? (fieldRendered ? fieldRendered.n : 0) : driveSteps() }; },
     traceStoreTest(on) { setTraceStoreTest(on); },
     // (tests) the sweeps' one store (engines/sweep-store.js): what it holds, and every kept step against working it out again
     stepInfo() { return stepInfo(); },

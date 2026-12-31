@@ -115,7 +115,7 @@ function mirrorPanel(el) {
   if (readoutTabs(el, [['figs', 'Figures'], ['plots', 'Diffraction'], ['rays', 'Rays'], ['pulse', 'Pulse']])) return;
   // (its sections are named by what they hold: a film beam splitter's alone by what it is)
   if (isPellicle(el)) {
-    const nm = benchNms()[0], at = () => filmCoef(el.film, nm, Math.SQRT1_2), pc = v => (100 * v).toPrecision(3), t = 'At 45\u00b0 and ' + (+nm.toPrecision(5)) + ' nm. It swings with thickness and wavelength as the two faces\u2019 reflections go in and out of step.';
+    const nm = benchNms()[0], at = () => filmCoef(el.film, nm, Math.SQRT1_2), pc = v => (v < 1e-5 ? 'under 0.001' : (100 * v).toPrecision(3)), t = 'At 45\u00b0 and ' + (+nm.toPrecision(5)) + ' nm. It swings with thickness and wavelength as the two faces\u2019 reflections go in and out of step.';
     panel.append(h('h3', null, 'Membrane'), propTable(el, [
       { name: 'Clear aperture', path: 'length', unit: 'mm' },
       { name: 'Thickness', path: 'film.um', unit: '\u00b5m', dflt: 2 },

@@ -8,8 +8,7 @@ import { fanFromGauss } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
 import { reachHeld } from '../core/geometry.js';
 import { project } from './project.js';
-import { ccdSettle } from '../parts/ccd.js';
-import { holderOf, selected } from './elements.js';
+import { holderOf, normElement, selected } from './elements.js';
 import { isHoused, rotatorLength, rotatorOD } from '../core/rotator-housing.js';
 import { setRoll, setTip, setZ, zOf } from '../engines/trace.js';
 import { applyFibre } from '../engines/fibre-face.js';
@@ -45,17 +44,20 @@ const inTable = (T, el, path) => { const A = T[path.slice(path.lastIndexOf('.') 
 const absentIs = (el, path) => { const v = inTable(ABSENT, el, path); return v !== undefined ? v : inTable(USUAL, el, path); };
 /* whether a setting is one of those and not kept now: its box is blank */
 export const notKept = (el, path) => { if (inTable(ABSENT, el, path) === undefined) return false; const keys = path.split('.'), last = keys.pop(); return keys.reduce((o, k) => (o ? o[k] : o), el)?.[last] === undefined; };
-/* a face's settings asked for past what it can reach, kept until this run of settings is over: several set one after
+/* settings asked for past what the part can have (a face past what it can reach), kept until this run of settings is over: several set one after
    another (a sweep's step, a bench put back) are each had once the others allow it, whatever their order */
 let asked = null;
 function reachSet(el, path, v) {
   const h = reachHeld(el, path, v), A = asked && asked.get(el);
   if (A) delete A[path];
   if (!h) return v;
+  askHeldAgain(el, path, v, h.v);
+  return h.v;
+}
+function askHeldAgain(el, path, v, held) {
   if (!asked) { asked = new Map(); queueMicrotask(() => { asked = null; }); }
   if (!asked.has(el)) asked.set(el, {});
-  asked.get(el)[path] = v;
-  return h.v;
+  asked.get(el)[path] = { v, held };
 }
 /* Parts as they are now, and the fibres: the function given back puts them so again, whatever was set since. A setting can
    change more than itself (a lens's diameter clears its faces' own clear radii, a splitter with fewer outputs loses the
@@ -81,10 +83,47 @@ export function holdSettings(els) {
     for (const m of mounts) { const now = piecesOf(m.o); if (now.length === m.pieces.length && now.every(b => m.pieces.includes(b))) m.was.forEach(back); }
     held.forEach(back); if (project === of) { const F = back(fibres); if (project.fibres !== F) project.fibres = F; } };
 }
-export function setParam(el, path, v) {
+/* A part is held to its own norm's ranges as each setting is put (the norm is what a file is read by: what it would
+   change on the way back in is changed at once). The other settings a value moves with it (a finer pitch than a
+   lenslet's radius allows) are kept as they stood, and go back once the value allows them: a sweep's step is the same
+   bench whichever step came before it, and the 1 of a 1.5 typed leaves nothing behind. (sprung: what each stood at, and is held at) */
+const sprung = new WeakMap();
+const FREE_OF_NORM = new Set(['x', 'y', 'z', 'angle', 'tip', 'roll', 'spin']);           // where a part stands: nothing else of it follows
+const NORM_LEAVES = new Set(['id', 'name', 'bench', 'sweeps', 'mesh', 'label', 'held', 'spun', 'was', ...FREE_OF_NORM]);
+const objOf = v => v !== null && typeof v === 'object';
+function heldTo(o, n, at, out) {
+  for (const k in n) {
+    if (!at && NORM_LEAVES.has(k)) continue;
+    const a = o[k], b = n[k];
+    if (a === b || b === undefined) continue;
+    if (objOf(a) && objOf(b)) { if (Array.isArray(b) ? a.length === b.length && !(b.length > 500 && !objOf(b[0])) : !Array.isArray(a)) heldTo(a, b, at + k + '.', out); continue; }
+    if (objOf(a) || objOf(b) || (a !== a && b !== b)) continue;
+    out.push([at + k, k in o, a, b]); o[k] = b;                            // (into the same object: a panel's rows hold on to it)
+  }
+}
+function putAt(el, path, had, v) { const keys = path.split('.'), last = keys.pop(), o = keys.reduce((q, k) => (q ? q[k] : q), el); if (o) { if (had) o[last] = v; else delete o[last]; } }
+const rawAt = (el, path) => path.split('.').reduce((q, k) => (q ? q[k] : q), el);
+function setHeld(el, path, v) {
+  if (FREE_OF_NORM.has(path)) { setOne(el, path, v); return; }
+  const own = path === 'trapD' ? 'trapR' : path, S = sprung.get(el);
+  if (S) { for (const [k, q] of S) if (k !== own && rawAt(el, k) === q.held) putAt(el, k, q.had, q.v); sprung.delete(el); }
   setOne(el, path, v);
+  const N = normElement(Object.assign({}, el, { sweeps: undefined, mesh: undefined })), out = [];
+  if (N) {
+    heldTo(el, N, '', out);
+    // (one the file would leave out: as it is when it is not given, or 0)
+    const now = rawAt(el, own), none = absentIs(el, own);
+    if (typeof now === 'number' && rawAt(N, own) === undefined && now !== (none === undefined ? 0 : none) && !Array.isArray(rawAt(el, own.replace(/\.[^.]*$/, '')))) { putAt(el, own, none === undefined, 0); out.push([own]); }
+  }
+  if (!out.length) return;
+  const T = new Map();
+  for (const [k, had, was, held] of out) if (k !== own) T.set(k, { had, v: was, held }); else if (typeof v === 'number') askHeldAgain(el, path, v, getPath(el, path));
+  if (T.size) sprung.set(el, T);
+}
+export function setParam(el, path, v) {
+  setHeld(el, path, v);
   const A = asked && asked.get(el);
-  if (A) for (const q of Object.keys(A)) if (q !== path) { const h = reachHeld(el, q, A[q]); if ((h ? h.v : A[q]) !== getPath(el, q)) setOne(el, q, A[q]); }
+  if (A) for (const q of Object.keys(A)) if (q !== path && getPath(el, q) === A[q].held) { const h = reachHeld(el, q, A[q].v); if ((h ? h.v : A[q].v) !== A[q].held) setHeld(el, q, A[q].v); }
 }
 function setOne(el, path, v) {
   const keys = path.split('.');
@@ -92,7 +131,9 @@ function setOne(el, path, v) {
   let starWas = null;                                      // a star coupler's counts before, to move its fibres
   let o = el;
   for (const k of keys) { o = o[k]; if (!o) return; }
-  if (last === 'R') v = (v === null || v === 0 || !isFinite(v)) ? null : v;
+  // (a lenslet always has a radius: 0 is held to the tightest its pitch allows, as any too small)
+  if (last === 'R' && (keys[0] === 'lenslets' || keys[0] === 'arr')) { if (v === null || !isFinite(v)) return; v = v || 1e-9; }
+  else if (last === 'R') v = (v === null || v === 0 || !isFinite(v)) ? null : v;
   else if (last === 'semi' && (v === null || !(v > 0))) v = null;      // a surface's clear radius: blank is the lens's own
   else if (v === null && absentIs(el, path) === null) { delete o[last]; return; }       // (none again: its box emptied, a sweep's way back)
   else if (v === null || !isFinite(v)) return;
@@ -103,7 +144,7 @@ function setOne(el, path, v) {
     case 'rays': v = Math.round(clamp(v, 1, 501)); break;
     case 'width': v = Math.max(0, v); break;
     case 'divergence': v = clamp(v, -179, 179); break;
-    case 'length': case 'diameter': v = Math.max(0.1, v); break;
+    case 'length': case 'diameter': v = clamp(v, 0.1, 1e4); break;              // (ten metres: no part is longer)
     case 'hole': v = Math.max(0, v); break;
     case 'n': v = Math.max(1, v); break;
     case 'reflect': v = clamp(v, 0, 100); break;
@@ -141,7 +182,6 @@ function setOne(el, path, v) {
     case 'period': v = Math.max(0, v); break;
     case 'isat': v = Math.max(0, v); break;
     case 'axisAngle': v = clamp(v, -89, 89); break;
-    case 'wedge': v = clamp(v, 5, 60); break;
     case 'extinction': v = clamp(v, 0, 80); break;
     case 'gain': if (!(el.type === 'elec' && el.kind === 'amp')) v = Math.max(0, v); break;     // an electrical amplifier may invert
     case 'dark': case 'ampNoise': case 'resp': case 'power': v = Math.max(0, v); break;
@@ -171,7 +211,7 @@ function setOne(el, path, v) {
     case 'trapT': v = Math.max(0.001, v); break;
     case 'll': v = Math.round(clamp(v, -10, 10)); break;
     case 'vmax': case 'areaH': v = Math.max(0.01, v); break;
-    case 'size': case 'thickness': v = Math.max(0.1, v); break;
+    case 'size': case 'thickness': v = clamp(v, 0.1, 1e4); break;
     case 'tau': v = Math.max(0, v); break;
     case 'rep': v = Math.max(0.001, v); break;
     // PIC hook: the photonic parts' settings
@@ -186,7 +226,6 @@ function setOne(el, path, v) {
   if (path === 'trapD') { el.trapR = Math.max(1, v / 2); return; }
   o[last] = v;
   if (isPdva(el)) pdvaSettle(el);                         // a PDVA-Si's gain is one of its knob's, its chip and limit its own
-  if (el.type === 'ccd') ccdSettle(el);                   // its pixels kept in range, its width its pixels' own
   if (keys[0] === 'mount') { el.mount = normMount(el.mount); return; }          // a flange's sizes, kept to what can be made
   if (el.type === 'source' && last === 'wavelength' && el.colourAuto) el.colour = wavelengthColour(v);
   if (el.type === 'source' && el.gauss) {

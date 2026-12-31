@@ -1,4 +1,5 @@
 import { bxCopyRecords, bxPasteRecords } from '../core/boxes.js';
+import { rowsAnew } from './readouts.js';
 import { beamAt } from '../core/beams-hom.js';
 import { PAGE_FORMAT, PAGE_MODE, cloud } from '../core/constants.js';
 import { asmCheck, asmKind, asmOf, asmOfSelection, normAssemblies, remapDesign } from '../core/assembly.js';
@@ -31,7 +32,7 @@ import { savesToCloud } from '../io/cloud.js';
 import { downloaded } from '../../../shared/io/cloud-save.js';
 import { hooks } from '../core/hooks.js';
 import { autosaveNow, saveTimer, scheduleSave } from '../io/autosave.js';
-import { benchToSave, playing, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
+import { benchToSave, playing, restParts, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 import { deg, num } from '../core/maths.js';
 import { ZOOM_MAX, clamp } from '../../../shared/core/limits.js';
@@ -45,7 +46,7 @@ import { setProp } from './say.js';
 export function changed(rebuildPanel) {
   hooks.boxChanged();
   hooks.facesChanged();
-  sweepsHandDone();
+  sweepsHandDone(); rowsAnew();
   if (rebuildPanel) renderPanel(); else syncPanel();
   sweepBenchEdited();                                    // a field sweep's frames kept unless the light changed
   updateSweepButtons();
@@ -238,7 +239,7 @@ export function linksLeft(list) {
 export function duplicate(el) {
   const left = linksLeft([el]);
   checkpoint();
-  const c = normElement(JSON.parse(JSON.stringify(el)));
+  const c = normElement(JSON.parse(JSON.stringify(restParts([el])[0])));
   c.id = uid(); c.name = nextName(el.name.replace(/\s+\d+$/, '')); delete c.group;
   c.x += 5; c.y -= 5;
   project.elements.push(c);
@@ -332,7 +333,9 @@ export function alignEls(list, how) {
    here too for the menu's Paste. A paste gets new names where the old ones are taken, and
    a split source keeps pointing at its laser if that came along. */
 let clipMem = null;
+/* (a part being swept is copied from where it stood before its sweep began, as it is saved, not from where the sweep has it now) */
 export function clipOf(list) {
+  list = restParts(list);
   const ids = new Set(list.map(e => e.id));
   const asms = (project.assemblies || []).filter(a => list.some(e => e.group === a.id) && project.elements.filter(e => e.group === a.id).every(e => ids.has(e.id)));
   const mates = liveMates().filter(m => ids.has(m.a.el) && ids.has(m.b.el));
@@ -348,7 +351,8 @@ export function pasteClip(clip, at) {
   // at the point given; else on top of the originals, nudged if they are on this tab, or at the nearest free place if that
   // is on a part
   let dx = 0, dy = 0;
-  if (at) { dx = at[0] - cx; dy = at[1] - cy; }
+  // (on the grid by the first of them, the others as far from it as they were)
+  if (at) { const q = clip.elements[0], x0 = num(q.x, 0), y0 = num(q.y, 0); dx = snapVal(x0 + at[0] - cx) - x0; dy = snapVal(y0 + at[1] - cy) - y0; }
   else if (clip.from === project.tab && project.elements.some(e => clip.elements.some(c => c.id === e.id))) { dx = 5; dy = -5; }
   for (const c of clip.elements) {
     const e = normElement(Object.assign({}, c, { id: undefined, bench: project.tab, locked: false }));
@@ -809,6 +813,8 @@ export function updateUndoButtons() {
 }
 
 let toastTimer = null;
+/* an Undo or a Redo that has nothing to say takes down what the one before it said */
+export function stepSaid() { const t = document.getElementById('toast'); if (/^(Undone|Redone)\b/.test(t.textContent)) t.classList.remove('show'); }
 /* (action: { label, fn }, a button in the note, which then stays longer: an offer to take up) */
 export function toast(msg, bad, action) {
   const ws = document.getElementById('lensWs');

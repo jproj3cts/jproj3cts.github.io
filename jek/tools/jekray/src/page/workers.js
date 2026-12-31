@@ -145,7 +145,7 @@ export function fwDrop(slot) {
 }
 /* The bench's accuracy set: every field under way or waiting is of the old one, and is dropped, each asked for again at the
    new. (A screen's was let finish, a Fine field's many seconds, before the one wanted began.) A study's own are left. */
-const FIELD_SLOT = /^(bench$|vol3d$|closeup|(screen|strehl|screentrap|detector|face):)/;
+const FIELD_SLOT = /^(bench$|vol3d$|closeup|(screen|strehl|screentrap|detector|face|ccd):)/;
 export function fwFieldsDrop() {
   for (const L of [FW, FW2]) {
     const old = L.queue.filter(j => FIELD_SLOT.test(j.slot));
@@ -159,7 +159,8 @@ export const midDrag = () => !!(typeof drag !== 'undefined' && drag && drag.star
 function lanePump(L) {
   // A new file may reuse part IDs. Treat old requests as abandoned, including queued ones.
   while (L.queue.length && L.queue[0].generation !== loadGen) L.queue.shift().resolve(null);
-  const at = midDrag() ? L.queue.findIndex(j => j.slot === 'bench') : 0;
+  // (in a drag the bench's field, and a camera's exposure, which asks for one at a time itself: engines/ccd.js)
+  const at = midDrag() ? L.queue.findIndex(j => j.slot === 'bench' || j.kind === 'ccd') : 0;
   if (L.busy || !L.queue.length || at < 0 || !laneWorker(L)) return;
   const job = L.queue.splice(at, 1)[0];
   L.busy = job; job.t0 = performance.now(); job.id = ++L.seq;
@@ -173,11 +174,13 @@ function fwReply(L, e) {
   const m = e.data, job = L.busy;
   if (!job || job.id !== m.id) return;
   if (m.prog) { job.prog = m.prog; return; }     // (how far its field run is, for the bar)
+  if (m.part) { (job.parts || (job.parts = [])).push(...m.part); return; }     // (some of a large run's fields, ahead of it: worker/main.js fwPackParts)
   L.busy = null;
   if (job.generation !== loadGen) job.resolve(null);
   else {
     if (!m.ok) { console.warn('JEKray field worker:', m.err); job.reject(new Error(m.err)); fwFail(m.err); return; }
     if (m.cav && m.cav.length) fwCavities(m.cav, job.trace);
+    if (job.parts) for (const [i, F0] of job.parts) m.out.R.segs[i].F0 = F0;
     job.resolve(m.out);
   }
   lanePump(L);
@@ -434,7 +437,7 @@ export function traceWaits() {
 }
 // (an imported body: how long the last trace took says nothing of the next, where a beam now lands on one and its shadow is
 // to be worked out, some tens of ms for each of its planes)
-const bodiesOn = () => project.elements.some(e => e.type === 'stl' && e.mesh);
+export const bodiesOn = () => project.elements.some(e => e.type === 'stl' && e.mesh);
 // (so with the first steps of a sweep, played before any worker has traced one ahead: taken to be as quick as the bench at rest,
 // 20 ms, one that brought a beam onto a mount held the page for 160 to 500)
 const firstSteps = () => !!(TRACES.run && TRACES.run.cold && playing.size && !midDrag() && bodiesOn() && traceAdoptable());
@@ -464,7 +467,7 @@ export function traceLater() {
   const bg = (dragging && TW.away || (dragging || anim) && litMs() > asyncMs() || firstSteps() && !traceAtHand()) && traceWorker();
   if (bg && dragging) TW.away = true;
   // (let go of, with the worker on this very bench already: the trace on its way is taken as the bench's own)
-  if (!dragging && !anim && TW.away && TW.busy && TW.busy.key === key) return true;
+  if (!dragging && !anim && TW.away && TW.busy && TW.busy.key === key) { showActivityNow(); return true; }
   // a slow bench let go of: the full trace too is done in the worker, and the page carries on
   if (!dragging && !anim && TW.refused !== key && fullOffload() && traceWorker()) {
     if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, was: benchPose(), t0: now }; twPump(); showActivityNow(); setTimeout(() => requestRender(), BEHIND_MS + 10); }

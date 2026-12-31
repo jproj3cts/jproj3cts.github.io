@@ -677,7 +677,8 @@ export async function check(pw, base, shots) {
       await p.click('#flTake'); await p.waitForTimeout(500);
       const took = api.calls.filter(c => c === 'POST /v1/benches/c2/lease').length >= 2 && api.calls.filter(c => c === 'PUT /v1/benches/c2').length === 2 && api.benches.c2.version === 4 && !!api.benches.c2.kept?.[3];     // (theirs, in no history, is kept there first)
       ok('Looking, Ctrl+S saves nothing and asks again; Take over takes the lease and saves', refused && took, JSON.stringify([refused, api.calls.filter(c => /c2/.test(c))]));
-      await p.evaluate(() => window.dispatchEvent(new Event('pagehide'))); await p.waitForTimeout(200);
+      await p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+      for (let i = 0; i < 50 && !api.calls.includes('DELETE /v1/benches/c2/lease'); i++) await p.waitForTimeout(100);       // (as long as a busy machine takes to send it)
       ok('Leaving the page lets the lease go', api.calls.includes('DELETE /v1/benches/c2/lease'), api.calls.filter(c => /lease/.test(c)).join(' '));
       ok('Editing leases: no page errors', !errs.length, errs.join(' | '));
       await p.close();

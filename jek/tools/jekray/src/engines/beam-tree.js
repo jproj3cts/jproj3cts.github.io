@@ -82,7 +82,11 @@ const evElementKey = ev => { const e = evElement(ev); if (!e || !(e.sweeps || e.
    and comes where norm puts it on a bench loaded with it set. The page and a worker loaded at another step of the
    sweep then wrote the same light as two keys, and half a rendered sweep's fields were kept under keys the page never
    asked for: it worked those steps out again as it played. */
-const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v) || ArrayBuffer.isView(v)) return v; const o = {}; for (const q of Object.keys(v).sort()) o[q] = v[q]; return o; };
+const keySorted = v => {
+  if (!v || typeof v !== 'object' || ArrayBuffer.isView(v)) return v;
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) if (v[i] && typeof v[i] === 'object') return v.map(keySorted); return v; }
+  const o = {}; for (const q of Object.keys(v).sort()) o[q] = keySorted(v[q]); return o;
+};
 // (what a run reads of a source, a beam or the bench belongs in here: test/node/field-keys.test.mjs changes each setting in
 // turn and looks for a field that moves while this stays)
 // asked for several times a frame, and of each of a sweep's steps again as it comes round: the beams part once per trace
@@ -114,7 +118,7 @@ export function popKeyOf(beams, srcs, all = beams, sub) {
   const mine = beams.filter(b => ids.has(b.src)), at = new Map(mine.map((b, i) => [b, i]));
   popKeysWritten++;
   let body = JSON.stringify(mine.map(b =>
-    [b.parent >= 0 && all[b.parent] ? (at.has(all[b.parent]) ? at.get(all[b.parent]) : -2) : b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng]), keySorted) + ']';
+    [b.parent >= 0 && all[b.parent] ? (at.has(all[b.parent]) ? at.get(all[b.parent]) : -2) : b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, keySorted(b.ev), keySorted(b.J), keySorted(b.coh), keySorted(evElementKey(b.ev)), b.z0, b.uz, b.len3, b.d3, b.par, b.fo, !!b.fan, b.cutQ, b.gpl, b.ng])) + ']';
   if (body.length > KEY_LONG) body = digest(body) + ']';
   popKeyMemo = { beams, cfg, turn, key: '[' + cfg + ',' + body }; if ((beams === all || sub !== undefined) && of === lastTrace.beams && traceIsBench()) {
     if (beams === of || now && beams === all) had.by.set(whose, body);
@@ -293,7 +297,7 @@ function sliceGet(k) {
   return e.v;
 }
 function sliceSet(k, v) {
-  const C = popSliceCache, b = v.lin.byteLength + v.gs.byteLength + 16 * v.ts.length + k.length * 2;
+  const C = popSliceCache, b = v.lin.byteLength + 2 * v.gs.byteLength + 16 * v.ts.length + k.length * 2;
   const old = C.map.get(k);
   if (old) { C.bytes -= old.b; C.map.delete(k); }
   C.map.set(k, { v, b }); C.bytes += b;
@@ -783,11 +787,11 @@ function* popRunOne(beams, srcs, opts = {}) {
     for (const item of items) {
       // (slices kept from a run of the same light are drawn as they are: see popSliceCache)
       const sk = sliceKey(item, opts.per), kept = sk ? sliceGet(sk) : undefined;
-      if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice(), kept.Yi.slice(), kept.top);
+      if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice(), kept.Yi.slice(), kept.top, kept.pw.slice());
       else {
         popSlices([item], opts.per);
         const D = item.lead.draw;
-        if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), Yi: D.Yi.slice(), lin: D.lin.slice(), gs: D.gs.slice(), top: D.top });
+        if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), Yi: D.Yi.slice(), lin: D.lin.slice(), gs: D.gs.slice(), pw: D.pw.slice(), top: D.top });
       }
       at.drawn++;
       busy += performance.now() - t0; yield; t0 = performance.now();

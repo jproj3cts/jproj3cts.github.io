@@ -4,9 +4,10 @@ import { closeRfDesign, isRfAsm, newRfDesign, openRfDesign, rfDesignAsm, rfDesig
 import { V, history, nextName, project, setHistory, uid } from '../state/project.js';
 import { isOpticUid, normElement, opticUid } from '../state/elements.js';
 import { benchToSave } from '../ui/sweeps.js';
+import { benchNobodys } from './autosave.js';
 import { setSelection } from '../ui/render.js';
 import { traceScene } from '../engines/trace.js';
-import { changed, designStandsClear, showAll, toast, updateUndoButtons } from '../ui/actions.js';
+import { changed, designStandsClear, markUnsaved, showAll, toast, updateUndoButtons } from '../ui/actions.js';
 import { checkpoint, freshBench } from '../ui/tabs.js';
 import { designFigures, designPrescription } from '../engines/lens-design.js';
 import { asmMoveTo, asmPlace, draftAssembly, makeAssembly, newLensDesign } from '../ui/assembly.js';
@@ -343,6 +344,8 @@ export function opticShow() {
     if (K.isOpen()) K.close();
     // (the page's own doing: no step of its own, or an Undo of New would stop at the emptied page and be filled again, for ever)
     const steps = history.slice(); K.make(); setHistory(steps); updateUndoButtons();
+    // (the ready-made design is nobody's work till something on it is changed: nothing to save, nor to be said lost)
+    if (!cloud) { benchNobodys(); markUnsaved(false); }
     asm = assemblies().find(K.is); if (asm) project.name = asm.name = nm;
     const n = document.getElementById('projName'); if (n) n.value = project.name;
   }

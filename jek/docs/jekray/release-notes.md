@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>719 changes</small></summary>
+<summary>3D benches, STL models and data export <small>746 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -32,6 +32,37 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </details>
 <ul>
 <li><b>Guided Labs</b>, under File: lessons that run on the bench, where a student places the parts, changes what the teacher allows, records readings and runs sweeps, then downloads the data, graphs and a picture of the setup for a report. Double-slit interference and the speed of light are built in, and you can make your own, with marked places or free placement. A teacher account shares a lab as a link that students open without an account.</li>
+<li>Display › Field intensity on a <b>logarithmic</b> scale brings up weak beams: a reflection 22 dB down is drawn at 63% on 60 dB. It had widened each beam and left the weak ones dark.</li>
+<li>The page no longer stops for a moment as a large <b>diffracted field</b> finishes: a bench of hundreds of beams could hold it for a second or two.</li>
+<li>A setting that a <b>playing sweep</b> moves is shown to a readable number of figures in its panel, and in full once the sweep stops.</li>
+<li>Playing a sweep on a bench with <b>mounts</b> no longer holds the page still for a moment as it starts.</li>
+<li>Optics designer: a <b>telescope</b>’s image plane stays by its exit pupil where the light leaves parallel, so the layout keeps its lenses in view.</li>
+<li>The <b>Aberrations</b> summary gives the best focus at each edge of the field where the two differ, and a <b>balanced detector</b> past its limit reads the limit everywhere.</li>
+<li>The menu bar no longer turns red under the pointer in a narrow window.</li>
+<li>Moving a part to another tab with <b>On tab</b> takes its mount and post with it, and a part <b>duplicated while its sweep plays</b> is copied from where the sweep began.</li>
+<li>A <b>wavefront sensor</b> says apart when only the faint edge of the light runs past the field’s grid: its reading stands, and more points are not asked for.</li>
+<li>Pick a <b>camera or a wavefront sensor</b> while a sweep plays in the diffracted field, and what it reads at every step is worked out in turn, with a count and the time left.</li>
+<li>The <b>optimiser</b> says it has settled only when a fresh start from its best gains nothing. It could stop part way along a slow slope.</li>
+<li>A <b>tolerance study</b> gives its 90% figure and its worst trial on the side that is bad for the reading: the lowest power, the largest spot, or the furthest from nominal either way.</li>
+<li>Fixed: <b>unpolarised rays</b> were drawn brighter after a coated plate or a pellicle than before it.</li>
+<li>A wavefront sensor’s reading says when the diffracted field’s grid is <b>too coarse</b> to trust it.</li>
+<li>The <b>wavefront sensor</b> reads a flat beam as flat to the edge, holds its tilt steady in noise, and says when Gaussian beams leave a lens’s aberration out of its reading.</li>
+<li>A setting typed <b>past what a part can be</b> is held to its limit at once, with a word beside it.</li>
+<li>A bench <b>saved or shared while a sweep plays</b> keeps its holders where they belong.</li>
+<li>A <b>slow sweep</b> says how many seconds each step takes. The scale bar stays clear of the map, and a connector’s name can be read in both themes.</li>
+<li>Fixed: a <b>mirror in a holder</b> could end a few microns off its place after its angle was swept or turned on a slow bench.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>726</small></summary>
+<ul>
+<li>Fixed: light that <b>misses two small lenses in a row</b> now goes past both. It was sent through the second.</li>
+<li>A <b>shared link</b> shows everyone who opens it that it is a shared bench, with Play for its sweeps.</li>
+<li>The Bench panel’s <b>working f/number of a laser</b> that spreads on its way to a lens is its own cone past the lens. A design lit by a laser says whether the light is within its conditions in every light model.</li>
+<li>A <b>servo’s gain or limits changed</b> is worked out up to a third sooner: the bench’s light is kept, and only what the loop does with it is new. Its error is now the light’s own distance from the setpoint.</li>
+<li>A Gaussian beam keeps its power past a <b>microlens array</b>, and the Bench panel’s f/number there is a lenslet’s. A screen behind it says the spots are only in Rays and the diffracted field.</li>
+<li>A screen’s <b>beam radius and waist</b> are the strongest beam’s. With weak reflections followed they could be a ghost’s.</li>
+<li>In Rays, detectors and cameras in a <b>wide bundle of rays</b> read hundreds of times faster, and the <b>wavefront sensor</b> reads a tilt within 1%, as it does in the other light models.</li>
+<li>In the diffracted field, a plate, pellicle or lens <b>tipped out of the bench plane</b> passes the power and polarisation it should, and a polarisation set at an angle points the right way in a tight focus.</li>
 <li>The Optics designer’s <b>clear radii follow the beam</b> until you type them, so a wider aperture no longer meets a lens too small for it. Press A beside one to let it follow again. Designs made before keep the radii they have.</li>
 <li>A design in the Optics designer can <b>start empty or from a concave mirror</b>, beside the singlet and the doublet.</li>
 <li>The Optics designer’s File menu <b>opens and saves .zmx files</b>, and saves the layout as a PNG, SVG or PDF.</li>
@@ -51,10 +82,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A <b>waveplate can be set by a voltage</b>, as a liquid crystal retarder is: tick it under Electronics in its panel, and wire a signal to its retard input. Between crossed polarisers it is a variable attenuator, which a servo can use to hold a laser’s power steady. Bandwidth sets how quickly it follows.</li>
 <li>In the Optics designer an <b>analysis already open follows every change</b>. After a freeform term or a tilt alone was changed, the spot diagram, the MTF and the others went on showing the design as it was before.</li>
 <li>The Optics designer can be worked <b>from the keyboard</b>: Return, Undo, the V buttons and a solve’s panel keep your place, Escape gives an entry up, and the arrows go along the tabs.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>699</small></summary>
-<ul>
 <li>In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.</li>
 <li>The Optics designer says under its figures <b>when light is lost and why</b>: an edge that cuts it, a mirror in the way, a mirror that needs a hole, or a glass used outside the wavelengths it was measured at.</li>
 <li>The Optics designer’s <b>image height</b> is read at the image plane, wherever that is put; it was always the height at the focus.</li>

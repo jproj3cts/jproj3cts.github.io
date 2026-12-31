@@ -407,7 +407,7 @@ function drawPopOn(c, R, beams) {
   for (const sg of R.segs) {
     const D = sg.draw, b = sg.b;
     if (!D || b.bench !== project.tab) continue;
-    if (D.lin && D.dec !== dec) { D.cv = popSliceImage(D.lin, D.gs, D.rgb, dec); D.dec = dec; }   // drawn again at the scale now chosen
+    if (D.lin && D.dec !== dec) { D.cv = popSliceImage(D.lin, D.gs, D.rgb, dec, D.pw, D.bright); D.dec = dec; }   // drawn again at the scale now chosen
     const i = at.get([b.bench, b.x0, b.y0, b.dx, b.dy].join(',')), PL = i !== undefined ? segPlanes(TB, i) : { p0: null, p1: null };
     const ts = D.ts, last = ts.length - 1, e0 = PL.p0 ? Math.min(5, PL.p0.tan) * D.Ys[0] : 0, e1 = PL.p1 ? Math.min(5, PL.p1.tan) * D.Ys[last] : 0;
     c.save();
@@ -415,7 +415,7 @@ function drawPopOn(c, R, beams) {
     clipSegPlanes(PL, (b.len3 || b.len) + 6 * Math.max(...D.Ys), c, true);
     const nx = -b.dy, ny = b.dx;
     c.setTransform(DPR * s * b.dx, -DPR * s * b.dy, DPR * s * nx, -DPR * s * ny, DPR * sx(b.x0), DPR * sy(b.y0));
-    const A = glowA(0.95 * D.alpha), px = 1 / (DPR * s), cores = D.lin ? D.cores || (D.cores = sliceCores(D)) : null;
+    const A = glowA(0.95 * (dec ? 1 : D.alpha)), px = 1 / (DPR * s), cores = D.lin ? D.cores || (D.cores = sliceCores(D)) : null;
     c.globalAlpha = A;
     // slices bunch up where the samples do (about a waist): one under two pixels wide is drawn
     // together with the next, as the edges of slices that thin, filtered, show as dark and bright lines
@@ -477,6 +477,25 @@ export function clipNote(el, R = popState.key && popState.key === popKeyOf(shown
   return { small: false, text: 'The beam is wider than this part: ' + (share > 0 ? 'about ' + share + ' % of its light' : 'some of its light') +
     ' goes round the rim, traced on its own, and the field through it is clipped (its pilot beam refitted after). A larger aperture, or a smaller beam, keeps it whole.' };
 }
+/* What the field run is unsure of on the light's way to a part, for a part that reads it (a wavefront sensor), in words: the
+   parts met by the beams that end there after which the grid could not follow the light (faceDoubt), or only lost what went
+   past its edge (faceFull: the rest is as it should be, and more points do not bring it back). '' where neither */
+const drawnRun = () => (popState.result && popState.key === popKeyOf(shownBeams(), popSources()) ? runSaid(popState.result) : null);
+function metOf(el, R, kinds) {
+  if (!R || lightMode() !== 'field') return { at: [], srcs: [] };
+  const B = lastTrace.beams || [], met = new Set(), srcs = new Set();
+  for (const b of B) if (b.endEl === el.id && !b.fan) for (let q = b, n = 0; q && n < 200; q = B[q.parent], n++) { if (q.ev) met.add(q.ev.el); srcs.add(q.src); }
+  const at = [...new Set(kinds.flatMap(k => [...(R.notes[k] || [])]))].filter(id => met.has(id)).map(id => (getEl(String(id).split(':')[0]) || {}).name).filter(Boolean);
+  return { at: [...new Set(at)], srcs: [...srcs].map(getEl).filter(Boolean) };
+}
+export function faceDoubt(el, R = drawnRun()) {
+  const { at, srcs } = metOf(el, R, ['steep', 'coarse']);
+  return at.length ? 'The field\u2019s grid is too coarse for the light after ' + at.join(', ') + ', so this reading may be off: ' + finerHint(srcs, 'use more points') + '.' : '';
+}
+export function faceFull(el, R = drawnRun()) {
+  const { at } = metOf(el, R, ['full']);
+  return at.length ? 'After ' + at.join(', ') + ' the faint edge of the light goes past the field\u2019s grid and is left out. A narrower beam there keeps it whole.' : '';
+}
 const FIELD_COMES = 'Computing the field\u2026';
 /* that note as a panel shows it: while the drives or a sweep play each step's field is worked out anew, and the last one's
    line stands meanwhile, as with the short one in its place all that is under it moved up and down */
@@ -490,12 +509,13 @@ export function popNote(el, run) {
   if (!R) return FIELD_COMES;
   const mine = R.segsOf.get(el.id) || 0;
   if (!mine) return 'No beam to propagate.';
-  const name = id => { const e = getEl(id); return e ? e.name : '?'; };
+  // (a part's housing and mount stop light under the part's id with their own after it)
+  const name = id => { const e = getEl(String(id).split(':')[0]); return e ? e.name : '?'; }, names = s => [...new Set([...s].map(name))].join(', ');
   const two = R.notes.engine.get(el.id) === '2d';
   let t = (two ? '2D field on ' + el.popN + ' \u00d7 ' + el.popN : 'Round field on ' + el.popN + ' radial') + ' points along ' +
     mine + ' segment' + (mine === 1 ? '' : 's') + ' (' + Math.round(R.ms) + ' ms for the scene).';
   const why = R.notes.why.get(el.id);
-  if (two) t += (why ? ' Not round because of ' + [...why].map(name).join(', ') + '.' : ' Set to always use 2D.') + ' It carries its polarisation at every point, with each surface\u2019s s and p coefficients taken sample by sample.';
+  if (two) t += (why ? ' Not round because of ' + names(why) + '.' : ' Set to always use 2D.') + ' It carries its polarisation at every point, with each surface\u2019s s and p coefficients taken sample by sample.';
   // (a run's notes are of every source in it: the parts this one's own beams meet)
   const met = new Set(lastTrace.beams.filter(b => b.src === el.id && b.ev).map(b => b.ev.el)), named = s => [...(s || [])].filter(id => met.has(id)).map(name);
   const cl = named(R.notes.clipped);
@@ -505,7 +525,7 @@ export function popNote(el, run) {
   const co = named(R.notes.coarse);
   if (co.length) t += ' ' + co.join(', ') + (co.length > 1 ? ' have' : ' has') + ' detail finer than three grid samples, so its diffraction is only roughly right: ' + finerHint([el], 'use more points') + '.';
   const fu = named(R.notes.full);
-  if (fu.length) t += ' After ' + fu.join(', ') + ' the light fills its grid, so the field from there on can be a few percent out: ' + finerHint([el], 'use more points') + '.';
+  if (fu.length) t += ' After ' + fu.join(', ') + ' the light fills its grid, and what goes past its edge is missing from the field after it: ' + finerHint([el], 'use more points') + '.';
   const out = R.notes.cut && R.notes.cut.get(el.id);
   if (out !== undefined) t += ' Stopped after ' + (two ? POP_MAX_SEGS_2D : POP_MAX_SEGS) + ' segments; the weakest branches, ' + pctOut(Math.min(1, out)) + ' of its light, are not followed to their end.';
   return t;

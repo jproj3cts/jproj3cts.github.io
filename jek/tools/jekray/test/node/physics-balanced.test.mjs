@@ -103,3 +103,17 @@ test('an old detector is no balanced one, and a balanced one keeps its settings 
   assert.ok(!('balanced' in getEl('P')) && !('sep' in getEl('P')));
   const B = getEl('B'); assert.equal(B.sep, 24); assert.equal(B.cmrr, 25); assert.ok(!B.model && !B.diode && !B.areaH);
 });
+
+test('the output driven past its limit is at its limit whichever diode has the more light, with no signal to noise', () => {
+  for (const [a, b] of [[2, 0.5], [0.5, 2]]) {
+    open([las('L1', -15, a), las('L2', 15, b), bal({ gain: 1e6 })]);
+    const S = pdSignal(getEl('B')), r = detectorReading(getEl('B'));
+    assert.ok(r.sat && Math.abs(r.V) === S.vmax && Math.abs(S.Vdc) > S.vmax, r.V + ' of ' + S.vmax);
+  }
+  for (const port of [0, 1]) {
+    const F = { id: 'L', type: 'fcomp', kind: 'laser', name: 'L', x: -60, y: 0, wavelength: 1550, power: 2 }, D = { id: 'D', type: 'fcomp', kind: 'pd', name: 'D', x: 60, y: 0, balanced: true, gain: 1e6 };
+    loadProject({ format: 'jekray', version: 1, name: 'f' + port, elements: [F, D], fibres: [{ a: ['L', 0], b: ['D', port], len: 1 }] }); TR.setLastTraceKey(null); TR.traceScene();
+    const S = pdSignal(getEl('D'));
+    assert.ok(Math.abs(S.Vdc) > S.vmax && S.noise.sat && S.noise.snr === null, 'light on input ' + port + ': ' + S.Vdc + ' V, ' + S.noise.snr + ' dB');
+  }
+});

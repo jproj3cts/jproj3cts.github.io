@@ -434,6 +434,16 @@ function aberSection(el) {
     'The wavefront is each ray’s optical path carried back to a sphere about where the chief ray lands, through the last element it met (the exit pupil, near enough), in waves: positive where the wave leads, so a positive W040 is under-corrected. The pupil coordinate runs the same way as the image height, as in Welford\u2019s and lens design codes\u2019 convention, so the signs of coma and distortion are the usual ones. ' +
     'Zernike terms are fitted along the meridian (fringe numbering, the tangential ones), and Seidel’s across the fields; H is the field over its largest. The bench is 2D, so this is the tangential section only: astigmatism and field curvature show together as W22T, a focus that moves with the field. One wavelength (the first) down the path most rays take.'], 'note', 'margin-top:0.4rem'));
 }
+/* where the light is sharpest, on the axis and at the field's two edges: said once where both edges are alike, as a system
+   square to its screen has them, and each by itself where they are not */
+export function bestFocusSaid(ok, f0, fld) {
+  const far = d => fmtLen(Math.abs(d)) + (d >= 0 ? ' nearer the optics' : ' further on'), axis = fmtLen(Math.abs(f0.dz)) + (f0.dz >= 0 ? ' before' : ' past') + ' the screen on axis';
+  const lo = ok.reduce((b, f) => f.H < b.H ? f : b), hi = ok.reduce((b, f) => f.H > b.H ? f : b), alike = Math.abs(lo.curv - hi.curv) <= 0.02 * Math.max(Math.abs(lo.curv), Math.abs(hi.curv));
+  const ends = [lo, hi].filter(f => f !== f0);
+  if (!ends.length) return axis;
+  if (ends.length === 2 && alike) return axis + '; at the edges of the field ' + far(hi.curv) + ' than that';
+  return axis + ends.map(f => '; at ' + fld(f.f) + ' ' + far(f.curv) + ' than that').join('');
+}
 function aberReadout(el, A) {
   if (!A) return [];                                    // (the words in the plot's place say why)
   const ok = A.fields.filter(f => f.ok);
@@ -449,8 +459,7 @@ function aberReadout(el, A) {
     const S = A.seidel;
     rows.push(['Seidel', 'W040 ' + w(S.W040) + ' spherical · W131 ' + w(S.W131) + ' coma · W22T ' + w(S.W22T) + ' astigmatism and field curvature · W311 ' + w(S.W311) + ' distortion · W020 ' + w(S.W020) + ' focus on axis']);
     rows.push(['Distortion', (+S.distPct.toPrecision(3)) + '% at the edge of the field']);
-    const edge = ok.reduce((b, f) => Math.abs(f.H) > Math.abs(b.H) ? f : b);
-    rows.push(['Best focus', fmtLen(Math.abs(f0.dz)) + (f0.dz >= 0 ? ' before' : ' past') + ' the screen on axis; at the edge of the field ' + fmtLen(Math.abs(edge.curv)) + (edge.curv >= 0 ? ' nearer the optics' : ' further on') + ' than that']);
+    rows.push(['Best focus', bestFocusSaid(ok, f0, fld)]);
   }
   const dl = h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]));
   const tab = h('table', { class: 'rt-sens' }, h('tr', null, ...['Field', 'Distortion', 'RMS spot', 'Best focus', 'RMS W', 'Strehl'].map(t => h('th', null, t))));
@@ -505,7 +514,7 @@ function drawAberPlot(cv, note, el) {
   } else {
     series = [{ H: 0, pts: ok.map(f => [f.f, f.rmsW]) }, { H: 1, pts: ok.map(f => [f.f, f.rmsWbest]) }]; lines = true;
     sx = fT; sy = { kind: 'plain', title: 'RMS wavefront error, waves' };
-    text = 'RMS wavefront error at the screen (blue) and at each field’s best focus (red); 0.07 waves is the Maréchal criterion for diffraction-limited.';
+    text = 'RMS wavefront error at the screen (green) and at each field’s best focus (red); 0.07 waves is the Maréchal criterion for diffraction-limited.';
   }
   const all = series.flatMap(S => S.pts).filter(q => isFinite(q[0]) && isFinite(q[1]));
   if (!all.length) { plotNone(cv, note, 'Nothing to show.'); return; }
@@ -565,7 +574,8 @@ function drawRayPlot(cv, note, el) {
     const front = all.filter(t => t.nm === st.nm);
     const L = front.map(t => t.opl + t.n * (centroid - t.y) * t.dly);
     const mean = L.reduce((a, b) => a + b, 0) / (L.length || 1);
-    pts = front.map((t, i) => [t.y, (L[i] - mean) / lam, t]); yl = 'wavefront error (waves)'; sy.title = 'wavefront error, waves';
+    pts = front.map((t, i) => [t.y, (mean - L[i]) / lam, t]);           // (positive where it leads, as on the Aberrations tab)
+    yl = 'wavefront error (waves)'; sy.title = 'wavefront error, waves';
   } else if (vs(el).rayView === 'fan') {
     pts = all.map(t => [t.k, t.y - centroid, t]); xl = 'ray number across the fan'; yl = 'position from centroid (mm)';
     sx = { kind: 'plain', title: 'ray number' }; sy = { kind: 'len', title: 'from the centroid' };

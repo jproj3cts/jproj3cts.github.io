@@ -219,9 +219,11 @@ export const widthName = st => (screenReadFrom(st)[0] === 'rays' ? 'Full width' 
 function screenStatsRaw(el) {
   const all = (lastTrace.screens && lastTrace.screens[el.id]) || [];
   const hits = all.filter(t => !t.chief);
-  const chiefHit = all.find(t => t.chief);
+  // (the strongest beam to arrive: a splitter's ghost may be traced to it first)
+  const chiefs = all.filter(t => t.chief), chiefHit = chiefs.reduce((a, t) => (!a || t.mw > a.mw * (1 + 1e-9) ? t : a), undefined);
   const chiefSrc = chiefHit ? getEl(chiefHit.id.split(':')[0]) : null;
   const beam = chiefHit ? beamAt(chiefHit.qr, chiefHit.qi, chiefHit.n, chiefHit.nm, m2Env(chiefSrc)) : null;
+  if (beam && new Set(chiefs.map(t => t.id.split(':')[0] + '|' + t.path)).size > 1) beam.strongest = true;
   // a Hermite-Gauss mode wider one way than the other: its size out of the plane too (for optics
   // that treat both directions alike; the diffracted field has the rest)
   if (beam && isHigherMode(chiefSrc)) { const [mx, my] = modeM2(chiefSrc); if (mx !== my) beam.wy = beam.w * Math.sqrt(my / mx); }

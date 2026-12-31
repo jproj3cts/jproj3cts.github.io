@@ -1,6 +1,6 @@
 import { splitRoot } from '../core/coherence.js';
 import { beamOn, getEl } from '../state/elements.js';
-import { lastTrace, raysLaunched, sourceLines, sourceMw } from './trace.js';
+import { lastTrace, rayShares, sourceMw } from './trace.js';
 import { arrivalField, arrivalWindow, deviceMemo, erfA, faceArrivals, groupsOf, notRead } from './fibre-face.js';
 import { SPEC_SENSORS } from '../parts/spectrometer.js';
 import { steadyFig } from './steady.js';
@@ -73,11 +73,12 @@ export function specLines(el) {
       thru += p; add(root, G[0].nm, p);
     }
     // ray fans, ray by ray: each launched ray carries its share of its source's power
+    const share = rayShares();
     for (const t of (lastTrace.screens[el.id] || [])) {
       if (t.chief) continue;
       const src = getEl(t.id.split(':')[0]);
       if (!src || beamOn(src)) continue;
-      const root = splitRoot(src), mw = t.w * (sourceMw(root) || 0) / (raysLaunched(src) * sourceLines(src).length);
+      const root = splitRoot(src), mw = t.w * (sourceMw(root) || 0) * share(src);
       face += mw;
       const sz = t.dz ? t.dz / Math.hypot(1, t.dz) : 0, sinA = Math.hypot(t.dly || 0, sz);
       if (!inEntrance(el, t.y, t.z || 0) || sinA > sinNA + 1e-9) continue;

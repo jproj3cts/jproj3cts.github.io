@@ -4,7 +4,7 @@ import { tourSweep } from './tours.js';
 import { BEAM_Z } from '../core/constants.js';
 import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
-import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
+import { fmtHz, fmtLen, fmtNum, fmtStep } from '../core/format.js';
 import { labelUnit, readQuantity, stepped } from '../core/units.js';
 import { syncLine } from '../core/pulses.js';
 import {
@@ -163,14 +163,24 @@ export function boxNote(inp, text, at) {
   if (!n) {
     n = h('div', { id: 'boxNote', class: 'rt-boxnote', role: 'status' });
     document.addEventListener('pointerdown', () => { setProp(n, 'hidden', true); }, true);
+    document.addEventListener('scroll', () => { if (!n.hidden) n._scrolled(); }, true);
   }
-  const host = inp.closest('dialog') || document.body, r = at || inp.getBoundingClientRect();
+  const host = inp.closest('dialog') || document.body;
   if (n.parentNode !== host) host.append(n);
   sayText(n, text); setProp(n, 'hidden', false);
   // over the box, its right edge on the box's: the box below is the next one typed in
-  const b = n.getBoundingClientRect(), up = r.top - b.height - 4;
-  n.style.left = Math.max(8, Math.min(r.right - b.width, window.innerWidth - b.width - 8)) + 'px';
-  n.style.top = (up < 8 ? r.bottom + 4 : up) + 'px';
+  const place = r => {
+    const b = n.getBoundingClientRect(), up = r.top - b.height - 4;
+    n.style.left = Math.max(8, Math.min(r.right - b.width, window.innerWidth - b.width - 8)) + 'px';
+    n.style.top = (up < 8 ? r.bottom + 4 : up) + 'px';
+  };
+  place(at || inp.getBoundingClientRect());
+  // (the panel scrolled to the next box: it goes with its own, and is gone with it)
+  n._scrolled = () => {
+    const box = inp.isConnected ? inp : inp.id && document.getElementById(inp.id), pane = box && box.closest('.rt-panel');
+    const r = box && box.getBoundingClientRect(), p = pane && pane.getBoundingClientRect();
+    if (!r || !r.height || p && (r.bottom < p.top || r.top > p.bottom)) setProp(n, 'hidden', true); else place(r);
+  };
   boxNoteTimer = setTimeout(() => { setProp(n, 'hidden', true); }, 7000);
 }
 /* what was typed in a number box, read whole or not at all: { v } or { why }. A comma is never guessed at: it is a
@@ -264,7 +274,13 @@ export function numInput(id, get, onValue, opts = {}) {
   inp._reads = true;
   const trail = [];                      // the steps made by hand from where it stood: { v before, up, text after }
   let put = '';                          // the text it was last given: still there, nothing has been typed
-  const fill = () => { inp.value = show(get()); put = inp.value; fitBox(inp); };
+  // (a setting that a playing sweep moves reads to a hundredth of its steps, and in full once it stops)
+  let had, moves = 0;
+  const fill = () => {
+    const v = get();
+    moves = playing.size && !opts.fmt && isFinite(v - had) ? Math.max(moves, Math.abs(v - had)) : 0; had = v;
+    inp.value = moves ? fmtStep(v, moves / 100) : show(v); put = inp.value; fitBox(inp);
+  };
   inp._untyped = () => inp.value === put;
   // (a box still too narrow for its number: the whole of it on pointing at it)
   inp.addEventListener('pointerenter', () => { const cut = inp.scrollWidth > inp.clientWidth; if (cut) inp.title = inp.value; else if (inp._cut) inp.removeAttribute('title'); inp._cut = cut; });
@@ -842,6 +858,8 @@ export function setPanelClosed(v) { if (!v) hidBy = null; return (panelClosed = 
    or another bench opened (panelsAsked). On a phone a part newly picked brings its sheet, as after a × */
 let hidBy = null, xClosed = null;         // hidBy: { pick (a phone's), bench }, while View has them put away; xClosed: what a × closed, a selection's ids or null
 const pickKey = () => selection().map(e => e.id).join() + '|' + (selFibreId || '') + '|' + (selectedId || '');
+/* whose panel is on show: a mounted optic's is the optic's, whichever holder it is in (choosing one changes the bodies picked with it) */
+const panelOf = () => { const l = selection(), H = l.length > 1 ? heldWhole(l) : null; return H || (l.length === 1 && !selFibreId) ? (H ? H.optic : l[0]).id : pickKey(); };
 const panelsOut = () => [mainPanel, benchBox, ...pinBoxes.values()].some(b => b.isConnected && b.style.display !== 'none');
 /* they are to be on show again, if View put them away (true: they were; whoever asks draws them) */
 export function panelsAsked() { if (!hidBy) return false; panelClosed = !hidBy.bench; hidBy = null; return true; }
@@ -894,7 +912,7 @@ export function renderPanel() {
   grid.style.gridTemplateColumns = phone ? '' : (benchShows ? '330px ' : '') + 'minmax(240px, 1fr)' + (right ? ' repeat(' + right + ', 330px)' : '');
   if (benchShows) { renderInto(benchBox, null); holdScroll(benchBox, benchScroll); }
   // (another part's panel starts at its top; the same one's keeps its place)
-  const now = pickKey();
+  const now = panelOf();
   if (now !== mainFor) { mainFor = now; freshPick = true; mainPanel._hold = null; mainPanel.scrollTop = 0; }
   if (mainShows) renderInto(mainPanel, sel);
   freshPick = false;
@@ -1302,7 +1320,7 @@ function renderPanelBody(el) {
   }
   // with more than one tab: which one it is on (moving it takes it there, the view with it)
   if (project.benches.length > 1) rows.append(selectField('On tab', project.benches.map(b => [b.id, b.name]), () => el.bench,
-    v => { el.bench = v; if (panel === mainPanel) switchTab(v); }, { wide: true }));
+    v => { const H = holderAll(el); el.bench = v; if (H && H.optic === el) for (const b of H.bodies) b.bench = v; if (panel === mainPanel) switchTab(v); }, { wide: true }));
   if (!onSub && rows.children.length) panel.append(rows);
 
   const horn = el.mmw && !el.mmw.part, U = PART_UI[el.type], from = panel.children.length;

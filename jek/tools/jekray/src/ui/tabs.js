@@ -7,7 +7,7 @@ import {
   allFibres, allParts, dropParts, extraSel, future, history, partitionParts, project, selectOne, selectedId,
   setFuture, setHistory
 } from '../state/project.js';
-import { getEl, loadProject, selected } from '../state/elements.js';
+import { applyHolders, getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { requestRender, setSelection, setSelFibreId, tabView } from './render.js';
@@ -18,7 +18,7 @@ import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { nameInput } from './tours.js';
-import { changed, markUnsaved, showCtxMenu, toast, unsaved, updateUndoButtons } from './actions.js';
+import { changed, markUnsaved, showCtxMenu, stepSaid, toast, unsaved, updateUndoButtons } from './actions.js';
 import { lightMenuShown } from './panel-cavity.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
 import { benchEdited } from '../io/nudges.js';
@@ -201,6 +201,7 @@ function restore(str) {
   project.elements = S.e;
   project.fibres = S.f || [];
   partitionParts(project);                 // the suppressed parts kept apart again (state/project.js)
+  applyHolders();                          // (each holder met where the step has it, before a sweep still playing moves its optic)
   sweepsCarry(was, S.s);
   project.measures = S.m || [];
   project.assemblies = S.a || [];
@@ -360,6 +361,7 @@ function showStep(before, step, word, what) {
   const to = isWhole(before) ? '' : tabOfStep(before);
   if (to) { switchTab(to); toast(word + ' on ' + benchName(to)); }
   else if (UNSEEN.test(what)) toast(word + ': ' + what);
+  else stepSaid();
   pickAgain(before, step);
   for (const id of [...extraSel]) { const e = getEl(id); if (!e || !onTab(e)) extraSel.delete(id); }
   const sel = selectedId && getEl(selectedId);

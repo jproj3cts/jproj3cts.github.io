@@ -496,6 +496,30 @@ export function applyHolders() {
   // (a part no longer in a stock holder has none of its settings)
   for (const e of project.elements) if (e.held && !stood.has(e)) delete e.held;
 }
+/* The parts given, some of them copies set otherwise than the bench has them (els; was: copy → the part it is of), with the
+   holders of those standing where they would for the copies: as the bench would be had they been set so (ui/sweeps.js
+   restParts). A holder's bodies come as copies too, and nothing on the bench itself moves. */
+export function holdersFor(els, was) {
+  const groups = new Set([...was.keys()].filter(e => e.type !== 'stl' && e.group).map(e => e.group + '|' + e.bench));
+  const mine = e => e.group && groups.has(e.group + '|' + e.bench);
+  if (!groups.size || !els.some(e => e.type === 'stl' && mine(e))) return els;
+  const twin = new Map([...was].map(([c, e]) => [e, c])), live = project;
+  const copy = e => { const c = Object.assign({}, e); for (const k of ['stock', 'held']) if (c[k]) c[k] = structuredClone(c[k]); twin.set(e, c); return c; };
+  let out = els.map(e => (mine(e) && !was.has(e) ? copy(e) : e));
+  // (each body's place in its holder is what the bench has it at, not one read from where the played part and it stand)
+  for (const [e, c] of twin) if (e.type === 'stl') {
+    const m = HELD.get(e); if (m) HELD.set(c, Object.assign({}, m, { o: twin.get(m.o) || m.o, p: m.p.slice() }));
+    if (BASED.has(e)) BASED.set(c, BASED.get(e));
+  }
+  const of = out.filter(mine);
+  setProject(Object.assign({}, live, { elements: of.filter(e => !e.suppressed), suppressed: of.filter(e => e.suppressed) }));
+  try {
+    applyHolders();
+    const now = new Set(project.elements.concat(project.suppressed)), had = new Set(of);
+    out = out.filter(e => !had.has(e) || now.has(e)).concat([...now].filter(e => !had.has(e)));
+  } finally { setProject(live); }
+  return out;
+}
 /* A Lamp's rays (any but a flat point, which keeps the plain fan of rays 360/N apart: engines/trace.js). Its rays in
    all (rays) are spread evenly over the band of directions it shines in: rings of latitude at k/rings of elev above and
    below the bench plane (one ring, the plane, without elev), each ring given rays in proportion to its share of the

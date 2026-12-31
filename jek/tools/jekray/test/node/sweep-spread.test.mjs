@@ -207,6 +207,9 @@ test('a search says why it ended: settled, out of traces, at the end of a range,
   assert.match(end.said, /^Better, and settled \(\d+ traces\)\. Lens: x ended at the (low|high) end of its range \(-?8\): the best may lie past it\.$/);
   const inside = await go(L => { Object.assign(L.sweeps.x, { min: -20, max: 20 }); }, ['x']);
   assert.match(inside.said, /^Better, and settled \(\d+ traces\)\.$/);
+  // (of several settings together, that it is the best near there and no more)
+  const both = await go(L => { Object.assign(L.sweeps.x, { min: -20, max: 20 }); }, ['x', 'y'], { budget: 2000 });
+  assert.ok(both.r.settled, both.said); assert.match(both.said, /^Better, and settled \(\d+ traces\)\. That is the best near here: .*elsewhere in their ranges\./);
   const few = await go(L => { Object.assign(L.sweeps.x, { min: -20, max: 20 }); }, ['x', 'y'], { budget: 34 });
   assert.equal(few.r.settled, false); assert.match(few.said, /^Better, but it ran out of traces \(3\d\) before it settled: run it again to go on from here\./);
   const out = await go(L => { Object.assign(L.sweeps.x, { min: 0, max: 1 }); L.x = -9; }, ['x']);

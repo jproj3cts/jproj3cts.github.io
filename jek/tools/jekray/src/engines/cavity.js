@@ -69,6 +69,9 @@ export function cavEventABCD(ev, lam0) {
     const smooth = Math.abs(fp[1] - fm[1]) < 0.05 && Math.abs(fp[1] + fm[1] - 2 * f0[1]) < 0.05;
     return { x: [1, 0, C, 1], y: [1, 0, smooth ? (fp[1] + fm[1] - 2 * f0[1]) / (hh * hh) * lam0 : 0, 1] };
   }
+  // a face of lenslets, met by a beam over many of them: the one curvature the tracer had the whole face for, both ways (its fit
+  // over the beam), and not the lenslet's the chief ray happened to cross
+  if (ev.mfit && ev.surf.tile) return { x: [1, 0, ev.mfit.cu * lam0, 1], y: [1, 0, ev.mfit.cv * lam0, 1] };
   const tr = popScreen(ev, 0, 0, lam0), dO = ev.dOut || ev.dIn, exo = [-dO[1], dO[0]], n2 = ev.n2;
   const hh = 1e-4 * Math.max(1e-3, Math.min(ev.semi || 1, 1));
   // off the plane, the beam's own axes about its 3D way out (see beamAxes)

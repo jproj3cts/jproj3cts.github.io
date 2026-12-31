@@ -21138,8 +21138,8 @@ const TESTS = [
     want: 0, tol: 0, unit: '',
     run: J => {
       const doc = rigDoc(), W = rigWin(), panel = doc.getElementById('panel'), failures = [];
-      const part = (type, kind) => {
-        J.load({ format: 'jekray', version: 1, elements: [{ id: 'P', name: 'Part', type, kind, x: 0, y: 0, angle: 0 }] });
+      const part = (type, kind, more) => {
+        J.load({ format: 'jekray', version: 1, elements: [{ id: 'P', name: 'Part', type, kind, x: 0, y: 0, angle: 0, ...more }] });
         J.select('Part');
       };
       const heading = name => [...panel.querySelectorAll(':scope > .rt-sec > h3')].find(h => h.textContent.trim() === name);
@@ -21167,9 +21167,11 @@ const TESTS = [
       expect('curved mirror surface final row', last, 'bottom', '0px');
       expect('curved mirror surface penultimate row', surface.at(-2), 'bottom', '1px');
 
-      part('lens');
+      part('lens', undefined, bk7Lens({ name: 'Part' }));          // (a flat one's panel is headed Plate)
       expect('lens position final row', rows('Position').at(-1), 'bottom', '0px');
       expect('lens heading', heading('Lens'), 'top', '1px');
+      part('lens');
+      expect('flat plate heading', heading('Plate'), 'top', '1px');
       part('screen');
       expect('screen position final row', rows('Position').at(-1), 'bottom', '0px');
       expect('screen heading', heading('Screen'), 'top', '1px');

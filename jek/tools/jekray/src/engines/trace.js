@@ -89,6 +89,15 @@ const layerIn = (L, ldx) => (ldx > 0 ? L[0] : L[L.length - 1]);
    between that sample's own s and p. The chief's amplitudes are scaled to those powers, their phases kept. Where every
    sample sees the chief's angle (a flat face square to a collimated beam) nothing changes. Faces whose transmission
    depends on more than the angle (a graded coating, a crystal, a zone, a diffractive face, a tipped part) keep the chief's. */
+/* the matrices of a part met (cavEventABCD), kept by the event: a leg's are asked for as it sets out and again once it has ended,
+   for its q up it and for its whole Q, by when the event is as it will stay. Probe rays through the surface each time else */
+const EVENT_MAT = new WeakMap();
+function eventMat(ev, lam) {
+  if (!ev) return cavEventABCD(ev, lam);
+  let k = EVENT_MAT.get(ev);
+  if (!k || k.lam !== lam) EVENT_MAT.set(ev, k = { lam, m: cavEventABCD(ev, lam) });
+  return k.m;
+}
 /* A beam's q up it at the end of its leg b (the q it carries, qr and qi, is the one across it, in the plane), as a true
    length: through the parts it has met by their matrices out of the plane, each leg's kept. Null where one has none */
 const Q_UP = new WeakMap();
@@ -96,7 +105,7 @@ function qUpEnd(B, b) {
   const way = [];
   for (let j = b; j && !Q_UP.has(j); j = j.parent >= 0 ? B[j.parent] : null) way.push(j);
   for (const j of way.reverse()) {
-    const up = j.parent >= 0 ? B[j.parent] : null, was = up && Q_UP.get(up), m = was && cavEventABCD(j.ev, j.nm * 1e-6), at = up ? was && m ? qThrough(m.y, was) : null : [j.qr / j.n, j.qi / j.n];
+    const up = j.parent >= 0 ? B[j.parent] : null, was = up && Q_UP.get(up), m = was && eventMat(j.ev, j.nm * 1e-6), at = up ? was && m ? qThrough(m.y, was) : null : [j.qr / j.n, j.qi / j.n];
     Q_UP.set(j, at && [at[0] + (j.len3 || j.len) / j.n, at[1]]);
   }
   const q = Q_UP.get(b);
@@ -118,7 +127,7 @@ function qTurnedEnd(B, b) {
 // that past a part (ev) at the end of the leg b
 function qTurnedPast(B, b, ev, lam) {
   if (!b) return null;
-  const was = Q_TURNED.get(b) || null, m = ev ? cavEventABCD(ev, lam) : null;
+  const was = Q_TURNED.get(b) || null, m = ev ? eventMat(ev, lam) : null;
   if (!ev || !m || !was && !m.m4) return was;
   if (was) return QThroughEvent(m, was);
   const q = qUpEnd(B, b);
@@ -1688,15 +1697,18 @@ function shadowSurf(s, P, d3, Ls, from, upTo, N, grid) {
   ir.at = (P[0] - s.el.x) * d3[0] + (P[1] - s.el.y) * d3[1] + (P[2] - zOf(s.el)) * d3[2];      // (which of its planes: cavKey)
   return surfMade(ir, s, 'shadow', P, d3, Ls, from, upTo, N);
 }
+const solidNear = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-7;
 /* A beam and a solid ahead of it: { t: how far off the next plane it is cut at is, ir: the solid's shadow there }, or null.
    The solid's planes are worked out for the beam on its line, and again where a part changes the beam (kept in solids, with what the beam has met of it so far and
    the share it has kept), and one is put in where another part stands among them (lim: how far off the next part met is),
    at the deepest of the solid short of it, so what stands beside the solid, or in it, is lit by what has got that far. */
 function solidAhead(s, solids, lines, px, py, zh, d3, lim, wAt, lam) {
   if (Math.hypot(d3[0], d3[1]) < 1e-6) return null;
-  const C = [s.el.x - px, s.el.y - py, zOf(s.el) - zh], tc = C[0] * d3[0] + C[1] * d3[1] + C[2] * d3[2], R = Math.hypot(...meshSize(s.el)) / 2;
+  // (asked of every solid by every leg of a beam, some hundred thousand times on a bench with a cavity: nothing made for one behind the light)
+  const el = s.el, tc = (el.x - px) * d3[0] + (el.y - py) * d3[1] + (zOf(el) - zh) * d3[2], z = el.mesh && el.mesh.size, sc = el.scale || 1;
+  const R = (z ? Math.hypot(z[0] * sc, z[1] * sc, z[2] * sc) : Math.hypot(...meshSize(el))) / 2;
   if (tc < -R) return null;
-  const P = [px + d3[0] * tc, py + d3[1] * tc, zh + d3[2] * tc], near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1e-7;
+  const P = [px + d3[0] * tc, py + d3[1] * tc, zh + d3[2] * tc], near = solidNear;
   const w = e => wAt(tc + e);
   let S = solids.get(s.el.id);
   if (!S || !near(S.P, P) || !near(S.d3, d3) || tc > S.tc + 1e-6) solids.set(s.el.id, S = { P, d3, from: tc > R ? -1e9 : -tc + 1e-6, done: -1e9, kept: 1, cuts: null, ws: null });      // (further off again: it has come round a ring)
@@ -2151,7 +2163,7 @@ function traceSceneAsPosed() {
       const upHere = () => {
         if (upFor !== bid || upEv !== evt || !upQ) {
           upFor = bid; upEv = evt;
-          const b = beams[bid], q = b && qUpEnd(beams, b), m = q && (evt ? cavEventABCD(evt, nm * 1e-6) : null);
+          const b = beams[bid], q = b && qUpEnd(beams, b), m = q && (evt ? eventMat(evt, nm * 1e-6) : null);
           upQ = !b ? [qr / nCur, qi / nCur] : !q || evt && !m ? NO_FIGS : m ? qThrough(m.y, [q[0] / b.n, q[1] / b.n]) : [q[0] / b.n, q[1] / b.n];
           upTurned = b ? (qTurnedEnd(beams, b), qTurnedPast(beams, b, evt, nm * 1e-6)) : null;
           upQ = [upQ[0], upQ[1]]; upQ.at = qr;

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* Visits side by side:  node campaign.mjs --out <folder> --api <api.mjs's folder> [--at 3] [--model name] A1N C1S D1 …
    (a task and who does it; no letter: everyone the syllabus names; /3: the page's processor three times slower; @1366x768: that size). Serves USERSIM_SITE, a frozen copy of the repository.
-   A visit whose folder is there already is not made again. Stops handing out visits when the plan's allowance runs low. */
+   A visit whose folder is there already is not made again. Stops handing out visits when the plan's allowance runs low (USERSIM_WEEK: the week's share
+   to stop at, 0.8 unless its owner has agreed to more). */
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,7 +23,7 @@ async function worker(k) {
     try {
       const l = readFileSync(join(dir, 'sealed', 'transcript.jsonl'), 'utf8').split('\n').filter(x => x.includes('"rate_limit_event"')).pop(), win = JSON.parse(l).rate_limit_info.unifiedWindows;
       console.log(`  allowance used: five hours ${Math.round(win.five_hour.utilization * 100)}%, week ${Math.round(win.seven_day.utilization * 100)}%`);
-      if (win.five_hour.utilization > 0.9 || win.seven_day.utilization > 0.8) { low = true; console.log('  allowance low: no more visits are started'); }
+      if (win.five_hour.utilization > 0.9 || win.seven_day.utilization > (+process.env.USERSIM_WEEK || 0.8)) { low = true; console.log('  allowance low: no more visits are started'); }
     } catch { /* not told */ }
   }
 }

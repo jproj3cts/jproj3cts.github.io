@@ -21087,6 +21087,24 @@ const TESTS = [
     },
   },
   {
+    name: 'The rows of the Sweeps panel stay where they are while a sweep plays, whatever is said under it',
+    why: 'how fast a sweep plays is said and unsaid under its row as it goes, and the rows below moved each time: the line is there for as long as it plays. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [], sw = { min: -4, max: 4, freq: 0.5, phase: 0, wave: 'triangle' };
+      J.load(bench('rows', [src({ name: 'HeNe', x: -60 }), bk7Lens({ name: 'Lens', sweeps: { x: { ...sw }, y: { ...sw } } }), screen({ name: 'Screen', x: 60 })], { light: LM.gauss }));
+      J.select(null); D.getElementById('btnSweepsWin').click(); await wait(100);
+      const rows = () => [...D.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub)')], sub = () => D.querySelector('#swPlayList .rt-swsub');
+      try {
+        out.push(rows().length === 2 && sub().hidden); rows()[0].querySelector('button').click();
+        const tall = []; for (let i = 0; i < 12; i++) { await wait(100); tall.push(sub().hidden ? 0 : sub().offsetHeight); } out.push(Math.min(...tall) >= 12);
+        rows()[0].querySelector('button').click();
+      } finally { D.getElementById('sweepsClose').click(); }
+      if (!out.every(Boolean)) console.log('sweep rows', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'What is typed in a number box is on the bench before anything reads it: Ctrl+S, the page closed, a click elsewhere, Undo and a call; and the digits of “300 mV” never stay on it as volts',
     why: 'a generator’s amplitude typed a key at a time to “300 mV”: from the space on the bench has the 1 V it had, and the file Ctrl+S saves with the caret still in the box has 0.3 V (it had 300); “2k” and pagehide; a servo’s integral gain, whose 0.7 s wait lost it, by Ctrl+S, pagehide, the page hidden, a button’s click with the caret left in the box, a script’s call and Undo (which then takes that very entry back); Ctrl+C takes nothing. Expected: 1',
     want: 1, tol: 0, unit: '',

@@ -9,6 +9,7 @@ import { ccdGain, ccdNoise } from '../../core/ccd.js';
 import { ccdReadLater, ccdSensorOf, ccdWhole } from '../../engines/ccd.js';
 import { ctx, getCss, pathLocal, selInk, sx, sy } from '../render.js';
 import { V } from '../../state/project.js';
+import { hooks } from '../../core/hooks.js';
 import { bindSync, helpLine, panel, propTable, vs } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { drawAxes, plotArea, plotCsv, plotSaveRow } from '../plots.js';
@@ -110,8 +111,10 @@ function ccdFrameSection(el) {
   };
   let sig = '', shown = null;
   bindSync(cv, () => {
-    const { C, busy: b } = ccdReadLater(el);
-    setProp(busy, 'hidden', !b);
+    const { C, busy: b, old } = ccdReadLater(el);
+    // (while a sweep plays each step waits in its turn: the greyed picture says it, without the rows below jumping)
+    setProp(busy, 'hidden', !b || !!hooks.playing());
+    for (const n of [cv, rows]) n.classList.toggle('rt-stale', !!old);
     if (!C) return;
     const r = [];
     if (!(C.mW > 0)) r.push(['Light', 'None on its pixels']);

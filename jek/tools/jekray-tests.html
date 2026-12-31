@@ -6267,6 +6267,35 @@ const TESTS = [
     },
   },
   {
+    name: 'A sensor moved out of sight or read in another light model greys its last picture and says its light is being worked out',
+    why: 'the page as a reader has it (workers on), in a frame of its own. A wavefront sensor and a CCD sensor read, let go of, moved and selected again: the picture is greyed with the words by it, then drawn anew; changed to the diffracted field, the line under the name never says that no light is on its pixels (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1100px;height:700px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?layers';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.sweepAudit); i++) await wait(100);
+        const J = W.JEKray, P = () => W.document.getElementById('panel'), late = () => [...P().querySelectorAll('p')].some(p => !p.hidden && /Its light is being worked out/.test(p.textContent)), grey = () => !!P().querySelector('canvas.rt-stale');
+        const until = async t => { for (let i = 0; i < 600; i++) { if (t()) return true; await wait(50); } return false; }, res = [];
+        for (const arr of [{}, undefined]) {
+          const mk = field => ({ format: 'jekray', version: 1, light: { rays: false, envelope: !field, field }, elements: [{ type: 'source', id: 'L', name: 'L', x: -100, y: 0, angle: 0, wavelength: 633, power: 1, rays: 1, width: 1, gauss: true, w0: 1 }, { type: 'ccd', id: 'W', name: 'Cam', x: 0, y: 0, angle: 180, arr }] });
+          J.select(null); J.load(mk(false)); await wait(600); J.select('Cam', 'frame');
+          const read = await until(() => P().querySelector('.rt-readout dl') && !late()), fresh = !grey();
+          J.select(null); J.byName('Cam').y = 1; J.select('Cam', 'frame'); const old = grey() && late(), then = await until(() => !late() && !grey());
+          J.select(null); J.load(mk(true)); let none = false, said = false; J.select('Cam', 'params');
+          const got = await until(() => { const t = (P().querySelector('.rt-headline') || P()).textContent; none = none || /No light on its pixels/.test(t); said = said || late(); return /Highest count/.test(t); });
+          res.push({ read, fresh, old, then, said, none: !none, got });
+        }
+        const ok = res.every(r => Object.values(r).every(Boolean));
+        if (!ok) console.log('stale sensor', JSON.stringify(res));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'A wavefront sensor\u2019s panel follows its settings as they are typed, and its buttons still work after',
     why: 'Pitch typed 0.2: Spot width and Lenslets are worked out again (5.12 mm of pixels hold 25 \u00d7 25 whole ones); Put the pixels at the focus moves them; the exposure\u2019s tick and Readout\u2019s Show take (1 when all hold)',
     want: 1, tol: 0, unit: '',

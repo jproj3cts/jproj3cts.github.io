@@ -3,6 +3,7 @@ import { WFS_OFF, arrCells, arrDistance, arrFocal, arrIndex, wfsMost } from '../
 import { ZERNIKE_NAMES } from '../../engines/lens-analysis.js';
 import { benchNms } from '../../state/elements.js';
 import { diverge } from '../lens-analyses.js';
+import { hooks } from '../../core/hooks.js';
 import { bindSync, helpLine, panel, propTable } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { plotCsv, plotSaveRow } from '../plots.js';
@@ -93,8 +94,10 @@ export function wfsSection(el, picture) {
   };
   let sig = '', shown = null, drawn = '';
   bindSync(cv, () => {
-    const { C, busy: b } = ccdReadLater(el);
-    setProp(busy, 'hidden', !b);
+    const { C, busy: b, old } = ccdReadLater(el);
+    // (while a sweep plays each step waits in its turn: the greyed picture says it, without the rows below jumping)
+    setProp(busy, 'hidden', !b || !!hooks.playing());
+    for (const n of [cv, rows, terms, key]) n.classList.toggle('rt-stale', !!old);
     if (!C) return;
     const W = wfsRead(el, C), F = W && W.fit, r = [];
     if (!(C.mW > 0)) r.push(['Light', 'None reaches its pixels']);

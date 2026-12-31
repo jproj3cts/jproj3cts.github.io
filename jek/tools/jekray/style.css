@@ -1214,6 +1214,8 @@
   .rt-lblocked { display: block; color: var(--jek-red, #b42318); }
   .rt-lspot canvas { display: block; max-width: 100%; }
   .rt-lheat { display: block; image-rendering: pixelated; border: 1px solid var(--jek-line); max-width: 100%; height: auto; aspect-ratio: 1; }
+  /* a picture and figures of the bench as it was, its own on the way (a moment first: most come sooner) */
+  .rt-stale { opacity: 0.35; transition: opacity 0.15s 0.15s; }
   .rt-lkeybar { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; margin: 0.4rem 0; max-width: 240px; }
   .rt-lkeybar i { flex: 1; height: 0.6rem; border-radius: 2px; background: linear-gradient(90deg, #2a78d6, #f0efec, #e34948); }
   .rt-lzern { min-width: 0; }

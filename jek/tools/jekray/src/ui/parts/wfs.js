@@ -39,8 +39,8 @@ export function wfsSetup(el) {
   ]));
 }
 
-// the width the picture may take: its panel's, not its own, which a small one has shrunk
-const panelWide = cv => (cv.nextSibling ? cv.nextSibling.clientWidth : 0);
+// the width the picture may take: what its panel has inside its padding, not the picture's own, which a small one has shrunk
+const panelWide = cv => { const p = cv.parentNode; if (!p || !p.clientWidth) return 0; const c = getComputedStyle(p); return p.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); };
 
 const OFF_SAYS = { none: 'nothing taken off', tilt: 'tilt taken off', focus: 'tilt and curve taken off' };
 /* the wavefront's height, or the spots on the frame, or the frame */
@@ -67,7 +67,7 @@ export function wfsSection(el, picture) {
   };
   const frame = (C, W) => {
     key.replaceChildren();
-    const spots = A.show === 'spots' && W && W.spots.length, G = ccdGrid(C.of), p = C.of.arr.pitch, w = (cv.parentNode && panelWide(cv)) || 280, k = window.devicePixelRatio || 1;
+    const spots = A.show === 'spots' && W && W.spots.length, G = ccdGrid(C.of), p = C.of.arr.pitch, w = panelWide(cv) || 280, k = window.devicePixelRatio || 1;
     // (the spots: the part of the frame the lit lenslets are over, and one more all round)
     let x0 = 0, x1 = C.nx, y0 = 0, y1 = C.ny, D = C;
     if (spots) {

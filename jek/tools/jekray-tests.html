@@ -6226,7 +6226,7 @@ const TESTS = [
   },
   {
     name: 'A wavefront sensor and a microlens array are added from their groups, and the sensor reads a tilt',
-    why: 'Add › Microlens array makes a window with Lenslets rows; Add › Wavefront sensor one whose Readout draws the wavefront and says its tilt, 2 mrad for a beam turned by 2 mrad, whose Spots view draws the frame, and whose Setup has Lenslets and Reading (1 when all hold)',
+    why: 'Add › Microlens array makes a window with Lenslets rows; Add › Wavefront sensor one whose Readout draws the wavefront and says its tilt, 2 mrad for a beam turned by 2 mrad, whose Spots view draws the frame and Counts view a square sensor square, and whose Setup has Lenslets and Reading (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), txt = () => D.getElementById('panel').textContent, wait = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
@@ -6237,8 +6237,10 @@ const TESTS = [
       const W = J.wavefront(n), tilt = Math.abs(Math.abs(W.tilt) - 2) < 0.03 && Math.abs(W.tiltUp) < 0.01, cv = D.querySelector('#panel canvas'), map = cv.width === 160 && /Tilt across/.test(txt()) && /Coma/.test(txt());
       J.byName(n).arr.show = 'spots'; J.select(null); J.select(n, 'frame'); await wait(); await wait();
       const spots = D.querySelector('#panel canvas').getAttribute('aria-label').includes('spots');
-      if (!(mla && set && tilt && map && spots)) console.log('wfs', JSON.stringify({ mla, set, tilt, map, spots, W }));
-      return mla && set && tilt && map && spots ? 1 : 0;
+      J.byName(n).arr.show = 'counts'; J.select(null); J.select(n, 'frame'); await wait(); await wait();
+      const cb = D.querySelector('#panel canvas').getBoundingClientRect(), square = Math.abs(cb.width - cb.height) <= 1.5 && cb.width > 100;
+      if (!(mla && set && tilt && map && spots && square)) console.log('wfs', JSON.stringify({ mla, set, tilt, map, spots, square, wide: cb.width, tall: cb.height, W }));
+      return mla && set && tilt && map && spots && square ? 1 : 0;
     },
   },
   {

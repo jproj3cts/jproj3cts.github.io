@@ -713,3 +713,28 @@ test('whether a body stands clear of a line of light: what is kept of the last a
   go(); el.x += 9; go(); el.angle += 35; go(); el.tip = 12; go(); el.z = (el.z || 0) + 6; go(); el.scale = 1.6; go();
   assert.ok(seen.clear > 500 && seen.near > 500, 'both answers are asked for: ' + JSON.stringify(seen));
 });
+
+test('mounted optics in a larger group turn with it whole: each holder is carried round as it stands, no adjuster touched', async () => {
+  const { holderBodies } = await import('../../src/core/holders.js'), { openBench } = await import('../../headless.mjs'), ST = await import('../../src/state/elements.js');
+  const parts = [{ type: 'source', id: 'P', name: 'P', x: 0, y: 0, angle: 0, within: 'w', pivot: true, spin: 0, spun: 0 }];
+  for (const [id, x, style] of [['M', 100, 'kin'], ['N', -90, 'fixed']]) {
+    const o = ST.normElement({ type: 'mirror', id, name: id, x, y: 20, angle: 10, diameter: 25.4, group: 'g' + id, within: 'w' });
+    parts.push(o, ...holderBodies(o, 75, style, {}).map((b, i) => Object.assign(b, { id: id + i, group: 'g' + id, within: 'w' })));
+  }
+  await openBench({ format: 'jekray', version: 1, elements: parts });
+  const { project } = await import('../../src/state/project.js'), { applyHolders, applySpins, holderOf } = ST;
+  applyHolders();
+  const at = () => project.elements.map(e => [e.x, e.y, e.angle || 0]), was = at(), p = project.elements.find(e => e.pivot), n = project.elements.length;
+  assert.ok(holderOf(project.elements.find(e => e.id === 'M')) && holderOf(project.elements.find(e => e.id === 'N')));
+  for (const spin of [3, 40, 250]) {
+    p.spin = spin; applySpins(); applyHolders();
+    const r = spin * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), now = at();
+    assert.equal(now.length, n);
+    was.forEach(([x, y, a], i) => {
+      if (project.elements[i] === p) return;
+      const [X, Y, A] = now[i], d = ((A - a - spin) % 360 + 540) % 360 - 180;
+      assert.ok(Math.hypot(X - (x * c - y * s), Y - (x * s + y * c)) < 1e-5 && Math.abs(d) < 1e-5, project.elements[i].name + ' at ' + spin + ': ' + [X, Y, A]);
+    });
+    assert.equal(project.elements.find(e => e.id === 'M').held.tilt, 0);
+  }
+});

@@ -3,7 +3,7 @@ import { packText } from '../core/format.js';
 import { num } from '../core/maths.js';
 import { V, normMat, project, typeLabel, uid } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
-import { heldWhole, normElement } from '../state/elements.js';
+import { heldWhole, normElement, wholeId } from '../state/elements.js';
 import { selection } from '../ui/render.js';
 import { MOD_CODE_MAX } from '../engines/mods.js';
 import { SHARED_ICONS } from '../../../shared/ui/icons.js';
@@ -312,7 +312,7 @@ export function packFromSelection(meta) {
   const sel = selection();
   if (!sel.length) throw new Error('select the parts to put in it first');
   const byGroup = new Map();
-  for (const e of sel) { const k = e.group || e.id; if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(e); }
+  for (const e of sel) { const k = wholeId(e) || e.id; if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(e); }
   const parts = [...byGroup.values()].map(list => {
     // (a mounted optic is its optic: named for it, and placed by it, so it lands where the light is to meet it)
     const H = heldWhole(list), C = clipOf(list), cx = H ? H.optic.x : list.reduce((a, e) => a + e.x, 0) / list.length, cy = H ? H.optic.y : list.reduce((a, e) => a + e.y, 0) / list.length;

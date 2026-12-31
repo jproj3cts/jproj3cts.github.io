@@ -19150,6 +19150,8 @@ function normElementBase(e) {
   // and rolled about its own axis (the way it faces, or its optical axis), degrees (see setRoll)
   if (isFinite(e.roll) && e.roll !== null && +e.roll !== 0 && tippable(base)) base.roll = clamp(+(+e.roll).toFixed(6), -180, 180);
   if (typeof e.group === 'string' && e.group) base.group = e.group.slice(0, 40);     // one of a group, picked and moved together
+  // ...and one of a group of those: a mounted optic keeps its group, which holds it to its holder, inside the larger one (wholeId)
+  if (typeof e.within === 'string' && e.within) base.within = e.within.slice(0, 40);
   // in a stock holder (core/holders.js, seatHolder below): the way its post is turned in its holder, its mount's tilt
   // adjuster and the way its base lies on the table, degrees (each sweepable); was: the post and tilt it is placed at
   if (base.group && e.held && typeof e.held === 'object') {
@@ -19160,7 +19162,7 @@ function normElementBase(e) {
   }
   // the part its group turns about: spin (degrees, sweepable) turns the rest of the group about its x, y; spun is the spin
   // they are placed at now (applySpins brings them round to spin)
-  if (base.group && e.pivot === true) { base.pivot = true; base.spin = num(e.spin, 0); base.spun = num(e.spun, base.spin); }
+  if ((base.group || base.within) && e.pivot === true) { base.pivot = true; base.spin = num(e.spin, 0); base.spun = num(e.spun, base.spin); }
   // what its import had to assume (a coating from the part number, a fold it could not follow): shown in red until dismissed
   if (Array.isArray(e.assumed) && e.assumed.length) base.assumed = e.assumed.filter(x => typeof x === 'string' && x).slice(0, 12).map(x => x.slice(0, 400));
   if (e.mmw && typeof e.mmw === 'object') base.mmw = normRf(e.mmw, e.type);              // an RF part: the RF palette's, a horn's settings
@@ -19243,17 +19245,25 @@ function normLight(L, els) {
     ...(L && L.glow === true ? { glow: true } : {}),
   };
 }
+/* The group a part is picked and moved with: the larger one it is in (within), a mounted optic's or an assembly's own group
+   kept whole inside it, else its own; '' for a part in none */
+const wholeId = el => (el && (el.within || el.group)) || '';
+const oneGroup = list => list.length > 1 && !!wholeId(list[0]) && list.every(e => wholeId(e) === wholeId(list[0]));
 /* A group's spin (a lighthouse's lamp ring, a polygon scanner): each group's pivot part with its spin changed turns the
    rest of the group about its own x, y by the change, their angles too, and the fibres between them; spun then
    says where they are. Done before each trace (engines/trace.js traceScene), so a sweep of spin plays it. */
 function applySpins() {
   for (const p of project.elements) {
-    if (!p.pivot || !p.group) continue;
+    if (!p.pivot || !wholeId(p)) continue;
     const d = (p.spin || 0) - (p.spun || 0);
     if (!d) continue;
     const r = d * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), rot = (x, y) => [p.x + (x - p.x) * c - (y - p.y) * s, p.y + (x - p.x) * s + (y - p.y) * c];
-    const mates = project.elements.filter(e => e !== p && e.group === p.group && e.bench === p.bench), ids = new Set([p.id, ...mates.map(e => e.id)]);
-    for (const e of mates) { [e.x, e.y] = rot(e.x, e.y); e.angle = +((((e.angle + d) % 360) + 540) % 360 - 180).toFixed(9); }
+    const mates = project.elements.filter(e => e !== p && wholeId(e) === wholeId(p) && e.bench === p.bench), ids = new Set([p.id, ...mates.map(e => e.id)]);
+    for (const e of mates) { [e.x, e.y] = rot(e.x, e.y); e.angle = +((((e.angle + d) % 360) + 540) % 360 - 180).toFixed(9);
+      // (an optic in a stock holder is carried round with its holder as it stands: its post and base turned, no adjuster touched)
+      const H = e.held;
+      if (H) { for (const k of ['post', 'base']) if (typeof H[k] === 'number') H[k] = seat9(seatWrap(H[k] + d)); if (Array.isArray(H.was)) H.was = [seat9(seatWrap(H.was[0] + d)), H.was[1]]; }
+    }
     for (const F of project.fibres || []) if (ids.has(F.a[0]) && ids.has(F.b[0])) for (const n of F.path || []) {
       [n.x, n.y] = rot(n.x, n.y);
       for (const k of ['h1', 'h2']) if (Array.isArray(n[k])) n[k] = [n[k][0] * c - n[k][1] * s, n[k][0] * s + n[k][1] * c];
@@ -19423,7 +19433,7 @@ function seatHolder(H) {
       b.stock = Object.assign({}, n.stock); HELD.delete(b);
     }
     for (const n of made) if (!stock.some(b => b.stock.piece === n.stock.piece)) {
-      const b = normElement(Object.assign(n, { bench: o.bench, group: o.group }));
+      const b = normElement(Object.assign(n, { bench: o.bench, group: o.group, within: o.within }));
       // (an adapter ring from an older file was kept as a plain body beside the holder: this one stands in its place)
       if (n.stock.piece === 'adapter') { const old = H.bodies.filter(q => !q.stock && / adapter ring$/.test(q.name || '')); if (old.length) H.drop = (H.drop || []).concat(old); }
       H.add = (H.add || []).concat(b); H.bodies.push(b);
@@ -22517,7 +22527,7 @@ function mateCluster(seed, skip) {
   while (stack.length) {
     const [e, viaMate] = stack.pop(); if (!e || out.has(e.id)) continue;
     out.set(e.id, e);
-    if (viaMate && e.group) for (const o of project.elements) if (o.group === e.group && o.bench === e.bench && !out.has(o.id)) stack.push([o, true]);
+    if (viaMate && wholeId(e)) for (const o of project.elements) if (wholeId(o) === wholeId(e) && o.bench === e.bench && !out.has(o.id)) stack.push([o, true]);
     for (const m of M) {
       const o = m.a.el === e.id ? m.b.el : m.b.el === e.id ? m.a.el : null, g = o && getEl(o);
       if (g && g.bench === e.bench && !out.has(g.id)) stack.push([g, true]);
@@ -22536,7 +22546,7 @@ function mateSpread(list) {
 function mateRun(m) {
   const A = getEl(m.a.el), B = getEl(m.b.el);
   if (!A || !B) return { error: 'One of its parts is gone' };
-  const seed = B.group ? project.elements.filter(e => e.group === B.group && e.bench === B.bench) : [B];
+  const seed = wholeId(B) ? project.elements.filter(e => wholeId(e) === wholeId(B) && e.bench === B.bench) : [B];
   const side = mateCluster(seed, m.id);
   if (side.includes(A)) return { error: A.name + ' and ' + B.name + ' are already held together another way (a group or another mate): ungroup them or delete that mate first' };
   const locked = side.find(e => e.locked); if (locked) return { error: locked.name + ' is locked in place' };
@@ -31662,20 +31672,39 @@ function flipEls(list, axis) {
 }
 
 /* ---------- groups: picked, moved and copied as one; Ctrl+click picks one of a group ---------- */
-const groupOf = el => hooks.boxGroup(el) || (el.group ? project.elements.filter(e => e.group === el.group && e.bench === el.bench) : [el]);
+const groupOf = el => hooks.boxGroup(el) || (wholeId(el) ? project.elements.filter(e => wholeId(e) === wholeId(el) && e.bench === el.bench) : [el]);
+const unitKey = e => (e.group ? e.group + '|' + e.bench : '');
+/* the mounted optics and assemblies these parts are of, by their own groups */
+const keptUnits = list => new Set(list.filter(e => e.group && (asmOf(e) || holderOf(e))).map(unitKey));
 function groupEls(list) {
   if (list.length < 2) return;
+  if (oneGroup(list) && groupOf(list[0]).length === list.length) { toast('They are one group already'); return; }
   checkpoint();
-  const g = 'g' + uid().slice(1);
-  for (const e of list) e.group = g;
+  const g = 'g' + uid().slice(1), own = keptUnits(list);
+  // mounted optics and assemblies among them stay whole, each a part of the new group
+  if (own.size && list.filter(e => e.type !== 'stl').length > 1) {
+    const all = new Set([...list, ...project.elements.filter(e => own.has(unitKey(e)))]);
+    for (const e of all) { if (!own.has(unitKey(e))) delete e.group; e.within = g; }
+    setSelection([...all]);
+    const n = new Set([...all].map(e => (own.has(unitKey(e)) ? unitKey(e) : e.id))).size;
+    toast('Grouped ' + n + (n > 1 ? ' parts' : ' part') + (([...all].some(e => holderOf(e))) ? ', each with its holder' : ''));
+    changed(true);
+    return;
+  }
+  for (const e of list) { e.group = g; delete e.within; }
   const H = holderOf(list[0]);
   toast(H ? H.optic.name + ' and its holder are one part now: pick it, move it and turn it as the optic. Ctrl+click picks one piece.' : 'Grouped ' + list.length);
   changed(true);
 }
 function ungroupEls(list) {
-  if (!list.some(e => e.group)) return;
+  if (!list.some(wholeId)) return;
   checkpoint();
-  for (const e of list) delete e.group;
+  // the larger group first: its mounted optics and assemblies come out whole, and one left alone in it is in no group
+  if (list.some(e => e.within)) {
+    const own = keptUnits(list), outer = new Set(list.map(e => e.within).filter(Boolean)), out = e => { delete e.within; delete e.pivot; delete e.spin; delete e.spun; };
+    for (const e of project.elements) if (list.includes(e) || own.has(unitKey(e))) out(e);
+    for (const g of outer) { const left = project.elements.filter(e => e.within === g); if (new Set(left.map(e => (e.group ? unitKey(e) : e.id))).size < 2) left.forEach(out); }
+  } else for (const e of list) delete e.group;
   toast('Ungrouped');
   changed(true);
 }
@@ -51551,7 +51580,7 @@ function wireMate3d() {
   const b = btn(); if (b) b.addEventListener('click', () => { if (MT.on) stopMate(); else startMate(); });
   for (const [id, k] of [['btnQGroup', 'group'], ['btnQUngroup', 'ungroup']]) {
     const q = document.getElementById(id);
-    if (q) q.addEventListener('click', () => { if (k === 'group' && selection().length < 2) { toast('Select two or more parts to group (Shift-click, or drag a box)'); return; } if (k === 'ungroup' && !selection().some(e => e.group)) { toast('Nothing selected is in a group'); return; } editCommand(k); });
+    if (q) q.addEventListener('click', () => { if (k === 'group' && selection().length < 2) { toast('Select two or more parts to group (Shift-click, or drag a box)'); return; } if (k === 'ungroup' && !selection().some(wholeId)) { toast('Nothing selected is in a group'); return; } editCommand(k); });
   }
 }
 
@@ -60286,6 +60315,12 @@ function suppressedPanel(el) {
    own to seat the optic in it or change it, and the way to take the optic out again. */
 /* A stock holder put under an optic, or taken away (core/holders.js): its pieces are bodies grouped with the optic,
    so it is a mounted optic as one with imported hardware is. One step for Undo. */
+/* (a part of a plain group given a holder: the group becomes the larger one, and the part a mounted optic in it) */
+function ownGroup(o) {
+  const g = o.group; if (!g || asmOf(o) || holderAll(o)) return;
+  const mates = project.elements.filter(e => e.group === g && e.bench === o.bench);
+  if (mates.length > 1) for (const e of mates) { e.within = e.within || g; delete e.group; }
+}
 function setStockHolder(o, style, step = true) {      // (step false: part of a change that has opened its own Undo step)
   if (step) checkpoint();
   const was = holderAll(o), old = was ? was.bodies.concat(was.dupes || []).filter(b => b.stock) : [];      // (its suppressed pieces too)
@@ -60294,7 +60329,7 @@ function setStockHolder(o, style, step = true) {      // (step false: part of a 
     holderHold(o, style);
     const made = holderBodies(o, zOf(o), style, { imperial: project.hardware === 'imperial' });
     if (!made) toast(o.name + ' has no holder to stand in at this height');
-    else { if (!o.group) o.group = 'g' + uid().slice(1); for (const m of made) project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group }))); }
+    else { ownGroup(o); if (!o.group) o.group = 'g' + uid().slice(1); for (const m of made) project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group, within: o.within }))); }
   }
   if (!style) delete o.held;
   applyHolders();           // (its holder's settings, o.held, are there for its panel)
@@ -61732,10 +61767,10 @@ function groupPanel(list) {
   { const cl = list.filter(e => e.type !== 'draw'); if (cl.length) panel.append(h('h3', null, 'Colours'), coloursRows(cl)); }
   // a group can turn about one of its parts (a lighthouse's ring, a polygon scanner): its Spin turns the rest about it,
   // and plays as a sweep like any setting
-  if (list.length > 1 && list.every(e => e.group && e.group === list[0].group)) {
+  if (oneGroup(list)) {
     const piv = list.find(e => e.pivot);
     panel.append(h('h3', null, 'Turn the group'));
-    const rows = h('div', { class: 'rt-rows' }, selectField('Turns about', [['', 'Nothing (it does not turn)'], ...list.map(e => [e.id, e.name])], () => (piv ? piv.id : ''), v => {
+    const rows = h('div', { class: 'rt-rows' }, selectField('Turns about', [['', 'Nothing (it does not turn)'], ...list.filter(e => e.type !== 'stl' || !holderOf(e)).map(e => [e.id, e.name])], () => (piv ? piv.id : ''), v => {
       for (const e of list) { delete e.pivot; delete e.spin; delete e.spun; }
       const p = list.find(e => e.id === v);
       if (p) { p.pivot = true; p.spin = 0; p.spun = 0; }
@@ -61749,7 +61784,7 @@ function groupPanel(list) {
   const locked = list.every(e => e.locked);
   panel.append(h('div', { class: 'rt-inline', style: 'display:flex;flex-wrap:wrap;gap:0.35rem' },
     B('Duplicate', duplicateSel, 'Ctrl+D'), B(locked ? 'Unlock' : 'Lock in place', () => setLocked(list, !locked)), B('Zoom to them', zoomToSelection, 'Z'),
-    list.every(e => e.group && e.group === list[0].group) ? B('Ungroup', () => ungroupEls(list), 'Ctrl+Shift+G') : B('Group', () => groupEls(list), 'Ctrl+G: picked and moved as one'),
+    oneGroup(list) ? B('Ungroup', () => ungroupEls(list), 'Ctrl+Shift+G') : B('Group', () => groupEls(list), 'Ctrl+G: picked and moved as one'),
 
     h('button', { class: 'rt-btn danger', type: 'button', onclick: () => removeEls(list) }, 'Delete')));
   // lenses and stops on one axis: one assembly, to design as one
@@ -65012,7 +65047,7 @@ function rwSynthCard(asm, P, x) {
 function rwSwapKind(asm, Pd, i, toGrin, sp, out) {
   const el = getEl(Pd.surfaces[i].from.id);
   if (!el || toGrin === (el.type === 'mask')) return el;
-  const keep = { id: el.id, name: el.name, x: el.x, y: el.y, angle: el.angle, group: el.group, bench: el.bench, mmw: el.mmw, ...(el.mount ? { mount: el.mount } : {}), ...(el.z !== undefined ? { z: el.z } : {}) };
+  const keep = { id: el.id, name: el.name, x: el.x, y: el.y, angle: el.angle, group: el.group, ...(el.within ? { within: el.within } : {}), bench: el.bench, mmw: el.mmw, ...(el.mount ? { mount: el.mount } : {}), ...(el.z !== undefined ? { z: el.z } : {}) };
   const ne = normElement(toGrin ? Object.assign(keep, { type: 'mask', length: sp.D, grin: out.grin, name: /^RF lens/.test(el.name) ? el.name.replace(/^RF lens/, 'GRIN disc') : el.name })
     : Object.assign(keep, { type: 'lens', diameter: sp.D, surfaces: [{ R: null }, { R: null }], gaps: [out.t], materials: [{ glass: sp.mat }], asphere: true, name: /^GRIN disc/.test(el.name) ? el.name.replace(/^GRIN disc/, 'RF lens') : el.name }));
   const k = project.elements.indexOf(el);
@@ -69427,7 +69462,7 @@ function renderOverview() {
     for (const b of project.benches.filter(b2 => !multi || b2.id === listTab)) {
       const mine = every.filter(e => e.bench === b.id);
       // the groups on it, by number where there are several (a part and its holder are one part, not a group here)
-      const groups = [...new Set(mine.filter(e => e.group && !holds(e)).map(e => e.group))];
+      const inGroup = e => e.within || (e.group && !holds(e) ? e.group : ''), groups = [...new Set(mine.map(inGroup).filter(Boolean))];
       if (multi && !mine.length) list.append(h('li', { class: 'tabhead' }, 'No parts on ' + b.name + ' yet'));
       for (const [key, title] of LIST_KINDS) {
         const of = mine.filter(e => listKind(e) === key && !(e.type === 'stl' && e.group && holds(e)));   // (a holder's bodies are part of their optic's row)
@@ -69440,8 +69475,8 @@ function renderOverview() {
             'aria-label': (el.hide3d ? 'Show ' : 'Hide ') + el.name + ' on the bench',
             onclick: () => { checkpoint(); if (el.hide3d) delete el.hide3d; else el.hide3d = true; changed(true); } }) : null;
           if (eye) eye.innerHTML = el.hide3d ? EYE_SHUT : EYE_OPEN;
-          const kind = typeLabel(el) + (el.group ? holds(el) ? ', in its holder' : groups.length > 1 ? ', group ' + (groups.indexOf(el.group) + 1) : ', grouped' : '');
-          const mates = el.group && !holds(el) ? mine.filter(e => e !== el && e.group === el.group).map(e => e.name) : [];
+          const kind = typeLabel(el) + (el.group && holds(el) ? ', in its holder' : '') + (!inGroup(el) ? '' : groups.length > 1 ? ', group ' + (groups.indexOf(inGroup(el)) + 1) : ', grouped');
+          const mates = inGroup(el) ? mine.filter(e => e !== el && inGroup(e) === inGroup(el) && !(e.type === 'stl' && holds(e))).map(e => e.name) : [];
           // suppressed: struck through, its menu's Unsuppress bringing it back (the bench's menu for the rest)
           list.append(h('li', { class: 'rt-plrow' + (chosen.has(el.id) ? ' on' : '') + (el.hide3d ? ' hid' : '') + (el.suppressed ? ' sup' : ''),
             oncontextmenu: ev => { ev.preventDefault(); partsListMenu(ev.clientX, ev.clientY, el); } },
@@ -85107,7 +85142,7 @@ function startAs(asm, kind) {
   for (let i = project.elements.length - 1; i >= 0; i--) if (gone.has(project.elements[i].id)) project.elements.splice(i, 1);
   stop.angle = ang;
   if (el) {
-    el.group = asm.id; el.bench = asm.bench; if (stop.z !== undefined) el.z = stop.z;
+    el.group = asm.id; el.bench = asm.bench; if (stop.within) el.within = stop.within; if (stop.z !== undefined) el.z = stop.z;
     project.elements.push(el);
   }
   asm.ref = el ? el.id : stop.id; asm.rev = false; delete asm.seq; delete asm.turn; delete asm.off;
@@ -91701,7 +91736,7 @@ function duplicate(el) {
   const left = linksLeft([el]);
   checkpoint();
   const c = normElement(JSON.parse(JSON.stringify(restParts([el])[0])));
-  c.id = uid(); c.name = nextName(el.name.replace(/\s+\d+$/, '')); delete c.group;
+  c.id = uid(); c.name = nextName(el.name.replace(/\s+\d+$/, '')); delete c.group; delete c.within;
   c.x += 5; c.y -= 5;
   project.elements.push(c);
   copyStandsClear([c]);
@@ -91819,12 +91854,14 @@ function pasteClip(clip, at) {
     const e = normElement(Object.assign({}, c, { id: undefined, bench: project.tab, locked: false }));
     if (!e) continue;
     e.id = uid();
-    if (e.group) { if (!groups.has(e.group)) groups.set(e.group, 'g' + uid().slice(1)); e.group = groups.get(e.group); }   // a group of its own
+    for (const k of ['group', 'within']) if (e[k]) { if (!groups.has(e[k])) groups.set(e[k], 'g' + uid().slice(1)); e[k] = groups.get(e[k]); }   // a group of its own
     if (project.elements.some(x => x.name === e.name) || made.some(x => x.name === e.name)) e.name = nextName(String(c.name).replace(/\s+\d+$/, ''));
     e.x = tidyMm(e.x + dx); e.y = tidyMm(e.y + dy);
     map.set(c.id, e.id); made.push(e);
     project.elements.push(e);             // at once, so the next one's name sees it
   }
+  // (one mounted optic copied out of a larger group is in none)
+  for (const g of new Set(made.map(e => e.within).filter(Boolean))) { const M = made.filter(e => e.within === g); if (new Set(M.map(e => e.group || e.id)).size < 2) for (const e of M) delete e.within; }
   for (const e of made) if (e.splitFrom && map.has(e.splitFrom)) e.splitFrom = map.get(e.splitFrom);
   // a whole assembly copied: its record with it, for the copy's own group
   for (const a of Array.isArray(clip.assemblies) ? clip.assemblies : []) {
@@ -91870,7 +91907,7 @@ function editCommand(k) {
 function editCan(k) {
   if (LOCKED) return false;
   const list = selection();
-  return k === 'paste' ? !!clipMem : k === 'all' ? true : k === 'group' ? list.length > 1 : k === 'ungroup' ? list.some(e => e.group) : list.length > 0;
+  return k === 'paste' ? !!clipMem : k === 'all' ? true : k === 'group' ? list.length > 1 : k === 'ungroup' ? list.some(wholeId) : list.length > 0;
 }
 const typingIn = t => t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA');
 /* Browsers that do not raise copy/cut/paste with nothing selected (Safari) still get them:
@@ -91912,7 +91949,7 @@ function benchMenu(X, Y, hit, at, in3d) {
   }
   if (!(hit.id === selectedId || extraSel.has(hit.id))) heldPicking(() => setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))));
   const list = selection(), n = list.length, locked = list.every(x => x.locked), one = n === 1 ? list[0] : null;
-  const grouped = n > 1 && list.every(x => x.group && x.group === list[0].group);
+  const grouped = oneGroup(list);
   showCtxMenu(X, Y, [
     { label: n > 1 ? 'Duplicate ' + n + ' elements' : 'Duplicate', key: 'Ctrl+D', fn: duplicateSel },
     { label: 'Copy', key: 'Ctrl+C', fn: () => { clipMem = clipOf(list); try { navigator.clipboard.writeText(JSON.stringify(clipMem)); } catch (err) { /* kept here */ } toast('Copied'); } },
@@ -91929,7 +91966,7 @@ function benchMenu(X, Y, hit, at, in3d) {
     ...(n === 1 && asmOf(list[0]) && !asmOfSelection(list) ? [{ label: 'Open the assembly design\u2026', fn: () => openDesign(asmOf(list[0])) }] : []),
     ...(n === 1 && !list[0].group && asmKind(list[0]) && asmKind(list[0]) !== 'stop' && asmCheck(list).ok ? [{ label: 'Design as an assembly\u2026', fn: () => designOne(list[0]) }] : []),
     ...(asmOfSelection(list) ? [{ label: 'Split the assembly into parts', fn: () => splitAssembly(asmOfSelection(list)) }] : []),
-    ...(list.some(x => x.group) ? [{ label: 'Ungroup', key: 'Ctrl+Shift+G', fn: () => ungroupEls(list) }] : []),
+    ...(list.some(wholeId) ? [{ label: 'Ungroup', key: 'Ctrl+Shift+G', fn: () => ungroupEls(list) }] : []),
     ...(one && one.type !== 'draw' && !in3d ? [{ label: 'Edit name', fn: () => editText(one, 'name') }, { label: 'Move its name', fn: () => { holdName(one); toast('Drag the name to where it should go'); } }] : []),
     ...(list.some(x => x.type !== 'draw') ? [{ label: 'Colours\u2026', fn: () => showSection('Colours') }] : []),
     ...(one && one.type === 'draw' && one.shape === 'text' ? [{ label: 'Edit text', fn: () => editText(one, 'text') }] : []),
@@ -92714,7 +92751,7 @@ function stepWords(beforeStr, afterStr) {
     if (!o || JSON.stringify(o) === JSON.stringify(e)) continue;
     const keys = new Set([...Object.keys(o), ...Object.keys(e)].filter(k => JSON.stringify(o[k]) !== JSON.stringify(e[k])));
     if (keys.size === 1 && keys.has('suppressed')) sup.push(id);
-    else if (keys.size === 1 && keys.has('group')) grp.push(id);
+    else if ([...keys].every(k => k === 'group' || k === 'within')) grp.push(id);
     else if (keys.size === 1 && keys.has('sweeps')) swept.push(id);
     else if (keys.size === 1 && keys.has('locked')) locks.push(id);
     else if (keys.size === 1 && keys.has('z')) raised.push(id);
@@ -92740,7 +92777,7 @@ function stepWords(beforeStr, afterStr) {
   if (gone.length && !added.length && !moved.length && !turned.length && !edited.length) return 'delete ' + who(gone, a);
   if (added.length || gone.length) return 'changes to the parts';
   if (sup.length && !edited.length && !moved.length && !turned.length) return (b.get(sup[0]).suppressed ? 'suppress ' : 'unsuppress ') + who(sup, b);
-  if (grp.length && !sup.length && !edited.length && !moved.length && !turned.length) return (b.get(grp[0]).group ? 'group ' : 'ungroup ') + who(grp, b);
+  if (grp.length && !sup.length && !edited.length && !moved.length && !turned.length) { const deep = e => (e.within ? 2 : 0) + (e.group ? 1 : 0); return (deep(b.get(grp[0])) && deep(b.get(grp[0])) >= deep(a.get(grp[0])) ? 'group ' : 'ungroup ') + who(grp, b); }
   edited = edited.concat(sup, grp);
   if (edited.length) return edited.length + moved.length + turned.length === 1 ? 'change ' + who(edited, b) : 'change ' + (edited.length + moved.length + turned.length) + ' parts';
   if (turned.length) return 'turn ' + who(turned.concat(moved), b);
@@ -97790,7 +97827,7 @@ function packFromSelection(meta) {
   const sel = selection();
   if (!sel.length) throw new Error('select the parts to put in it first');
   const byGroup = new Map();
-  for (const e of sel) { const k = e.group || e.id; if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(e); }
+  for (const e of sel) { const k = wholeId(e) || e.id; if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(e); }
   const parts = [...byGroup.values()].map(list => {
     // (a mounted optic is its optic: named for it, and placed by it, so it lands where the light is to meet it)
     const H = heldWhole(list), C = clipOf(list), cx = H ? H.optic.x : list.reduce((a, e) => a + e.x, 0) / list.length, cy = H ? H.optic.y : list.reduce((a, e) => a + e.y, 0) / list.length;
@@ -100766,7 +100803,7 @@ function designIsOn(asm, content) {
   const r0 = Math.max(0, D.members.findIndex(e => e.id === D.rec.ref));
   const at = (e, o) => { const c = Math.cos(o.angle * deg), s = Math.sin(o.angle * deg), x = e.x - o.x, y = e.y - o.y, z = v => v === undefined ? 75 : v;
     return [x * c + y * s, y * c - x * s, ((e.angle - o.angle) % 360 + 540) % 360, z(e.z) - z(o.z)]; };
-  const own = e => Object.assign(JSON.parse(JSON.stringify(e)), { id: 0, group: 0, bench: 0, locked: 0, name: 0, x: 0, y: 0, z: 0, angle: 0 });
+  const own = e => Object.assign(JSON.parse(JSON.stringify(e)), { id: 0, group: 0, within: 0, bench: 0, locked: 0, name: 0, x: 0, y: 0, z: 0, angle: 0 });
   for (let i = 0; i < M.length; i++) {
     if (!near(own(N[i]), own(M[i])) || !near(at(N[i], N[r0]), at(M[i], M[r0]))) return false;
     if (N[i].name !== M[i].name && !project.elements.some(e => e !== M[i] && e.name === N[i].name)) return false;
@@ -100791,11 +100828,12 @@ function updateDesign(asm, data, src, quiet) {
   const I0 = asm.rf ? null : imageAt(asm), scr = screensAt(asm, I0);
   if (!quiet) checkpoint();
   // (its parts keep their place in the parts list)
-  const first = project.elements.findIndex(e => e.group === asm.id);
+  const first = project.elements.findIndex(e => e.group === asm.id), within = first >= 0 && project.elements[first].within;
   project.elements = project.elements.filter(e => e.group !== asm.id);
   project.assemblies = (project.assemblies || []).filter(a => a.id !== asm.id);
   const a = placeDesign(data, src, { at, keep: asm.id, quiet: true });
   const rest = project.elements.filter(e => e.group !== a.id);
+  if (within) for (const e of asmMembers(a)) e.within = within;      // (in the larger group it was in)
   rest.splice(first, 0, ...asmMembers(a));
   project.elements = rest;
   const I1 = scr.length ? imageAt(a) : null;
@@ -101410,7 +101448,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.","A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.","A photodetector’s Readout says what share of the light <b>misses its chip</b>.","Setting a waveplate, laser or mirror <b>by a signal</b> is always offered in its panel, which says what it needs.","A <b>wavefront sensor</b>’s figures and Zernike terms can be saved, and its picture keeps one scale while a sweep plays.","Light built up in a <b>cavity</b> is given as so many times the light sent.","Display › Field intensity on a <b>logarithmic</b> scale brings up weak beams: a reflection 22 dB down is drawn at 63% on 60 dB. It had widened each beam and left the weak ones dark.","The page no longer stops for a moment as a large <b>diffracted field</b> finishes: a bench of hundreds of beams could hold it for a second or two.","A setting that a <b>playing sweep</b> moves is shown to a readable number of figures in its panel, and in full once the sweep stops.","Playing a sweep on a bench with <b>mounts</b> no longer holds the page still for a moment as it starts.","Optics designer: a <b>telescope</b>’s image plane stays by its exit pupil where the light leaves parallel, so the layout keeps its lenses in view.","The <b>Aberrations</b> summary gives the best focus at each edge of the field where the two differ, and a <b>balanced detector</b> past its limit reads the limit everywhere.","The menu bar no longer turns red under the pointer in a narrow window.","Moving a part to another tab with <b>On tab</b> takes its mount and post with it, and a part <b>duplicated while its sweep plays</b> is copied from where the sweep began.","A <b>wavefront sensor</b> says apart when only the faint edge of the light runs past the field’s grid: its reading stands, and more points are not asked for.","Pick a <b>camera or a wavefront sensor</b> while a sweep plays in the diffracted field, and what it reads at every step is worked out in turn, with a count and the time left.","The <b>optimiser</b> says it has settled only when a fresh start from its best gains nothing. It could stop part way along a slow slope.","A <b>tolerance study</b> gives its 90% figure and its worst trial on the side that is bad for the reading: the lowest power, the largest spot, or the furthest from nominal either way.","Fixed: <b>unpolarised rays</b> were drawn brighter after a coated plate or a pellicle than before it.","A wavefront sensor’s reading says when the diffracted field’s grid is <b>too coarse</b> to trust it."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],751],
+  ["1.1","12 October 2026",["Parts <b>grouped</b> with their holders on stay mounted: each is still one part of the group, and Ungroup gives it back whole.","A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.","A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.","A photodetector’s Readout says what share of the light <b>misses its chip</b>.","Setting a waveplate, laser or mirror <b>by a signal</b> is always offered in its panel, which says what it needs.","A <b>wavefront sensor</b>’s figures and Zernike terms can be saved, and its picture keeps one scale while a sweep plays.","Light built up in a <b>cavity</b> is given as so many times the light sent.","Display › Field intensity on a <b>logarithmic</b> scale brings up weak beams: a reflection 22 dB down is drawn at 63% on 60 dB. It had widened each beam and left the weak ones dark.","The page no longer stops for a moment as a large <b>diffracted field</b> finishes: a bench of hundreds of beams could hold it for a second or two.","A setting that a <b>playing sweep</b> moves is shown to a readable number of figures in its panel, and in full once the sweep stops.","Playing a sweep on a bench with <b>mounts</b> no longer holds the page still for a moment as it starts.","Optics designer: a <b>telescope</b>’s image plane stays by its exit pupil where the light leaves parallel, so the layout keeps its lenses in view.","The <b>Aberrations</b> summary gives the best focus at each edge of the field where the two differ, and a <b>balanced detector</b> past its limit reads the limit everywhere.","The menu bar no longer turns red under the pointer in a narrow window.","Moving a part to another tab with <b>On tab</b> takes its mount and post with it, and a part <b>duplicated while its sweep plays</b> is copied from where the sweep began.","A <b>wavefront sensor</b> says apart when only the faint edge of the light runs past the field’s grid: its reading stands, and more points are not asked for.","Pick a <b>camera or a wavefront sensor</b> while a sweep plays in the diffracted field, and what it reads at every step is worked out in turn, with a count and the time left.","The <b>optimiser</b> says it has settled only when a fresh start from its best gains nothing. It could stop part way along a slow slope.","A <b>tolerance study</b> gives its 90% figure and its worst trial on the side that is bad for the reading: the lowest power, the largest spot, or the furthest from nominal either way.","Fixed: <b>unpolarised rays</b> were drawn brighter after a coated plate or a pellicle than before it."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],752],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

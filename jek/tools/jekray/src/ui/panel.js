@@ -1136,6 +1136,12 @@ function suppressedPanel(el) {
    own to seat the optic in it or change it, and the way to take the optic out again. */
 /* A stock holder put under an optic, or taken away (core/holders.js): its pieces are bodies grouped with the optic,
    so it is a mounted optic as one with imported hardware is. One step for Undo. */
+/* (a part of a plain group given a holder: the group becomes the larger one, and the part a mounted optic in it) */
+function ownGroup(o) {
+  const g = o.group; if (!g || asmOf(o) || holderAll(o)) return;
+  const mates = project.elements.filter(e => e.group === g && e.bench === o.bench);
+  if (mates.length > 1) for (const e of mates) { e.within = e.within || g; delete e.group; }
+}
 export function setStockHolder(o, style, step = true) {      // (step false: part of a change that has opened its own Undo step)
   if (step) checkpoint();
   const was = holderAll(o), old = was ? was.bodies.concat(was.dupes || []).filter(b => b.stock) : [];      // (its suppressed pieces too)
@@ -1144,7 +1150,7 @@ export function setStockHolder(o, style, step = true) {      // (step false: par
     holderHold(o, style);
     const made = holderBodies(o, zOf(o), style, { imperial: project.hardware === 'imperial' });
     if (!made) toast(o.name + ' has no holder to stand in at this height');
-    else { if (!o.group) o.group = 'g' + uid().slice(1); for (const m of made) project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group }))); }
+    else { ownGroup(o); if (!o.group) o.group = 'g' + uid().slice(1); for (const m of made) project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group, within: o.within }))); }
   }
   if (!style) delete o.held;
   applyHolders();           // (its holder's settings, o.held, are there for its panel)

@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>751 changes</small></summary>
+<summary>3D benches, STL models and data export <small>752 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>Parts <b>grouped</b> with their holders on stay mounted: each is still one part of the group, and Ungroup gives it back whole.</li>
 <li>A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.</li>
 <li>A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.</li>
 <li>A photodetector’s Readout says what share of the light <b>misses its chip</b>.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>The <b>optimiser</b> says it has settled only when a fresh start from its best gains nothing. It could stop part way along a slow slope.</li>
 <li>A <b>tolerance study</b> gives its 90% figure and its worst trial on the side that is bad for the reading: the lowest power, the largest spot, or the furthest from nominal either way.</li>
 <li>Fixed: <b>unpolarised rays</b> were drawn brighter after a coated plate or a pellicle than before it.</li>
-<li>A wavefront sensor’s reading says when the diffracted field’s grid is <b>too coarse</b> to trust it.</li>
 </ul>
 <details>
-<summary>Earlier changes <small>731</small></summary>
+<summary>Earlier changes <small>732</small></summary>
 <ul>
+<li>A wavefront sensor’s reading says when the diffracted field’s grid is <b>too coarse</b> to trust it.</li>
 <li>The <b>wavefront sensor</b> reads a flat beam as flat to the edge, holds its tilt steady in noise, and says when Gaussian beams leave a lens’s aberration out of its reading.</li>
 <li>A setting typed <b>past what a part can be</b> is held to its limit at once, with a word beside it.</li>
 <li>A bench <b>saved or shared while a sweep plays</b> keeps its holders where they belong.</li>

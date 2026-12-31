@@ -24,7 +24,7 @@ import { indexNotes } from '../../../shared/core/film.js';
 import { filmSubCost } from '../../../shared/core/coatdesign.js';
 import { METAL_NAMES } from '../../../shared/core/metals.js';
 import { hooks } from '../core/hooks.js';
-import { benchNms, getEl, lightMode, normElement } from '../state/elements.js';
+import { benchNms, getEl, holderOf, lightMode, normElement, oneGroup } from '../state/elements.js';
 import { lastTrace } from '../engines/trace.js';
 import { netOnShow } from '../engines/steady.js';
 import { linkBudget, rfSweep } from '../engines/rf-sweep.js';
@@ -1231,10 +1231,10 @@ export function groupPanel(list) {
   { const cl = list.filter(e => e.type !== 'draw'); if (cl.length) panel.append(h('h3', null, 'Colours'), coloursRows(cl)); }
   // a group can turn about one of its parts (a lighthouse's ring, a polygon scanner): its Spin turns the rest about it,
   // and plays as a sweep like any setting
-  if (list.length > 1 && list.every(e => e.group && e.group === list[0].group)) {
+  if (oneGroup(list)) {
     const piv = list.find(e => e.pivot);
     panel.append(h('h3', null, 'Turn the group'));
-    const rows = h('div', { class: 'rt-rows' }, selectField('Turns about', [['', 'Nothing (it does not turn)'], ...list.map(e => [e.id, e.name])], () => (piv ? piv.id : ''), v => {
+    const rows = h('div', { class: 'rt-rows' }, selectField('Turns about', [['', 'Nothing (it does not turn)'], ...list.filter(e => e.type !== 'stl' || !holderOf(e)).map(e => [e.id, e.name])], () => (piv ? piv.id : ''), v => {
       for (const e of list) { delete e.pivot; delete e.spin; delete e.spun; }
       const p = list.find(e => e.id === v);
       if (p) { p.pivot = true; p.spin = 0; p.spun = 0; }
@@ -1248,7 +1248,7 @@ export function groupPanel(list) {
   const locked = list.every(e => e.locked);
   panel.append(h('div', { class: 'rt-inline', style: 'display:flex;flex-wrap:wrap;gap:0.35rem' },
     B('Duplicate', duplicateSel, 'Ctrl+D'), B(locked ? 'Unlock' : 'Lock in place', () => setLocked(list, !locked)), B('Zoom to them', zoomToSelection, 'Z'),
-    list.every(e => e.group && e.group === list[0].group) ? B('Ungroup', () => ungroupEls(list), 'Ctrl+Shift+G') : B('Group', () => groupEls(list), 'Ctrl+G: picked and moved as one'),
+    oneGroup(list) ? B('Ungroup', () => ungroupEls(list), 'Ctrl+Shift+G') : B('Group', () => groupEls(list), 'Ctrl+G: picked and moved as one'),
 
     h('button', { class: 'rt-btn danger', type: 'button', onclick: () => removeEls(list) }, 'Delete')));
   // lenses and stops on one axis: one assembly, to design as one

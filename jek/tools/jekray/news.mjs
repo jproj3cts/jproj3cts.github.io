@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'Parts <b>grouped</b> with their holders on stay mounted: each is still one part of the group, and Ungroup gives it back whole.',
     'A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.',
     'A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.',
     'A photodetector’s Readout says what share of the light <b>misses its chip</b>.',

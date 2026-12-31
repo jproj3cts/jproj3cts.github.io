@@ -5,14 +5,14 @@ import { mkCanvas } from '../core/constants.js';
 import { DRAW_DASH, DRAW_FONTS, DRAW_SHAPES, hexColour, normDraw } from '../state/drawings.js';
 import { deg } from '../core/maths.js';
 import { V, extraSel, nextName, project, selectOne, selectedId, typeLabel, uid } from '../state/project.js';
-import { getEl, holderOf, normElement, selected, srcBody } from '../state/elements.js';
+import { asmOf } from '../core/assembly.js';
+import { getEl, holderOf, normElement, oneGroup, selected, srcBody, wholeId } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { frame, toLocal, toWorld, toWorldDir } from '../core/mask.js';
 import { exporting } from '../engines/trace.js';
 import {
   W, benchLight, canvas, ctx, getCss, halfSize, pathLocal, requestRender, selFibreId, selInk, selection,
-  setSelFibreId, stage, sx, sy, wx, wy
-} from './render.js';
+  setSelFibreId, stage, sx, sy, wx, wy, setSelection } from './render.js';
 import { drag, hitTest, inPolygon, setDrag, snapVal, turnHandleAt } from './pointer.js';
 import { fcDepth, fcLen } from '../engines/fibre.js';
 import { elecFit } from '../engines/elec.js';
@@ -699,20 +699,39 @@ export function flipEls(list, axis) {
 }
 
 /* ---------- groups: picked, moved and copied as one; Ctrl+click picks one of a group ---------- */
-export const groupOf = el => hooks.boxGroup(el) || (el.group ? project.elements.filter(e => e.group === el.group && e.bench === el.bench) : [el]);
+export const groupOf = el => hooks.boxGroup(el) || (wholeId(el) ? project.elements.filter(e => wholeId(e) === wholeId(el) && e.bench === el.bench) : [el]);
+const unitKey = e => (e.group ? e.group + '|' + e.bench : '');
+/* the mounted optics and assemblies these parts are of, by their own groups */
+const keptUnits = list => new Set(list.filter(e => e.group && (asmOf(e) || holderOf(e))).map(unitKey));
 export function groupEls(list) {
   if (list.length < 2) return;
+  if (oneGroup(list) && groupOf(list[0]).length === list.length) { toast('They are one group already'); return; }
   checkpoint();
-  const g = 'g' + uid().slice(1);
-  for (const e of list) e.group = g;
+  const g = 'g' + uid().slice(1), own = keptUnits(list);
+  // mounted optics and assemblies among them stay whole, each a part of the new group
+  if (own.size && list.filter(e => e.type !== 'stl').length > 1) {
+    const all = new Set([...list, ...project.elements.filter(e => own.has(unitKey(e)))]);
+    for (const e of all) { if (!own.has(unitKey(e))) delete e.group; e.within = g; }
+    setSelection([...all]);
+    const n = new Set([...all].map(e => (own.has(unitKey(e)) ? unitKey(e) : e.id))).size;
+    toast('Grouped ' + n + (n > 1 ? ' parts' : ' part') + (([...all].some(e => holderOf(e))) ? ', each with its holder' : ''));
+    changed(true);
+    return;
+  }
+  for (const e of list) { e.group = g; delete e.within; }
   const H = holderOf(list[0]);
   toast(H ? H.optic.name + ' and its holder are one part now: pick it, move it and turn it as the optic. Ctrl+click picks one piece.' : 'Grouped ' + list.length);
   changed(true);
 }
 export function ungroupEls(list) {
-  if (!list.some(e => e.group)) return;
+  if (!list.some(wholeId)) return;
   checkpoint();
-  for (const e of list) delete e.group;
+  // the larger group first: its mounted optics and assemblies come out whole, and one left alone in it is in no group
+  if (list.some(e => e.within)) {
+    const own = keptUnits(list), outer = new Set(list.map(e => e.within).filter(Boolean)), out = e => { delete e.within; delete e.pivot; delete e.spin; delete e.spun; };
+    for (const e of project.elements) if (list.includes(e) || own.has(unitKey(e))) out(e);
+    for (const g of outer) { const left = project.elements.filter(e => e.within === g); if (new Set(left.map(e => (e.group ? unitKey(e) : e.id))).size < 2) left.forEach(out); }
+  } else for (const e of list) delete e.group;
   toast('Ungrouped');
   changed(true);
 }

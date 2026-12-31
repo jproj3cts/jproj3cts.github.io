@@ -21887,6 +21887,27 @@ const TESTS = [
     },
   },
   {
+    name: 'Parts grouped with their holders stay mounted: named as optics, picked and copied as one group, and Ungroup gives the mounted parts back',
+    why: 'grouping mounted parts lost their holders: each post and mount got a name of its own on the bench and a row in the list, and Ungroup took every holder to pieces (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), tick = () => new Promise(r => setTimeout(r, 120)), key = (k, shiftKey) => D.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, ctrlKey: true, shiftKey: !!shiftKey, bubbles: true }));
+      J.load(bench('mounted', [{ type: 'mirror', id: 'A', name: 'A', x: 0, y: 0, angle: 0 }, { type: 'lens', id: 'B', name: 'B', x: 80, y: 0, angle: 0, diameter: 25.4 }, { type: 'screen', id: 'C', name: 'C', x: 160, y: 0, angle: 180 }]));
+      const E = () => J.project().elements, by = n => E().find(e => e.name === n), whole = n => { const o = by(n), M = E().filter(e => o && o.group && e.group === o.group); return M.length > 1 && M.filter(e => e.type !== 'stl').length === 1; };
+      for (const n of ['A', 'B']) { J.select(n); await tick(); const r = [...D.querySelectorAll('#panel .rt-pt-row')].find(x => /^Stock holder/.test(x.textContent)).querySelector('select'); r.value = r.options[1].value; r.dispatchEvent(new W.Event('change', { bubbles: true })); await tick(); await tick(); }
+      const n0 = E().length, rows = () => [...D.querySelectorAll('.rt-plrow')].map(r => r.querySelector('.nm').textContent + ':' + r.querySelector('.t').textContent).join('|');
+      J.selectMany(['A', 'B', 'C']); key('g'); await tick();
+      const list = rows(), all = J.sel().length === n0, kept = whole('A') && whole('B') && !by('C').group, did = J.project().elements.every(e => e.within && e.within === by('A').within);
+      key('d'); await tick(); const twice = E().length === 2 * n0 && new Set(E().map(e => e.within)).size === 2 && new Set(E().map(e => e.group).filter(Boolean)).size === 4; J.undo(); await tick();
+      const file = JSON.parse(JSON.stringify(J.serialize())); J.load(file); await tick(); const again = whole('A') && whole('B') && E().every(e => e.within);
+      J.selectMany(E().map(e => e.name)); key('g', true); await tick();
+      const out = whole('A') && whole('B') && E().every(e => !e.within) && /A:[^|]*in its holder/.test(rows()) && !/group/.test(rows());
+      const ok = all && kept && did && twice && again && out && /A:[^|]*in its holder, grouped/.test(list) && list.split('|').length === 3;
+      if (!ok) console.log('mounted group', JSON.stringify({ all, kept, did, twice, again, out, list, rows: rows(), n0, n: E().length }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Measure in Angle mode: a drag gives a length, three clicks the angle, its figure inside its arc and clear of the ruler\u2019s',
     why: 'the tool keeps its mode, and a drag then drew a bare line; the angle\u2019s figure lay against the ruler\u2019s (1 when all hold)',
     want: 1, tol: 0, unit: '',

@@ -344,7 +344,7 @@ export function renderOverview() {
     for (const b of project.benches.filter(b2 => !multi || b2.id === listTab)) {
       const mine = every.filter(e => e.bench === b.id);
       // the groups on it, by number where there are several (a part and its holder are one part, not a group here)
-      const groups = [...new Set(mine.filter(e => e.group && !holds(e)).map(e => e.group))];
+      const inGroup = e => e.within || (e.group && !holds(e) ? e.group : ''), groups = [...new Set(mine.map(inGroup).filter(Boolean))];
       if (multi && !mine.length) list.append(h('li', { class: 'tabhead' }, 'No parts on ' + b.name + ' yet'));
       for (const [key, title] of LIST_KINDS) {
         const of = mine.filter(e => listKind(e) === key && !(e.type === 'stl' && e.group && holds(e)));   // (a holder's bodies are part of their optic's row)
@@ -357,8 +357,8 @@ export function renderOverview() {
             'aria-label': (el.hide3d ? 'Show ' : 'Hide ') + el.name + ' on the bench',
             onclick: () => { checkpoint(); if (el.hide3d) delete el.hide3d; else el.hide3d = true; changed(true); } }) : null;
           if (eye) eye.innerHTML = el.hide3d ? EYE_SHUT : EYE_OPEN;
-          const kind = typeLabel(el) + (el.group ? holds(el) ? ', in its holder' : groups.length > 1 ? ', group ' + (groups.indexOf(el.group) + 1) : ', grouped' : '');
-          const mates = el.group && !holds(el) ? mine.filter(e => e !== el && e.group === el.group).map(e => e.name) : [];
+          const kind = typeLabel(el) + (el.group && holds(el) ? ', in its holder' : '') + (!inGroup(el) ? '' : groups.length > 1 ? ', group ' + (groups.indexOf(inGroup(el)) + 1) : ', grouped');
+          const mates = inGroup(el) ? mine.filter(e => e !== el && inGroup(e) === inGroup(el) && !(e.type === 'stl' && holds(e))).map(e => e.name) : [];
           // suppressed: struck through, its menu's Unsuppress bringing it back (the bench's menu for the rest)
           list.append(h('li', { class: 'rt-plrow' + (chosen.has(el.id) ? ' on' : '') + (el.hide3d ? ' hid' : '') + (el.suppressed ? ' sup' : ''),
             oncontextmenu: ev => { ev.preventDefault(); partsListMenu(ev.clientX, ev.clientY, el); } },

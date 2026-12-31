@@ -17703,7 +17703,7 @@ const PRISM_SHAPES = { right: 'Right-angle prism', equilateral: 'Equilateral pri
 const DOVE_RATIO = 4.224;              // a Dove prism's length over its height, for N-BK7 (as catalogue ones are)
 /* a lens whose every face is flat and carries nothing that bends light: a window, a plate beam splitter */
 const flatPlate = el => !el.graded && !el.mmw && el.surfaces.every(s => s.R === null && !s.k && !s.a2 && !s.F && !s.fresnel && !(s.A || []).some(v => v) && !(s.ph || []).some(v => v));
-const typeLabel = el => el.mod ? modName(el) : el.type === 'source' && el.lamp ? 'Lamp' : el.type === 'mirror' && el.retro ? 'Retroreflector' : el.type === 'mirror' && el.film && el.film.um ? 'Pellicle' : el.type === 'prism' && el.sampler ? 'Beam sampler' : el.type === 'prism' && el.lenslets ? 'Microlens array' : el.type === 'ccd' && el.arr ? 'Wavefront sensor' : el.type === 'lens' && el.mmw ? 'RF lens' : el.type === 'lens' && flatPlate(el) ? 'Flat plate' : el.grin ? 'GRIN lens' : el.mmw && !el.mmw.part ? (el.type === 'source' ? 'Feed horn' : 'Receiving horn') : el.type === 'draw' ? DRAW_SHAPES[el.shape] : el.type === 'chopper' ? 'Optical chopper' : el.type === 'fcomp' ? (el.kind === 'pd' && el.balanced ? 'Balanced photodetector' : el.kind === 'pd' && el.diode ? 'Fibre photodiode' : el.led ? 'Fibre-coupled LED' : el.kind === 'amp' && el.soa ? 'Semiconductor optical amplifier' : el.kind === 'split' ? (el.combine ? 'Combiner, ' + el.ways + '\u00d71' : 'Splitter, 1\u00d7' + el.ways) : FC[el.kind].label) : el.type === 'detector' && el.diode ? 'Photodiode' : el.type === 'pic' ? PIC.label(el) : el.type === 'elec' ? ELEC.label(el) : el.type === 'lens' ? lensKind(el) : el.type === 'prism' ? PRISM_SHAPES[el.shape]
+const typeLabel = el => el.mod ? modName(el) : el.type === 'source' && el.lamp ? 'Lamp' : el.type === 'mirror' && el.retro ? 'Retroreflector' : el.type === 'mirror' && el.film && el.film.um ? 'Pellicle' : el.type === 'prism' && el.sampler ? 'Beam sampler' : el.type === 'prism' && el.lenslets ? 'Microlens array' : el.type === 'ccd' && el.arr ? 'Wavefront sensor' : el.type === 'lens' && el.mmw ? 'RF lens' : el.type === 'lens' && flatPlate(el) ? (el.surfaces.some(s => s.coat && s.coat.film && s.coat.film.spec && s.coat.film.spec.target === 'split') ? 'Plate beam splitter' : 'Flat plate') : el.grin ? 'GRIN lens' : el.mmw && !el.mmw.part ? (el.type === 'source' ? 'Feed horn' : 'Receiving horn') : el.type === 'draw' ? DRAW_SHAPES[el.shape] : el.type === 'chopper' ? 'Optical chopper' : el.type === 'fcomp' ? (el.kind === 'pd' && el.balanced ? 'Balanced photodetector' : el.kind === 'pd' && el.diode ? 'Fibre photodiode' : el.led ? 'Fibre-coupled LED' : el.kind === 'amp' && el.soa ? 'Semiconductor optical amplifier' : el.kind === 'split' ? (el.combine ? 'Combiner, ' + el.ways + '\u00d71' : 'Splitter, 1\u00d7' + el.ways) : FC[el.kind].label) : el.type === 'detector' && el.diode ? 'Photodiode' : el.type === 'pic' ? PIC.label(el) : el.type === 'elec' ? ELEC.label(el) : el.type === 'lens' ? lensKind(el) : el.type === 'prism' ? PRISM_SHAPES[el.shape]
   : el.type === 'crystal' ? CRYSTAL_SHAPES[el.shape] : el.type === 'filter' ? (el.ftype === 'mesh' ? 'Metal mesh filter' : FILTER_TYPES[el.ftype] + ' filter') : TYPE_LABEL[el.type];
 
 /* ---------- Suppressed parts ----------
@@ -53660,7 +53660,7 @@ function lensDiagram(el, rIn) {
   return box;
 }
 function lensPanel(el) {
-  panel.append(h('h3', null, el.mmw ? 'RF lens' : 'Lens'));
+  panel.append(h('h3', null, el.mmw ? 'RF lens' : flatPlate(el) ? 'Plate' : 'Lens'));
   // the lens drawn to scale, its faces' radii, its thickness and diameter on it; a face clicked goes to its radius
   const rIn = [];
   panel.append(lensDiagram(el, rIn));
@@ -95687,10 +95687,10 @@ const PART_USES = {
   cube: USE_SPLIT + ' cube plate pbs polarising',
   prism: 'window flat glass plate disperse refract bend deviate spectrum rainbow wavelength separate',
   halfwave: 'rotate polarisation retarder half wave hwp lambda/2 power control',
-  waveplate: 'rotate polarisation retarder half wave quarter wave circular',
+  waveplate: 'rotate polarisation retarder half wave quarter wave circular set by a voltage liquid crystal retarder lcvr variable attenuator pockels',
   polariser: USE_POL + ' polarizer polariser block',
   block: 'beam block dump trap stop absorb terminate end safety stray reflection',
-  stop: 'aperture iris slit double slit comb grating knife edge block limit stop pinhole spatial filter clip beam dump obstacle card',
+  stop: 'aperture iris slit double slit comb grating knife edge block limit stop pinhole spatial filter clip clean edges beam dump obstacle card',
   mask: 'aperture pattern formula custom block phase plate vortex diffraction mask',
   screen: 'view see image spot profile camera beam profile observe pattern ccd',
   lamp: 'light bulb lighthouse all round 360 omnidirectional point lamp shine every direction torch candle circular flat 2d plane fast',
@@ -95708,7 +95708,7 @@ const PART_USES = {
   collimator: 'fibre fiber collimate launch couple out to free space connect',
   detector: USE_DETECT + ' amplified transimpedance voltage housing',
   photodiode: USE_DETECT + ' bare current no amplifier',
-  balanced: USE_DETECT + ' two diodes difference subtract homodyne heterodyne interferometer common mode rejection shot noise',
+  balanced: USE_DETECT + ' compare two beams two diodes difference subtract homodyne heterodyne interferometer common mode rejection shot noise',
   qpd: USE_DETECT + ' quadrant position beam pointing optical lever tracking alignment X Y sum',
   ccd: 'camera image sensor pixels picture frame counts noise exposure cmos array detector photograph colour bayer',
   wfs: 'wavefront sensor shack hartmann lenslets microlens aberration zernike tilt focus collimation curvature strehl adaptive optics',
@@ -95716,7 +95716,7 @@ const PART_USES = {
   spectrometer: 'spectrum measure wavelength colour spectral analyse analyze',
   chopper: 'chop modulate modulator on off pulse lock in reference wheel',
   aom: 'modulate shift frequency deflect switch acousto optic diffract pulse',
-  eom: 'modulate phase sidebands electro optic pockels pdh',
+  eom: 'modulate phase sidebands electro optic pockels voltage pdh',
   link: USE_LINK + ' plane',
   // fibre
   laser: USE_LASER + ' fibre fiber dfb',
@@ -95726,7 +95726,7 @@ const PART_USES = {
   combiner: 'combine merge join nx1 add',
   pd: USE_DETECT + ' amplified transimpedance voltage',
   pdiode: USE_DETECT + ' pigtailed bare current no amplifier',
-  bpd: USE_DETECT + ' balanced differential subtract noise cancel heterodyne',
+  bpd: USE_DETECT + ' compare balanced differential subtract noise cancel heterodyne',
   pbs: USE_SPLIT + ' ' + USE_POL,
   fmir: 'reflect mirror partial reflector end loop back',
   osa: 'spectrum measure wavelength spectral analyse analyze',

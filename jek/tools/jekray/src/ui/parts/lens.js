@@ -1,3 +1,4 @@
+import { flatPlate } from '../../state/project.js';
 import { orderRow } from '../../io/order.js';
 import { glassKey } from '../../core/glass.js';
 import { fmtWl } from '../../core/format.js';
@@ -271,7 +272,7 @@ function lensDiagram(el, rIn) {
   return box;
 }
 function lensPanel(el) {
-  panel.append(h('h3', null, el.mmw ? 'RF lens' : 'Lens'));
+  panel.append(h('h3', null, el.mmw ? 'RF lens' : flatPlate(el) ? 'Plate' : 'Lens'));
   // the lens drawn to scale, its faces' radii, its thickness and diameter on it; a face clicked goes to its radius
   const rIn = [];
   panel.append(lensDiagram(el, rIn));

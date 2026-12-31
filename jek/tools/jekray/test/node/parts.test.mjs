@@ -96,6 +96,8 @@ test('every part in every palette has the plain words it is searched by (what it
   const find = q => keys.filter(k => q.split(' ').every(w => partWords({ key: k, short: '', long: '' }).includes(w)));
   assert.ok(find('focus').includes('lens')); assert.ok(find('measure power').includes('detector'));
   for (const q of ['iris', 'block', 'dump', 'obstacle', 'card']) assert.ok(find(q).includes('stop'), q);
+  // (by the job, in a newcomer's words)
+  assert.ok(find('voltage').includes('waveplate')); assert.ok(find('compare').includes('balanced')); assert.ok(find('clean').includes('stop'));
   assert.ok(find('split').includes('cube')); assert.ok(find('beam splitter').includes('platesplit')); assert.ok(find('window').includes('window')); assert.ok(find('frequency doubling').includes('nlc'));
   // (the part with a slit's boxes, not the mask, which would take a formula for one)
   assert.equal(find('slit')[0], 'stop'); assert.equal(find('double slit')[0], 'stop'); assert.equal(find('knife edge')[0], 'stop'); assert.ok(!find('slit').includes('mask'));

@@ -12,3 +12,7 @@ someone who did not make the visit. Each says what happens, how to see it, and w
 | NB-5 | wording | The laser's Field line said "Not round because of ?, ?" with a pellicle or photodetector on the bench | A52P | fixed |
 | NB-6 | wording | A screen's "Waist at … behind" was read as behind the screen: now "before it" or "further on" | C53P | fixed |
 | NB-7 | wording | The wavefront sensor called a laser's own beam "153400 mm, converging": within a twentieth of a wave it now says flat | A55S | fixed |
+| NB-8 | finding a part | The Add list's search knew nothing of "clean", "compare", or "voltage" for the waveplate and EOM | E52S | fixed, `parts.test.mjs` |
+| NB-9 | wording | A plate beam splitter's panel was headed "Lens", and the list called it "Flat plate" | E52S | fixed, `plate-parts.test.mjs` |
+| NB-10 | hidden | A waveplate (and any driven part) says nothing of "Set by a signal" until the bench has electronics on it | A57P, E52S | for the owner |
+| NB-11 | unsaid | A new laser (2 mm radius) overfills a new photodetector (2.4 × 2.8 mm): a third of the light misses and nothing says so | A52P, A57P | for the owner |

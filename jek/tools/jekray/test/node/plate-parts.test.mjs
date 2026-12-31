@@ -36,7 +36,7 @@ test('a plate beam splitter put on level light sends half of it up and half on, 
     const s = run(nm, 's', 'platesplit'), p = run(nm, 'p', 'platesplit');
     assert.ok(Math.abs((s.up + p.up) / 2 - 0.5) < 0.03, nm + ' reflects ' + (s.up + p.up) / 2);
     assert.ok(Math.abs((s.on + p.on) / 2 - 0.5) < 0.05, nm + ' passes ' + (s.on + p.on) / 2);
-    assert.ok(s.up > p.up, 's reflects more than p');
+    assert.ok(s.up > p.up, 's reflects more than p'); assert.equal(ST.typeLabel(s.el), 'Plate beam splitter');
     for (const q of [s, p]) assert.ok(q.up + q.on <= 1 + 1e-6 && q.up + q.on > 0.9, 'all but the back face’s share accounted for');
     assert.equal(s.el.surfaces[0].coat.design, nm);
   }

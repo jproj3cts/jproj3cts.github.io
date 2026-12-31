@@ -4,7 +4,7 @@ import { tourSweep } from './tours.js';
 import { BEAM_Z } from '../core/constants.js';
 import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
-import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
+import { fmtHz, fmtLen, fmtNum, fmtStep } from '../core/format.js';
 import { labelUnit, readQuantity, stepped } from '../core/units.js';
 import { syncLine } from '../core/pulses.js';
 import {
@@ -274,7 +274,13 @@ export function numInput(id, get, onValue, opts = {}) {
   inp._reads = true;
   const trail = [];                      // the steps made by hand from where it stood: { v before, up, text after }
   let put = '';                          // the text it was last given: still there, nothing has been typed
-  const fill = () => { inp.value = show(get()); put = inp.value; fitBox(inp); };
+  // (a setting that a playing sweep moves reads to a hundredth of its steps, and in full once it stops)
+  let had, moves = 0;
+  const fill = () => {
+    const v = get();
+    moves = playing.size && !opts.fmt && isFinite(v - had) ? Math.max(moves, Math.abs(v - had)) : 0; had = v;
+    inp.value = moves ? fmtStep(v, moves / 100) : show(v); put = inp.value; fitBox(inp);
+  };
   inp._untyped = () => inp.value === put;
   // (a box still too narrow for its number: the whole of it on pointing at it)
   inp.addEventListener('pointerenter', () => { const cut = inp.scrollWidth > inp.clientWidth; if (cut) inp.title = inp.value; else if (inp._cut) inp.removeAttribute('title'); inp._cut = cut; });

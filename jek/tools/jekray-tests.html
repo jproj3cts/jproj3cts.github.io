@@ -25178,6 +25178,29 @@ const TESTS = [
     },
   },
   {
+    name: 'A setting a playing sweep moves reads short in its panel, and in full once it stops',
+    why: 'a part swept by a sine from -5 to 5 mm read -5, then 2.58819045103, then -5 again in its X box as it played. Each reading is close to where the part stands (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:800px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?smooth#demo=michelson'; document.body.append(f);
+      try {
+        const W = f.contentWindow, seen = [];
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.benches && W.JEKray.view3d && W.document.querySelector('#bench')); i++) await wait(100);
+        const J = W.JEKray, D = W.document; await wait(1500); if (J.view3d.on()) await J.view3d.set(false); await J.settled(8000);
+        const E = J.byName('Output port'); E.sweeps = { x: { min: E.x - 5, max: E.x + 5, freq: 0.5, phase: 0, wave: 'sine' } }; J.select(E.name); await wait(300);
+        const box = [...D.querySelectorAll('.rt-panel input')].find(n => n.labels && n.labels[0] && /^X\b/.test(n.labels[0].textContent.trim())); if (!box) throw new Error('no X box');
+        D.getElementById('btnPlayAll').click();
+        for (let i = 0; i < 400 && seen.length < 12; i++) { await wait(10); const t = box.value, at = E.x; if (seen.length === 0 || seen[seen.length - 1][0] !== t) seen.push([t, at]); }
+        D.getElementById('btnPauseAll').click(); await wait(400);
+        const run = seen.slice(2), ok = run.length > 5 && run.every(([t, at]) => t.replace(/[-.]/g, '').length <= 7 && Math.abs(t - at) < 0.05) && Math.abs(box.value - E.x) <= 1e-7 * Math.max(1, Math.abs(E.x));
+        if (!ok) console.log('read: ' + JSON.stringify(seen) + ', stopped ' + box.value + ' at ' + E.x);
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'A sweep of a bench with mounts starts with no trace made on the page as Play is clicked',
     why: 'the page as a reader has it, the Michelson interferometer, its mirror\u2019s range changed before each of three plays so that its steps are new places: the mounts\u2019 shadows there were worked out inside the click, 130 ms on a quick machine and most of a second on a slow one, as the trace on show, its shadows kept, had been quick. The sweep still moves the mirror (1 when all hold)',
     want: 1, tol: 0, unit: '',

@@ -9427,7 +9427,7 @@ const TESTS = [
   { group: 'Guided Labs' },
   {
     name: 'The double-slit lesson, followed by its buttons, measures λL/d at three distances and gives the bench back',
-    why: 'File › Guided Labs, Start, each part put on its place, a reading at 500, 750 and 1000 mm: the spacing on the screen within 2% of 633 nm × L / 0.5 mm each time, and afterwards the bench there was ; the name typed at the start is kept with the work and shown (the count of readings, one for the name and one for the bench)',
+    why: 'File › Guided Labs, Start, each part put on its place, a reading at 500, 750 and 1000 mm: the spacing on the screen within 2% of 633 nm × L / 0.5 mm each time, and afterwards the bench there was ; the name and student number typed at the start are kept with the work, and the name is shown (the count of readings, one for the name and one for the bench)',
     want: 5, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), E = W.Event;
@@ -9436,7 +9436,7 @@ const TESTS = [
       const until = async (f, ms = 8000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await wait(40); return f(); };
       let n = 0; const seen = [];
       D.getElementById('openGuidedLabs').click(); await wait(60); press('Start');
-      D.querySelector('[data-who=name]').value = 'Ada'; press('Start the lab');
+      D.querySelector('[data-who=name]').value = 'Ada'; D.querySelector('[data-who=number]').value = '0042'; press('Start the lab');
       try {
         for (let i = 0; i < 7; i++) { press('Next'); await wait(20); }
         press('Open bench'); await until(() => D.querySelector('#labLeft [data-part]'));
@@ -9447,7 +9447,7 @@ const TESTS = [
           const box = [...D.querySelectorAll('#labLeft [data-control]')].find(r => r.dataset.control === '2.x').querySelector('input[type=number]');
           box.value = L; box.dispatchEvent(new E('change')); await wait(300); press('Record reading'); await wait(80);
         }
-        const { rows, who } = JSON.parse(W.localStorage.getItem('gl15-slits15')); if (who.name === 'Ada' && D.querySelector('#labDialog header').textContent.includes('Ada')) n++;
+        const { rows, who } = JSON.parse(W.localStorage.getItem('gl15-slits15')); if (who.name === 'Ada' && who.number === '0042' && D.querySelector('#labDialog header').textContent.includes('Ada')) n++;
         for (const r of rows) { seen.push([r.L, r.y]); if (Math.abs(r.y / (633e-6 * r.L / 0.5) - 1) < 0.02) n++; }
       } finally { const x = D.querySelector('#labDialog[open] .close'); if (x) x.click(); W.localStorage.removeItem('gl15-slits15'); await wait(60); }
       const back = J.serialize().elements; if (back.length === 1 && back[0].name === 'Mine' && back[0].x === 7) n++;

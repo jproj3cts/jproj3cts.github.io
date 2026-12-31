@@ -385,7 +385,7 @@ function exportData(){
  const {lab,rows,who}=active,slit=lab.kind==='slits',fit=slit?null:fitDelays(rows);
  const head=slit?['L_mm','left_peak_mm','right_peak_mm','spacing_mm','ideal_mm','wavelength_nm','separation_mm','width_mm']:['mirror_x_mm','reference_A_ns','rail_B_ns','delta_t_ns','fit_ns','residual_ns','slope_ns_per_mm','intercept_ns','speed_m_per_s','slope_se_ns_per_mm','speed_se_m_per_s'];
  const cells=r=>slit?[r.L,r.left,r.right,r.y,r.ideal,r.nm,r.d,r.a]:[r.L,r.A,r.B,r.y,fit.m*r.L+fit.b,r.y-fit.m*r.L-fit.b,fit.m,fit.b,fit.v,fit.se,fit.sv];
- const text=lessonCsv([['name','group','lab','recorded',...head],...rows.map(r=>[who?.name||'',who?.group||'',lab.title,r.at||'',...cells(r)])]);
+ const text=lessonCsv([['name','student_number','group','lab','recorded',...head],...rows.map(r=>[who?.name||'',who?.number||'',who?.group||'',lab.title,r.at||'',...cells(r)])]);
  downloadFile(safeFileName(lab.title+(who?.name?' - '+who.name:''))+'.csv',new Blob([text],{type:'text/csv'}))
 }
 
@@ -423,8 +423,8 @@ function restore(){
 // the CSV. Not offered again to the next student at the same computer.
 function askName(){
  reset();const w=active.who||{};
- const start=()=>{const v=k=>dialog.querySelector('[data-who='+k+']').value.trim();active.who={name:v('name'),group:v('group')};present()};
- openCard('who','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(active.lab.title)+'</small></div><span class="grow"></span>'+closeBtn(()=>active.who?present():end())+'</header><section><h1>Whose work is this?</h1><p>Your name goes on your readings, so your teacher can tell whose they are. It stays in this browser.</p><div class="row who"><label>Name<input data-who="name" maxlength="80" autocomplete="off" value="'+esc(w.name)+'"></label><label>Class or group<input data-who="group" maxlength="80" autocomplete="off" value="'+esc(w.group)+'"></label></div></section><div class="glfoot"><span class="grow"></span>'+next(active.who?'Done':'Start the lab',start)+'</div>');
+ const start=()=>{const v=k=>dialog.querySelector('[data-who='+k+']').value.trim();active.who={name:v('name'),number:v('number'),group:v('group')};present()};
+ openCard('who','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(active.lab.title)+'</small></div><span class="grow"></span>'+closeBtn(()=>active.who?present():end())+'</header><section><h1>Whose work is this?</h1><p>These go on your readings, so your teacher can tell whose they are. They stay in this browser.</p><div class="row who"><label>Name<input data-who="name" maxlength="80" autocomplete="off" value="'+esc(w.name)+'"></label><label>Student number<input data-who="number" maxlength="40" autocomplete="off" value="'+esc(w.number)+'"></label><label>Class or group<input data-who="group" maxlength="80" autocomplete="off" value="'+esc(w.group)+'"></label></div></section><div class="glfoot"><span class="grow"></span>'+next(active.who?'Done':'Start the lab',start)+'</div>');
  const box=dialog.querySelector('[data-who=name]');box.focus();
  dialog.querySelectorAll('[data-who]').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();start()}})
 }

@@ -11,7 +11,7 @@ open and comes back when you leave it.
 
 Open **File › Guided Labs…**. A bench from the cloud has to be closed first (**File › New bench**).
 
-A lab begins by asking whose work it is. The name and the class or group are optional and need no account. The name is
+A lab begins by asking whose work it is. The name, student number and class or group are optional and need no account. The name is
 shown at the top of each slide, where it can be changed, and is on every row of the readings.
 
 ## The two built-in labs
@@ -53,7 +53,7 @@ the lab. The two built-in labs have marked places, because their readings are wo
 A lab opened from a file can only fill in a lesson's own words and settings, so one from someone else is safe to open.
 
 The student's readings are kept in their browser until they finish the lab. **CSV**, on the last slides of the two built-in
-labs, saves them with the student's name, group, the lab and the time of each reading. It needs no account.
+labs, saves them with the student's name, number and group, the lab and the time of each reading. It needs no account.
 
 ## Assumptions
 

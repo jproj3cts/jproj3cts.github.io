@@ -56,7 +56,7 @@ import {
   H, W, getCss, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, FIBRE_HANDLE_3D, cableFeet, cableFeetKey, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, mostShare, requestRender, resize, bodyAhead, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
-  otherHalves, scatFadeOf, fanFade, scatLevel, FSYM, whiteRuns
+  drawnRays, otherHalves, scatFadeOf, fanFade, scatLevel, FSYM, whiteRuns
 } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
@@ -3909,14 +3909,14 @@ export const V3D = (() => {
   function light(box, bb) {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
-    const groups = new Map(), rays = shownLight().rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0, CL = cycleLight(shownLight());
+    const groups = new Map(), rays = drawnRays(shownLight().rays || []), byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0, CL = cycleLight(shownLight()), turns = CL && new Map(shownLight().rays.map((r, i) => [r, CL.rays[i]]));
     const ws = R.whiteAt = whiteStep(), white = ws === null ? null : whiteRuns(rays, 1.3 / 2 ** ws);
     let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
     const rb = box.isEmpty() ? bb : new T.Box3(new T.Vector3(Math.max(bb.min.x, box.min.x - 40), Math.max(bb.min.y, box.min.y - 40), bb.min.z), new T.Vector3(Math.min(bb.max.x, box.max.x + 40), Math.min(bb.max.y, box.max.y + 40), bb.max.z));
     for (let n = 0; n < rays.length; n++) {
-      const r = rays[n], cl = CL && !r.sc ? CL.rays[n] : null;
+      const r = rays[n], cl = CL && !r.sc ? turns.get(r.of || r) : null;
       if (r.bench !== project.tab || !r.pts || r.pts.length < 4) continue;
       // (by power, as on the bench: against the bench's brightest source, the faintest gone)
       // (a particle's scattered light, far below the beam that drives it, is the faintest steps that show: as on the bench)

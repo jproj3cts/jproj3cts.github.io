@@ -227,6 +227,16 @@ export const metricFams = el => {
   const own = METRIC_FAMS.filter(([f]) => f === 'field');
   return [...own, ...METRIC_FAMS.filter(([f]) => f !== 'field').map(([f, t]) => [f, f === 'rays' && metricKind(el) === 'screen' ? t + ', from the ' + (screenReadFrom(screenStats(el)).join(' and the ') || 'beams') : t])];
 };
+/* The far end of a tolerance study's trials (sorted, lowest first), by which way the reading is wanted: large (power, coupling),
+   small (a spot), or at what the bench as set gives (a place, a tilt: either side of it is as bad). most: what 90% of them
+   keep to, says: in what words; worst: the trial furthest gone */
+export function trialsWorst(samples, nominal, M) {
+  const n = samples.length, want = !M || M.absolute || !isFinite(nominal) || nominal === null ? 'match' : M.goals[0];
+  if (want === 'max') return { most: samples[Math.min(n - 1, Math.floor(0.1 * n))], says: ', 90% at least ', worst: samples[0] };
+  if (want === 'min') return { most: samples[Math.min(n - 1, Math.floor(0.9 * n))], says: ', 90% at most ', worst: samples[n - 1] };
+  const at = nominal !== null && isFinite(nominal) ? nominal : samples[n >> 1], off = samples.map(v => Math.abs(v - at)).sort((a, b) => a - b);
+  return { most: off[Math.min(n - 1, Math.floor(0.9 * n))], says: ', 90% no further from nominal than ', worst: Math.abs(samples[0] - at) > Math.abs(samples[n - 1] - at) ? samples[0] : samples[n - 1] };
+}
 export const metricByKey = key => METRICS.find(m => m.key === key);
 /* a measure's name as this part gives it: a screen's width is one thing from rays and another from beams (widthName) */
 export const metricName = (key, el) => { const m = metricByKey(key); return !m ? '' : m.name && el ? m.name(el) : m.label; };
@@ -538,7 +548,8 @@ export function* optimiseGen(vars, terms, opts) {
     const P = vars.map(perm), samples = [{ u: toU(start), m: startMerit }];
     for (let s = 0; s < S; s++) { const u = P.map(p => (p[s] + rnd()) / S); samples.push({ u, m: yield* f(u) }); yield* turn(); }
     samples.sort((a, b) => a.m - b.m);
-    // Nelder-Mead from the best sample, then once more from where it ended with a small simplex
+    // Nelder-Mead from the best sample, then again from where each ended, at full size: a simplex can close up part way along a
+    // valley, and a small one started there closes up as soon. Settled is where a fresh one gains no more than a thousandth
     const nm = function* (u0, step) {
       let simp = [u0.slice()];
       for (let i = 0; i < n; i++) { const u = u0.slice(); u[i] = u[i] + step <= 1 ? u[i] + step : u[i] - step; simp.push(u); }
@@ -565,7 +576,10 @@ export function* optimiseGen(vars, terms, opts) {
       return false;
     };
     yield* nm(samples[0].u, 0.08);
-    if (evals < budget) settled = yield* nm(toU(best.x), 0.01);
+    while (evals < budget && !settled) {
+      const was = best.m, done = yield* nm(toU(best.x), 0.08);
+      if (done && was - best.m <= 1e-3 * Math.abs(was - startMerit) + 1e-12 * (1 + Math.abs(was))) settled = true;
+    }
   }
   const improved = best.m < startMerit, uB = toU(best.x), uS = toU(start);
   const ends = uB.map(u => (Math.abs(u) < 1e-4 ? -1 : Math.abs(u - 1) < 1e-4 ? 1 : 0)), outside = uS.map(u => u < -1e-9 || u > 1 + 1e-9);

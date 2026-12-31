@@ -1709,7 +1709,7 @@ export function sweepJobSaid(fresh) {
 export function studyText(j) {
   const el = (performance.now() - j.t0) / 1000, left = j.i > 0 && j.i < j.n && el > 1 ? el * (j.n - j.i) / j.i : null;
   const lt = left !== null ? leftText(left) : '';
-  return j.what + ': ' + j.i + ' of ' + j.n + (j.unit ? ' ' + j.unit : '') + (lt ? ' (' + lt + ')' : '');
+  return j.what + ': ' + j.i + (j.n ? ' of ' + j.n : '') + (j.unit ? ' ' + j.unit : '') + (lt ? ' (' + lt + ')' : '');
 }
 /* A picture of the bench asked for while its light is still being worked out waits for it (the plain beams stood in for the field in it, and nothing said so): a line says what for,
    with a button to have it as it stands. true: make it now; false: another bench has come up meanwhile, and this one's picture is not made. Light that plays, a sweep or a drive on

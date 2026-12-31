@@ -7,6 +7,10 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'The <b>optimiser</b> says it has settled only when a fresh start from its best gains nothing. It could stop part way along a slow slope.',
+    'A <b>tolerance study</b> gives its 90% figure and its worst trial on the side that is bad for the reading: the lowest power, the largest spot, or the furthest from nominal either way.',
+    'Fixed: <b>unpolarised rays</b> were drawn brighter after a coated plate than before it.',
+    'A wavefront sensor’s reading says when the diffracted field’s grid is <b>too coarse</b> to trust it.',
     'The <b>wavefront sensor</b> reads a flat beam as flat to the edge, holds its tilt steady in noise, and says when Gaussian beams leave a lens’s aberration out of its reading.',
     'A setting typed <b>past what a part can be</b> is held to its limit at once, with a word beside it.',
     'A bench <b>saved or shared while a sweep plays</b> keeps its holders where they belong.',

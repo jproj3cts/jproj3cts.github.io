@@ -871,7 +871,7 @@ const RAY_CHUNK = 30000;              // segments drawn into the layer per frame
    rays now; moving the view starts it afresh */
 const trail = { cv: null, last: null, key: '' };
 function drawTrail() {
-  const rays = shownLight().rays, key = [V().cx, V().cy, V().scale, W, H, DPR, project.tab, lightLayer].join('|');
+  const rays = drawnRays(shownLight().rays), key = [V().cx, V().cy, V().scale, W, H, DPR, project.tab, lightLayer].join('|');
   if (typeof document.createElement !== 'function') return;
   const cv = trail.cv || (trail.cv = document.createElement('canvas')), c = cv.getContext('2d');
   if (cv.width !== canvas.width || cv.height !== canvas.height || trail.key !== key) {
@@ -891,7 +891,7 @@ function drawTrail() {
 }
 function drawRays() {
   if (figure && figure.noLight) return;                                  // a figure with the light left out
-  const rays = shownLight().rays;
+  const rays = drawnRays(shownLight().rays);
   if (rays.length < RAY_LAYER_MIN || exporting || typeof document.createElement !== 'function') { drawRaysOn(ctx, rays); return; }
   // (while sweeps play the rays change every frame: drawn at the screen's own resolution then, and finer once they stop)
   const moving = hooks.playing(), frameKey = [W, H, DPR, project.tab, lightLayer, byPowerOn(), lightOf().rayWidth || 0, !!lightOf().glow, moving].join('|'), key = [V().cx, V().cy, V().scale, frameKey].join('|');
@@ -1057,6 +1057,29 @@ function drawScatFans() {
   }
   ctx.restore();
 }
+/* An unpolarised source's rays are traced twice, their s and p halves, one on the other until a part turns them different ways.
+   Where both run on one line it is one ray of light, drawn once with the two's power: stroked one over the other wherever
+   their shares differed, the light came out of a coated plate brighter than it went in. Kept for the list; a pair's one
+   carries the stronger of the two it stands for (of) */
+const raysDrawn = new WeakMap();
+export function drawnRays(rays) {
+  let out = raysDrawn.get(rays);
+  if (out) return out;
+  out = []; let rid = null, any = false; const at = new Map();
+  for (const r of rays) {
+    if (r.rid !== rid) { at.clear(); rid = r.rid; }                       // (a ray's two halves come one after the other)
+    const i = at.get(r.ev), q = i === undefined ? null : out[i];
+    if (q && !q.of && q.fam !== r.fam && q.src === r.src && q.colour === r.colour && q.bench === r.bench && q.sc === r.sc && oneLine(q.pts, r.pts) && oneLine(q.zs || [], r.zs || [])) {
+      const of = q.w >= r.w ? q : r;
+      out[i] = { ...of, w: q.w + r.w, of }; any = true; continue;
+    }
+    at.set(r.ev, out.length); out.push(r);
+  }
+  if (!any) out = rays; else if (rays.base) out.base = drawnRays(rays.base);
+  raysDrawn.set(rays, out);
+  return out;
+}
+const oneLine = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 1e-6) return false; return true; };
 function drawRaysOn(ctx, rays, shared) {
   ctx.save();
   ctx.globalCompositeOperation = glowOp();
@@ -1075,7 +1098,7 @@ function drawRaysOn(ctx, rays, shared) {
     if (r.bench !== project.tab || r.sc === 2) continue;        // (sc 2: a particle's scattered ray off the cut the bench plane shows; 3D draws it)
     // a few steps: lines in one step are one stroke, and do not pile up where they cross; by power, the faintest go
     // (one a drive changes: as its most is drawn, times what it is of that, in finer steps)
-    const c = at && at.get(r), p = byPow ? rayPowerShare(r, lastTrace, byPow, tops) : r.w / (tops.get(r.src) || 1), strength = q => (byPow ? 0.8 * powerFade(q) : rayAlpha(q)) * dens;
+    const c = at && at.get(r.of || r), p = byPow ? rayPowerShare(r, lastTrace, byPow, tops) : r.w / (tops.get(r.src) || 1), strength = q => (byPow ? 0.8 * powerFade(q) : rayAlpha(q)) * dens;
     const alpha = c ? strength(mostShare(p, c, byPow)) * c[0] : strength(p);
     // (a particle's scattered light is far below the beam that drives it: by power it is the faintest step that shows, never nothing)
     const lvl = c && !r.sc ? Math.round(alpha * 60) / 5 : byPow ? Math.max(r.sc ? scatLevel(r, tops) : 0, Math.round(alpha * 12)) : r.sc ? scatLevel(r, tops) : Math.max(1, Math.round(alpha * 12));

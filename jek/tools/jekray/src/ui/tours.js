@@ -15,7 +15,7 @@ import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, metricFams, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
   closedKey, closedName, scanBench, metricBare, metricRaw, metricRead, metricText, metricTexts, metricsOf, monteCarloGen, plotGone, optimiseGen, optimiseSaid, runStudy, scanGen, scanPeaks,
-  scanValue, sensitivityGen, studyJob
+  scanValue, sensitivityGen, studyJob, trialsWorst
 } from './optimise.js';
 import { SW_AIM, SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
@@ -597,13 +597,14 @@ export function wireTours() {
       const table = h('table', { class: 'rt-sens' }, head);
       const top = S.rows.length ? S.rows[0].worst : 0;
       for (const r of S.rows) {
-        const d = (v, meet) => meet ? 'the parts meet' : v === null ? 'no reading' : (v > 0 ? '+' : '') + metricText(key, v), end = (v, meet) => h('td', Object.assign({ class: 'n' }, meet ? { title: meet } : null), d(v, meet));
+        const none = 1e-9 * Math.max(Math.abs(S.base) || 0, top), zero = v => (Math.abs(v) <= none ? 0 : v);
+        const d = (v, meet) => meet ? 'the parts meet' : v === null ? 'no reading' : (zero(v) > 0 ? '+' : '') + metricText(key, zero(v)), end = (v, meet) => h('td', Object.assign({ class: 'n' }, meet ? { title: meet } : null), d(v, meet));
         table.append(h('tr', null,
           h('td', null, r.part + ': ' + r.name),
           end(r.dLo, r.meetLo),
           end(r.dHi, r.meetHi),
-          h('td', { class: 'n' }, r.meetLo && r.meetHi ? '' : metricText(key, r.worst)),
-          h('td', { style: 'width:28%' }, r.meetLo && r.meetHi ? '' : h('span', { class: 'bar', style: 'width:' + (top ? Math.max(2, 100 * r.worst / top) : 2) + '%' }))));
+          h('td', { class: 'n' }, r.meetLo && r.meetHi ? '' : metricText(key, zero(r.worst))),
+          h('td', { style: 'width:28%' }, r.meetLo && r.meetHi || !zero(r.worst) ? '' : h('span', { class: 'bar', style: 'width:' + (top ? Math.max(2, 100 * r.worst / top) : 2) + '%' }))));
       }
       sens.replaceChildren(table);
       const [base, all, rss] = metricTexts(key, [S.base, S.rows.reduce((a, r) => a + r.worst, 0), S.rss]);
@@ -615,12 +616,13 @@ export function wireTours() {
       const n = samples.length;
       const mean = samples.reduce((a, b) => a + b, 0) / n;
       const sd = Math.sqrt(samples.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n);
+      const bad = trialsWorst(samples, nominal, metricByKey(key));
       const pick = q => samples[Math.min(n - 1, Math.floor(q * n))];
       sens.replaceChildren();
       hist.style.display = 'block';
       drawHistogram(hist, samples, key);
-      const t = metricTexts(key, [nominal, mean, sd, pick(0.5), pick(0.9), samples[n - 1]]);
-      result.textContent = (S.asked > S.done ? 'Stopped after ' + S.done + ' of ' + S.asked + '. ' : '') + n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + ', 90% within ' + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
+      const t = metricTexts(key, [nominal, mean, sd, pick(0.5), bad.most, bad.worst]);
+      result.textContent = (S.asked > S.done ? 'Stopped after ' + S.done + ' of ' + S.asked + '. ' : '') + n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + bad.says + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
     };
     document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
     const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun');

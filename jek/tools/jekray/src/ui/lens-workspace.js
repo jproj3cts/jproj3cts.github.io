@@ -1608,7 +1608,10 @@ function openPop(btn, P, D, key, q, i) {
   const apply = fn => { closePop(); edit((PP, asm) => { const dd = designOf(asm); fn(dd); }); };
   // below the button, or above it when there is no room below
   let above = null;
-  const place = () => { if (!pop) return; const r = btn.getBoundingClientRect(), ph = pop.offsetHeight;
+  const place = () => { if (!pop) return; const r = btn.getBoundingClientRect();
+    // (that side is the one with room for the tallest kind)
+    if (above === null) { const at = sel.value; let tall = 0; for (const o of sel.options) { sel.value = o.value; fill(); tall = Math.max(tall, pop.offsetHeight); } sel.value = at; fill(); above = r.bottom + 6 + tall > window.innerHeight - 8 && r.top - 6 - tall >= 8; }
+    const ph = pop.offsetHeight;
     pop.style.left = Math.max(8, Math.min(window.innerWidth - 300, r.left - 120)) + 'px';
     // (on the side it opened on, as long as it fits there: choosing another kind does not move the buttons across the row)
     const under = r.bottom + 6 + ph <= window.innerHeight - 8, over = r.top - 6 - ph >= 8;

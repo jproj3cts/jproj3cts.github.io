@@ -751,7 +751,7 @@
   .rt-menu.rt-imenu > button.rt-off .k.rt-why, .rt-ctx button.rt-off .k.rt-why { font: 600 0.68rem var(--jek-sans, inherit); letter-spacing: 0.04em; text-transform: uppercase; color: var(--jek-ink-soft); }
   .rt-btn.rt-off:not(.rt-proneed):not(.rt-acctneed) { opacity: 0.5; }
   .rt-imenu .rt-menunote { padding: 0.25rem 0.9rem 0.2rem 2.35rem; font-size: 0.75rem; }
-  .rt-imenu [aria-checked="false"] .ic { opacity: 0; }
+  .rt-imenu [aria-checked="false"] .ic, .rt-imenu > button[aria-checked="false"]:hover .ic { opacity: 0; }
   .rt-imenu .rt-dot { margin-left: 0.35rem; }
   .rt-sub { position: relative; }
   .rt-sub::after { content: '\25b8'; margin-left: auto; padding-left: 1.5rem; font-size: 0.7rem; opacity: 0.7; }

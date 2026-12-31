@@ -477,6 +477,16 @@ export function clipNote(el, R = popState.key && popState.key === popKeyOf(shown
   return { small: false, text: 'The beam is wider than this part: ' + (share > 0 ? 'about ' + share + ' % of its light' : 'some of its light') +
     ' goes round the rim, traced on its own, and the field through it is clipped (its pilot beam refitted after). A larger aperture, or a smaller beam, keeps it whole.' };
 }
+/* What the field run is unsure of on the light's way to a part, for a part that reads it (a wavefront sensor): the parts met by
+   the beams that end there after which the grid could not follow the light, in words; '' where it could */
+export function faceDoubt(el, R = popState.result && popState.key === popKeyOf(shownBeams(), popSources()) ? runSaid(popState.result) : null) {
+  if (!R || lightMode() !== 'field') return '';
+  const B = lastTrace.beams || [], met = new Set(), srcs = new Set();
+  for (const b of B) if (b.endEl === el.id && !b.fan) for (let q = b, n = 0; q && n < 200; q = B[q.parent], n++) { if (q.ev) met.add(q.ev.el); srcs.add(q.src); }
+  const at = [...new Set(['steep', 'coarse', 'full'].flatMap(k => [...(R.notes[k] || [])]))].filter(id => met.has(id)).map(id => (getEl(String(id).split(':')[0]) || {}).name).filter(Boolean);
+  if (!at.length) return '';
+  return 'The field\u2019s grid is too coarse for the light after ' + [...new Set(at)].join(', ') + ', so this reading is not to be trusted: ' + finerHint([...srcs].map(getEl).filter(Boolean), 'use more points') + '.';
+}
 const FIELD_COMES = 'Computing the field\u2026';
 /* that note as a panel shows it: while the drives or a sweep play each step's field is worked out anew, and the last one's
    line stands meanwhile, as with the short one in its place all that is under it moved up and down */

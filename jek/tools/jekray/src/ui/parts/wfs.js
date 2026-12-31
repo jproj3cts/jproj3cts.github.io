@@ -9,6 +9,7 @@ import { bindSync, helpLine, panel, propTable } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { plotCsv, plotSaveRow } from '../plots.js';
 import { setProp } from '../say.js';
+import { faceDoubt } from '../heavy.js';
 import { changed } from '../actions.js';
 import { checkpoint } from '../tabs.js';
 
@@ -100,7 +101,7 @@ export function wfsSection(el, picture) {
     setProp(busy, 'hidden', !b || !!hooks.playing());
     for (const n of [cv, rows, terms, key]) n.classList.toggle('rt-stale', !!old);
     if (!C) return;
-    const W = wfsRead(el, C), F = W && W.fit, r = [];
+    const W = wfsRead(el, C), F = W && W.fit, r = [], doubt = C.mW > 0 ? faceDoubt(el) : '';
     // (under a millionth of a pixel at the pixels, less than one count moves a spot by, a slope is the sum's own rounding: 0)
     const least = W ? 1e-6 * ccdGrid(C.of).px / W.d : 0, slope = v => (Math.abs(v) < least ? 0 : v), height = v => (F && v < least * F.a ? 0 : v);
     if (!(C.mW > 0)) r.push(['Light', 'None reaches its pixels']);
@@ -108,12 +109,12 @@ export function wfsSection(el, picture) {
     else {
       r.push(['Lenslets lit', String(W.spots.length)], ['Tilt across', fig(slope(F.tiltU) * 1e3) + ' mrad']);
       if (!F.line) r.push(['Tilt up', fig(slope(F.tiltV) * 1e3) + ' mrad']);
-      r.push(['Wavefront radius', Math.abs(F.curv) * F.a * F.a / 2 < W.nm * 1e-6 / 20 ? 'flat, to a twentieth of a wave' : fig(1 / Math.abs(F.curv), 4) + ' mm, ' + (F.curv > 0 ? 'converging' : 'diverging')]);
+      r.push(['Wavefront radius', !doubt && Math.abs(F.curv) * F.a * F.a / 2 < W.nm * 1e-6 / 20 ? 'flat, to a twentieth of a wave' : fig(1 / Math.abs(F.curv), 4) + ' mm, ' + (F.curv > 0 ? 'converging' : 'diverging')]);
       if (F.line) r.push(['', 'Its light is a fan of rays in the bench\u2019s plane, on one row of lenslets. For the whole wavefront, use Gaussian beams or the diffracted field.']);
       else {
         const s = height(F.rms) / (W.nm * 1e-6);
         r.push(['RMS', fig(height(F.rms) * 1e6) + ' nm (' + fig(s) + ' waves), ' + OFF_SAYS[A.off]], ['Peak to valley', fig(height(F.pv) * 1e6) + ' nm']);
-        if (s < 0.1) r.push(['Strehl ratio', Math.exp(-((2 * Math.PI * s) ** 2)).toFixed(3) + ' (from the RMS)']);
+        if (s < 0.1 && !doubt) r.push(['Strehl ratio', Math.exp(-((2 * Math.PI * s) ** 2)).toFixed(3) + ' (from the RMS)']);
         r.push(['Pupil', fig(2 * F.a) + ' mm across'], ['Left of the slopes', fig(slope(F.left) * 1e6) + ' \u00b5rad RMS']);
       }
       const near = W.spots.filter(q => Math.max(Math.abs(q.du), Math.abs(q.dv)) > 0.8 * wfsMost(A, W.nm) * W.d).length;
@@ -121,7 +122,7 @@ export function wfsSection(el, picture) {
     }
     if (C.mW > 0) r.push(['Exposure', C.exposure < 1e-3 ? fig(C.exposure * 1e6) + ' ns' : C.exposure < 1 ? fig(C.exposure * 1e3) + ' \u00b5s' : fig(C.exposure) + ' ms']);
     if (C.mW > 0) r.push(['Read from', { rays: 'the rays', gauss: 'the Gaussian beams', field: 'the diffracted field' }[lightMode()]]);
-    const lost = F && !F.line ? wfsLost(el) : ''; if (lost) r.push(['', lost]);
+    const lost = F && !F.line ? wfsLost(el) || doubt : ''; if (lost) r.push(['', lost]);
     if (C.full || C.top) r.push(['', 'Saturated: ' + (A.auto ? 'too bright for the shortest exposure, so dim the light.' : 'shorten the exposure or dim the light.')]);
     const s2 = JSON.stringify([r, F && F.coef]);
     if (s2 !== sig) {

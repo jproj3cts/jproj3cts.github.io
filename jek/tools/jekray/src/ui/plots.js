@@ -129,8 +129,10 @@ export function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
     const room = opt.titleRoom || (c.canvas.clientWidth || right + 6) - 30;
     let t = titleY, px = parseFloat(c.font) || 11;
     while (c.measureText(t).width > room && px > 8.5) { px -= 0.5; c.font = c.font.replace(/[\d.]+px/, px + 'px'); }
-    while (c.measureText(t + '\u2026').width > room && t.length > 4) t = t.slice(0, -1);
-    c.fillText(t === titleY ? t : t.trimEnd() + '\u2026', 2, A.t - 8);
+    // (its unit is kept: what is cut short is the name before it)
+    const unit = (/(, [^,()]+| \([^()]*\))$/.exec(titleY) || [''])[0], end = '\u2026' + unit;
+    if (c.measureText(t).width > room) { t = titleY.slice(0, titleY.length - unit.length); while (c.measureText(t + end).width > room && t.length > 4) t = t.slice(0, -1); t = t.trimEnd() + end; }
+    c.fillText(t, 2, A.t - 8);
   }
   c.restore();
 }

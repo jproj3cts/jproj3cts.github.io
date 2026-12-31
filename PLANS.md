@@ -224,6 +224,8 @@ would open a new tab beside the bench they are meant for.
   between the two until the trace's own limit (26,000 stretches of beam): 19 s with a cube and a plate, over a minute with two cubes, most of it in `hardShare` and `regionAt` (`engines/beam-cut.js`).
   Laid out as a bench is, neither takes a tenth of a second. Not looked into: keeping a cut beam's shares as an uncut one's are (`regionShares`), or tracing in the page's worker when an added part makes it long.
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
+  - "A part dragged in the diffracted field: the field stays drawn and follows…" (Smoothness; found locally, 31 Dec 2026, on a busy machine): it wants two fresh fields within 15 s of dragging
+    and saw one. Alone it failed once in two runs on main (b8d17ac1) and passed on the next, so a slow machine most likely; not mended.
   - "A sweep's row says the rate its field plays at when each step holds the clock…" and "On a short bench the scattering's bar stands clear of the low-resolution preview's box" (GitHub, 30 Dec 2026, in one run):
     the second's page drew no frame in 2 s, so most likely a starved machine; not proved.
   - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026): it looks at work while it goes on, and a quick machine may be done too

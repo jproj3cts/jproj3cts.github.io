@@ -9485,7 +9485,7 @@ const TESTS = [
       const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), id = 'ABCDEFGHI2';
       const lab = { format: 'jeklab', version: 5, id: 'x', kind: 'custom', title: 'Fold', controls: [], pinned: [], bench: { format: 'jekray', version: 1, name: 'Fold', elements: [{ id: 's', type: 'source', name: 'Laser', x: 0, y: 0 }] },
         pages: [{ stage: 0, title: 'One', text: 'First.', eq: '', art: 'none', action: '', target: null }, { stage: 2, title: 'Build', text: 'Build it.', eq: '', art: 'layout', action: 'align', target: null }, { stage: 5, title: 'Two', text: 'Second.', eq: '', art: 'none', action: '', target: null }] };
-      const real = W.fetch; let version = 1, closed = false, n = 0;
+      const real = W.fetch, at = W.location.pathname + W.location.search + W.location.hash; let version = 1, closed = false, n = 0;
       W.fetch = (u, o) => (!String(u).endsWith('/v1/labs/' + id) ? real.call(W, u, o) : Promise.resolve(new W.Response(JSON.stringify(closed ? { error: { code: 'closed', message: 'This lab is closed.' } } : { id, version, lab }), { status: closed ? 410 : 200, headers: { 'Content-Type': 'application/json' } })));
       const text = () => (D.getElementById('labDialog').open ? D.getElementById('labDialog').textContent : ''), shut = async () => { const x = D.querySelector('#labDialog[open] .close'); if (x) x.click(); await wait(80); };
       const press = t => { const b = [...D.querySelectorAll('#labDialog[open] button')].find(q => q.textContent.startsWith(t)); if (b) b.click(); return !!b; };
@@ -9496,7 +9496,7 @@ const TESTS = [
         press('Start the lab'); await wait(60); press('Next'); await wait(60); await shut();
         version = 2; await go(); seen.push(text()); if (/Carry on with Ada/.test(text()) && press('Carry on')) { await wait(80); if (/First\./.test(text()) && /Ada/.test(text())) n++; }
         await shut(); closed = true; await go(); seen.push(text()); if (/This lab is closed\./.test(text())) n++;
-      } finally { await shut(); W.fetch = real; W.localStorage.removeItem('gl15-link-' + id); W.history.replaceState(null, '', W.location.pathname + W.location.search); }
+      } finally { await shut(); W.fetch = real; W.localStorage.removeItem('gl15-link-' + id); W.history.replaceState(null, '', at); }
       if (n !== 3) console.log('lab link', seen);
       return n;
     },

@@ -21006,6 +21006,26 @@ const TESTS = [
     },
   },
   {
+    name: 'The panel keeps its place when a holder is chosen',
+    why: 'a sensor’s panel scrolled down to its Holder, and Post and base chosen: the holder’s bodies joined what was selected and the panel jumped to its top. Expected: 1',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), panel = D.getElementById('panel'), was = panel.style.cssText, out = [];
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0 }, { type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180 }, { type: 'mirror', id: 'N', name: 'N', x: 0, y: 60, angle: 180 }] });
+      try {
+        panel.style.maxHeight = '260px'; panel.style.overflowY = 'auto'; J.select('M'); await wait(150);
+        const pick = () => [...panel.querySelectorAll('.rt-pt-row')].find(x => /^Stock holder/.test(x.textContent)).querySelector('select');
+        for (const k of [1, 0]) {
+          panel.scrollTop = 200; await wait(60); const top = panel.scrollTop, s = pick(); s.value = s.options[k].value; s.dispatchEvent(new Event('change', { bubbles: true })); await wait(400);
+          out.push(top > 100 && Math.abs(panel.scrollTop - top) < 60);
+        }
+        panel.scrollTop = 200; J.select('N'); await wait(150); out.push(panel.scrollTop === 0);      // (another part's panel starts at its top)
+      } finally { panel.style.cssText = was; }
+      if (!out.every(Boolean)) console.log('panel place', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'What is typed in a number box is on the bench before anything reads it: Ctrl+S, the page closed, a click elsewhere, Undo and a call; and the digits of “300 mV” never stay on it as volts',
     why: 'a generator’s amplitude typed a key at a time to “300 mV”: from the space on the bench has the 1 V it had, and the file Ctrl+S saves with the caret still in the box has 0.3 V (it had 300); “2k” and pagehide; a servo’s integral gain, whose 0.7 s wait lost it, by Ctrl+S, pagehide, the page hidden, a button’s click with the caret left in the box, a script’s call and Undo (which then takes that very entry back); Ctrl+C takes nothing. Expected: 1',
     want: 1, tol: 0, unit: '',

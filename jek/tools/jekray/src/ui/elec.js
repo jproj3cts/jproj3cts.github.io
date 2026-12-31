@@ -531,6 +531,14 @@ function elecChopperPanel(el) {
 const ACT_LABEL = { fmBw: 'Tuning bandwidth (Hz)', fmF0: 'Tuning resonance (Hz)', fmQ: 'Its Q', modBw: 'Modulation bandwidth (Hz)', rfBw: 'RF bandwidth (Hz)',
   steerF0: 'Mount resonance (Hz)', steerQ: 'Its Q', piezoF0: 'Piezo resonance (Hz)', piezoQ: 'Its Q', retBw: 'Bandwidth (Hz)' };
 const actRows = (el, keys) => keys.map(k => param(ACT_LABEL[k], el, k, { wide: true }));
+/* why a wire let go over a part joined nothing (ui/pointer.js), from: the port it came from; and where an input of the part's
+   is had by a tick in its panel (elecOpticPanel, on a bench with electronics), which tick */
+export function noPortSays(el, from) {
+  const want = ELEC.dirOf(from) === 'in' ? 'out' : 'in', word = want === 'in' ? 'input' : 'output', P = portsOf(el).filter(q => q.elec);
+  if (P.some(q => q.elec === want || q.elec === 'io')) return 'Let the wire go on ' + el.name + '\u2019s ' + word + ' itself: the dot at its edge';
+  const tick = want === 'out' || !project.elements.some(e => e.type === 'elec') ? '' : el.type === 'waveplate' && !el.mod ? 'Set by a signal' : isLaser(el) && !(el.mmw && el.mmw.tx === 'up') ? 'External control' : el.type === 'mirror' && !el.film && !el.metal && !el.retro ? 'Steered by signals' : '';
+  return el.name + ' has no ' + word + ' for a wire' + (tick ? '. For one, tick \u201c' + tick + '\u201d under Electronics in its Setup' : '');
+}
 /* an optical part's electrical settings and ports, in its panel */
 function elecOpticPanel(el) {
   const X = elecExtra(el);

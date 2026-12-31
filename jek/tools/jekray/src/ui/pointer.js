@@ -22,6 +22,7 @@ import { lastTrace, zOf } from '../engines/trace.js';
 import { bodyTop } from '../core/topview.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
+import { noPortSays } from './elec.js';
 import { hitSurface } from './parts/hits.js';
 import { PART_UI } from './parts/registry.js';
 import { panelHeld, renderPanel, syncPanel } from './panel.js';
@@ -243,7 +244,12 @@ function endPointer(e) {
       }
       changed(true);
     } else if (F && !to) removeFibre(F);        // pulled off its port: the fibre goes
-    else requestRender();
+    else {
+      // a new wire let go over a part, on no port of it: why it joined nothing
+      const on = !to && ELEC.dirOf(d.from) ? hitTest(e.clientX - rect.left, e.clientY - rect.top) : null;
+      if (on && on.id !== d.from[0] && on.type !== 'draw') toast(noPortSays(on, d.from), true);
+      requestRender();
+    }
     return;
   }
   if (drag.mode === 'box') {

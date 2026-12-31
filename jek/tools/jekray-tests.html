@@ -9735,6 +9735,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A wire let go over a part that has no input says why it joined nothing',
+    why: 'a generator\u2019s wire let go on a waveplate: no input, and Set by a signal under Electronics gives one; on a mirror: Steered by signals; on a lens: no input for a wire; no wire is made; on the empty bench nothing is said; ticked, the wire let go beside the waveplate\u2019s input is sent to the dot (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), c = doc.getElementById('bench');
+      const P = (type, x, y, buttons) => { const b = c.getBoundingClientRect(); c.dispatchEvent(new W.PointerEvent(type, { pointerId: 1, isPrimary: true, pointerType: 'mouse', clientX: b.left + x, clientY: b.top + y, button: type === 'pointermove' ? -1 : 0, buttons, bubbles: true, cancelable: true })); };
+      const els = o => [{ type: 'elec', kind: 'sig', id: 'G', name: 'Gen', x: 0, y: 150 }, { type: 'waveplate', id: 'Q', name: 'Plate', x: -60, y: 0, angle: 0, length: 30, ...o }, { type: 'mirror', id: 'M', name: 'Mirror', x: 0, y: 0, angle: 0, length: 30 }, { type: 'lens', id: 'N', name: 'Lens', x: 60, y: 0, angle: 0, f: 50, length: 30 }];
+      const load = o => J.load({ format: 'jekray', version: 1, name: 'w', view: { cx: 0, cy: 80, scale: 1.8 }, light: { rays: true, envelope: false, field: false }, elements: els(o) });
+      const drop = async (x, y) => { const T = doc.getElementById('toast'); T.textContent = ''; const [ax, ay] = J.portScreen('G', 0); P('pointerdown', ax, ay, 1); for (let k = 1; k <= 6; k++) P('pointermove', ax + (x - ax) * k / 6, ay + (y - ay) * k / 6, 1); P('pointerup', x, y, 0); await wait(40); const t = T.textContent; await wait(500); return t; };
+      load(); await wait(80);
+      const on = n => { const [x, y] = J.elScreen(n); return drop(x, y + 14); }, plate = await on('Plate'), mirror = await on('Mirror'), lens = await on('Lens'), [ex, ey] = J.elScreen('Mirror'), empty = await drop(ex + 50, ey + 70), none = J.serialize().fibres.length === 0;
+      load({ driven: true }); await wait(80); const dot = await on('Plate');
+      const ok = /Plate has no input.*Set by a signal/.test(plate) && /Mirror has no input.*Steered by signals/.test(mirror) && /^Lens has no input for a wire$/.test(lens.trim()) && empty === '' && none && /Plate\u2019s input itself/.test(dot);
+      if (!ok) console.log('wire dropped', JSON.stringify({ plate, mirror, lens, empty, none, dot }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Paste here puts what was copied on the grid',
     why: 'a lens copied and pasted from the menu at a place between the grid\u2019s points, with a 1 mm grid: its x and y are whole mm, under 1 mm from the place; a lens and a mirror 10.5 mm apart pasted together: still 10.5 mm apart, the first on the grid (1 when all hold)',
     want: 1, tol: 0, unit: '',

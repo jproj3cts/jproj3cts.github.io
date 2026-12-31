@@ -13,9 +13,15 @@ import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 /* ==========================================================================
    Autosave in this browser, and the earlier versions kept alongside it (io/earlier.js: what is kept, and when).
    ========================================================================== */
+// Keep the teaching scene out of the user's autosave and snapshot history.
+let lessonBenchActive = false;
+export function useLessonBench(on) {
+  if (on && !lessonBenchActive) { autosaveNow(); clearTimeout(saveTimer); }
+  lessonBenchActive = on;
+}
 export const keeper = benchKeeper({
   store: STORE_KEY, snaps: appStoreKey('jek-raytracer-snapshots'), bench: () => benchToSave(), link: () => cloud,
-  may: () => !TEST_MODE && !EMBED && !!project && keepHere(), parts: d => (d.elements || []).length, unsaved: () => unsaved, swept: () => sweepsBegan(),
+  may: () => !lessonBenchActive && !TEST_MODE && !EMBED && !!project && keepHere(), parts: d => (d.elements || []).length, unsaved: () => unsaved, swept: () => sweepsBegan(),
 });
 /* a copy of the bench just before something replaces it */
 export const keepSnapshot = why => (project && project === nobodys && !history.length && !unsaved ? undefined : keeper.keep(why));
@@ -37,6 +43,7 @@ export function autosaveNow(handed) {
 }
 export let saveTimer = null;
 export function scheduleSave() {
+  if (lessonBenchActive) return;
   if (TEST_MODE || EMBED) return;
   if (cloud) cloudChanged();
   opticChanged();                // the Optics designer: the benches using this design follow it
@@ -56,5 +63,5 @@ export function scheduleSave() {
 export function wireAutosave() {
   if (TEST_MODE || EMBED) return;
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveTimer && keepHere()) autosaveNow(); });
-  window.addEventListener('pagehide', () => { const waiting = !!saveTimer; clearTimeout(saveTimer); saveTimer = null; if (!benchIsOpening()) keeper.closing(waiting); });
+  window.addEventListener('pagehide', () => { const waiting = !!saveTimer; clearTimeout(saveTimer); saveTimer = null; if (!lessonBenchActive && !benchIsOpening()) keeper.closing(waiting); });
 }

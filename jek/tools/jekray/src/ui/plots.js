@@ -572,7 +572,7 @@ function mapPicture(P, view, pk, dec, B = 1) {
   Object.assign(k, { img: off, as, from, of: P.v });
   return off;
 }
-function drawDiff(cv, D, el, late) {
+export function drawDiff(cv, D, el, late) {
   const mW = D && D.laser ? D.laser.mW : 1;
   const dpr = window.devicePixelRatio || 1, view = vs(el).diffView, Z = plotZoom(el, view);
   const w = cv.clientWidth || 280, square = ['map', 'phase', 'pol'].includes(view);

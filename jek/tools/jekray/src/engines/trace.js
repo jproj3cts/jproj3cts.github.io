@@ -1964,7 +1964,7 @@ function traceSceneAsPosed() {
   // are not (weak: above the floor), and what the glass took (mW). Rays are counted in Rays, and the beams (each by its
   // reference ray) and the rays of what has no beam in the other models; what only measures is not light
   // (ends: a part's id, or its box's, to the light it takes, mW: a stop's blade, a screen, a polariser's other half; gone: what leaves the bench)
-  const tally = {}, tallyOf = b => tally[b] || (tally[b] = { emitted: 0, limited: 0, dropped: 0, weak: 0, absorbedMw: 0, ends: {}, gone: 0 }), raysOnly = lightMode() === 'rays';
+  const tally = {}, tallyOf = b => tally[b] || (tally[b] = { emitted: 0, limited: 0, dropped: 0, weak: 0, absorbedMw: 0, ends: {}, past: {}, gone: 0 }), raysOnly = lightMode() === 'rays';
   const isLight = (chief, aside) => !aside && (!chief || !raysOnly);          // (aside: a pulse's sample, a ray fan's own reference ray)
   const countDrop = (b, chief, aside, weak) => { dropped++; if (isLight(chief, aside)) tallyOf(b)[weak ? 'weak' : 'dropped']++; };
   const raySc = {}, srcMw = {};      // srcMw: each source's launch, mW (its strongest line), the scale light is drawn by power against
@@ -2633,6 +2633,8 @@ function traceSceneAsPosed() {
           if (lit) fin = Math.min(fin, 1 - past);        // (a bulging face, or its rim, hides more of it than its disc: no light lands twice)
           if (past * qShare > SPLIT_MIN * cutQ && fin * qShare > SPLIT_MIN * cutQ && splitsLeft > 0) {
             splitsLeft--;
+            // (what goes by a photodiode with no housing to stop it: engines/fibre-face.js chipMissed)
+            if (hit.el.type === 'detector' && !hit.el.pairOf && !detHoused(hit.el) && isQ && isLight(chief, fan)) { const P = tallyOf(bn).past; P[hit.el.id] = (P[hit.el.id] || 0) + w * qShare * past * Math.max(0, lmw); }
             const ringed = zones ? rimSurf(hit, zones[zones.length - 1].rout) : null;
             const whole = rOut > hit.semi ? Object.assign(Object.create(hit), { semi: rOut, maskMargin: null }) : ringed || hit;
             push(splitState(past, { ...passing(hit.el.id), path: path + 'b' + bounce, hole: Math.max(hole, rOut - Math.hypot(lyH, hH)),

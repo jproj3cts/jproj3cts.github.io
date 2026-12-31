@@ -31,7 +31,7 @@ import { playing } from './sweeps.js';
 import { diffractionLater } from '../engines/pd-cavity.js';
 import { lostAberration, lostSpots } from '../engines/aberration.js';
 import { pairLeak } from '../core/det-pair.js';
-import { beamWasCut, detectorReading, facePending, facesTwisted, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
+import { beamWasCut, chipMissed, detectorReading, facePending, facesTwisted, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
 import { glassTakes, netOnShow, tipReading } from '../engines/steady.js';
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
 import { fbgBand } from '../core/fbg.js';
@@ -276,6 +276,12 @@ export function rowKeys(rows) {
   });
 }
 /* a photodiode's signal to noise, as its reading (or a fibre one's noise) has it: none with the output at its limit */
+/* the share of the light at a photodetector that its chip does not catch, a row (engines/fibre-face.js chipMissed); none while the
+   reading is a drive's mean, which one moment's share does not go with, or while it is being worked out */
+export function missedRow(el, r, late) {
+  const q = late || r.steady || r.avg || r.apart ? null : chipMissed(el);
+  return q === null ? [] : [[r.pair ? 'Misses its chips' : 'Misses its chip', (q < 1e-3 ? 'under 0.1%' : (+(100 * q).toPrecision(3)) + '%') + ' of the light']];
+}
 /* a balanced detector's common-mode leak: what of the - diode's photocurrent is left in the difference (core/det-pair.js pairLeak) */
 export function leakSaid(el, two, f) {
   const L = pairLeak(el, two), pct = +(100 * L.share).toPrecision(3) + '%';
@@ -489,6 +495,7 @@ function fillReadout(box, el) {
     if (r.refused) parts = [[['Not read', r.refused]], 'What a detector reads follows the bench\u2019s light model (Settings \u203a Light).'];
     else parts = [[...(twisted && lightMode() === 'gauss' ? [twistNote] : []), ['Read from', model + (r.pending ? ', being worked out\u2026' : '')],
       ...looped, ...lateRows(late, [...(r.apart ? [] : r.off && !isFinite(r.mw) ? [['Drives', 'the light through them is not worked out: ' + r.off]] : [[(r.pair ? 'Light, + less \u2212' : 'Optical power') + of, r.pending && !isLit ? '\u2014' : fmtMw(r.mw) + countedFrom(countedRays(el))], ...swingRow(r.span && r.span.mw, fmtMw)])]), ...cavityRow(el), ...(isLit || r.pending ? [] : floorRow(el)),
+      ...missedRow(el, r, late),
       ...(r.scat ? [['Scattered light', fmtMw(r.scat.mw - r.scat.cross) + ' from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + fmtMw(Math.abs(r.scat.cross)) : '')]] : []),
       ...lateRows(late, r.qpd ? qpdRows(r.qpd, f) : []),
       ...lateRows(late, r.pair && !(r.off && !isFinite(r.mw)) ? [['Light on +', fmtMw(r.pair[0].mw)], ['Light on \u2212', fmtMw(r.pair[1].mw)]] : []),

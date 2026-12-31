@@ -36,6 +36,10 @@ A photodiode takes in $$\lvert E\rvert^2$$ over its active area, a disc of the d
 
 What it reads follows the bench's [light model](/jek/docs/jekray/free-space/#the-light-model). The above is the Gaussian beams'. With the diffracted field, the diode takes $$\lvert E\rvert^2$$ of the field propagated to its face, which is slower but right where a beam's own Gaussian is not: a focus smaller than the diode's edges, or light diffracted past an edge. Driven by a circuit, its field is then worked out at each level of the drive in the background, and its output says it is being worked out until it is. While a sweep plays, a step whose field is not ready yet says so too, with the last figure shown faint. With rays, each ray's share of its source's power counts where it lands, and a laser's light arriving by two paths is not read (its fringe needs the phases rays do not carry).
 
+### The light that misses it
+
+**Misses its chip**, in the Readout, is the share of the light arriving at the detector that its chip does not catch: it lands on the can, on the housing, or, for a bare Photodiode, goes by. A new laser's beam (waist radius 2 mm) is wider than the PDVA-Si's chip, and about 35% of it misses. A lens in front brings that down. Beams that interfere on the chip are each counted apart, so a dark fringe is not light that missed. There is no such row for light that came by way of a cavity, for a [particle](/jek/docs/jekray/free-space/scattering/)'s scattered light, for rays on a bare Photodiode, or while the reading is a drive's mean.
+
 ### Position
 
 A Photodetector or Photodiode reads all of the light on its face as one. To read where a beam lands, use the [QPD](/jek/docs/jekray/free-space/qpd/), a quadrant photodiode with X, Y and sum outputs.

@@ -6264,6 +6264,23 @@ const TESTS = [
     },
   },
   {
+    name: 'A value past what a part can be is held as it is typed: the box says so, the settings that moved with it go back, and Undo does',
+    why: 'a pellicle\u2019s Thickness typed \u22122 reads 0.05 with a word that it is limited, its reflectances numbers still; a microlens array\u2019s Pitch typed 10 makes its radius and thickness larger, one Undo takes all three back (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), P = () => D.getElementById('panel'), wait = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      const box = path => P().querySelector('input[data-path="' + path + '"]'), type = async (path, v) => { const i = box(path); i.focus(); i.value = v; i.dispatchEvent(new (rigWin().Event)('input', { bubbles: true })); i.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); await wait(); };
+      J.load(bench('held', []));
+      const p = J.add('pellicle'); J.select(p, 'params'); await wait(); await type('film.um', '-2');
+      const film = J.byName(p).film.um === 0.05 && +box('film.um').value === 0.05 && /Limited to 0.05/.test(D.body.textContent) && !/NaN/.test(P().textContent);
+      const m = J.add('mla'), was = JSON.stringify([J.byName(m).lenslets, J.byName(m).thickness]); J.select(m, 'params'); await wait(); await type('lenslets.pitch', '10');
+      const e = J.byName(m), moved = e.lenslets.R > 7 && e.thickness > 1.2 && +(+box('lenslets.R').value).toPrecision(3) === +e.lenslets.R.toPrecision(3);
+      box('lenslets.pitch') && box('lenslets.pitch').blur(); J.undo(); await wait(); const back = JSON.stringify([J.byName(m).lenslets, J.byName(m).thickness]) === was;
+      if (!(film && moved && back)) console.log('held', JSON.stringify({ film, moved, back, um: box('film.um') && box('film.um').value, e: J.byName(m).lenslets }));
+      return film && moved && back ? 1 : 0;
+    },
+  },
+  {
     name: 'A grating sends order +1 along the grating equation',
     why: '600 lines/mm at 633 nm, square on: sinθ = λ/d, so 22.321°',
     want: 22.321, tol: 0.002, unit: '°',

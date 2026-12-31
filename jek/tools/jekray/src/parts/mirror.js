@@ -60,7 +60,7 @@ export const MIRROR = {
       // its coating (core/mirror-coat.js): a protected metal or a dielectric stack on glass, traced from its layers; left out,
       // the reflectance and transmittance above, set by hand
       ...(e.coat && typeof e.coat === 'object' && !Array.isArray(e.coat) ? { coat: normCoat(e.coat) } : {}),
-      ...(e.film && typeof e.film === 'object' && num(e.film.um, 0) > 0 ? { film: { n: clamp(num(e.film.n, 1.5), 1, 4), um: clamp(num(e.film.um, 2), 0.05, 1000) } } : e.film && typeof e.film === 'object' ? { film: { n: clamp(num(e.film.n, 1.73), 1, 20), t: clamp(num(e.film.t, 0.1), 1e-4, 100) } } : {}),
+      ...(e.film && typeof e.film === 'object' && (num(e.film.um, 0) > 0 || (isFinite(e.film.um) && e.film.um !== null && !(num(e.film.t, 0) > 0))) ? { film: { n: clamp(num(e.film.n, 1.5), 1, 4), um: clamp(num(e.film.um, 2), 0.05, 1000) } } : e.film && typeof e.film === 'object' ? { film: { n: clamp(num(e.film.n, 1.73), 1, 20), t: clamp(num(e.film.t, 0.1), 1e-4, 100) } } : {}),
       // its readouts of the light arriving, as a screen's
       mapScale: e.mapScale === 'log' || e.mapScale === 'log60' ? e.mapScale : 'lin',
       vectorFocus: ['auto', 'on', 'off'].includes(e.vectorFocus) ? e.vectorFocus : 'auto',

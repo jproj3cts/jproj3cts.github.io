@@ -90,6 +90,3 @@ export const CCD = {
     },
   },
 };
-/* a sensor after a setting of it is changed: every field in range again, its width following its pixels. Its lenslets stay
-   the same object: its panel's rows and buttons hold on to it */
-export function ccdSettle(el) { const A = el.arr; CCD.norm(el, el); if (A && el.arr) el.arr = Object.assign(A, el.arr); return el; }

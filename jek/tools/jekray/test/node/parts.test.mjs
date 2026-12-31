@@ -102,3 +102,52 @@ test('every part in every palette has the plain words it is searched by (what it
   // (the part with a slit's boxes, not the mask, which would take a formula for one)
   assert.equal(find('slit')[0], 'stop'); assert.equal(find('double slit')[0], 'stop'); assert.equal(find('knife edge')[0], 'stop'); assert.ok(!find('slit').includes('mask'));
 });
+const { setParam, getPath } = await import('../../src/state/params.js');
+const { serialize, getEl } = await import('../../src/state/elements.js');
+/* what of a part differs from the part a file of it opens as (what a file leaves out as it goes without saying, a window's wedge of 0, a grating's order of 1, a list of noughts, is the same part) */
+const reopens = (el, back = normElement(JSON.parse(JSON.stringify(el)))) => {
+  const out = [], walk = (a, b, at) => { for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) { const x = a ? a[k] : undefined, y = b ? b[k] : undefined; if (!at && k === 'sweeps') continue; if (x && y && typeof x === 'object' && typeof y === 'object') walk(x, y, at + k + '.'); else if (x !== y && !(y === undefined && (x === 0 || k === 'diffOrder' && x === 1 || Array.isArray(x) && x.every(v => v === 0)))) out.push(at + k + ' ' + JSON.stringify(x) + ' opens as ' + JSON.stringify(y)); } };
+  walk(JSON.parse(JSON.stringify(el)), JSON.parse(JSON.stringify(back)), '');
+  return out;
+};
+test('a setting put to anything is held at once to what its part\u2019s file would open as: every number of every part of every palette', () => {
+  demoProject();
+  const bad = [];
+  let n = 0;
+  for (const P of Object.values(PALETTE_PARTS).flat()) for (const { key } of P.picker) {
+    const el = makeElement(key, 3, 4), made = JSON.stringify(el);
+    normElement(el); assert.equal(JSON.stringify(el), made, key + ': normalising a part leaves the part itself as it is');
+    // its own numbers, and the settings its guide names that a new one has not got
+    const paths = new Set(), walk = (o, at) => { for (const [k, v] of Object.entries(o)) if (v && typeof v === 'object') walk(v, at + k + '.'); else if (typeof v === 'number') paths.add(at + k); };
+    walk(JSON.parse(made), '');
+    for (const k of Object.keys((PARTS[el.type].guide || {}).fields || {})) if (el[k] === undefined && typeof (normElement(Object.assign(JSON.parse(made), { [k]: 3 })) || {})[k] === 'number') paths.add(k);
+    for (const p of paths) for (const v of [-1e9, -40, -0.3, 0, 0.5, 30, 1e9]) {
+      const e = JSON.parse(made); setParam(e, p, v); n++;
+      const d = reopens(e); if (d.length) bad.push(key + ' ' + p + ' = ' + v + ': ' + d.slice(0, 2).join('; '));
+    }
+  }
+  assert.ok(n > 5000, n + ' settings tried');
+  assert.deepEqual(bad.slice(0, 20), [], bad.length + ' of ' + n);
+});
+test('the settings a value moves are put back when it goes back, so a sweep\u2019s step is the same bench whatever came before it', () => {
+  demoProject();
+  const el = makeElement('mla', 0, 0), L = el.lenslets, R = L.R, t = el.thickness;
+  setParam(el, 'lenslets.pitch', 10); assert.ok(L.R > 7 && el.thickness > t, 'as large a cell takes a larger radius and a thicker plate'); assert.equal(el.lenslets, L, 'the lenslets the same object');
+  setParam(el, 'lenslets.pitch', 0.3); assert.equal(L.R, R); assert.equal(el.thickness, t);
+  // (a radius typed meanwhile is the one kept)
+  setParam(el, 'lenslets.pitch', 10); setParam(el, 'lenslets.R', 40); setParam(el, 'lenslets.pitch', 0.3); assert.equal(L.R, 40);
+  // (a step of two settings together, whichever is put first)
+  const step = (p, r, first) => { for (const [k, v] of first === 'R' ? [['lenslets.R', r], ['lenslets.pitch', p]] : [['lenslets.pitch', p], ['lenslets.R', r]]) setParam(el, k, v); return [L.pitch, L.R, el.thickness].join(); };
+  for (const first of ['R', 'pitch']) { step(0.3, 7, first); const a = step(0.4, 7, first); step(10, 7, first); assert.equal(step(0.4, 7, first), a, first + ' first'); }
+  // a window's wedge is a window's, not a crystal polariser's
+  const w = makeElement('sampler', 0, 0); setParam(w, 'wedge', 0.7); assert.equal(w.wedge, 0.7); setParam(w, 'wedge', -30); assert.equal(w.wedge, -20);
+  const f = makeElement('pellicle', 0, 0); setParam(f, 'film.um', -2); assert.equal(f.film.um, 0.05); assert.equal(normElement({ ...f, film: { n: 1.5, um: 0 } }).film.um, 0.05, 'a membrane is still one, not a sheet of a millimetre\u2019s tenth');
+});
+test('a bench whose parts were given impossible values opens as it was saved', () => {
+  const p = demoProject() || null; assert.ok(p === null || p);
+  loadProject({ format: 'jekray', version: 1, name: 'held', fibres: [], elements: ['pellicle', 'sampler', 'wfs', 'mla', 'balanced'].map((k, i) => Object.assign(makeElement(k, 40 * i, 0), { id: 'p' + i })) });
+  for (const [id, path, v] of [['p0', 'film.um', 1e9], ['p1', 'wedge', 30], ['p2', 'arr.pitch', -0.3], ['p2', 'arr.gap', 0], ['p3', 'lenslets.pitch', 10], ['p4', 'length', 50], ['p4', 'sep', -5]]) setParam(getEl(id), path, v);
+  assert.equal(getPath(getEl('p4'), 'length'), 25); assert.equal(getPath(getEl('p4'), 'sep'), 30);
+  const was = JSON.parse(JSON.stringify(serialize())); loadProject(was);
+  assert.deepEqual(JSON.parse(JSON.stringify(serialize())).elements, was.elements);
+});

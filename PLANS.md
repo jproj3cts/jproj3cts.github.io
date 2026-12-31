@@ -15,6 +15,9 @@ How to keep it:
 
 ## In progress
 
+- **JEKray's fourth QA campaign: the new parts, smoothness and use** (owner, 31 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`; restore point
+  `pre-qa-campaign-4`: never push to it, merge into it or delete it). Agreed in `jek/tools/jekray/test/usersim/SYLLABUS-4.md`; findings in `NEW-BUGS.md` beside it.
+  First round of visits under way. Main is asked for each time.
 - **The Optics designer after its QA campaign, what is left** (owner's session, branch `claude/cool-faraday-2ux2r8`; restore point `pre-qa-optics`, `4ec5558`: never push to it, merge into it or
   delete it). The fixes and the ten changes the owner agreed on 30 Dec 2026 are on main. Open: the smaller questions in `jek/tools/jekray/test/usersim/OPTIC-BUGS.md`, with OD-70 and OD-71. Decided:
   the aperture, the F-number solve and the merit's FNO and NA terms stay paraxial (old files are unchanged); on the bench the image screen follows its design, the sources do not.

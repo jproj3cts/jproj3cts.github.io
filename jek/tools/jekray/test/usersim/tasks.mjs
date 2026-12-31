@@ -8,10 +8,12 @@ const FILES = ['block.stl', 'broken.stl', 'lens.zmx'].map(f => new URL('./files/
 const job = (what, light, sweep, out) => `${what}\n- Look at it with the light worked out as ${light}, and say what each shows you.\n- ${sweep}\n- Export ${out}.\n` + JOB;
 import { TASKS2 } from './tasks2.mjs';
 import { TASKS3 } from './tasks3.mjs';
+import { TASKS4 } from './tasks4.mjs';
 import { TASKS_OPTICS } from './tasks-optics.mjs';
 export const TASKS = {
   ...TASKS2,
   ...TASKS3,
+  ...TASKS4,
   ...TASKS_OPTICS,
   A1: { who: 'NSE', task: 'You have heard of JEKray and have just opened it. Nobody has told you what it does. Find out what it is, and make something you would show to a friend. An example or a tour is allowed here if that is what you would really do. Say in your account what you understood the program to be, minute by minute, and where you were lost.', judge: 'Nothing to compute. Where the time went; what the welcome card and the starting bench did for them; whether they made something of their own.' },
   A5: { who: 'NSE', actions: 180, task: 'On the bench that is there when the program opens, find how to do each of these. Do not use the search box. Note where you looked first for each, and how many places you tried.\n1. turn the mirror to another angle\n2. make the light green\n3. read how much power reaches the screen\n4. hide the names of the parts\n5. see the bench in 3D, and come back\n6. measure the distance between the lens and the mirror\n7. change to a dark or a light theme\n8. make the lens stronger\n9. put a second screen on the bench\n10. rename the bench\n11. go back to how the bench was some minutes ago\n12. find out what the keyboard shortcuts are', judge: 'Each can be done. Where they looked first against where it is.' },

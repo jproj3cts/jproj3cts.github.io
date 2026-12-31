@@ -7,7 +7,7 @@ import {
   allFibres, allParts, dropParts, extraSel, future, history, partitionParts, project, selectOne, selectedId,
   setFuture, setHistory
 } from '../state/project.js';
-import { getEl, loadProject, selected } from '../state/elements.js';
+import { applyHolders, getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { requestRender, setSelection, setSelFibreId, tabView } from './render.js';
@@ -201,6 +201,7 @@ function restore(str) {
   project.elements = S.e;
   project.fibres = S.f || [];
   partitionParts(project);                 // the suppressed parts kept apart again (state/project.js)
+  applyHolders();                          // (each holder met where the step has it, before a sweep still playing moves its optic)
   sweepsCarry(was, S.s);
   project.measures = S.m || [];
   project.assemblies = S.a || [];

@@ -1193,6 +1193,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   .rt-v3dkey b.sc { display: block; margin-top: 5px; }
   .rt-v3dkey .rd { margin-top: 3px; color: var(--rt-over-ink); font-weight: 600; min-height: 1.35em; }
   /* the pointer over the empty table: a left drag there draws a selection box, or on a trackpad turns the view (view3d.js) */
+  .rt-stage canvas { cursor: default; }                     /* over the empty bench a left drag draws a selection box */
   .rt-stage canvas.rt-v3d { cursor: default; }
   .rt-stage canvas.rt-v3d.turns { cursor: grab; }
   .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 5;   /* (under the parts' list, .rt-flyout) */ max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
@@ -1847,6 +1848,9 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   /* on a phone the bar is full: the mark alone (its name in its title and label) */
 
   /* a pinned panel being dragged to a new place by its title */
+  /* a drag begun on the bar, or on a panel's edge or a setting's name, marks none of the page's words; a figure, a table and an explanation can still be marked and copied */
+  .rt-toolbar, .rt-grid { user-select: none; -webkit-user-select: none; }
+  .rt-grid :is(input, textarea, dl, table, p:not(.rt-welcome *), pre, output, .rt-readout, .rt-pt-val), .rt-toolbar :is(input, dialog), .rt-grid dialog { user-select: text; -webkit-user-select: text; }
   .rt-pinned h2 { touch-action: none; user-select: none; -webkit-user-select: none; }
   .rt-pinned.moving { position: relative; z-index: 6; box-shadow: 0 10px 28px rgba(0,0,0,0.28); cursor: grabbing; }
 
@@ -2623,7 +2627,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   #sweepsDock [data-swpane="scan"] .rt-rows > .rt-f > :is(label, .rt-fname) { padding: 0; }
   /* (its From and To: two boxes and the unit) */
   #sweepsDock .rt-scanrange { display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; font-size: 0.8125rem; color: var(--jek-ink-soft); white-space: pre; }
-  #sweepsDock .rt-scanrange input[type="text"] { width: 4.4rem; height: 1.35rem; padding: 0 0.3rem; text-align: right; font: 0.8125rem var(--jek-mono); border: 1px solid var(--jek-line-2); border-radius: 4px; background: var(--jek-well); color: inherit; }
+  #sweepsDock .rt-scanrange input[type="text"] { width: 5rem; height: 1.35rem; padding: 0 0.3rem; text-align: right; font: 0.8125rem var(--jek-mono); border: 1px solid var(--jek-line-2); border-radius: 4px; background: var(--jek-well); color: inherit; }
   #sweepsDock .rt-rows > .rt-f > select.rt-two { height: 2.4rem; line-height: 1.15; white-space: normal; }
   [data-swpane="scan"] .rt-lread { line-height: 1.75rem; height: 1.75rem; margin: 0; padding-right: 13rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   [data-swpane="scan"] .rt-lread:has(+ .rt-saverow [data-need]) { padding-right: 19rem; }                /* (the buttons with what they need beside them) */
@@ -4314,6 +4318,23 @@ function detBox(el) {
 // top; a balanced one's in a row on its top with its power socket, mon +, mon - and the difference; a QPD's three in a row across its back, X, Y and the sum (QPD_CH in engines/fibre-face.js). Its power socket on its top
 const detJacks = el => { if (isPdva(el)) return [[...pdvaPlace(el, 9.7 - PDVA.ends, -6, -8.5), el.up === 'knob' ? 2 : 0]]; const H = DET_HOUSING, x0 = H.front - H.d; return isPair(el) ? [33, 11, -11].map(y => [x0 + 8, y, H.top, 0]) : el.qpd ? [[x0, 15, -12, 1], [x0, 0, -12, 1], [x0, -15, -12, 1]] : [[x0 + 9, 11, H.top, 0]]; };
 const detPowerJack = el => { const x0 = DET_HOUSING.front - DET_HOUSING.d; return isPair(el) ? [x0 + 8, -33] : el.qpd ? [x0 + 11, 0] : [x0 + 9, -12]; };
+/* Where a connector's name goes on the page, w by h px, beside its port at (X, Y) (r its radius, way the unit vector it points along,
+   down the page positive): on the housing (corners, round it) beside the port, towards the way it points; the other side of the port where
+   it would cross the housing's edge there, unless the name of another port (others, [X, Y] each) goes there; off the housing past that edge where neither side has the room. Its left, its top, and
+   whether it is on the housing; null for a port that is not on it (a jack on its back) */
+function jackName(X, Y, r, way, w, h, corners, others = []) {
+  const n = corners.length, area = corners.reduce((s, [x, y], i) => { const [u, v] = corners[(i + 1) % n]; return s + x * v - u * y; }, 0), side = Math.abs(way[0]) > 0.3;
+  // (how far inside the edges a point is: under 0, off it)
+  const deep = (x, y) => Math.min(...corners.map(([a, b], i) => { const [c, d] = corners[(i + 1) % n]; return Math.sign(area) * ((c - a) * (y - b) - (d - b) * (x - a)) / Math.hypot(c - a, d - b); }));
+  if (deep(X, Y) < 1) return null;
+  const spots = (X, Y) => { const top = side ? Y - 3 - h : Y + way[1] * (r + 4) - h / 2, right = [X + r + 3, top], left = [X - r - 3 - w, top]; return side && way[0] < 0 ? [left, right] : [right, left]; };
+  const [first, second] = spots(X, Y), taken = others.some(q => { const [x, y] = spots(...q)[0]; return Math.abs(x - second[0]) < w + 2 && Math.abs(y - second[1]) < h; });
+  for (const [x, y] of taken ? [first] : [first, second]) if ([[x, y], [x + w, y], [x, y + h], [x + w, y + h]].every(q => deep(...q) >= 2)) return { x, y, on: true };
+  for (let t = 0; ; t++) {
+    const cx = X + way[0] * t, cy = Y + way[1] * t, x = cx - w / 2, y = cy - h / 2, C = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]];
+    if (corners.some(([a, b], i) => { const [c, d] = corners[(i + 1) % n]; return C.every(([u, v]) => Math.sign(area) * ((c - a) * (v - b) - (d - b) * (u - a)) / Math.hypot(c - a, d - b) <= -3); }) || t > 1e4) return { x, y, on: false };
+  }
+}
 /* a bare photodiode's own housing: the can in a black threaded barrel, its face 1.2 mm proud of the diode's, a BNC out of its
    back; the SM05 thread (Ø13.6) for a diode up to 8.4 mm across, else SM1 (Ø26.3), or wider for a diode wider still (mm) */
 const diodeBarrel = el => { const L = Math.hypot(el.length || 1, el.areaH || 0) / 2, sm05 = L <= 4.2; return { sm05, r: sm05 ? 6.8 : Math.max(13.14, L + 1.6), x0: -11, x1: 1.2 }; };
@@ -15025,6 +15046,7 @@ function remapDesign(d, map) {
   o.vars = (d.vars || []).map(k2);
   o.solves = Object.fromEntries(Object.entries(d.solves || {}).map(([k, v]) => [k2(k), v]));
   o.pickups = Object.fromEntries(Object.entries(d.pickups || {}).map(([k, v]) => [k2(k), Object.assign({}, v, { from: k2(v.from) })]));
+  if (Array.isArray(d.follow)) o.follow = d.follow.map(k2);
   if (d.lims) o.lims = Object.fromEntries(Object.entries(d.lims).map(([k, v]) => { const [a, b] = k.split('/'); return [k2(a) + (b ? '/' + b : ''), v]; }));
   if (Array.isArray(d.found)) o.found = d.found.map(f => Object.assign({}, f, { vars: (f.vars || []).map(v => Object.assign({}, v, { k: k2(v.k) })), ...(f.glasses ? { glasses: f.glasses.map(g => Object.assign({}, g, { k: k2(g.k) })) } : {}) }));
   if (d.merit) o.merit = d.merit;
@@ -19459,6 +19481,30 @@ function applyHolders() {
   if (drop) { const gone = new Set(drop); project.elements = project.elements.filter(e => !gone.has(e)); if (off.length) project.suppressed = off.filter(e => !gone.has(e)); }
   // (a part no longer in a stock holder has none of its settings)
   for (const e of project.elements) if (e.held && !stood.has(e)) delete e.held;
+}
+/* The parts given, some of them copies set otherwise than the bench has them (els; was: copy → the part it is of), with the
+   holders of those standing where they would for the copies: as the bench would be had they been set so (ui/sweeps.js
+   restParts). A holder's bodies come as copies too, and nothing on the bench itself moves. */
+function holdersFor(els, was) {
+  const groups = new Set([...was.keys()].filter(e => e.type !== 'stl' && e.group).map(e => e.group + '|' + e.bench));
+  const mine = e => e.group && groups.has(e.group + '|' + e.bench);
+  if (!groups.size || !els.some(e => e.type === 'stl' && mine(e))) return els;
+  const twin = new Map([...was].map(([c, e]) => [e, c])), live = project;
+  const copy = e => { const c = Object.assign({}, e); for (const k of ['stock', 'held']) if (c[k]) c[k] = structuredClone(c[k]); twin.set(e, c); return c; };
+  let out = els.map(e => (mine(e) && !was.has(e) ? copy(e) : e));
+  // (each body's place in its holder is what the bench has it at, not one read from where the played part and it stand)
+  for (const [e, c] of twin) if (e.type === 'stl') {
+    const m = HELD.get(e); if (m) HELD.set(c, Object.assign({}, m, { o: twin.get(m.o) || m.o, p: m.p.slice() }));
+    if (BASED.has(e)) BASED.set(c, BASED.get(e));
+  }
+  const of = out.filter(mine);
+  setProject(Object.assign({}, live, { elements: of.filter(e => !e.suppressed), suppressed: of.filter(e => e.suppressed) }));
+  try {
+    applyHolders();
+    const now = new Set(project.elements.concat(project.suppressed)), had = new Set(of);
+    out = out.filter(e => !had.has(e) || now.has(e)).concat([...now].filter(e => !had.has(e)));
+  } finally { setProject(live); }
+  return out;
 }
 /* A Lamp's rays (any but a flat point, which keeps the plain fan of rays 360/N apart: engines/trace.js). Its rays in
    all (rays) are spread evenly over the band of directions it shines in: rings of latitude at k/rings of elev above and
@@ -28289,8 +28335,9 @@ function themeShown() {
   requestRender();
 }
 const benchHoles = () => benchStyle().holes !== false;
+const srgbLin = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 function benchLight(bg = benchBg()) {
-  const [r, g, b] = hexRgb(bg).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  const [r, g, b] = hexRgb(bg).map(srgbLin);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.25;
 }
 // while a light bench is drawn
@@ -29663,12 +29710,15 @@ function niceStep(target) {
   return 10 * p;
 }
 function drawScaleBar() {
-  const mm = niceStep(90 / V().scale);
-  const px = mm * V().scale;
-  const words = fmtLen(mm), x = 14;
+  const x = 14, map = exporting ? null : document.getElementById('minimap'), room = map && !map.hidden ? map.offsetLeft - 8 : Infinity;
   ctx.font = '11px ' + getCss('--jek-mono');
+  // (shorter where the map stands in the way of its end)
+  let mm, px, words, end;
+  for (const want of [90, 50, 25, 12]) { mm = niceStep(want / V().scale); px = mm * V().scale; words = fmtLen(mm); end = x + px + 8 + ctx.measureText(words).width; if (end + 6 <= room) break; }
   // above the bench's tabs, and above the switches at its foot where they come as far left as it does
-  const y = H - (exporting ? 16 : clearOfSwitches(x + px + 16 + ctx.measureText(words).width, 44, 10, W));
+  const y = H - (exporting ? 16 : clearOfSwitches(end + 8, 44, 10, W));
+  // on a backing, so it reads over a part
+  if (!exporting) { ctx.fillStyle = getCss('--rt-over'); ctx.beginPath(); ctx.roundRect(x - 6, y - 10, end - x + 12, 16, 4); ctx.fill(); }
   ctx.strokeStyle = lightLayer ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.7)';           // dark with its words on a light bench
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + px, y); ctx.lineTo(x + px, y - 5); ctx.stroke();
@@ -30790,6 +30840,13 @@ let symFillOff = false;
 /* a housing (a detector's, a spectrometer's, a laser's), near black in the 3D view: one grey on the bench, which
    shows on both plates */
 const HOUSING = { '#2b3338': '#737e86', '#2b2622': '#737e86', '#1b1f22': '#5a646b' };
+/* words on a detector's housing, in whichever of a near black and a near white stands out more from it as it is drawn (its
+   colour, its top a little lighter: paintTopView) */
+function housingInk(el) {
+  const rgb = hexRgb(partsBw() ? BW_FILL : /^#[0-9a-f]{6}$/i.test(el.fillColour) ? el.fillColour : isPdva(el) ? '#5c6670' : HOUSING['#2b3338']).map(v => v + 0.17 * (255 - v));
+  const L = 0.2126 * srgbLin(rgb[0]) + 0.7152 * srgbLin(rgb[1]) + 0.0722 * srgbLin(rgb[2]);
+  return (L + 0.05) / 0.056 > 1.05 / (L + 0.05) ? '#0e1417' : '#ffffff';
+}
 /* is this the pass of the parts' lines over the light? (a part leaves out what is no outline: a graph beside it) */
 const overLight = () => linesOnly;
 /* is (lx, ly), in the part's own frame, on the body it is drawn with? (as drawSolid draws it) */
@@ -33278,11 +33335,12 @@ function restValues(step) {
   if (sweepJob && sweepJob.saved) sweepJob.list.forEach(([el, path], k) => { if (!out.has(sweepKey(el, path))) put(el, path, sweepJob.saved[k]); });
   return out;
 }
-/* the parts given, any with a setting being swept as a copy with it as it was before (the part itself goes on moving) */
+/* the parts given, any with a setting being swept as a copy with it as it was before (the part itself goes on moving), its
+   holder where it stood with it */
 function restParts(els, step) {
   const rest = restValues(step);
   if (!rest.size) return els;
-  return els.map(el => {
+  const was = new Map(), out = els.map(el => {
     const mine = [...rest].filter(([k]) => k.startsWith(el.id + '|')).map(([k, v]) => [k.slice(el.id.length + 1), v]).filter(([path, v]) => getPath(el, path) !== v);
     if (!mine.length) return el;
     // (a mesh shared, not copied: it can be tens of MB, and Undo keeps it once: ui/tabs.js)
@@ -33291,8 +33349,10 @@ function restParts(els, step) {
       // (a count of ports set by setParam moves the bench's fibres too: here it is a copy's, and only the number)
       if (el.type === 'fcomp' && /^(ways|ins|outs)$/.test(path)) c[path] = v; else setParam(c, path, v);
     }
+    was.set(c, el);
     return c;
   });
+  return holdersFor(out, was);
 }
 /* the bench as it is saved: a file, this browser's autosave and earlier versions, a share link, the cloud, the benches
    that use a design. (What is worked out from the bench as it stands, in a worker or a script, is given serialize()) */
@@ -52475,6 +52535,8 @@ function elecDrawExtras(el) {
   const X = elecExtra(el);
   if (!X.length) return;
   const base = portsOf(el).length - X.length, used = portsInUse(), r = portR(1.0), X_AT = X.map((P, k) => portWorld(el, base + k));
+  const B = el.type === 'detector' && detHoused(el) ? detBox(el) : null, F = B && frame(el);
+  const body = B && [[B.x0, B.y0], [B.x1, B.y0], [B.x1, B.y1], [B.x0, B.y1]].map(([u, v]) => { const [x, y] = toWorld(F, u, v); return [sx(x), sy(y)]; });
   X.forEach((P, k) => {
     const Q = portWorld(el, base + k), on = used.has(pkey(el.id, base + k));
     ctx.beginPath(); ctx.arc(sx(Q.x), sy(Q.y), r, 0, 2 * Math.PI);
@@ -52488,6 +52550,14 @@ function elecDrawExtras(el) {
       const tx = side ? X + Q.dx * (r + 3) : X + r + 3, tw = ctx.measureText(P.name).width, fs = parseFloat(ctx.font);
       // (over its own port; of several close together, a mirror's tip, piezo and turn, the lowest one's under it and one between beside it)
       const near = q => side && Math.abs(sx(q.x) - X) < 30 && Math.abs(sy(q.y) - Y) < 2 * PORT_PX + 3, above = X_AT.some(q => near(q) && sy(q.y) < Y - 1), below = X_AT.some(q => near(q) && sy(q.y) > Y + 1);
+      // (a jack on a housing: its name on the housing, in an ink that reads there, or clear of it)
+      const J = body && jackName(X, Y, r, [Q.dx, -Q.dy], tw, fs, body, X_AT.filter(q => q !== X_AT[k]).map(q => [sx(q.x), sy(q.y)]));
+      if (J) {
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        bodyText(J.on ? housingInk(el) : selInk(0.8), P.name, J.x, J.y + fs / 2);
+        keepOffLabel({ x: J.x, y: J.y, w: tw, h: fs + 1 });
+        ctx.restore(); return;
+      }
       const ty = side ? Y + (!above ? -3 : below ? fs / 2 : 3 + fs) : Y - Q.dy * (r + 4);
       ctx.fillText(P.name, tx, ty);
       keepOffLabel({ x: ctx.textAlign === 'right' ? tx - tw : tx, y: side ? ty - fs : ty - fs / 2, w: tw, h: fs + 1 });   // the part's name steps out of its way
@@ -52635,7 +52705,7 @@ function elecOpticPanel(el) {
       vsat: 'Its rf input sets the RF level: the diffracted share is the efficiency set times sin²(π v / 2 V_full), so 0 V diffracts nothing.',
       vpi: el.emode === 'amplitude' ? 'Its mod input adds to the bias: v = Vπ moves it 180°.' : 'Its ' + ((X.find(P => P.elec === 'in') || {}).name || 'mod') + ' input adds a phase of π v / Vπ to the light through it (seen where it interferes).' }[key];
   }
-  panel.append(rows);
+  if (rows.childNodes.length) panel.append(rows);              // (a detector has no settings here: with no drive either, no heading over nothing)
   panel.append(...driveSection(el));
   panel.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, what + (isDet(el) ? '' : ' The settings here are where it rests; the bench shows it where its drive puts it.')
     + ' Steady state shows what its cycle averages to; Live and Slow motion, at the bench’s foot, show it moving.'));
@@ -56384,7 +56454,7 @@ const METRICS = [
     getEl: el => { const r = tipReading(el); return r ? 100 * r.eff : null; } },
   { key: 'fibremw', fam: 'device', on: 'fibre', label: 'Power into the fibre (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
     getEl: el => { const r = tipReading(el); return r ? r.mw : null; } },
-  { key: 'dmw', fam: 'device', on: 'detector', label: 'Optical power on the diode (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
+  { key: 'dmw', fam: 'device', on: 'detector', label: 'Optical power on the diode (mW)', name: el => isPair(el) ? 'Optical power, + less \u2212 (mW)' : 'Optical power on the diode (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
     getEl: el => notRead(el) ? null : told(shownReading(el).mw) },
   { key: 'dvolt', fam: 'device', on: 'detector', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'],
     getEl: el => notRead(el) ? null : told(shownReading(el).V) },
@@ -59621,6 +59691,8 @@ function setPanelClosed(v) { if (!v) hidBy = null; return (panelClosed = v); }
    or another bench opened (panelsAsked). On a phone a part newly picked brings its sheet, as after a × */
 let hidBy = null, xClosed = null;         // hidBy: { pick (a phone's), bench }, while View has them put away; xClosed: what a × closed, a selection's ids or null
 const pickKey = () => selection().map(e => e.id).join() + '|' + (selFibreId || '') + '|' + (selectedId || '');
+/* whose panel is on show: a mounted optic's is the optic's, whichever holder it is in (choosing one changes the bodies picked with it) */
+const panelOf = () => { const l = selection(), H = l.length > 1 ? heldWhole(l) : null; return H || (l.length === 1 && !selFibreId) ? (H ? H.optic : l[0]).id : pickKey(); };
 const panelsOut = () => [mainPanel, benchBox, ...pinBoxes.values()].some(b => b.isConnected && b.style.display !== 'none');
 /* they are to be on show again, if View put them away (true: they were; whoever asks draws them) */
 function panelsAsked() { if (!hidBy) return false; panelClosed = !hidBy.bench; hidBy = null; return true; }
@@ -59673,7 +59745,7 @@ function renderPanel() {
   grid.style.gridTemplateColumns = phone ? '' : (benchShows ? '330px ' : '') + 'minmax(240px, 1fr)' + (right ? ' repeat(' + right + ', 330px)' : '');
   if (benchShows) { renderInto(benchBox, null); holdScroll(benchBox, benchScroll); }
   // (another part's panel starts at its top; the same one's keeps its place)
-  const now = pickKey();
+  const now = panelOf();
   if (now !== mainFor) { mainFor = now; freshPick = true; mainPanel._hold = null; mainPanel.scrollTop = 0; }
   if (mainShows) renderInto(mainPanel, sel);
   freshPick = false;
@@ -66099,7 +66171,10 @@ const placesOf = P => { let z = 0; const m = new Map(); P.surfaces.forEach((s, j
 /* after a part is taken out: the others have not moved, so the thickness before it is now all the way to the next; or a
    solve on that thickness has moved them */
 function saidGone(i, was) {
-  const P = WS && designPrescription(WS.asm); if (!P || !(i > 0 && i < P.surfaces.length)) return;
+  const P = WS && designPrescription(WS.asm), n = P ? P.surfaces.length : 0; if (!n) return;
+  // (the first or the last of them: which is now)
+  if (i <= 0) { toast('Taken out. ' + surfaceName(P, surfaceParts(P), 0) + ' now comes first.'); return; }
+  if (i >= n) { toast('Taken out. ' + surfaceName(P, surfaceParts(P), n - 1) + ' now comes last, ' + wsFmt(P.image, 5) + ' mm before the image.'); return; }
   const now = placesOf(P), stayed = !was || now.every(z => was.some(q => Math.abs(q - z) < 1e-6)), who = surfaceName(P, surfaceParts(P), i - 1) + '’s thickness is now ' + wsFmt(P.gaps[i - 1], 5) + ' mm';
   toast(stayed ? 'Taken out. The parts either side have not moved: ' + who + '.' : 'Taken out. ' + who + ', where its solve or pickup puts it: what is after it has moved.');
 }
@@ -66395,7 +66470,8 @@ function putMirror(asm, at, kind) {
   checkpoint(); const r = insertMirror(asm, designPrescription(asm), at, kind); if (typeof r === 'string') { toast(r, true); return; } followNew(asm, r.id); WS.sel = -1; changed(true); renderWs(); saidPut(r);
 }
 function takeOut(asm, sel) {
-  checkpoint(); const was = placesOf(designPrescription(asm)), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel, was);
+  // (at: where what goes began, a part's first surface where the whole of it goes)
+  checkpoint(); const P0 = designPrescription(asm), sp = surfaceParts(P0)[sel], n0 = P0.surfaces.length, was = placesOf(P0), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sp && n0 - designPrescription(asm).surfaces.length === sp.n ? sel - sp.j : sel, was);
 }
 /* a row's right-click menu: only what that row can take */
 function rowMenu(x, y, i) {
@@ -92085,6 +92161,7 @@ function restore(str) {
   project.elements = S.e;
   project.fibres = S.f || [];
   partitionParts(project);                 // the suppressed parts kept apart again (state/project.js)
+  applyHolders();                          // (each holder met where the step has it, before a sweep still playing moves its optic)
   sweepsCarry(was, S.s);
   project.measures = S.m || [];
   project.assemblies = S.a || [];
@@ -94511,7 +94588,7 @@ function openProjectData(data, label, step) {
   const text = cloud && cloudOpening !== true && cloudOpening !== cloud.id ? JSON.stringify(benchToSave()) : '';
   try { loadProject(data); } catch (err) { setProject(prev); throw err; }
   if (back) checkpointWith(back); else { setHistory([]); setFuture([]); }
-  forgetTabsLeft(); panelsAsked();
+  forgetTabsLeft(); panelsAsked(); welcomeGone();
   saver.leave(text, prev && prev.name, cloudOpening);
   checkImport(raw, project, notes);
   lastImport = notes;
@@ -100374,6 +100451,8 @@ function opticShow() {
     if (K.isOpen()) K.close();
     // (the page's own doing: no step of its own, or an Undo of New would stop at the emptied page and be filled again, for ever)
     const steps = history.slice(); K.make(); setHistory(steps); updateUndoButtons();
+    // (the ready-made design is nobody's work till something on it is changed: nothing to save, nor to be said lost)
+    if (!cloud) { benchNobodys(); markUnsaved(false); }
     asm = assemblies().find(K.is); if (asm) project.name = asm.name = nm;
     const n = document.getElementById('projName'); if (n) n.value = project.name;
   }
@@ -101102,6 +101181,8 @@ function hideWelcome() {
   if (w) w.remove();
   try { localStorage.setItem(WELCOMED, '1'); } catch (err) { /* shown again next time: fine */ }
 }
+/* another bench on the page: the line about the first one goes with it (a visit that never had it is not counted as had) */
+function welcomeGone() { if (document.getElementById('welcome')) hideWelcome(); }
 /* can the bench be shown in 3D here: with a graphics card to draw it (without one the browser draws it itself, some 10
    pictures a second, and every click waits), and without its download being unwelcome (a browser asked to save data).
    Where not, it plays in 2D, and 3D is a click away as on any bench */
@@ -102193,6 +102274,15 @@ const SW_ICONS = {
 };
 function swIcon(name) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = SW_ICONS[name]; return s; }
 
+/* steps left out, at so many drawn a second of those asked for: [in full, in a few words] */
+function sweepSkipsSaid(achieved, asked) {
+  const n = Math.max(1, Math.round(achieved)), of = Math.round(asked), each = achieved > 0 ? fmtNum(+(1 / achieved).toPrecision(2)) : '';
+  // (under a step a second: how long each is)
+  if (achieved < 0.95) return ['Playing at ' + (each ? 'about ' + each + ' s a step' : 'under a step a second') + ', where it asks for ' + of + ' steps a second: this computer draws no more, so steps are skipped and the cycle keeps its time.',
+    'Steps skipped: ' + (each ? each + ' s for each drawn' : 'under one a second drawn')];
+  return ['Playing at about ' + n + ' of the ' + of + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.',
+    'Steps skipped: ' + n + ' of ' + of + ' a second drawn'];
+}
 /* a sweep that plays slower than it asks for, or with steps left out: [in full, as its row has it, and in a few words] */
 function swSlow(el, path) {
   const sw = el.sweeps && el.sweeps[path], pace = sweepPace(), r = fieldRendered && fieldRendered.rate;
@@ -102203,9 +102293,7 @@ function swSlow(el, path) {
     return ['Playing at about ' + at + ': this computer takes longer to work out and draw a step than that allows.', 'Playing at about ' + at];
   }
   if (!sweepShowsField() || !r || r.achieved === null || r.achieved >= 0.85 * r.asked) return null;
-  const n = Math.max(1, Math.round(r.achieved)), of = Math.round(r.asked);
-  return ['Playing at about ' + n + ' of the ' + of + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.',
-    'Steps skipped: ' + n + ' of ' + of + ' a second drawn'];
+  return sweepSkipsSaid(r.achieved, r.asked);
 }
 /* what is being worked out, in the dock's head on every tab (folded too): a study (Scan, Optimise, Tolerance), with
    its Stop, or, where a sweep's own row, which says so, is not in view, the field rendered for its steps or that it plays
@@ -102464,7 +102552,9 @@ function fillPlay() {
         const v0 = r ? undefined : sweepBack(el, path);
         back.hidden = v0 === undefined;
         if (v0 !== undefined) back.textContent = 'Back to ' + (typeof v0 === 'number' ? fmtNum(v0) : swNone(path)) + (unit && typeof v0 === 'number' ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
-        sub.hidden = !status.textContent && back.hidden;
+        // (its line kept for as long as it plays: how fast it goes is said and unsaid as it does, and the rows under it moved each time)
+        sub.hidden = !status.textContent && back.hidden && !isPlaying(el, path);
+        if (!sub.hidden && !status.textContent && back.hidden) status.textContent = '\u00a0';
         const f = r ? sweepJobSaid().frac : 0;
         pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
       };
@@ -102890,6 +102980,7 @@ function startNewBench() { if (project.elements.length) keepSnapshot('Before New
 /* which light a study's figures were read from, said after them (metricRead, kept with the study) */
 const readSaid = S => S.read ? ' R' + S.read.slice(1) : '';
 function newProject() {
+  welcomeGone();
   const text = cloud ? JSON.stringify(benchToSave()) : '', name = project.name;     // (the bench that leaves, for its own cloud copy)
   // (the step kept before the sweeps stop: a setting a sweep is moving is kept as it was before it, as opening a bench has it)
   checkpoint(true);
@@ -107354,7 +107445,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // one frame at a size of its own: { width, height, view: { cx, cy, scale }, labels }: a PNG data URL (a Promise)
     renderPNG(o) { return renderFrame(o); },
     // (another bench in place of a cloud bench's: no longer that bench's, as File › Open, so it is never saved over it)
-    load(data) { takeTyped(); const left = cloud && !cloudOpening ? [JSON.stringify(benchToSave()), project.name] : null; drivesRest(); loadProject(data); if (left) saver.leave(...left); forgetTabsLeft(); panelsAsked(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
+    load(data) { takeTyped(); const left = cloud && !cloudOpening ? [JSON.stringify(benchToSave()), project.name] : null; drivesRest(); loadProject(data); if (left) saver.leave(...left); forgetTabsLeft(); panelsAsked(); welcomeGone(); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
     // sweeps: play one (resolving once any rendering of its field is done), pause them all, and
     // how many of the rendered steps, at the rates the sweeps have now, find their field ready
     sweepPlay(name, path) { play(this.byName(name), path); return new Promise(r => { const w = () => sweepJob ? setTimeout(w, 20) : r(playing.size); w(); }); },

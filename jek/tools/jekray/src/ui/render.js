@@ -12,6 +12,7 @@ import { deg } from '../core/maths.js';
 import { DOVE_RATIO, V, extraSel, project, selectedId, setExtraSel, setSelectedId } from '../state/project.js';
 import { JACKETS } from '../core/looks.js';
 import { detBox, detHoused } from '../core/det-housing.js';
+import { isPdva } from '../core/pd-model.js';
 import { isHoused, rotatorOD } from '../core/rotator-housing.js';
 import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightMode, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, curBench, linkPartner, onTab } from '../state/tabs.js';
@@ -310,8 +311,9 @@ export function themeShown() {
   requestRender();
 }
 export const benchHoles = () => benchStyle().holes !== false;
+const srgbLin = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 export function benchLight(bg = benchBg()) {
-  const [r, g, b] = hexRgb(bg).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  const [r, g, b] = hexRgb(bg).map(srgbLin);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.25;
 }
 // while a light bench is drawn
@@ -1684,12 +1686,15 @@ export function niceStep(target) {
   return 10 * p;
 }
 function drawScaleBar() {
-  const mm = niceStep(90 / V().scale);
-  const px = mm * V().scale;
-  const words = fmtLen(mm), x = 14;
+  const x = 14, map = exporting ? null : document.getElementById('minimap'), room = map && !map.hidden ? map.offsetLeft - 8 : Infinity;
   ctx.font = '11px ' + getCss('--jek-mono');
+  // (shorter where the map stands in the way of its end)
+  let mm, px, words, end;
+  for (const want of [90, 50, 25, 12]) { mm = niceStep(want / V().scale); px = mm * V().scale; words = fmtLen(mm); end = x + px + 8 + ctx.measureText(words).width; if (end + 6 <= room) break; }
   // above the bench's tabs, and above the switches at its foot where they come as far left as it does
-  const y = H - (exporting ? 16 : clearOfSwitches(x + px + 16 + ctx.measureText(words).width, 44, 10, W));
+  const y = H - (exporting ? 16 : clearOfSwitches(end + 8, 44, 10, W));
+  // on a backing, so it reads over a part
+  if (!exporting) { ctx.fillStyle = getCss('--rt-over'); ctx.beginPath(); ctx.roundRect(x - 6, y - 10, end - x + 12, 16, 4); ctx.fill(); }
   ctx.strokeStyle = lightLayer ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.7)';           // dark with its words on a light bench
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + px, y); ctx.lineTo(x + px, y - 5); ctx.stroke();
@@ -2811,6 +2816,13 @@ let symFillOff = false;
 /* a housing (a detector's, a spectrometer's, a laser's), near black in the 3D view: one grey on the bench, which
    shows on both plates */
 const HOUSING = { '#2b3338': '#737e86', '#2b2622': '#737e86', '#1b1f22': '#5a646b' };
+/* words on a detector's housing, in whichever of a near black and a near white stands out more from it as it is drawn (its
+   colour, its top a little lighter: paintTopView) */
+export function housingInk(el) {
+  const rgb = hexRgb(partsBw() ? BW_FILL : /^#[0-9a-f]{6}$/i.test(el.fillColour) ? el.fillColour : isPdva(el) ? '#5c6670' : HOUSING['#2b3338']).map(v => v + 0.17 * (255 - v));
+  const L = 0.2126 * srgbLin(rgb[0]) + 0.7152 * srgbLin(rgb[1]) + 0.0722 * srgbLin(rgb[2]);
+  return (L + 0.05) / 0.056 > 1.05 / (L + 0.05) ? '#0e1417' : '#ffffff';
+}
 /* is this the pass of the parts' lines over the light? (a part leaves out what is no outline: a graph beside it) */
 export const overLight = () => linesOnly;
 /* is (lx, ly), in the part's own frame, on the body it is drawn with? (as drawSolid draws it) */

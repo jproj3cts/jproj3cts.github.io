@@ -60,6 +60,15 @@ const SW_ICONS = {
 };
 function swIcon(name) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = SW_ICONS[name]; return s; }
 
+/* steps left out, at so many drawn a second of those asked for: [in full, in a few words] */
+export function sweepSkipsSaid(achieved, asked) {
+  const n = Math.max(1, Math.round(achieved)), of = Math.round(asked), each = achieved > 0 ? fmtNum(+(1 / achieved).toPrecision(2)) : '';
+  // (under a step a second: how long each is)
+  if (achieved < 0.95) return ['Playing at ' + (each ? 'about ' + each + ' s a step' : 'under a step a second') + ', where it asks for ' + of + ' steps a second: this computer draws no more, so steps are skipped and the cycle keeps its time.',
+    'Steps skipped: ' + (each ? each + ' s for each drawn' : 'under one a second drawn')];
+  return ['Playing at about ' + n + ' of the ' + of + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.',
+    'Steps skipped: ' + n + ' of ' + of + ' a second drawn'];
+}
 /* a sweep that plays slower than it asks for, or with steps left out: [in full, as its row has it, and in a few words] */
 function swSlow(el, path) {
   const sw = el.sweeps && el.sweeps[path], pace = sweepPace(), r = fieldRendered && fieldRendered.rate;
@@ -70,9 +79,7 @@ function swSlow(el, path) {
     return ['Playing at about ' + at + ': this computer takes longer to work out and draw a step than that allows.', 'Playing at about ' + at];
   }
   if (!sweepShowsField() || !r || r.achieved === null || r.achieved >= 0.85 * r.asked) return null;
-  const n = Math.max(1, Math.round(r.achieved)), of = Math.round(r.asked);
-  return ['Playing at about ' + n + ' of the ' + of + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.',
-    'Steps skipped: ' + n + ' of ' + of + ' a second drawn'];
+  return sweepSkipsSaid(r.achieved, r.asked);
 }
 /* what is being worked out, in the dock's head on every tab (folded too): a study (Scan, Optimise, Tolerance), with
    its Stop, or, where a sweep's own row, which says so, is not in view, the field rendered for its steps or that it plays
@@ -331,7 +338,9 @@ function fillPlay() {
         const v0 = r ? undefined : sweepBack(el, path);
         back.hidden = v0 === undefined;
         if (v0 !== undefined) back.textContent = 'Back to ' + (typeof v0 === 'number' ? fmtNum(v0) : swNone(path)) + (unit && typeof v0 === 'number' ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
-        sub.hidden = !status.textContent && back.hidden;
+        // (its line kept for as long as it plays: how fast it goes is said and unsaid as it does, and the rows under it moved each time)
+        sub.hidden = !status.textContent && back.hidden && !isPlaying(el, path);
+        if (!sub.hidden && !status.textContent && back.hidden) status.textContent = '\u00a0';
         const f = r ? sweepJobSaid().frac : 0;
         pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
       };

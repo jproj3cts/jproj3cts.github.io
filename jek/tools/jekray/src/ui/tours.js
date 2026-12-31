@@ -40,7 +40,7 @@ import { layoutPalette } from './rail.js';
 import { packInstallText } from '../io/packs.js';
 import { saveBench, saver } from '../io/cloud.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
-import { hideWelcome } from './welcome.js';
+import { hideWelcome, welcomeGone } from './welcome.js';
 import { track } from '../../../shared/io/usage.js';
 import { account, accountsOn, signInRow } from '../../../shared/io/account.js';
 import { noteRecent } from '../io/recent.js';
@@ -396,6 +396,7 @@ export function startNewBench() { if (project.elements.length) keepSnapshot('Bef
 /* which light a study's figures were read from, said after them (metricRead, kept with the study) */
 const readSaid = S => S.read ? ' R' + S.read.slice(1) : '';
 export function newProject() {
+  welcomeGone();
   const text = cloud ? JSON.stringify(benchToSave()) : '', name = project.name;     // (the bench that leaves, for its own cloud copy)
   // (the step kept before the sweeps stop: a setting a sweep is moving is kept as it was before it, as opening a bench has it)
   checkpoint(true);

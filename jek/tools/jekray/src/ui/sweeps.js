@@ -3,7 +3,7 @@ import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, future, project, selectedId } from '../state/project.js';
 import { CLOCK, CLOCK_ID, clockT, setClockT, drivesHold, viewTime } from '../state/clock.js';
-import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
+import { fieldDec, getEl, lightOf, holdersFor, serialize } from '../state/elements.js';
 import { loopClosedHere, loopTake } from '../engines/loop.js';
 import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
@@ -424,11 +424,12 @@ function restValues(step) {
   if (sweepJob && sweepJob.saved) sweepJob.list.forEach(([el, path], k) => { if (!out.has(sweepKey(el, path))) put(el, path, sweepJob.saved[k]); });
   return out;
 }
-/* the parts given, any with a setting being swept as a copy with it as it was before (the part itself goes on moving) */
+/* the parts given, any with a setting being swept as a copy with it as it was before (the part itself goes on moving), its
+   holder where it stood with it */
 export function restParts(els, step) {
   const rest = restValues(step);
   if (!rest.size) return els;
-  return els.map(el => {
+  const was = new Map(), out = els.map(el => {
     const mine = [...rest].filter(([k]) => k.startsWith(el.id + '|')).map(([k, v]) => [k.slice(el.id.length + 1), v]).filter(([path, v]) => getPath(el, path) !== v);
     if (!mine.length) return el;
     // (a mesh shared, not copied: it can be tens of MB, and Undo keeps it once: ui/tabs.js)
@@ -437,8 +438,10 @@ export function restParts(els, step) {
       // (a count of ports set by setParam moves the bench's fibres too: here it is a copy's, and only the number)
       if (el.type === 'fcomp' && /^(ways|ins|outs)$/.test(path)) c[path] = v; else setParam(c, path, v);
     }
+    was.set(c, el);
     return c;
   });
+  return holdersFor(out, was);
 }
 /* the bench as it is saved: a file, this browser's autosave and earlier versions, a share link, the cloud, the benches
    that use a design. (What is worked out from the bench as it stands, in a worker or a script, is given serialize()) */

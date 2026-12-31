@@ -842,6 +842,8 @@ export function setPanelClosed(v) { if (!v) hidBy = null; return (panelClosed = 
    or another bench opened (panelsAsked). On a phone a part newly picked brings its sheet, as after a × */
 let hidBy = null, xClosed = null;         // hidBy: { pick (a phone's), bench }, while View has them put away; xClosed: what a × closed, a selection's ids or null
 const pickKey = () => selection().map(e => e.id).join() + '|' + (selFibreId || '') + '|' + (selectedId || '');
+/* whose panel is on show: a mounted optic's is the optic's, whichever holder it is in (choosing one changes the bodies picked with it) */
+const panelOf = () => { const l = selection(), H = l.length > 1 ? heldWhole(l) : null; return H || (l.length === 1 && !selFibreId) ? (H ? H.optic : l[0]).id : pickKey(); };
 const panelsOut = () => [mainPanel, benchBox, ...pinBoxes.values()].some(b => b.isConnected && b.style.display !== 'none');
 /* they are to be on show again, if View put them away (true: they were; whoever asks draws them) */
 export function panelsAsked() { if (!hidBy) return false; panelClosed = !hidBy.bench; hidBy = null; return true; }
@@ -894,7 +896,7 @@ export function renderPanel() {
   grid.style.gridTemplateColumns = phone ? '' : (benchShows ? '330px ' : '') + 'minmax(240px, 1fr)' + (right ? ' repeat(' + right + ', 330px)' : '');
   if (benchShows) { renderInto(benchBox, null); holdScroll(benchBox, benchScroll); }
   // (another part's panel starts at its top; the same one's keeps its place)
-  const now = pickKey();
+  const now = panelOf();
   if (now !== mainFor) { mainFor = now; freshPick = true; mainPanel._hold = null; mainPanel.scrollTop = 0; }
   if (mainShows) renderInto(mainPanel, sel);
   freshPick = false;

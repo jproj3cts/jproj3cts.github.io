@@ -200,5 +200,25 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   const r = await page(); out.drop = await r.evaluate(async t => { const d = new DataTransfer(); d.items.add(new File([t], 'doublet.zmx')); const e = new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true }); document.getElementById('lensWs').dispatchEvent(e); await new Promise(f => setTimeout(f, 1200)); return [e.defaultPrevented, window.JEKray.serialize().elements.length].join(); }, zmx);
   say('11 lens files and the layout from the File menu', is(out.import) && !out.zmx && !out.png && !out.svg && !out.pdf && !out.menu && out.open === 3 && out.drop === 'true,3', out);
 }
+{
+  // the ready-made design is nobody's work: a new one asked for says nothing of it, on a first visit and after a reload; one that was changed is said, and kept
+  const p = await (await b.newContext({ viewport: { width: 1500, height: 900 } })).newPage(), at = `http://localhost:${srv.address().port}/jek/tools/jekray.html?optic`, ready = async () => { await p.locator('.rt-ldata input[aria-label*="adius"]').first().waitFor(); await p.waitForTimeout(1200); };
+  const said = () => p.getByText('was not saved').count(), dot = () => p.evaluate(() => !document.getElementById('saveDot').hidden), fresh = async () => { await p.evaluate(() => { location.hash = '#new'; }); await p.waitForTimeout(1200); return [await said(), await dot()].join(); }, out = [];
+  await p.goto(at + '#new'); await ready(); out.push([await said(), await dot()].join()); await p.reload(); await ready(); out.push(await fresh(), await fresh());
+  const i = p.locator('.rt-ldata input[aria-label*="adius"]').first(); await i.click(); await p.keyboard.press('Control+A'); await p.keyboard.type('70'); await p.keyboard.press('Enter'); await p.waitForTimeout(500); const edited = await dot(); out.push(await fresh());
+  say('17 a new design says nothing of the ready-made one, and says what became of one that was changed', edited && out.join('|') === '0,false|0,false|0,false|1,false', [edited, out]);
+}
+{
+  // the first lens of a design taken out, and the last: said, as one in the middle is (a lens, the stop, a lens, read from a .zmx)
+  const surf = (n, c, t, more = []) => ['SURF ' + n, ...more, '  TYPE STANDARD', '  CURV ' + c, '  DISZ ' + t, ...(n && n < 6 ? ['  DIAM 8 1 0 0 1 ""'] : [])], glass = ['  GLAS N-BK7 0 0 1.5168 64.17'];
+  const zmx = ['VERS 140124 258 36214', 'MODE SEQ', 'UNIT MM X W X CM MR CPMM', 'ENPD 8', 'FTYP 0 0 1 1 0 0 0', 'YFLN 0', 'WAVM 1 0.55 1', 'PWAV 1', ...surf(0, 0, 'INFINITY'), ...surf(1, 0.02, 4, glass), ...surf(2, -0.02, 3), ...surf(3, 0, 3, ['  STOP']), ...surf(4, 0.01, 3, glass), ...surf(5, -0.01, 25), ...surf(6, 0, 0)].join('\n');
+  const p = await page(), out = [];
+  await p.evaluate(async t => { const d = new DataTransfer(); d.items.add(new File([t], 'two.zmx')); document.getElementById('lensWs').dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })); await new Promise(f => setTimeout(f, 1500)); }, zmx);
+  for (const k of [1, 2, 5]) {              // (its first lens, by its front and by its back, and its last)
+    await p.locator('.rt-ldata table.rt-ltable tbody tr').nth(k).locator('td').first().click(); await p.waitForTimeout(200); await p.getByRole('button', { name: 'Remove', exact: true }).click(); await p.waitForTimeout(400);
+    out.push(await p.evaluate(() => { const t = document.getElementById('lensToast'); return t.classList.contains('show') ? t.textContent : 'nothing said'; })); await p.locator('#lensWs button[aria-label="Undo"]').click(); await p.waitForTimeout(400);
+  }
+  say('18 a lens taken out at either end is said', [0, 1].every(i => /^Taken out\. .*now comes first\./.test(out[i])) && /^Taken out\. .+ now comes last, [\d.]+ mm before the image\./.test(out[2]), out);
+}
 await b.close(); srv.close();
 process.exit(failed ? 1 : 0);

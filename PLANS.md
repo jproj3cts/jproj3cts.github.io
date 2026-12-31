@@ -170,6 +170,8 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
+- **"Custom accuracy opens at its top, and says inside itself…"** failed once on GitHub (31 Dec 2026, `bar: 0`): the progress bar was not seen in 15 s though the field asked for takes seconds. Two
+  runs of its group on a loaded machine passed. Cause not found.
 - **"A part dragged while sweeps play on a bench slow to trace"** (Smoothness) can still fail on a loaded machine: the worker makes fewer than the 3 traces the check asks for in the 2.5 s of the
   drag (0.5 to 2.5), the readings right. Not found yet: 24 runs with the worker's jobs timed did not show it. (Its other way, readings a last digit off a full trace's, is mended: an opening's share was
   kept for every part met alike but worked out from where the first of them stood, so the page and the worker, which trace in orders of their own, kept different last digits.)

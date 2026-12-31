@@ -1,4 +1,4 @@
-import { aimRay, chiefRay, lensLaunch, lensSystem, pupilGrid, rayAt, traceField, traceRay } from './lens-engine.js';
+import { aimRay, chiefRay, lensLaunch, lensSystem, pupilGrid, rayAt, traceField, traceRay, workingCone } from './lens-engine.js';
 import { designEpd, objOpts, primaryNm } from './lens-design.js';
 import { solveLinear } from '../../../shared/core/numeric.js';
 import { fft } from './field2d.js';
@@ -32,8 +32,8 @@ export function anaSystems(asm, P) {
   const c = asm.cond, nm0 = primaryNm(c), S0 = lensSystem(P, nm0, objOpts(c)), epd = designEpd(c, S0), o = objOpts(c, { epd, image: P.image });
   const S = c.waves.map(w => lensSystem(P, w.nm, o));
   const Sp = S[c.primary];
-  // image-space NA and working F-number from the primary marginal ray
-  const na = Math.abs(Sp.n[Sp.N] * Sp.epr * Sp.par.uEp), fw = na > 0 ? 1 / (2 * na) : Infinity;
+  // image-space NA and working F-number from the primary wavelength's real edge rays
+  const { na, fw } = workingCone(Sp);
   return { c, S, Sp, P, epd, na, fw, nm0, W: c.waves.reduce((a, w) => a + w.w, 0) || 1, finite: !!Sp.obj };
 }
 const chiefAt = (S, deg) => { const C = chiefRay(S, deg * D2R); return C && C[7] === 0 ? [C[0], C[1]] : null; };

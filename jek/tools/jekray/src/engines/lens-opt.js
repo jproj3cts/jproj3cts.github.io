@@ -1,4 +1,4 @@
-import { lensSystem, pupilRings, rayAt, seidel, traceField } from './lens-engine.js';
+import { lensSystem, pupilRings, rayAt, seidel, traceField, workingCone } from './lens-engine.js';
 import { asphGet, asphSet, cfgApply, cfgCond, designEpd, designOf, objOpts, editable, getV, keyAt, mcOf, posOf, setV, primaryNm, solveDesign, surfSag, surfaceParts, conicMost, curvMost } from './lens-design.js';
 import { glassInfo, glassSearch } from '../core/glass.js';
 import { CATALOG_MAKERS } from '../../../shared/core/glass-cat.js';
@@ -238,7 +238,7 @@ function meritOne(c, M, mops, P, detail) {
     } else if (o.op === 'MTFT' || o.op === 'MTFS' || o.op === 'MTFA') {
       // the diffraction MTF at a frequency and field: tangential, sagittal, or their mean
       const f = c.fields[Math.min(o.f === undefined ? c.fields.length - 1 : o.f, c.fields.length - 1)];
-      const ws = c.waves.map(w => w.w), na = Math.abs(Sp.n[Sp.N] * Sp.epr * Sp.par.uEp), fw = na > 0 ? 1 / (2 * na) : Infinity;
+      const ws = c.waves.map(w => w.w), { fw } = workingCone(Sp);
       const t = o.op !== 'MTFS' ? mtfAt(Sw, ws, fw, f.deg, o.v, 'T', 32) : 0, sg = o.op !== 'MTFT' ? mtfAt(Sw, ws, fw, f.deg, o.v, 'S', 32) : 0;
       v = o.op === 'MTFT' ? t : o.op === 'MTFS' ? sg : (t + sg) / 2;
     } else {
@@ -306,6 +306,16 @@ export function meritReport(prob) {
   return { merit: T.merit, crit: prob.design.merit.crit, fields: T.fields.map(f => ({ deg: f.deg, rms: f.rms, share: f.part / tot, cfg: f.cfg })),
     ops: T.ops.map(o => ({ op: o.op, value: o.value, target: o.target, weight: o.weight, share: o.part / tot, f: o.f, p: o.p, v: o.v, cfg: o.cfg, j: o.j })), bounds: { share: T.bounds / tot, broken },
     configs: mcOf(prob.design) ? prob.design.mc.configs.map(c => c.name) : null };
+}
+
+/* a run of damped least squares that has all but stopped: its last STALL_CYCLES cycles took less than a thousandth off the
+   merit. trail: [cycles so far, merit then], a pair a batch, oldest first */
+export const STALL_CYCLES = 200, STALL_SHARE = 1e-3;
+export function optStalled(trail) {
+  const [n, m] = trail[trail.length - 1];
+  let was = null;
+  for (const t of trail) if (n - t[0] >= STALL_CYCLES) was = t; else break;
+  return !!was && !((was[1] - m) > STALL_SHARE * was[1]);
 }
 
 /* ---------- Damped least squares ---------- */

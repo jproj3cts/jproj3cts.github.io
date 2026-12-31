@@ -1073,6 +1073,14 @@
   .rt-ltable { border-collapse: collapse; width: 100%; min-width: 44rem; font-size: 0.85rem; }
   .rt-ltable th { text-align: left; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--jek-ink-soft); padding: 0.4rem; border-bottom: 1px solid var(--jek-line-2); }
   .rt-ltable td { padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--jek-line); vertical-align: middle; }
+  .rt-menu.rt-ctx { z-index: 75; }   /* over a workspace that fills the page, whose rows have it too */
+  /* the design's table on a narrow page: the surfaces' numbers and names stay as the rest goes under them */
+  .rt-ltable.stick tr > :nth-child(-n+2) { position: sticky; left: 0; z-index: 1; background: var(--jek-panel); }
+  .rt-ltable.stick tr > :nth-child(1) { box-sizing: border-box; min-width: 2.7rem; }
+  .rt-ltable.stick tr > :nth-child(2) { left: 2.7rem; }
+  .rt-ltable.stick tr.sel > :nth-child(-n+2) { background-image: linear-gradient(rgba(0,146,178,0.1), rgba(0,146,178,0.1)); }
+  /* what running the optimiser needs, said only while it is needed */
+  .rt-lneed:not(.rt-proneed) { display: none; }
   .rt-ltable td.n { font-family: var(--jek-mono); color: var(--jek-ink-soft); width: 2.4rem; }
   .rt-ltable td.nm { font-weight: 600; white-space: nowrap; cursor: pointer; }
   .rt-ltable td.tl { white-space: nowrap; }
@@ -1142,6 +1150,7 @@
   .rt-lpol td:nth-child(2), .rt-lpol th:nth-child(2) { text-align: left; }
   .rt-lfootwrap canvas { display: block; max-width: 100%; }
   .rt-lcell { display: flex; align-items: center; gap: 0.2rem; }
+  .rt-lnum.auto { font-style: italic; }
   .rt-lmirrow { margin-top: 0.2rem; }
   .rt-lmir { font-size: 0.78rem; padding: 0.1rem 0.2rem; }
   .rt-lv, .rt-ls { flex: none; min-width: 1.6rem; height: 1.6rem; padding: 0 0.3rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); color: var(--jek-ink-soft); font: inherit; font-size: 0.72rem; font-weight: 700; cursor: pointer; white-space: nowrap; }

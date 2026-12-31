@@ -333,6 +333,7 @@ import './io/cloud.js';
 import './io/film-coats.js';
 import './io/cloud-files.js';
 import './io/designs.js';
+import './io/optic-files.js';
 import './io/nudges.js';
 import './io/autosave.js';
 import './ui/news-data.js';

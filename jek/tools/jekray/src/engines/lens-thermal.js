@@ -1,7 +1,7 @@
 import { glassKey, refIndex } from '../core/glass.js';
 import { THERMAL } from '../core/glass-thermal.js';
 import { designEpd, objOpts, primaryNm } from './lens-design.js';
-import { lensSystem } from './lens-engine.js';
+import { lensSystem, workingCone } from './lens-engine.js';
 import { spotDiagram } from './lens-analysis.js';
 
 /* ==========================================================================
@@ -93,7 +93,7 @@ export function thermalSystems(asm, P, T, p, cteH) {
   const c = asm.cond, nm0 = primaryNm(c), TP = thermalPrescription(P, T, p, cteH), P0 = TP.at(nm0);
   const S0 = lensSystem(P0, nm0, objOpts(c)), epd = designEpd(c, S0), o = objOpts(c, { epd, image: TP.image });
   const S = c.waves.map(w => lensSystem(TP.at(w.nm), w.nm, o)), Sp = S[c.primary];
-  const na = Math.abs(Sp.n[Sp.N] * Sp.epr * Sp.par.uEp), fw = na > 0 ? 1 / (2 * na) : Infinity;
+  const { na, fw } = workingCone(Sp);
   return { A: { c, S, Sp, P: P0, epd, na, fw, nm0, W: c.waves.reduce((a, w) => a + w.w, 0) || 1, finite: !!Sp.obj }, missing: TP.missing, image: TP.image };
 }
 /* over temperatures temps (°C), at p: the focal length, where the paraxial focus is against the detector (its

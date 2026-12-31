@@ -1,5 +1,5 @@
 import { DESIGNER, OPTIC, OPTIC_FORMAT, PAGE_MODE, RFAPP, RFD, RFD_FORMAT, VERSION, cloud } from '../core/constants.js';
-import { asmCheck, asmKind, asmMembers, asmOfSelection, assemblies, normAssemblies, remapDesign } from '../core/assembly.js';
+import { asmAxisAt, asmCheck, asmKind, asmMembers, asmOfSelection, assemblies, normAssemblies, remapDesign } from '../core/assembly.js';
 import { closeRfDesign, isRfAsm, newRfDesign, openRfDesign, rfDesignAsm, rfDesignOpen, rfFollowHorns, rfPlaceOnBench } from '../ui/rf-workspace.js';
 import { V, history, nextName, project, setHistory, uid } from '../state/project.js';
 import { isOpticUid, normElement, opticUid } from '../state/elements.js';
@@ -7,7 +7,8 @@ import { benchToSave } from '../ui/sweeps.js';
 import { setSelection } from '../ui/render.js';
 import { traceScene } from '../engines/trace.js';
 import { changed, designStandsClear, showAll, toast, updateUndoButtons } from '../ui/actions.js';
-import { checkpoint } from '../ui/tabs.js';
+import { checkpoint, freshBench } from '../ui/tabs.js';
+import { designFigures, designPrescription } from '../engines/lens-design.js';
 import { asmMoveTo, asmPlace, draftAssembly, makeAssembly, newLensDesign } from '../ui/assembly.js';
 import { asmBenchLight, closeLensDesign, lensDesignAsm, lensDesignOpen, openLensDesign, placeOnBench } from '../ui/lens-workspace.js';
 import { benchName } from '../state/tabs.js';
@@ -102,7 +103,11 @@ export function placeDesign(data, src, opts) {
 /* and with light (horns) for it, in clear space: over the parts and the light already there, moved to the nearest place without */
 function placeLit(K, data, src) {
   traceScene();                          // (a page just opened by the hand-over has not drawn its light yet)
-  const was = new Set(project.elements.map(e => e.id)), asm = placeDesign(data, src);
+  // (an optical design goes on a bench of its own where this one has parts: a starter bench's laser and lens would be in its
+  // light and its readouts. The step of Undo is the whole of it)
+  const busy = K.key === 'optic' && project.elements.some(e => e.bench === project.tab);
+  if (busy) { checkpoint(); freshBench(String(data.name || 'Design')); }
+  const was = new Set(project.elements.map(e => e.id)), asm = placeDesign(data, src, { quiet: busy });
   K.lit(asm);
   const at = asmPlace(asm), a = at ? at.angle * deg : 0;
   const made = project.elements.filter(e => !was.has(e.id));
@@ -154,8 +159,19 @@ function designIsOn(asm, content) {
   return near(rec(Object.assign({}, D.rec, { ref: map.get(D.rec.ref), ...(D.rec.seq ? { seq: D.rec.seq.map(q => map.get(q) || q) } : {}), id: asm.id, design: remapDesign(D.rec.design, map) }), M), rec(asm, M));
 }
 /* a linked assembly given its design's newer content, where it stands (an RF design's horns kept, and moved to follow) */
+/* where a design's image plane stands on the bench, and the screens standing at it, facing the light (as Use on a bench puts
+   one there): those move with it when the design changes; one moved by hand is somewhere else, and stays */
+function imageAt(asm) {
+  try {
+    const P = designPrescription(asm), F = designFigures(asm, P), im = asmAxisAt(P, F.S.imageZ);
+    return isFinite(im.p[0]) && isFinite(im.p[1]) ? { p: im.p, a: Math.atan2(im.d[1], im.d[0]) / deg + 180, len: Math.max(4, Math.ceil(2.4 * Math.abs(F.imgH) + 2)) } : null;
+  } catch (err) { return null; }
+}
+const angDiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+const screensAt = (asm, I) => (I ? project.elements.filter(e => e.type === 'screen' && e.bench === asm.bench && !e.locked && Math.hypot(e.x - I.p[0], e.y - I.p[1]) < 1e-3 && angDiff(e.angle, I.a) < 1e-3) : []);
 export function updateDesign(asm, data, src, quiet) {
   const at = asmPlace(asm), horns = asm.rf ? { feed: asm.rf.feed && asm.rf.feed.id, rx: asm.rf.goal && asm.rf.goal.rx && asm.rf.goal.rx.id } : null;
+  const I0 = asm.rf ? null : imageAt(asm), scr = screensAt(asm, I0);
   if (!quiet) checkpoint();
   // (its parts keep their place in the parts list)
   const first = project.elements.findIndex(e => e.group === asm.id);
@@ -165,6 +181,9 @@ export function updateDesign(asm, data, src, quiet) {
   const rest = project.elements.filter(e => e.group !== a.id);
   rest.splice(first, 0, ...asmMembers(a));
   project.elements = rest;
+  const I1 = scr.length ? imageAt(a) : null;
+  // (as wide as its image asks, unless it was given a width of its own)
+  if (I1) for (const e of scr) { e.x = I1.p[0]; e.y = I1.p[1]; e.angle = I1.a; if (e.length === I0.len) e.length = I1.len; }
   if (horns && a.rf) {
     if (horns.feed && a.rf.feed) a.rf.feed.id = horns.feed;
     if (horns.rx && a.rf.goal && a.rf.goal.rx) a.rf.goal.rx.id = horns.rx;
@@ -396,12 +415,20 @@ export function opticPageSetup() {
   say('#btnSaveFile', 'Save as ' + K.ext);
   say('#btnCloudList', 'Files…', 'Every file in the cloud, of every app, on JEKsuite (in its own tab)');
   say('#btnCloudFork', 'Make a copy…', 'Carry on in a new cloud design, leaving this one as it is');
-  const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
+  const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + (OPTIC ? ',.zmx,.zar' : '') + ',application/json';
   const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The page starts again from the ready-made design. Changes to this one that you have not saved are cleared: save it as a ' + K.ext + ' file first if you want to keep them. You can still undo this.';
   const nh = document.querySelector('#newDialog h2'); if (nh) nh.textContent = 'Start a new design?';
   const nc = document.getElementById('newConfirm'); if (nc) nc.textContent = 'Start a new design';
-  // the bench's own: examples, packs, objects, the layout's and the bench's exports, share links (a design's are to come)
-  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImport', '#btnImportStl', '#btnImportCloud', '#importSub', '#btnPacks', '#btnExportFigure', '#btnExportZmx', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
+  // the bench's own: examples, packs, objects, the bench's exports (it is behind the designer, with no light), share links (a design's are to come)
+  if (OPTIC) {
+    say('#btnImport', 'A lens file (.zmx, .zar)…', 'Its lenses, mirrors and stop, and the conditions it was made for, opened as the design');
+    say('#btnImportCloud', 'A lens file from my files…', 'A .zmx or .zar kept in your cloud folders');
+    say('#btnExportZmx', 'Design (.zmx)', 'The design as a prescription other optical design programs read');
+    document.getElementById('btnExportZmx').dataset.what = 'export a design';
+    for (const k of ['png', 'svg', 'pdf']) document.getElementById('btnLayout_' + k).hidden = false;
+    hide(['#btnExportPicture', '#btnExportVideo']);
+  } else hide(['#btnImport', '#btnImportCloud', '#importSub', '#btnExportZmx']);
+  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImportStl', '#btnPacks', '#btnExportFigure', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
 }
 
 /* ---------- The hash, the channels ---------- */

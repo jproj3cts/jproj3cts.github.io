@@ -5896,7 +5896,7 @@ const TESTS = [
     }
   },
   {
-    name: 'A screen\u2019s, a mirror\u2019s and a particle\u2019s panel is in two: what it is set to on Setup, what it reads on Readout, and the side stays from part to part',
+    name: 'A screen\u2019s, a mirror\u2019s and a particle\u2019s panel is in two: what it is set to on Setup, what it reads on Readout, and each part opens on the side it was left on',
     why: 'settings and readouts stood in one panel, its colours and holder under every plot (owner, 30 Dec 2026)',
     want: 1, tol: 0, unit: '',
     run: async J => {
@@ -5910,13 +5910,13 @@ const TESTS = [
       try {
         for (const n of ['Sc', 'M', 'P']) { await pick(n); setup(n); }
         await press('Readout'); read('P');
-        for (const n of ['Sc', 'M']) { await pick(n); read(n); }
+        for (const n of ['Sc', 'M']) { await pick(n); setup(n + ' after P'); await press('Readout'); read(n); }
         // a lens too; a window to the settings alone, for a part that reads nothing, and the side kept past it
-        await pick('Lens'); if (side() !== 'Readout' || name() || !/EFL/.test(P.textContent) || !has('.rt-scanthis button') || heads().includes('Colours')) bad.push('the lens’s Readout: ' + side() + ' ' + heads());
+        await pick('Lens'); await press('Readout'); if (side() !== 'Readout' || name() || !/EFL/.test(P.textContent) || !has('.rt-scanthis button') || heads().includes('Colours')) bad.push('the lens’s Readout: ' + side() + ' ' + heads());
         await pick('Pol'); if (has('.rt-side') || !name() || !heads().includes('Colours')) bad.push('a polariser has sides');
         await pick('Sc'); read('Sc after the polariser');
         if ([...P.querySelectorAll('.rt-secbody')].some(b => !b.textContent.trim() && !b.querySelector('input, select, button, canvas, svg'))) bad.push('a heading over nothing');
-        await press('Setup'); setup('Sc again'); await pick('M'); setup('M again');
+        await press('Setup'); setup('Sc again'); await pick('M'); read('M again'); await pick('Sc');
         // a script's own choice of tab wins, and is not carried to the next part
         await press('Readout'); J.select('Sc', 'params'); await wait(150); setup('Sc asked for');
       } finally { for (const n of ['Sc', 'M', 'P']) J.select(n, 'params'); J.select(null); }
@@ -25903,6 +25903,19 @@ const TESTS = [
       await drag(-3000); out.push(D.getElementById('stage').getBoundingClientRect().width >= 240);
       g.dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true })); await wait(60); out.push(w() === 330);
       if (!out.every(Boolean)) console.log('panel width', JSON.stringify([out, w(), room, more]));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'Each part’s panel opens on the side it was left on: a lens on Setup after a sensor’s Readout, the sensor on Readout again',
+    why: 'the side chosen went from part to part, so ∿ beside a lens’s X was not there (visit B55P) and a sensor’s reading was not (A55S). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [], on = () => D.querySelector('#panel .rt-side.on').textContent, press = async t => { [...D.querySelectorAll('#panel .rt-side')].find(b => b.textContent === t).click(); await wait(60); };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0 }, { type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40 }, { type: 'detector', id: 'P', name: 'PD', x: 60, y: 0, angle: 180, length: 5 }] });
+      J.select('PD'); await wait(60); await press('Readout'); J.select('Lens'); await wait(60); out.push(on() === 'Setup');
+      await press('Readout'); await press('Setup'); J.select('PD'); await wait(60); out.push(on() === 'Readout');
+      if (!out.every(Boolean)) console.log('sides', JSON.stringify(out));
       return out.every(Boolean) ? 1 : 0;
     },
   },

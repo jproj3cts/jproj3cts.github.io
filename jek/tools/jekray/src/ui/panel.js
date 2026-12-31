@@ -59,13 +59,12 @@ let refs = [];          // { node, sync() }, refreshed while dragging or animati
 /* Tabs and plot choices belong to each element, so two pinned screens can show different plots */
 export const viewState = new Map();
 /* another bench opened: a tab its parts' namesakes gave way from (tabLeft, ui/panels.js) is not theirs to open again */
-export function forgetTabsLeft() { for (const v of viewState.values()) v.tabLeft = null; panelSide = null; }
+export function forgetTabsLeft() { for (const v of viewState.values()) v.tabLeft = null; }
 /* ---------- A part's two sides ----------
    A part that reads the light has its panel in two: Setup (screenTab 'params': its name, place and settings, its colours
-   and holder) and Readout (any other screenTab: what it reads). The side last chosen by hand goes with the selection from
-   part to part; until one is, each part opens as it was left, or as its bench was saved. */
-let panelSide = null, freshPick = false;
-export function sideForgotten() { panelSide = null; }
+   and holder) and Readout (any other screenTab: what it reads). Each part opens on the side it was left on, or as its bench was
+   saved: a side chosen on one part went with the selection to the next, so a lens opened on Readout after a sensor's was
+   read, and a sensor on Setup after a lens was set. */
 /* the parts whose Readout is in tabs of their own making; every other part's own panel is written whole and split here
    (splitSides). An instrument (a scope, an analyser, a lock-in, a servo) keeps its screen beside the knobs it is turned by, and
    a component written by hand what it says of its code beside the code */
@@ -78,8 +77,7 @@ export function showSide(el, side) {
   else if (side === 'setup' && on) { V.readTab = V.screenTab; V.screenTab = 'params'; V.tabLeft = null; }
 }
 function sideSwitch(el) {
-  const on = vs(el).screenTab !== 'params', mine = panel === mainPanel;
-  const go = side => () => { if (mine) panelSide = side; showSide(el, side); renderPanel(); };
+  const on = vs(el).screenTab !== 'params', go = side => () => { showSide(el, side); renderPanel(); };
   const b = (side, text, lit, title) => h('button', { class: 'rt-side' + (lit ? ' on' : ''), type: 'button', 'data-keep': '', 'aria-pressed': String(lit), title, onclick: go(side) }, text);
   return h('div', { class: 'rt-sides', role: 'group', 'aria-label': 'What the panel shows' },
     b('setup', 'Setup', !on, 'Its name, place and settings'), b('read', 'Readout', on, 'What it reads of the light that reaches it'));
@@ -960,9 +958,8 @@ export function renderPanel() {
   if (benchShows) { renderInto(benchBox, null); holdScroll(benchBox, benchScroll); }
   // (another part's panel starts at its top; the same one's keeps its place)
   const now = panelOf();
-  if (now !== mainFor) { mainFor = now; freshPick = true; mainPanel._hold = null; mainPanel.scrollTop = 0; }
+  if (now !== mainFor) { mainFor = now; mainPanel._hold = null; mainPanel.scrollTop = 0; }
   if (mainShows) renderInto(mainPanel, sel);
-  freshPick = false;
   mainPanel.classList.toggle('rt-tall', sheetTall);
   // newly selected on a phone: kept clear of the sheet
   if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); if (opens && !phone) showBesidePanel(selection().length ? selection().map(e => e.id) : [sel.id]); requestRender(); }
@@ -1079,7 +1076,7 @@ export function showSection(name) {
   if (panelsAsked()) renderPanel();
   const look = () => [...mainPanel.querySelectorAll('.rt-sech')].find(q => q.textContent.trim() === name), sel = selected();
   let h3 = look();
-  if (!h3 && sel && twoSided(sel) && vs(sel).screenTab !== 'params') { panelSide = 'setup'; showSide(sel, 'setup'); renderPanel(); h3 = look(); }      // (on its Setup, with its Readout open)
+  if (!h3 && sel && twoSided(sel) && vs(sel).screenTab !== 'params') { showSide(sel, 'setup'); renderPanel(); h3 = look(); }      // (on its Setup, with its Readout open)
   if (!h3) return false;
   if (h3.parentElement.classList.contains('shut')) h3.click();
   h3.scrollIntoView({ block: 'start' });
@@ -1274,7 +1271,6 @@ function renderPanelBody(el) {
 
   if (el.suppressed) { suppressedPanel(el); return; }
   const asTable = tablePart(el), sided = twoSided(el);
-  if (sided && freshPick && panelSide && panel === mainPanel) showSide(el, panelSide);
   const reading = sided && vs(el).screenTab !== 'params';
   // (a readout tab, Rays, Diffraction, Pulse…, starts with its own view: no Name row there)
   const onSub = reading;
@@ -1384,7 +1380,7 @@ function renderPanelBody(el) {
     const own = ownTabs(el), n = splitSides(from, own && reading ? mid : undefined, reading);
     // (nothing of the light is read off it: its panel is its settings alone)
     if (!own && !n) {
-      if (reading) { vs(el).screenTab = 'params'; freshPick = false; refs = []; renderPanelBody(el); return; }
+      if (reading) { vs(el).screenTab = 'params'; refs = []; renderPanelBody(el); return; }
       sides.remove();
     }
     if (reading && (el.type !== 'detector' || horn || vs(el).screenTab === 'figs') && (el.type !== 'particle' || vs(el).screenTab === 'scatter')) { const box = panel.querySelector('.rt-readout'), scan = scanRow(el);      // (with the figures it scans)

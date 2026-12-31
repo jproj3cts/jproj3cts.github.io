@@ -1620,7 +1620,7 @@ const TESTS = [
   },
   {
     name: 'A steering mirror stands where its drive puts it, is played when its drive is slow, and unticking Steered by signals takes its inputs and wires away',
-    why: 'a mirror steered by signals has turn and tip inputs for the circuits. A steering mirror at 2° per volt wired from a 1 V DC source: the bench shows it 2° from rest (its pose, and the beam off it turned 4°), its Angle still reads 135, its Turn has its unit, °/V, in the unit’s column, and its panel says "Now +2° turned". Driven at 0.5 Hz it is played: its pose changes from one moment to the next. Driven at 1 kHz it is not, and stands at the drive’s mean. Unticked, the mirror is a plain one again (no steer setting), the wire to its input is gone and the Turn box with it; a plain mirror on a bench with no electronics is offered no tick, and a retroreflector none either. 1 when all of that holds.',
+    why: 'a mirror steered by signals has turn and tip inputs for the circuits. A steering mirror at 2° per volt wired from a 1 V DC source: the bench shows it 2° from rest (its pose, and the beam off it turned 4°), its Angle still reads 135, its Turn has its unit, °/V, in the unit’s column, and its panel says "Now +2° turned". Driven at 0.5 Hz it is played: its pose changes from one moment to the next. Driven at 1 kHz it is not, and stands at the drive’s mean. Unticked, the mirror is a plain one again (no steer setting), the wire to its input is gone and the Turn box with it; a plain mirror on a bench with no electronics is offered the tick too, and a retroreflector none. 1 when all of that holds.',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -1659,8 +1659,7 @@ const TESTS = [
       const again = tick().checked && J.byName('Galvo').steer === true && J.byName('Galvo').steerK === 1;
       J.load({ format: 'jekray', version: 1, elements: [parts[0], { type: 'mirror', id: 'M', name: 'Plain', x: 100, y: 0, angle: 135 }] });
       J.select('Plain');
-      let none = !tick();
-      J.load({ format: 'jekray', version: 1, elements: [parts[0], { type: 'mirror', id: 'M', name: 'Cube', x: 100, y: 0, angle: 180, retro: true }, { type: 'elec', kind: 'dc', id: 'G', name: 'V', x: 40, y: 60, v: 1 }] });
+      let none = !!tick();      J.load({ format: 'jekray', version: 1, elements: [parts[0], { type: 'mirror', id: 'M', name: 'Cube', x: 100, y: 0, angle: 180, retro: true }, { type: 'elec', kind: 'dc', id: 'G', name: 'V', x: 40, y: 60, v: 1 }] });
       J.select('Cube');
       none = none && !tick() && labels().includes('Opening (mm)') && !labels().includes('Radius (mm)');
       if (!(dc && slow && quick && un && again && none)) console.log('steering mirror', JSON.stringify({ held, back, dc, slow, quick, un, again, none, off, seen, note: note(), pose: J.steerPose('Galvo') }));
@@ -9781,6 +9780,26 @@ const TESTS = [
       load({ driven: true }); await wait(80); const dot = await on('Plate');
       const ok = /Plate has no input.*Set by a signal/.test(plate) && /Mirror has no input.*Steered by signals/.test(mirror) && /^Lens has no input for a wire$/.test(lens.trim()) && empty === '' && none && /Plate\u2019s input itself/.test(dot);
       if (!ok) console.log('wire dropped', JSON.stringify({ plate, mirror, lens, empty, none, dot }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A part a signal can set says so on a bench with no electronics, and what it needs',
+    why: 'on a bench of optics alone a waveplate, a laser and a mirror each have their tick under Electronics, with a note that it needs a voltage and to add a DC source or signal generator; ticked, the note says to wire one to the input; with a DC source on the bench the note is gone and the tick stays; an EOM, which always has its input, says it too; a lens has no such heading (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), got = {};
+      const load = extra => J.load({ format: 'jekray', version: 1, name: 'n', elements: [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, wavelength: 633 }, { type: 'waveplate', id: 'Q', name: 'Plate', x: -60, y: 0, angle: 0, length: 30 }, { type: 'mirror', id: 'M', name: 'Mirror', x: 0, y: 0, angle: 0, length: 30 }, { type: 'eom', id: 'E', name: 'Eom', x: -30, y: 0, angle: 0 }, { type: 'lens', id: 'N', name: 'Lens', x: 60, y: 0, angle: 0, f: 50, length: 30 }, ...extra] });
+      const tick = () => { const l = [...doc.querySelectorAll('#panel label.rt-check')].find(x => /^(Set by a signal|External control|Steered by signals)/.test(x.textContent)); return l && l.querySelector('input'); };
+      const note = () => (doc.querySelector('#panel [data-needs=volts]') || {}).textContent || '';
+      const see = async n => { J.select(n); await wait(60); return { tick: !!tick(), note: note() }; };
+      load([]); await wait(80);
+      for (const n of ['Laser', 'Plate', 'Mirror', 'Eom', 'Lens']) got[n] = await see(n);
+      await see('Plate'); if (tick()) { tick().click(); await wait(120); } got.ticked = note(); got.driven = !!J.byName('Plate').driven;
+      load([{ type: 'elec', kind: 'dc', id: 'G', name: 'V', x: 0, y: 80, v: 1 }]); await wait(80); got.wired = await see('Plate');
+      const asks = g => g.tick && /needs a voltage. Tick it, then wire a DC source or a signal generator/.test(g.note);
+      const ok = ['Laser', 'Plate', 'Mirror'].every(n => asks(got[n])) && !got.Eom.tick && /voltage: wire a DC source/.test(got.Eom.note) && !got.Lens.tick && !got.Lens.note && got.driven && /voltage: wire a DC source/.test(got.ticked) && got.wired.tick && !got.wired.note;
+      if (!ok) console.log('needs volts', JSON.stringify(got));
       return ok ? 1 : 0;
     },
   },
@@ -23771,7 +23790,7 @@ const TESTS = [
   },
   {
     name: 'A mirror on a piezo keeps its piezo’s settings with its steering unticked, on a bench without electronics',
-    why: 'a mirror steered and on a piezo at 20 nm/V: “Steered by signals” unticked on its panel hid the piezo’s tick and settings, still in use (SP-227). They stay, and the mirror still has its piezo input; the piezo unticked too, the section goes: 1 when all hold',
+    why: 'a mirror steered and on a piezo at 20 nm/V: “Steered by signals” unticked on its panel hid the piezo’s tick and settings, still in use (SP-227). They stay, and the mirror still has its piezo input; the piezo unticked too, its settings go and its tick stays: 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -23780,7 +23799,7 @@ const TESTS = [
       const a = piezo(); tick('Steered').querySelector('input').click(); await wait(50);
       const b = piezo() && !!tick('On a piezo') && !J.byName('M').steer && J.byName('M').piezo;
       if (b) tick('On a piezo').querySelector('input').click(); await wait(50);
-      return a && b && !tick('On a piezo') && !J.byName('M').piezo ? 1 : 0;
+      return a && b && !piezo() && !!tick('On a piezo') && !J.byName('M').piezo ? 1 : 0;
     },
   },
   {

@@ -543,12 +543,18 @@ const ACT_LABEL = { fmBw: 'Tuning bandwidth (Hz)', fmF0: 'Tuning resonance (Hz)'
   steerF0: 'Mount resonance (Hz)', steerQ: 'Its Q', piezoF0: 'Piezo resonance (Hz)', piezoQ: 'Its Q', retBw: 'Bandwidth (Hz)' };
 const actRows = (el, keys) => keys.map(k => param(ACT_LABEL[k], el, k, { wide: true }));
 /* why a wire let go over a part joined nothing (ui/pointer.js), from: the port it came from; and where an input of the part's
-   is had by a tick in its panel (elecOpticPanel, on a bench with electronics), which tick */
+   is had by a tick in its panel (elecOpticPanel), which tick */
 export function noPortSays(el, from) {
   const want = ELEC.dirOf(from) === 'in' ? 'out' : 'in', word = want === 'in' ? 'input' : 'output', P = portsOf(el).filter(q => q.elec);
   if (P.some(q => q.elec === want || q.elec === 'io')) return 'Let the wire go on ' + el.name + '\u2019s ' + word + ' itself: the dot at its edge';
-  const tick = want === 'out' || !project.elements.some(e => e.type === 'elec') ? '' : el.type === 'waveplate' && !el.mod ? 'Set by a signal' : isLaser(el) && !(el.mmw && el.mmw.tx === 'up') ? 'External control' : el.type === 'mirror' && !el.film && !el.metal && !el.retro ? 'Steered by signals' : '';
+  const tick = want === 'out' ? '' : el.type === 'waveplate' && !el.mod ? 'Set by a signal' : isLaser(el) && !(el.mmw && el.mmw.tx === 'up') ? 'External control' : el.type === 'mirror' && !el.film && !el.metal && !el.retro ? 'Steered by signals' : '';
   return el.name + ' has no ' + word + ' for a wire' + (tick ? '. For one, tick \u201c' + tick + '\u201d under Electronics in its Setup' : '');
+}
+/* on a bench with no electronics, what an input for a voltage needs before it does anything (on: the part has the input already);
+   (its class keeps it here, a long note of class 'note' alone going to About) */
+function needsVolts(on) {
+  if (project.elements.some(e => e.type === 'elec')) return;
+  panel.append(h('p', { class: 'note rt-needs', 'data-needs': 'volts' }, (on ? 'It needs a voltage: wire' : 'It needs a voltage. Tick it, then wire') + ' a DC source or a signal generator, from the Circuits parts, to its input.'));
 }
 /* an optical part's electrical settings and ports, in its panel */
 function elecOpticPanel(el) {
@@ -567,8 +573,6 @@ function elecOpticPanel(el) {
     what = 'Its out port carries what it reads to the electronics: ' + (el.diode ? 'the photocurrent (amps), for a TIA or a scope; ' : 'the amplifier’s output (volts); ') +
       'drives on the bench (a chopper, a laser’s modulation, an AOM or EOM) move it as the light follows them.';
  } else if (isLaser(el) && !(el.mmw && el.mmw.tx === 'up')) {
-    // only on a bench with electronics to wire to it (or one that has it already): elsewhere the section says nothing useful
-    if (!el.ext && !project.elements.some(e => e.type === 'elec')) return;
     const tick = h('input', { type: 'checkbox' });
     tick.checked = !!el.ext;
     tick.addEventListener('change', () => {
@@ -584,12 +588,12 @@ function elecOpticPanel(el) {
     });
     panel.append(h('h3', null, 'Electronics'));
     panel.append(h('label', { class: 'rt-check' }, tick, 'External control: modulation inputs for its power and frequency'));
+    needsVolts(el.ext);
     if (!el.ext) return;
     rows.append(param('Power modulation (%/V)', el, 'modk'), param('Frequency tuning (GHz/V)', el, 'fmk'), ...actRows(el, ['modBw', 'fmBw', 'fmF0', 'fmQ']));
     what = 'Its mod input sets the power: P = P₀ (1 + m v), never below zero. Its fm input tunes its frequency: Δν = k v (its wavelength shortens as the frequency rises), so a cell’s line, a cavity or an etalon turns it into a change in power.';
   } else if (plate) {
-    // a waveplate set by a signal: offered on a bench with electronics (or one that is already)
-    if (!el.driven && !project.elements.some(e => e.type === 'elec')) return;
+    // a waveplate set by a signal
     const tick = h('input', { type: 'checkbox' });
     tick.checked = !!el.driven;
     tick.addEventListener('change', () => {
@@ -605,6 +609,7 @@ function elecOpticPanel(el) {
     });
     panel.append(h('h3', null, 'Electronics'));
     panel.append(h('label', { class: 'rt-check' }, tick, 'Set by a signal (liquid crystal)'));
+    needsVolts(el.driven);
     if (!el.driven) return;
     rows.append(param('Change per volt (waves/V)', el, 'retK', { wide: true }), ...actRows(el, ['retBw']));
     if (ELEC.drivesOf(el).length) {
@@ -614,8 +619,7 @@ function elecOpticPanel(el) {
     }
     what = 'Its retard input adds its change per volt times the voltage to the retardance, whatever its axis: between crossed polarisers with its axis at 45\u00b0 it is a variable attenuator. A liquid crystal takes milliseconds to follow, which its Bandwidth sets.';
   } else if (steerable) {
-    // a mirror steered by a signal: offered on a bench with electronics (or a mirror that is one already, or stands on a piezo)
-    if (!el.steer && !el.piezo && !project.elements.some(e => e.type === 'elec')) return;
+    // a mirror steered by a signal, or standing on a piezo
     const tick = h('input', { type: 'checkbox' });
     tick.checked = !!el.steer;
     tick.addEventListener('change', () => {
@@ -646,6 +650,7 @@ function elecOpticPanel(el) {
       changed(true);
     });
     panel.append(h('label', { class: 'rt-check' }, pz, 'On a piezo: a piezo input that moves it along its normal'));
+    needsVolts(el.steer || el.piezo);
     if (el.piezo) rows.append(param('Piezo (nm/V)', el, 'piezoK', { wide: true }), ...actRows(el, ['piezoF0', 'piezoQ']));
     if (!el.steer) {
       if (!el.piezo) return;
@@ -661,6 +666,7 @@ function elecOpticPanel(el) {
     }
     what = 'Its turn input turns the mirror in the bench plane about its centre and its tip input tips it out of the plane, each by θ = k v; the reflected beam turns by twice that. The Angle and Tip above are where it rests, at 0 V.';
   } else {
+    if (X.some(P => P.elec === 'in')) needsVolts(true);
     const key = isLaser(el) ? 'modk' : el.kind === 'aom' || el.type === 'aom' ? 'vsat' : 'vpi';
     rows.append(param({ modk: 'Modulation (%/V)', vsat: 'RF in for full efficiency (V)', vpi: 'Vπ (V)' }[key], el, key, { wide: true }), ...actRows(el, key === 'vsat' ? ['rfBw'] : key === 'vpi' ? ['modBw'] : []));
     what = { modk: 'Its mod input sets the power: P = P₀ (1 + m v), never below zero.',

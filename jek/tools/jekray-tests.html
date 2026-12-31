@@ -8607,6 +8607,26 @@ const TESTS = [
     },
   },
   {
+    name: 'A link in the Share window’s list has its embed code, without another link being made',
+    why: 'two links there are, the bench on the page another one: Embed code beside the second puts that link’s address and code in the window, named as the link is, locked with the tick, and Make a link is still there (visits H4S and H4E: the code was shown only as a link was made). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), was = W.fetch, wait = ms => new Promise(r => setTimeout(r, ms)), json = o => new W.Response(JSON.stringify(o), { status: 200, headers: { 'Content-Type': 'application/json' } }), asked = [];
+      const links = [{ id: 'abcdefghij', name: 'Bench', created_at: 1.8e12, opens: 0 }, { id: 'other56789', name: 'Folded focus', created_at: 1.8e12, opens: 2 }];
+      W.fetch = async (url, o) => { const u = String(url); if (/\/v1\/me\/links$/.test(u)) return json({ links }); if (/\/v1\/links/.test(u)) asked.push(u); return was(url, o); };
+      try {
+        J.load(bench('sh', [screen({ x: 60 })])); J.showShare('abcdefghij'); await wait(60);
+        const code = () => D.getElementById('shareEmbed').value, b = D.querySelector('#shareLinks [aria-label="Embed code of the link other56789"]'), out = [!!b];
+        if (b) { b.click(); await wait(60); }
+        out.push(/\?embed#s=other56789"/.test(code()), /title="JEKray: Folded focus"/.test(code()), D.getElementById('shareUrl').value.endsWith('/s/other56789'), D.querySelector('#shareLinks li.cur .nm').textContent === 'Folded focus', D.getElementById('shareCopy').textContent === 'Copy link');
+        const L = D.getElementById('shareLocked'); L.checked = true; L.onchange(); out.push(/\?embed=locked#s=other56789"/.test(code())); L.checked = false;
+        D.getElementById('shareClose').click(); out.push(!asked.length);
+        if (!out.every(Boolean)) console.log('embed code listed', JSON.stringify(out), code());
+        return out.every(Boolean) ? 1 : 0;
+      } finally { W.fetch = was; }
+    },
+  },
+  {
     name: 'An embed with its parts locked has no handles on the part the link was made with, and moves none in 3D',
     why: 'a link made with a lens selected, opened as ?embed=locked in a frame of its own: nothing is selected, in 2D or in 3D, and in 3D a drag on the lens leaves it where it is (visit H4E: it had its turning handle; in 3D its arrows, and it could be dragged). Unlocked, the lens is still the part selected. 1 when all hold',
     want: 1, tol: 0, unit: '',

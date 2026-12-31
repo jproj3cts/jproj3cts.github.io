@@ -55,6 +55,8 @@ In the optimiser it has the measures *Wavefront tilt*, *Wavefront curvature* and
 
 With the settings of a new one and a Gaussian beam of 1 mm radius, tilts from 0.5 to 5 mrad read within 0.7 % of the true angle, with noise off. Most of that is the 5 µm pixels: at 2.5 µm the 1.75 mrad reading that was 0.6 % out is 0.02 % out.
 
+A flat beam of 2 mm radius reads a faint bowl, about 6 nm RMS, from its neighbours' light at the edges of each cell. It would be 39 nm with **Centroid cut** at 0.
+
 ## Assumptions
 
 <div class="dx-warn" markdown="1">

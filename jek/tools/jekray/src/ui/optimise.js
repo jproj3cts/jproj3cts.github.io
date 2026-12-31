@@ -29,7 +29,7 @@ import { scatterStudied } from '../engines/scatter.js';
 import { ELEC, apartOf, apartSays, loopReading, mixerSays, servoSays, shownNet, shownReading } from '../engines/elec.js';
 import { readingWhen, readingWhenOf, whenSaid } from './when.js';
 import { loopEnded, loopOf, loopStand, loopWaits } from '../engines/loop.js';
-import { ccdRead, wfsRead } from '../engines/ccd.js';
+import { ccdMarks, ccdRead, ccdReadLater, wfsRead } from '../engines/ccd.js';
 import { findCavities, laserAt } from '../engines/cavity.js';
 import { NO_BEAM, darkLine, everLit, mostMisses, noSource, underFloor } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
@@ -248,6 +248,8 @@ export function partHeadline(el) {
   if (field && (field.old || !field.D) && el.type === 'screen') { const p = metricRaw(el, 'power'), why = p > 1e-12 ? '' : darkLine(el); if (why) return why; }
   if (field && !(field.D && !(field.D.power > 1e-14))) return fieldLine(el, field) + (field.D && !field.old ? whenSaid(readingWhen()) : '');
   if (hooks.figWaits(el)) return 'Its light is being worked out\u2026';
+  // (a camera's is worked out off the page: read here before that, it would hold it)
+  if (el.type === 'ccd' && !notRead(el) && ccdReadLater(el).busy) return 'Its light is being worked out\u2026';
   const v = k => metricRaw(el, k), t = (k, x) => (x !== null && isFinite(x) && metricByKey(k).per ? fmtMw(x) : metricText(k, x));      // (a power as the Readout has it)
   // (what a crossed polariser's rounding lets by is nothing)
   // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)
@@ -347,7 +349,7 @@ const studyGet = read => studyNow(() => { studyTrace(); return read(); });
    have gone by since the page last had its turn. read(put, get, out) sets a step (put) and reads it (get): { v }, or
    { moved: true }; end() puts it all back, as a step that fails does. */
 function studyRun(sliced, els, live, ms = 50) {
-  const as = () => project.tab + '|' + traceKeyRestNow();
+  const as = () => project.tab + '|' + traceKeyRestNow() + ccdMarks();
   let own = null, t0 = performance.now(), held = holdSettings(els);
   const back = () => held();
   if (sliced) { traceScene(); own = holdTrace(); }
@@ -706,7 +708,7 @@ export function scanBench(el, path, v) {
   let o = el; for (const k of keys) o = o && o[k];
   if (!o) return null;
   const was = o[last]; o[last] = v;
-  try { return project.tab + '|' + traceKeyRestNow().replace(/"sweeps":\{(?:[^{}]|\{[^{}]*\})*\},?/g, ''); } finally { o[last] = was; }
+  try { return project.tab + '|' + traceKeyRestNow().replace(/"sweeps":\{(?:[^{}]|\{[^{}]*\})*\},?/g, '') + ccdMarks(); } finally { o[last] = was; }
 }
 /* ---------- A scan: one swept setting stepped through its range ---------- */
 /* n values evenly from From to To, the bench traced at each and the reading taken; the setting put back after.

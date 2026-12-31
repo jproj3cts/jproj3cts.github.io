@@ -40,6 +40,32 @@ function wfsTurn(re, im, N, sign, j0 = 0, j1 = N) {
     for (let j = 0, o = i; j < N; j++, o += N) for (let q = 0; q < B; q++) { re[o + q] = a[q][j]; im[o + q] = b[q][j]; }
   }
 }
+/* The way to the pixels on an N by N grid of step h: exp(-i d (kz - k)), kz each plane wave's own along the axis; nothing where it
+   does not travel. The same either side of the middle and with its axes changed over, so an eighth of it is worked out;
+   the last one is kept, for the other polarisation and the next step of a sweep */
+let wayKept = null;
+function wayTurns(N, lam, h, d) {
+  const key = [N, lam, h, d].join();
+  if (wayKept && wayKept.key === key) return wayKept;
+  const m = N / 2 + 1, k = 2 * Math.PI / lam, c = new Float64Array(m * m), z = new Float64Array(m * m), f1 = Float64Array.from({ length: m }, (_, i) => (i * lam / (N * h)) ** 2);
+  for (let j = 0; j < m; j++) for (let i = 0; i <= j; i++) {
+    const r = f1[i] + f1[j];
+    if (r >= 1) continue;
+    const f = k * d * r / (1 + Math.sqrt(1 - r));
+    c[j * m + i] = c[i * m + j] = Math.cos(f); z[j * m + i] = z[i * m + j] = Math.sin(f);
+  }
+  return (wayKept = { key, c, z });
+}
+/* What the lenslets' glass turns the light by at each lit sample (i0 to i1 across, j0 to j1 up): kept as the way is. on: the
+   grid's own places, (iu, iv) where on them it begins */
+let lensKept = null;
+function lensTurns(T, kn, uOf, vOf, i0, i1, j0, j1, on, iu, iv) {
+  const key = [T.p, T.c, T.k, kn, on, iu + i0, iv + j0, i1 - i0, j1 - j0].join('|');
+  if (lensKept && lensKept.key === key) return lensKept;
+  const w = i1 - i0, c = new Float64Array(w * (j1 - j0)), z = new Float64Array(w * (j1 - j0));
+  for (let j = j0, o = 0; j < j1; j++) { const v = vOf(j); for (let i = i0; i < i1; i++, o++) { const f = kn * tileSag(T, uOf(i), v); c[o] = Math.cos(f); z[o] = Math.sin(f); } }
+  return (lensKept = { key, c, z });
+}
 /* the beams' light on the pixels: G the pixels (ccdGrid), band(nm) the watts on each to add to. One grid over the lit part of
    the face, its samples the pixels' own middles (or finer, so that a lenslet's light is followed two lenslets to either side),
    so the light on it adds up to the light sent on; the way to the pixels taken as plane waves, each its own phase over the distance */
@@ -71,40 +97,44 @@ export function wfsField(el, G, band) {
     while (N < need() && N < 8192) N *= 2;
     const h = G.px / q, iu = Math.round((u0 + u1) / 2 / h) - N / 2, iv = Math.round((v0 + v1) / 2 / h) - N / 2;         // (sample i across is at (iu + i + 1/2 - shift) h, on the pixels' own places)
     const su = (G.nx * q % 2) / 2, sv = (G.ny * q % 2) / 2, uOf = i => (iu + i + 0.5 - su) * h, vOf = j => (iv + j + 0.5 - sv) * h;
-    const near = (x, e) => { const f = (x - e) / H, i = Math.floor(f) - LAG / 2 + 1, c = []; for (let a = 0; a < LAG; a++) { let l = 1; for (let b = 0; b < LAG; b++) if (b !== a) l *= (f - i - b) / (a - b); c.push(l); } return [i, c]; };
-    const IU = [], IV = []; for (let i = 0; i < N; i++) { const u = uOf(i), v = vOf(i); IU.push(u >= u0 && u <= u1 ? near(u, o0) : null); IV.push(v >= v0 && v <= v1 ? near(v, p0) : null); }
-    const j0 = IV.findIndex(Boolean), j1 = N - [...IV].reverse().findIndex(Boolean), B = band(nm), scale = (g[0].b.lmw || 0) * 1e-3 * h * h * (G.ax * G.ay) / (G.px * G.py);
-    if (j0 < 0) continue;
-    // the way to the pixels: exp(-i d kz), kz the plane wave's own along the axis
-    const f1 = Float64Array.from({ length: N }, (_, i) => ((i < N / 2 ? i : i - N) * lam / (N * h)) ** 2);
+    // (each fine sample's first coarse point and its weights, laid in a row; -1 where there is no light)
+    const near = (at, x0, x1, e0) => { const I = new Int32Array(N).fill(-1), C = new Float64Array(LAG * N); let i0 = N, i1 = 0;
+      for (let q1 = 0; q1 < N; q1++) { const x = at(q1); if (!(x >= x0 && x <= x1)) continue; const f = (x - e0) / H, i = Math.floor(f) - LAG / 2 + 1; for (let a = 0; a < LAG; a++) { let l = 1; for (let b = 0; b < LAG; b++) if (b !== a) l *= (f - i - b) / (a - b); C[LAG * q1 + a] = l; } I[q1] = i; i0 = Math.min(i0, q1); i1 = q1 + 1; }
+      return { I, C, i0, i1 }; };
+    const X = near(uOf, u0, u1, o0), Y = near(vOf, v0, v1, p0), j0 = Y.i0, j1 = Y.i1, i0 = X.i0, i1 = X.i1, B = band(nm), scale = (g[0].b.lmw || 0) * 1e-3 * h * h * (G.ax * G.ay) / (G.px * G.py);
+    if (j0 >= j1 || i0 >= i1) continue;
+    const M = lensTurns(T, k * (n - 1), uOf, vOf, i0, i1, j0, j1, [G.px, q, su, sv].join(), iu, iv), W1 = wayTurns(N, lam, h, d), half = N / 2;
+    // which pixel each sample is on
+    const PX = Int32Array.from({ length: N }, (_, i) => { const x = Math.floor((iu + i - su + G.nx * q / 2 + 1e-6) / q); return x >= 0 && x < G.nx ? x : -1; });
     for (let s = 0; s < 2; s++) {
       if (!(S[s] > 1e-12 * (S[0] + S[1]))) continue;
       const re = new Float64Array(N * N), im = new Float64Array(N * N), Er = E[2 * s], Ei = E[2 * s + 1], lr = new Float64Array(cu), li = new Float64Array(cu);
       for (let j = j0; j < j1; j++) {
-        const [y, cy] = IV[j], v = vOf(j);
+        if (Y.I[j] < 0) continue;
         lr.fill(0); li.fill(0);
-        for (let a = 0; a < LAG; a++) { const r = Math.min(cv - 1, Math.max(0, y + a)) * cu, c = cy[a]; for (let i = 0; i < cu; i++) { lr[i] += c * Er[r + i]; li[i] += c * Ei[r + i]; } }
-        for (let i = 0, o = j * N; i < N; i++, o++) {
-          if (!IU[i]) continue;
-          const [x, cx] = IU[i]; let a = 0, b = 0;
-          for (let e = 0; e < LAG; e++) { const m = Math.min(cu - 1, Math.max(0, x + e)); a += cx[e] * lr[m]; b += cx[e] * li[m]; }
-          const f = k * (n - 1) * tileSag(T, uOf(i), v), c = Math.cos(f), z = Math.sin(f);
+        for (let a = 0; a < LAG; a++) { const r = Math.min(cv - 1, Math.max(0, Y.I[j] + a)) * cu, c = Y.C[LAG * j + a]; for (let i = 0; i < cu; i++) { lr[i] += c * Er[r + i]; li[i] += c * Ei[r + i]; } }
+        for (let i = i0, o = j * N + i0, m0 = (j - j0) * (i1 - i0); i < i1; i++, o++, m0++) {
+          const x = X.I[i]; if (x < 0) continue;
+          let a = 0, b = 0;
+          for (let e = 0, l = LAG * i; e < LAG; e++, l++) { const m = Math.min(cu - 1, Math.max(0, x + e)), w1 = X.C[l]; a += w1 * lr[m]; b += w1 * li[m]; }
+          const c = M.c[m0], z = M.z[m0];
           re[o] = a * c - b * z; im[o] = a * z + b * c;
         }
       }
       wfsTurn(re, im, N, -1, j0, j1);
-      for (let j = 0, o = 0; j < N; j++) for (let i = 0; i < N; i++, o++) {
-        const r = f1[i] + f1[j];
-        if (r >= 1) { re[o] = 0; im[o] = 0; continue; }
-        const f = k * d * r / (1 + Math.sqrt(1 - r)), c = Math.cos(f), z = Math.sin(f), a = re[o], b = im[o];          // (against the wave straight on: kz - k)
-        re[o] = a * c - b * z; im[o] = a * z + b * c;
+      for (let j = 0, o = 0; j < N; j++) {
+        const jj = (j <= half ? j : N - j) * (half + 1);
+        for (let i = 0; i < N; i++, o++) {
+          const t = jj + (i <= half ? i : N - i), c = W1.c[t], z = W1.z[t], a = re[o], b = im[o];
+          re[o] = a * c - b * z; im[o] = a * z + b * c;
+        }
       }
       wfsTurn(re, im, N, 1);
       const c = scale / (N * N) ** 2;
       for (let j = 0; j < N; j++) {
         const y = G.ny - 1 - Math.floor((iv + j - sv + G.ny * q / 2 + 1e-6) / q);
         if (y < 0 || y >= G.ny) continue;
-        for (let i = 0, o = j * N; i < N; i++, o++) { const x = Math.floor((iu + i - su + G.nx * q / 2 + 1e-6) / q); if (x >= 0 && x < G.nx) B[y * G.nx + x] += c * (re[o] * re[o] + im[o] * im[o]); }
+        for (let i = 0, o = j * N; i < N; i++, o++) if (PX[i] >= 0) B[y * G.nx + PX[i]] += c * (re[o] * re[o] + im[o] * im[o]);
       }
     }
   }
@@ -144,6 +174,8 @@ export function wfsSpots(el, C, G, nm) {
   for (const s of lit) s.share = s.light / most;
   return { spots: lit, d: arrDistance(A, nm), p };
 }
+/* the wavefront's height at a place on the face, from the Zernike term from on (WFS_OFF), by what its fit found */
+export const wfsHeight = F => (u, v, from = 2) => { const x = (u - F.cu) / F.a, y = (v - F.cv) / F.a; let w = 0; for (let q = from - 2; q < F.coef.length; q++) w += F.coef[q] * zernike(q + 2, Math.hypot(x, y), Math.atan2(y, x)); return w; };
 /* The wavefront those slopes belong to: its height ahead of flat along the light's way, mm, so light runs down its slope.
    A sum of n Zernike polynomials (Fringe order, from the tilts on) over the circle round the spots (or the pupil set,
    about the sensor's middle), each one's mean slope over a lenslet's cell being its rise from side to side; least squares.
@@ -176,7 +208,7 @@ export function wfsFit(el, R) {
   if (!c || c.some(v => !isFinite(v))) return null;
   // what the polynomials leave of the slopes, rms, rad
   let res = 0; for (const { s, gu, gv } of J) { let x = s.du / d, y = s.dv / d; for (let q = 0; q < n; q++) { x += gu[q] * c[q]; y += gv[q] * c[q]; } res += x * x + y * y; }
-  const height = (u, v, from = 2) => { const x = (u - cu) / a, y = (v - cv) / a; let w = 0; for (let q = from - 2; q < n; q++) w += c[q] * Z(q + 2, x, y); return w; };
+  const height = wfsHeight({ cu, cv, a, coef: c });
   // rms and peak to valley over the pupil, what the panel takes off (its tilt, or its tilt and curve) taken off
   const from0 = WFS_OFF[A.off] || 4;
   let s1 = 0, s2 = 0, lo = Infinity, hi = -Infinity, k = 0;

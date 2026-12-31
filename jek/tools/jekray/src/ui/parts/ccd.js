@@ -6,7 +6,7 @@ import { lensletTicks } from './cube.js';
 import { wfsSection, wfsSetup } from './wfs.js';
 import { SPEC_SENSORS } from '../../parts/spectrometer.js';
 import { ccdGain, ccdNoise } from '../../core/ccd.js';
-import { ccdReadLater, ccdSensorOf } from '../../engines/ccd.js';
+import { ccdReadLater, ccdSensorOf, ccdWhole } from '../../engines/ccd.js';
 import { ctx, getCss, pathLocal, selInk, sx, sy } from '../render.js';
 import { V } from '../../state/project.js';
 import { bindSync, helpLine, panel, propTable, vs } from '../panel.js';
@@ -75,7 +75,7 @@ function ccdPicture(el, C, cw, ch) {
 
 /* the Frame tab: the exposure as a picture (a line sensor: counts against pixel), its settings and what it comes to */
 function ccdFrameSection(el) {
-  const cv = h('canvas', { height: '210', style: 'width:100%;display:block;image-rendering:pixelated' }), rows = h('div', { class: 'rt-readout' }), busy = h('p', { class: 'rt-lsub', hidden: '' }, 'Working out the field on its face…');
+  const cv = h('canvas', { height: '210', style: 'width:100%;display:block;image-rendering:pixelated' }), rows = h('div', { class: 'rt-readout' }), busy = h('p', { class: 'rt-lsub', hidden: '' }, 'Its light is being worked out…');
   const colour = CCD_BAYER.includes(el.bayer);
   if (!colour && el.view === 'colour') el.view = 'counts';
   panel.append(cv, plotSaveRow(cv), busy, propTable(el, [
@@ -99,7 +99,7 @@ function ccdFrameSection(el) {
       for (let i = 0, j = 0; i < C.nx; i += step, j++) { let m = 0; for (let q = i; q < Math.min(C.nx, i + step); q++) m = Math.max(m, C.counts[q]); const px = X(i + 0.5), py = Y(m); j ? c.lineTo(px, py) : c.moveTo(px, py); }
       c.stroke(); c.restore();
       drawAxes(c, A, xr, yr, sX, sY);
-      plotCsv(cv, el.name + ' line', ['pixel', 'position_mm', 'counts', 'electrons'], () => Array.from(C.counts, (v, i) => [i, (i + 0.5 - C.nx / 2) * el.pitch * 1e-3, v, C.e[i]]));
+      plotCsv(cv, el.name + ' line', ['pixel', 'position_mm', 'counts', 'electrons'], () => { const e = C.e || ccdWhole(el).e; return Array.from(C.counts, (v, i) => [i, (i + 0.5 - C.nx / 2) * el.pitch * 1e-3, v, e[i]]); });
       return;
     }
     const cw = Math.max(1, Math.min(C.nx, Math.round(w * dpr), 512)), ch = Math.max(1, Math.min(C.ny, Math.round(cw * C.ny / C.nx)));

@@ -87,7 +87,7 @@ test('past the budget: loose entries first, then the run’s steps whole, the lo
     assert.ok(SS.stepMaps.bench.has('bench1') && !SS.stepMaps.bench.has('bench3'), 'the step the bench is at is kept');
     setParam(el, 'y', 0.9);
     SS.setStepBudget(0.5 * MB); SS.stepKeep('closeup', 'c', val(), { bytes: MB, step: null });
-    assert.deepEqual(Object.values(SS.stepMaps).map(m => m.size), [0, 0, 0, 1, 0, 0, 0]);
+    assert.deepEqual(Object.values(SS.stepMaps).map(m => m.size), [0, 0, 0, 1, 0, 0, 0, 0]);
   } finally { SS.setStepBudget(0); }
 });
 

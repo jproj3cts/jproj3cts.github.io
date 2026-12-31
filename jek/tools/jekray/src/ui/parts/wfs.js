@@ -44,7 +44,7 @@ const panelWide = cv => (cv.nextSibling ? cv.nextSibling.clientWidth : 0);
 const OFF_SAYS = { none: 'nothing taken off', tilt: 'tilt taken off', focus: 'tilt and curve taken off' };
 /* the wavefront's height, or the spots on the frame, or the frame */
 export function wfsSection(el, picture) {
-  const A = el.arr, cv = h('canvas', { style: 'width:100%;display:block', role: 'img' }), key = h('div', { class: 'rt-lkeybar' }), rows = h('div', { class: 'rt-readout' }), terms = h('div'), busy = h('p', { class: 'rt-lsub', hidden: '' }, 'Working out the field on its face\u2026');
+  const A = el.arr, cv = h('canvas', { style: 'width:100%;display:block', role: 'img' }), key = h('div', { class: 'rt-lkeybar' }), rows = h('div', { class: 'rt-readout' }), terms = h('div'), busy = h('p', { class: 'rt-lsub', hidden: '' }, 'Its light is being worked out\u2026');
   panel.append(cv, key, plotSaveRow(cv), busy, propTable(el, [
     { name: 'Show', choose: [['map', 'Wavefront'], ['spots', 'Spots'], ['counts', 'Counts'], ['log', 'Counts, log']], get: () => A.show, set: v => { A.show = v; }, title: 'Spots: the frame with each lenslet\u2019s cell and the centroid found in it.' },
     { name: 'Taken off', choose: [['none', 'Nothing'], ['tilt', 'Tilt'], ['focus', 'Tilt and curve']], get: () => A.off, set: v => { A.off = v; }, title: 'What is taken off the wavefront before it is shown and its RMS worked out.' },
@@ -66,7 +66,7 @@ export function wfsSection(el, picture) {
   };
   const frame = (C, W) => {
     key.replaceChildren();
-    const spots = A.show === 'spots' && W && W.spots.length, G = ccdGrid(el), p = A.pitch, w = (cv.parentNode && panelWide(cv)) || 280, k = window.devicePixelRatio || 1;
+    const spots = A.show === 'spots' && W && W.spots.length, G = ccdGrid(C.of), p = C.of.arr.pitch, w = (cv.parentNode && panelWide(cv)) || 280, k = window.devicePixelRatio || 1;
     // (the spots: the part of the frame the lit lenslets are over, and one more all round)
     let x0 = 0, x1 = C.nx, y0 = 0, y1 = C.ny, D = C;
     if (spots) {
@@ -88,7 +88,7 @@ export function wfsSection(el, picture) {
       c.stroke();
     }
     cv.setAttribute('aria-label', 'One exposure of the sensor' + (spots ? ', with the spots found' : ''));
-    if (spots && W) plotCsv(cv, el.name + ' spots', ['lenslet_across_mm', 'lenslet_up_mm', 'spot_across_mm', 'spot_up_mm', 'slope_across_rad', 'slope_up_rad'], () => W.spots.map(q => [q.i * A.pitch, q.j * A.pitch, q.u, q.v, -q.du / W.d, -q.dv / W.d]));
+    if (spots && W) plotCsv(cv, el.name + ' spots', ['lenslet_across_mm', 'lenslet_up_mm', 'spot_across_mm', 'spot_up_mm', 'slope_across_rad', 'slope_up_rad'], () => W.spots.map(q => [q.i * p, q.j * p, q.u, q.v, -q.du / W.d, -q.dv / W.d]));
     else plotCsv(cv, el.name + ' frame', Array.from({ length: C.nx }, (_, i) => 'column_' + i), () => Array.from({ length: C.ny }, (_, j) => Array.from(C.counts.subarray(j * C.nx, (j + 1) * C.nx))));
   };
   let sig = '', shown = null, drawn = '';

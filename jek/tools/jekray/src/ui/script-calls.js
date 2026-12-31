@@ -11,7 +11,7 @@ import { onTab } from '../state/tabs.js';
 import { getPath, setParam } from '../state/params.js';
 import { faceArrivals } from '../engines/fibre-face.js';
 import { shownReading } from '../engines/elec.js';
-import { ccdRead, wfsRead } from '../engines/ccd.js';
+import { ccdWhole, wfsRead } from '../engines/ccd.js';
 import { linkBudget, rfSweep } from '../engines/rf-sweep.js';
 import { antennaNow } from '../engines/antenna-field.js';
 import { metricRaw } from './optimise.js';
@@ -156,7 +156,7 @@ export function scriptCalls() {
     linkBudget(name) { return linkBudget(this.byName(name)); },
     /* a CCD sensor's exposure: what it comes to, and with { frame: true } its counts and electrons, row by row from the top */
     ccd(name, opts) {
-      traceScene(); const el = this.byName(name); if (!el || el.type !== 'ccd') return null; const r = ccdRead(el);
+      traceScene(); const el = this.byName(name); if (!el || el.type !== 'ccd') return null; const r = ccdWhole(el);
       return { nx: r.nx, ny: r.ny, mw: r.mW, max: r.max, last: r.last, mean: r.mean, gain: r.gain, peak: Math.min(r.S.well, r.peak), peakAt: r.peakAt, snr: r.snr, full: r.full, top: r.top,
         ...(opts && opts.frame ? { counts: Array.from(r.counts), electrons: Array.from(r.e) } : {}) };
     },

@@ -6242,6 +6242,31 @@ const TESTS = [
     },
   },
   {
+    name: 'A wavefront sensor is read off the page: its panel says so until the reading comes, and has it at once for another Show',
+    why: 'the page as a reader has it (workers on), in a frame of its own. Selected, the line under the name says its light is being worked out and the page has read nothing itself; then the counts are those the page works out when a script asks; Show and Taken off changed ask for nothing (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1100px;height:700px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?layers';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.sweepAudit); i++) await wait(100);
+        const J = W.JEKray, P = () => W.document.getElementById('panel'), late = () => [...P().querySelectorAll('p')].some(p => !p.hidden && /Its light is being worked out/.test(p.textContent));
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'L', name: 'L', x: -100, y: 0, angle: 0.05, wavelength: 633, power: 1, rays: 1, width: 1, gauss: true, w0: 1 }, { type: 'ccd', id: 'W', name: 'WFS', x: 0, y: 0, angle: 180, arr: {} }] });
+        await wait(800); J.select('WFS', 'frame'); const first = late();
+        const until = async t => { for (let i = 0; i < 300; i++) { if (t()) return true; await wait(50); } return false; }, got = await until(() => !late() && /Lenslets lit/.test(P().textContent));
+        let asked = false; const set = v => { const s = [...W.document.querySelectorAll('#panel select')].find(q => [...q.options].some(o => o.value === v)); s.value = v; s.dispatchEvent(new W.Event('change', { bubbles: true })); };
+        for (const v of ['counts', 'focus', 'spots']) { set(v); for (let i = 0; i < 8; i++) { await wait(25); asked = asked || late(); } }
+        const show = J.byName('WFS').arr.show; J.select('WFS', 'params'); const m = P().querySelector('.rt-headline').textContent.match(/Highest count (\d+)/), max = m && m[1];
+        const page = String(J.ccd('WFS').max), ok = first && got && !asked && max === page && show === 'spots';
+        if (!ok) console.log('wfs off the page', JSON.stringify({ first, got, asked, max, page }));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'A wavefront sensor\u2019s panel follows its settings as they are typed, and its buttons still work after',
     why: 'Pitch typed 0.2: Spot width and Lenslets are worked out again (5.12 mm of pixels hold 25 \u00d7 25 whole ones); Put the pixels at the focus moves them; the exposure\u2019s tick and Readout\u2019s Show take (1 when all hold)',
     want: 1, tol: 0, unit: '',

@@ -20,7 +20,7 @@ import {
 } from './optimise.js';
 import { SW_AIM, SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
-import { benchBox, boxNote, limitText, mainPanel, naming, numInput, panelsAsked, panelsToggle, phoneSheet, readEntry, refusalText, renderPanel, showAboutPart, sideTab, withRefs } from './panel.js';
+import { benchBox, boxNote, enterStays, limitText, mainPanel, naming, numInput, panelsAsked, panelsToggle, phoneSheet, readEntry, refusalText, renderPanel, showAboutPart, sideTab, withRefs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { designPro } from '../../../shared/ui/pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
@@ -950,7 +950,7 @@ export function wireTours() {
       box.setAttribute('aria-label', 'Scan ' + name); ends.push(box);
     } });
     range.append(ends[0], ' to ', ends[1], ' ', unitOf);
-    ends[0].addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ends[1].focus(); ends[1].select(); } });
+    for (const box of ends) box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); enterStays(box); } });
     const nameRange = () => {
       const q = varNow();
       range.parentElement.hidden = !q;

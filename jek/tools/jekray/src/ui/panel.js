@@ -477,8 +477,8 @@ export function param(label, el, path, opts = {}) {
   return wrap;
 }
 /* A part's settings as a table: a row a setting, its name, its value, its unit and its sweep's \u223f each in a column of
-   their own, under section rows. A value reads as plain text until it is pointed at or typed in; Enter and the up and
-   down arrows go from row to row, as in a spreadsheet. rows: a string (a section's name), or
+   their own, under section rows. A value reads as plain text until it is pointed at or typed in; Enter takes it, and
+   the up and down arrows go from row to row. rows: a string (a section's name), or
      { name, path, unit, opts, dflt, title }   a setting (dflt: its value on a new plain part: a row still at it is dimmed,
                                                so what has been set stands out)
      { name, read: () => text, unit, title }   a figure worked out from the settings, shown among them, not typed
@@ -544,9 +544,10 @@ export function propTable(el, rows) {
   }
   return T;
 }
-/* From box to box down a panel, whichever of its tables they are in: Enter on through every number and word, a table of
-   numbers' cells among them, the up and down arrows from row to row. What was typed is taken first, which may make the
-   panel afresh (a focal length does): the next box is then found again, by its setting and its place. */
+/* Enter takes what was typed and stays in its box, nothing scrolled; the up and down arrows go from row to row down a
+   panel, whichever of its tables they are in. What was typed is taken first, which may make the panel afresh (a focal
+   length does): the box is then found again, by its setting and its place. */
+export function enterStays(box) { box.blur(); if (box.isConnected) { box.focus({ preventScroll: true }); box.select(); } }
 const STEP_BOXES = 'input[type="text"]:not(:disabled)', stepsHeld = new WeakSet();
 function panelSteps(box) {
   if (stepsHeld.has(box)) return;
@@ -557,13 +558,13 @@ function panelSteps(box) {
     const row = e.key !== 'Enter', from = e.target;
     if (row && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!from.matches || !from.matches(row ? '.rt-pt-row > input' : 'input[inputmode="decimal"], .rt-pt-row > input') || from.closest('.rt-readout')) return;
-    const all = boxes(row), k = all.indexOf(from) + (e.key === 'ArrowUp' ? -1 : 1), to = all[k];
+    const all = boxes(row), k = all.indexOf(from) + (!row ? 0 : e.key === 'ArrowUp' ? -1 : 1), to = all[k];
     if (k < 0 || !to) return;
     e.preventDefault();
     const name = named(to);
     from.blur();
     const now = to.isConnected ? null : boxes(row), next = !now ? to : now.filter(i => named(i) === name).sort((a, b) => Math.abs(now.indexOf(a) - k) - Math.abs(now.indexOf(b) - k))[0] || now[k];
-    if (next) { next.focus(); next.select(); }
+    if (next) { next.focus(row ? undefined : { preventScroll: true }); next.select(); }
   });
 }
 /* Which parts' panels are tables: every free-space part (and an imported body), every fibre component, every circuit

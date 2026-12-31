@@ -4,7 +4,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { selected } from '../state/elements.js';
 import { showAboveDock } from './render.js';
 import {
-  beginEdit, bindSync, endEdit, fid, numInput, panelInto, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay,
+  beginEdit, bindSync, endEdit, enterStays, fid, numInput, panelInto, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay,
   withRefs, panelSweepLabel
 } from './panel.js';
 import {
@@ -357,13 +357,14 @@ function fillPlay() {
         h('th', null, 'Waveform'), h('th', null, 'Hz'), h('th', null, 'Phase (\u00b0)'), h('th', null, 'Position'), h('th', null, '')),
       ...rows));
   });
-  // from box to box, as in a part's panel: Enter to the next along the row (From to To), then on to the next sweep's; the
-  // up and down arrows to the same setting of the sweep above or below
+  // as in a part's panel: Enter takes what was typed and stays; the up and down arrows go to the same setting of the sweep
+  // above or below
   const table = box.firstChild, SEL = 'td > input:not([type="range"])';
   table.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || !e.target.matches(SEL)) return;
+    if (e.key === 'Enter') { if (!e.shiftKey) { e.preventDefault(); enterStays(e.target); } return; }
     const trs = [...table.querySelectorAll('tr')].map(r => [...r.querySelectorAll(SEL)]).filter(r => r.length), i = trs.findIndex(r => r.includes(e.target)), k = trs[i].indexOf(e.target);
-    const to = e.key === 'Enter' ? trs[i][k + 1] || (trs[i + 1] || [])[0] : (trs[i + (e.key === 'ArrowUp' ? -1 : 1)] || [])[k];
+    const to = (trs[i + (e.key === 'ArrowUp' ? -1 : 1)] || [])[k];
     if (to) { e.preventDefault(); to.focus(); to.select(); }
   });
   // the bench shows the diffracted field: what Play does about it, said once for every sweep, for as long as it does

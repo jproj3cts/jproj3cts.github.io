@@ -3963,11 +3963,11 @@ const TESTS = [
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => D.getElementById(id), sw = (min, max) => ({ min, max, freq: 1, phase: 0, wave: 'triangle', steps: 24 }), out = [];
-      J.load(bench('stopall', [src({ name: 'HeNe', x: -60, gauss: true, w0: 1, popN: 128 }), bk7Lens({ name: 'Lens', sweeps: { x: sw(-4, 4) } }), screen({ name: 'Screen', x: 60, sweeps: { x: sw(50, 70) } })], { light: { rays: false, envelope: false, field: true } }));
+      J.load(bench('stopall', [src({ name: 'HeNe', x: -60, gauss: true, w0: 1, popN: 512 }), bk7Lens({ name: 'Lens', sweeps: { x: sw(-4, 4) } }), screen({ name: 'Screen', x: 60, sweeps: { x: sw(50, 70) } })], { light: { rays: false, envelope: false, field: true } }));
       J.select(null); $('btnSweepsWin').click(); await wait(60);
       const at = () => [J.getParam('Lens', 'x'), J.getParam('Screen', 'x')].join(), was = at(), up = () => !$('swStopAll').hidden && $('swStopAll').getClientRects().length > 0;
       out.push(!up());
-      $('swPlayAll').click(); for (let i = 0; i < 400 && !(up() && at() !== was); i++) await wait(10);
+      $('swPlayAll').click(); for (let i = 0; i < 400 && !(up() && at() !== was && J.layers().rendering); i++) await wait(10);
       out.push(up(), at() !== was, J.layers().rendering);
       $('swStopAll').click(); out.push(at() === was, !J.layers().rendering); await wait(60);
       out.push(at() === was, !up(), !J.sweepsPlaying || !J.sweepsPlaying());
@@ -4776,18 +4776,18 @@ const TESTS = [
     },
   },
   {
-    name: 'Enter in the Sweeps table goes from From to To and on along the row, then to the next sweep; the arrows go up and down a column; what was typed is taken',
-    why: 'after From, Enter stayed in From, and the number meant for To replaced it',
+    name: 'Enter in the Sweeps table takes what was typed and stays; the arrows go up and down a column',
+    why: 'Return went on along the row, as it did down a panel (visit A60S; the owner\u2019s decision 11)',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
       const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), at = () => (d.activeElement.getAttribute('aria-label') || '').replace(/ \(.*?\)/g, '');
       const sw = (min, max) => ({ min, max, freq: 0.5, phase: 0, wave: 'sine' }), key = async k => { d.activeElement.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); await wait(10); };
       J.load(bench('swenter', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: sw(10, 30), y: sw(-1, 1) }, x: 20 })]));
       d.getElementById('btnSweepsWin').click(); await wait(60); W.focus();
-      const from = d.querySelector('#swPlayList input[aria-label*=": from"]'); from.focus(); from.value = '12'; from.dispatchEvent(new W.Event('input', { bubbles: true }));
-      const seen = []; for (const k of ['Enter', 'Enter', 'Enter', 'Enter', 'Enter', 'Enter', 'ArrowUp', 'ArrowDown']) { await key(k); if (seen.length === 0) from.dispatchEvent(new W.Event('change', { bubbles: true })); seen.push(at().replace(/^Lens: /, '')); }
+      const from = d.querySelector('#swPlayList input[aria-label*=": from"]'); from.focus(); from.value = '12'; for (const t of ['input', 'change']) from.dispatchEvent(new W.Event(t, { bubbles: true }));        // (as the browser does at the press of Enter)
+      const seen = []; for (const k of ['Enter', 'Enter', 'ArrowDown', 'Enter', 'ArrowUp']) { await key(k); seen.push(at().replace(/^Lens: /, '')); }
       const min = J.serialize().elements.find(e => e.type === 'lens').sweeps.x.min; d.getElementById('sweepsClose').click();
-      const ok = min === 12 && seen.join('|').toLowerCase() === 'x: to|x: steps a cycle|x: frequency|x: phase|y: from|y: to|x: to|y: to';
+      const ok = min === 12 && seen.join('|').toLowerCase() === 'x: from|x: from|y: from|y: from|x: from';
       if (!ok) console.log('sweeps enter', min, seen.join('|'));
       return ok ? 1 : 0;
     },
@@ -21567,8 +21567,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A row of a table: the unit in its own column, dimmed while it is a new part’s value, typed into as a box, Enter to the next row',
-    why: 'a plane mirror’s Radius row: its label reads "Radius (mm)" with the unit in a column of its own, and it is dimmed, being a new mirror’s value. Typing 200 into it curves the mirror (R 200) and the row is no longer dimmed; a Focal length row appears among the settings, 100 mm, worked out and not typed (it has no box). Enter in the Radius box moves to the Conic box under it. 1 when all of that holds.',
+    name: 'A row of a table: the unit in its own column, dimmed while it is a new part’s value, typed into as a box, the down arrow to the next row',
+    why: 'a plane mirror’s Radius row: its label reads "Radius (mm)" with the unit in a column of its own, and it is dimmed, being a new mirror’s value. Typing 200 into it curves the mirror (R 200) and the row is no longer dimmed; a Focal length row appears among the settings, 100 mm, worked out and not typed (it has no box). The down arrow in the Radius box moves to the Conic box under it. 1 when all of that holds.',
     want: 1, tol: 0, unit: '',
     run: J => {
       const doc = rigDoc(), W = rigWin();
@@ -21579,38 +21579,40 @@ const TESTS = [
       const a = !!lab('Radius (mm)') && row('Radius (mm)').querySelector('.rt-pt-unit').textContent === 'mm' && row('Radius (mm)').classList.contains('dflt') && derived('Focal length') === null;
       const inp = box('Radius (mm)'); inp.value = '200'; inp.dispatchEvent(new W.Event('input', { bubbles: true })); inp.dispatchEvent(new W.Event('change', { bubbles: true }));
       const b = J.byName('M').R === 200 && !row('Radius (mm)').classList.contains('dflt') && derived('Focal length') === '100 mm' && !row('Radius (mm)').parentElement.querySelector('.rt-pt-row.derived input');
-      const r2 = box('Radius (mm)'); r2.focus(); r2.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      const r2 = box('Radius (mm)'); r2.focus(); r2.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
       const c = doc.activeElement === box('Conic');
       if (!(a && b && c)) console.log('table row', JSON.stringify({ a, b, c, f: derived('Focal length'), R: J.byName('M').R, active: doc.activeElement && doc.activeElement.id }));
       return a && b && c ? 1 : 0;
     },
   },
   {
-    name: 'Enter goes from box to box down the whole of a part\u2019s panel, from one table to the next, and on after a value that makes the panel afresh',
-    why: 'it went on within some tables, stayed in the last box of each and in every box of others, and left Focal length with no box at all, so the next number typed went nowhere. A lens and an oscilloscope: every press lands in a box, each after the one before (1 = as described)',
+    name: 'Enter in a number box takes the value and stays in that box, nothing scrolled, also after a value that makes the panel afresh and in the Sweeps panel; the arrows go from row to row',
+    why: 'it went on to the next box and scrolled the panel, so a click meant for X landed in Diameter (visit A60S). A lens, an oscilloscope, a source and a focal length (1 = as described)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
       const name = i => i.dataset.path || i.getAttribute('aria-label') || (i.labels && i.labels[0] ? i.labels[0].textContent : i.tagName);
       const key = k => d.activeElement.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+      const type = (box, v) => { box.focus(); box.value = v; box.dispatchEvent(new W.Event('input', { bubbles: true })); };
       W.focus();
       for (const el of [bk7Lens({ name: 'P' }), { type: 'elec', kind: 'scope', name: 'P', x: 0, y: 0 }, src({ name: 'P' })]) {
         J.load(bench('steps', [el])); J.select('P'); await wait(80);
-        const shown = () => [...d.querySelectorAll('#panel input[type="text"]:not(:disabled)')].filter(i => i.offsetParent && !i.readOnly && !i.closest('.rt-readout'));
-        shown().find(i => i.dataset.path === 'x').focus();
-        let at = shown().indexOf(d.activeElement);
-        for (let n = 0; n < 8; n++) {
-          key('Enter'); await wait(5);
-          const k = shown().indexOf(d.activeElement);
-          if (k !== at + 1) { bad.push([el.type, n, at, k, name(d.activeElement)]); break; }
-          at = k;
-        }
+        type(d.querySelector('#panel input[data-path="x"]'), '7'); key('Enter'); await wait(5);
+        if (name(d.activeElement) !== 'x' || J.byName('P').x !== 7 || d.activeElement.selectionEnd !== d.activeElement.value.length) bad.push([el.type, name(d.activeElement), J.byName('P').x]);
+        key('ArrowDown'); await wait(5); if (name(d.activeElement) !== 'y') bad.push([el.type, 'down', name(d.activeElement)]);
+        key('ArrowUp'); await wait(5); if (name(d.activeElement) !== 'x') bad.push([el.type, 'up', name(d.activeElement)]);
       }
-      // a focal length typed: the lens and its panel are made afresh, and the next box is ready
-      J.load(bench('stepf', [bk7Lens({ name: 'P' })])); J.select('P'); await wait(80);
+      // a focal length typed: the lens and its panel are made afresh, and its box is the one typed in still
+      J.load(bench('stepf', [bk7Lens({ name: 'P', sweeps: { x: { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'sine' } } })])); J.select('P'); await wait(80);
       const f = [...d.querySelectorAll('#panel label')].find(l => /^Focal length/.test(l.textContent)), box = f && d.getElementById(f.htmlFor);
-      if (box) { box.focus(); box.value = '80'; box.dispatchEvent(new W.Event('input', { bubbles: true })); key('Enter'); await wait(60); if (d.activeElement.tagName !== 'INPUT' || /^Focal length/.test(name(d.activeElement))) bad.push(['focal length', d.activeElement.tagName]); } else bad.push(['no focal length box']);
-      if (bad.length) console.log('enter steps', JSON.stringify(bad));
+      if (box) { box.focus(); const top = d.getElementById('panel').scrollTop; type(box, '80'); key('Enter'); await wait(60); if (!/^Focal length/.test(name(d.activeElement)) || d.getElementById('panel').scrollTop !== top) bad.push(['focal length', name(d.activeElement), top, d.getElementById('panel').scrollTop]); } else bad.push(['no focal length box']);
+      d.getElementById('btnSweepsWin').click(); await wait(60);
+      const from = d.querySelector('#swPlayList input[aria-label*=": from"]'); type(from, '-3'); from.dispatchEvent(new W.Event('change', { bubbles: true })); key('Enter'); await wait(60);
+      if (!/: from/.test(name(d.activeElement)) || J.byName('P').sweeps.x.min !== -3) bad.push(['sweep', name(d.activeElement), J.byName('P').sweeps.x.min]);
+      d.querySelector('[data-swtab="scan"]').click(); await wait(60); type(d.getElementById('scanFrom'), '-2'); d.getElementById('scanFrom').dispatchEvent(new W.Event('change', { bubbles: true })); key('Enter'); await wait(20);
+      if (d.activeElement.id !== 'scanFrom' || J.byName('P').sweeps.x.min !== -2) bad.push(['scan', d.activeElement.id]);
+      d.getElementById('sweepsClose').click();
+      if (bad.length) console.log('enter stays', JSON.stringify(bad));
       return bad.length ? 0 : 1;
     },
   },

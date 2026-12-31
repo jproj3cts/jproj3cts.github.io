@@ -8629,8 +8629,8 @@ const TESTS = [
     },
   },
   {
-    name: 'An Undo with nothing to say takes down what the one before it said',
-    why: 'two parts grouped after one is moved: the first Undo says Undone: group, and the second, of the move, leaves no message up that names the group (1 when both hold)',
+    name: 'An Undo takes down what the one before it said',
+    why: 'two parts grouped after one is moved: the first Undo says Undone: group, and the second, of the move, no longer names the group (1 when both hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), t = D.getElementById('toast');
@@ -25880,7 +25880,7 @@ const TESTS = [
       const bench = els => ({ format: 'jekray', version: 1, elements: els.map((o, i) => ({ type: 'lens', id: 'L' + i, name: 'Lens ' + (i + 1), x: 40 * i, y: 0, angle: 0, f: 40, ...o })) });
       for (const [from, to, want] of [[[{}], [{ sweeps: { x: sweep } }], 'Undo add a sweep to Lens 1'], [[{ sweeps: { x: sweep } }], [{ sweeps: undefined }], 'Undo remove a sweep from Lens 1'],
         [[{ sweeps: { x: sweep } }], [{ sweeps: { x: { ...sweep, max: 2 } } }], 'Undo change a sweep of Lens 1'], [[{}, {}], [{ z: 80 }, { z: 80 }], 'Undo change the height of 2 parts'],
-        [[{}], [{ locked: true }], 'Undo lock Lens 1'], [[{ locked: true }], [{ locked: undefined }], 'Undo unlock Lens 1'], [[{}], [{ x: 3 }], 'Undo move Lens 1'], [[{}], [{ f: 60 }], 'Undo change Lens 1']]) {
+        [[{}], [{ locked: true }], 'Undo lock Lens 1'], [[{ locked: true }], [{ locked: undefined }], 'Undo unlock Lens 1'], [[{}], [{ x: 3 }], 'Undo move Lens 1'], [[{}], [{ name: 'Eye' }], 'Undo rename Lens 1 to Eye'], [[{}], [{ fillColour: '#ff0000' }], 'Undo change Lens 1: fill colour'], [[{}], [{ diameter: 12 }], 'Undo change Lens 1: diameter'], [[{}], [{ f: 60 }], 'Undo change Lens 1']]) {
         J.load(bench(from)); const d = JSON.parse(JSON.stringify(J.serialize())); to.forEach((o, i) => Object.assign(d.elements[i], o)); J.adopt(d); const got = words(); if (got !== want) bad.push(got + ' for ' + want);
       }
       if (bad.length) console.log('step words', bad.join('; '));
@@ -25888,15 +25888,58 @@ const TESTS = [
     },
   },
   {
-    name: 'Undo and Redo say what they did where the bench’s parts show nothing of it',
-    why: 'Undo took back the change of light, not the last move, without a word (SP-280). The light, a sweep and a lock are said; a part moved is seen, so not said. 1 when all hold',
+    name: 'A side panel is widened by dragging its edge, kept as wide, and put back by a double click; the bench between keeps its room',
+    why: 'dragging the edge drew a selection box or let the part go (visits D54S, D54D and D54E). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40 }] }); J.select('Lens'); await wait(60);
+      const g = D.getElementById('panelGrip'), P = D.getElementById('panel'), w = () => Math.round(P.getBoundingClientRect().width), drag = async dx => {
+        g.setPointerCapture = () => {}; const r = g.getBoundingClientRect(), at = (t, x) => g.dispatchEvent(new W.PointerEvent(t, { bubbles: true, cancelable: true, button: 0, pointerId: 1, clientX: x, clientY: 200 }));
+        at('pointerdown', r.left + 3); at('pointermove', r.left + 3 + dx); at('pointerup', r.left + 3 + dx); await wait(80); };
+      const r0 = g.getBoundingClientRect(); out.push(w() === 330, Math.abs(r0.left + r0.width / 2 - P.getBoundingClientRect().left) <= 1);
+      const room = D.querySelector('.rt-grid').clientWidth, more = Math.min(100, room - 330 - 360 - (D.getElementById('benchPanel').style.display === 'none' ? 0 : 330));
+      if (more > 20) { await drag(-more); out.push(Math.abs(w() - 330 - more) <= 1, J.byName('Lens') && P.style.display !== 'none'); J.select(null); await wait(30); J.select('Lens'); await wait(30); out.push(Math.abs(w() - 330 - more) <= 1); }
+      await drag(-3000); out.push(D.getElementById('stage').getBoundingClientRect().width >= 240);
+      g.dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true })); await wait(60); out.push(w() === 330);
+      if (!out.every(Boolean)) console.log('panel width', JSON.stringify([out, w(), room, more]));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'A part that stands in another says so in its own panel; a limit from the lenslets says why; the servo’s Sign says which way it acts; Optimise and Tolerance carry the Pro mark; Optimise’s choices are whole',
+    why: 'small ones of REPORT-4 (visits D51N, A58D, B52P, E53N and B55P). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      const note = () => { const n = [...D.querySelectorAll('#panel .rt-locknote')].find(q => /Overlaps/.test(q.textContent)); return n && !n.hidden ? n.textContent : ''; };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', id: 'A', name: 'Lens 3', x: 0, y: 0, angle: 0, f: 50 }, { type: 'lens', id: 'B', name: 'Lens 4', x: 1, y: 0, angle: 0, f: 50 }, { type: 'lens', id: 'C', name: 'Lens 5', x: 90, y: 0, angle: 0, f: 50 }] });
+      J.select('Lens 3'); await wait(60); out.push(/^Overlaps Lens 4/.test(note())); J.select('Lens 5'); await wait(60); out.push(note() === '');
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'prism', id: 'M', name: 'MLA', x: 0, y: 0, angle: 180, shape: 'window', size: 12, thickness: 3, material: { glass: 'Fused silica' }, lenslets: { pitch: 5, R: 5, k: 0 } }, { type: 'elec', id: 'V', name: 'PID', kind: 'servo', x: 0, y: 60 }] });
+      J.select('MLA'); await wait(60); const box = p => D.querySelector('#panel input[data-path="' + p + '"]');
+      const type = async (p, v) => { const i = box(p); i.focus(); i.value = v; for (const e of ['input', 'change']) i.dispatchEvent(new W.Event(e, { bubbles: true })); await wait(60); return D.body.textContent; };
+      out.push(/Limited to 1\.757 mm: the lenslets are 1\.464 mm deep/.test(await type('thickness', '0.1'))); out.push(/A lenslet needs a radius/.test(await type('lenslets.R', '0')));
+      J.select('PID'); await wait(60); const sign = [...D.querySelectorAll('#panel [title]')].find(q => /^The error is the input less the setpoint/.test(q.title)); out.push(!!sign && /Sign/.test(sign.textContent));
+      out.push(['opt', 'tol'].every(t => D.querySelector('[data-swtab=' + t + ']').dataset.need === 'pro'));
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0 }, { type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40, sweeps: { x: { min: -1, max: 1, freq: 0.5, phase: 0, wave: 'sine' } } }, { type: 'ccd', id: 'W', name: 'The wavefront sensor at the end of the line', x: 60, y: 0, angle: 180, arr: {} }] });
+      J.trace(); D.getElementById('btnOptimise').click(); await wait(200);
+      const pen = document.createElement('canvas').getContext('2d'), sel = [...D.querySelectorAll('#optTerms select')].filter(s => s.clientWidth);
+      out.push(sel.length > 2 && sel.some(s => s.classList.contains('rt-two')) && sel.every(s => { const c = W.getComputedStyle(s); pen.font = c.fontWeight + ' ' + c.fontSize + ' ' + c.fontFamily; return s.classList.contains('rt-two') || pen.measureText(s.selectedOptions[0].textContent).width <= s.clientWidth - 30; }));
+      D.getElementById('sweepsClose').click();
+      if (!out.every(Boolean)) console.log('small panels', JSON.stringify(out), note());
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'Every Undo and Redo says what it did',
+    why: 'Undo took back the change of light, not the last move, without a word (SP-280). The light, a sweep and a lock are said; a part moved is said too, as every step is (visit J3D: only some undos said what they took back). 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [], t = D.getElementById('toast');
       const said = (f, want) => { t.textContent = ''; f(); if (t.textContent !== want) bad.push(t.textContent + ' for ' + want); };
       J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 40 }] });
       J.select('Lens'); benchKey('ArrowUp'); await wait(60); D.getElementById('btnLightEnv').click(); await wait(100);
-      said(() => J.undo(), 'Undone: change the light'); said(() => J.redo(), 'Redone: change the light'); J.undo(); said(() => J.undo(), '');
+      said(() => J.undo(), 'Undone: change the light'); said(() => J.redo(), 'Redone: change the light'); J.undo(); said(() => J.undo(), 'Undone: move Lens');
       const d = JSON.parse(JSON.stringify(J.serialize())); d.elements[0].locked = true; J.adopt(d); said(() => J.undo(), 'Undone: lock Lens');
       if (bad.length) console.log('undo says', bad.join('; '));
       return bad.length ? 0 : 1;

@@ -416,8 +416,8 @@
             <div class="rt-tabs" id="swTabs" role="tablist">
               <button class="rt-tab on" type="button" role="tab" data-swtab="play" aria-selected="true">Play</button>
               <button class="rt-tab" type="button" role="tab" data-swtab="scan" aria-selected="false">Scan</button>
-              <button class="rt-tab" type="button" role="tab" data-swtab="opt" aria-selected="false">Optimise</button>
-              <button class="rt-tab" type="button" role="tab" data-swtab="tol" aria-selected="false">Tolerance</button>
+              <button class="rt-tab" type="button" role="tab" data-swtab="opt" data-need="pro" data-what="optimise the bench" aria-selected="false">Optimise</button>
+              <button class="rt-tab" type="button" role="tab" data-swtab="tol" data-need="pro" data-what="tolerance the bench" aria-selected="false">Tolerance</button>
             </div>
             <div class="rt-swbusy" id="swBusy" hidden role="status">
               <span id="swBusyText"></span>
@@ -512,6 +512,8 @@
         </section>
       </div>
       <aside class="rt-panel" id="panel" aria-label="Properties"></aside>
+      <div class="rt-panelgrip" id="benchGrip" role="separator" aria-orientation="vertical" aria-label="Drag to make the Bench panel wider or narrower" title="Drag to make the panel wider; double-click for its usual width" tabindex="0" hidden></div>
+      <div class="rt-panelgrip" id="panelGrip" role="separator" aria-orientation="vertical" aria-label="Drag to make the settings wider or narrower" title="Drag to make the panel wider; double-click for its usual width" tabindex="0" hidden></div>
     </div>
   </div>
 

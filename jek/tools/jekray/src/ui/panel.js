@@ -1,7 +1,7 @@
 import { scanRow } from './sweeps-window.js';
 import { hooks } from '../core/hooks.js';
 import { tourSweep } from './tours.js';
-import { BEAM_Z } from '../core/constants.js';
+import { BEAM_Z, appStoreKey } from '../core/constants.js';
 import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum, fmtStep } from '../core/format.js';
@@ -25,6 +25,7 @@ import { reachRefused } from '../core/geometry.js';
 import { getPath, notKept, setParam } from '../state/params.js';
 import { isPlaying, pauseByHand, play, playing, sweepDefault, sweepJob, sweepKey, sweepTypedOver } from './sweeps.js';
 import { V3D } from './view3d.js';
+import { overlapsOf } from './overlaps.js';
 import { ELEC_UI } from './elec.js';
 import { PIC_UI } from './pic.js';
 import { PART_UI } from './parts/registry.js';
@@ -852,6 +853,51 @@ function sheetReveal(el) {
 }
 /* (a part put somewhere after it was selected, a drop: shown above the sheet where it now is) */
 export const sheetShows = el => sheetReveal(el);
+/* The side panels' columns: 330 px each, or as wide as an edge was dragged to (kept in this browser), never so wide that the
+   bench between them has under 360 px. bench, right: whether the Bench panel is out, and how many are on the right */
+const PANEL_W = 330, PANEL_KEY = appStoreKey('jek-panel-widths');
+let panelWas = null, columnsNow = null;
+function panelWidths() {
+  if (!panelWas) { try { panelWas = JSON.parse(localStorage.getItem(PANEL_KEY) || '{}') || {}; } catch (err) { panelWas = {}; } }
+  return panelWas;
+}
+function panelColumns(grid, phone, bench, right) {
+  columnsNow = { grid, phone, bench, right };
+  const W = panelWidths(), all = grid.clientWidth || 0, ask = k => Math.max(PANEL_W, +W[k] || PANEL_W);
+  let b = bench ? ask('bench') : 0, r = right ? ask('part') : 0;
+  // (no room for both as asked: what is over the usual width is given up, the Bench panel's first)
+  const over = () => b + r * right - (all - 360);
+  if (over() > 0 && b) b = Math.max(PANEL_W, b - over());
+  if (over() > 0 && r) r = Math.max(PANEL_W, r - over() / right);
+  b = Math.round(b); r = Math.floor(r);
+  grid.style.gridTemplateColumns = phone ? '' : (b ? b + 'px ' : '') + 'minmax(240px, 1fr)' + (r ? ' repeat(' + right + ', ' + r + 'px)' : '');
+  const bg = document.getElementById('benchGrip'), pg = document.getElementById('panelGrip');
+  bg.hidden = phone || !b; bg.style.left = b + 'px';
+  pg.hidden = phone || !r; pg.style.right = r * right + 'px';
+}
+export function wirePanelGrips() {
+  const keep = () => { try { localStorage.setItem(PANEL_KEY, JSON.stringify(panelWidths())); } catch (err) { /* private window: not kept */ } };
+  const put = (k, w) => { panelWidths()[k] = Math.max(PANEL_W, Math.min(900, Math.round(w))); const C = columnsNow; if (C) panelColumns(C.grid, C.phone, C.bench, C.right); };
+  for (const [id, k, way] of [['benchGrip', 'bench', 1], ['panelGrip', 'part', -1]]) {
+    const grip = document.getElementById(id), now = () => (k === 'bench' ? parseFloat(grip.style.left) : parseFloat(grip.style.right) / Math.max(1, columnsNow.right));
+    // (the plots in a panel are drawn at the width it has: again once the edge is let go)
+    const done = () => { panelWidths()[k] = now(); keep(); renderPanel(); };
+    grip.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault(); grip.setPointerCapture(e.pointerId);
+      const x0 = e.clientX, w0 = now(), n = k === 'bench' ? 1 : Math.max(1, columnsNow.right);
+      const move = ev => put(k, w0 + way * (ev.clientX - x0) / n);
+      const up = () => { grip.removeEventListener('pointermove', move); for (const t of ['pointerup', 'pointercancel']) grip.removeEventListener(t, up); done(); };
+      grip.addEventListener('pointermove', move); for (const t of ['pointerup', 'pointercancel']) grip.addEventListener(t, up);
+    });
+    grip.addEventListener('dblclick', () => { put(k, PANEL_W); done(); });
+    grip.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault(); e.stopPropagation(); put(k, now() + way * (e.key === 'ArrowRight' ? 24 : -24)); done();
+    });
+  }
+  window.addEventListener('resize', () => { const C = columnsNow; if (C) panelColumns(C.grid, phoneSheet(), C.bench, C.right); });
+}
 export function setPanelClosed(v) { if (!v) hidBy = null; return (panelClosed = v); }
 /* View › Side panels, ticked while a panel is out: it puts them all away (the Bench panel, the selection's, the pinned ones),
    the selection kept, and brings back what it put away, or what a × closed last. They stay away, whatever is picked, till
@@ -910,7 +956,7 @@ export function renderPanel() {
   const grid = mainPanel.parentElement, right = (mainShows ? 1 : 0) + (hidBy ? 0 : pins.length);
   grid.style.setProperty('--rt-cols', String(Math.max(1, right)));
   grid.classList.toggle('rt-nopanel', !right && !benchShows);          // the bench across the whole width
-  grid.style.gridTemplateColumns = phone ? '' : (benchShows ? '330px ' : '') + 'minmax(240px, 1fr)' + (right ? ' repeat(' + right + ', 330px)' : '');
+  panelColumns(grid, phone, benchShows, right);
   if (benchShows) { renderInto(benchBox, null); holdScroll(benchBox, benchScroll); }
   // (another part's panel starts at its top; the same one's keeps its place)
   const now = panelOf();
@@ -1248,6 +1294,10 @@ function renderPanelBody(el) {
   pinTitle(title, el.id, () => selectEl(el));
   panel.append(title);
   if (locked) panel.append(h('div', { class: 'rt-locknote' }, 'Locked as designed in ' + des.name + '. Open the padlock to edit here, or open its lens design.'));
+  // (also on the Bench panel's first line, out of sight while a part is picked in a narrow window)
+  const meets = h('p', { class: 'rt-locknote', hidden: '' });
+  bindSync(meets, () => { const L = overlapsOf(el); meets.hidden = !L.length; sayText(meets, L.length ? 'Overlaps ' + L.slice(0, 3).join(', ') + (L.length > 3 ? ' and ' + (L.length - 3) + ' more' : '') + ': two solid parts in one place.' : ''); });
+  panel.append(meets);
   const sides = sided ? sideSwitch(el) : null;
   if (sides) panel.append(sides);
   const asm = assumedBox(el);

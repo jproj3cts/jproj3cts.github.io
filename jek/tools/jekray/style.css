@@ -1410,6 +1410,11 @@
   .rt-dock[hidden] { display: none; }
   /* a panel or the dock put away, sliding out over the bench (ui/motion.js) */
   .rt-slideout { position: fixed; z-index: 40; background: var(--jek-panel); pointer-events: none; }
+  /* the edge of a side panel, dragged to widen it (ui/panel.js panelColumns) */
+  .rt-grid { position: relative; }
+  .rt-panelgrip { position: absolute; top: 0; bottom: 0; width: 7px; margin: 0 -3px; cursor: ew-resize; z-index: 3; touch-action: none; }
+  .rt-panelgrip[hidden], .rt-kiosk .rt-panelgrip, body.rt-embed .rt-panelgrip { display: none; }
+  .rt-panelgrip:hover, .rt-panelgrip:focus-visible { background: linear-gradient(90deg, transparent 2px, var(--jek-cyan) 2px 5px, transparent 5px); outline: none; }
   .rt-dock.rt-folded { flex-basis: auto; }
   .rt-dock.rt-folded .rt-dock-body { display: none; }
   .rt-dock-grip { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: ns-resize; z-index: 3; touch-action: none; }

@@ -359,6 +359,16 @@ function fillTargets(sel) {
   const lit = swept.size && measurable().find(e => e.type !== 'lens' && e.type !== 'mirror' && beams.some(b => b.endEl === e.id && met(b)));
   if (lit) sel.value = lit.id;
 }
+/* lists whose choice is too long for their box, on two lines (a closed box cuts what does not fit) */
+let fitPen = null;
+function fitSelects(lists) {
+  fitPen = fitPen || document.createElement('canvas').getContext('2d');
+  for (const s of lists) {
+    const o = s.selectedOptions[0]; if (!s.clientWidth || !o) continue;
+    const cs = getComputedStyle(s); fitPen.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    s.classList.toggle('rt-two', fitPen.measureText(o.textContent).width > s.clientWidth - 30);      // (30: its arrow and padding)
+  }
+}
 const NOTHING_READS = 'Nothing on the bench can be measured: add a screen, a detector, a camera or a fibre photodetector.';
 /* "Measured with": a choice of each kind of measurement the chosen element offers; the metric list shows that kind
    only, the metric picked kept where the kind still offers it. The kind is remembered across openings and other parts
@@ -788,6 +798,9 @@ export function wireTours() {
     };
     // weights and Remove only mean something with more than one goal
     const relabel = () => { const rows = [...termsBox.children]; rows.forEach(r => { r.querySelector('.rt-opt-del').hidden = rows.length < 2; r.querySelectorAll('.rt-f')[5].hidden = rows.length < 2; }); };
+    const fitGoals = () => fitSelects(termsBox.querySelectorAll('select'));
+    termsBox.addEventListener('change', fitGoals);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fitGoals)).observe(termsBox);
     document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow()); relabel(); });
     SW_GATE.opt = () => designPro('optimise the bench');
     document.getElementById('btnOptimise').addEventListener('click', () => openSweeps('opt'));
@@ -879,14 +892,7 @@ export function wireTours() {
     };
     // a choice too long for its box's line on two (a closed box cuts what does not fit): asked again as it changes, and as
     // the box does
-    const lists = [varSel, targetSel, famBox, metricSel], pen = document.createElement('canvas').getContext('2d');
-    const fitWords = () => {
-      for (const s of lists) {
-        const o = s.selectedOptions[0]; if (!s.clientWidth || !o) continue;
-        const cs = getComputedStyle(s); pen.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-        s.classList.toggle('rt-two', pen.measureText(o.textContent).width > s.clientWidth - 30);      // (30: its arrow and padding)
-      }
-    };
+    const lists = [varSel, targetSel, famBox, metricSel], fitWords = () => fitSelects(lists);
     for (const s of lists) s.addEventListener('change', fitWords);
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fitWords)).observe(varSel.closest('.rt-rows'));
     metricSel.addEventListener('change', () => { sweepsPref('scanFam' + inField(), famBox.dataset.fam); sweepsPref('scanMetric' + inField(), metricSel.value); });

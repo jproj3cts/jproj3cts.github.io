@@ -1493,6 +1493,7 @@
   #sweepsDock .rt-scanrange input[type="text"] { width: 4.4rem; height: 1.35rem; padding: 0 0.3rem; text-align: right; font: 0.8125rem var(--jek-mono); border: 1px solid var(--jek-line-2); border-radius: 4px; background: var(--jek-well); color: inherit; }
   #sweepsDock .rt-rows > .rt-f > select.rt-two { height: 2.4rem; line-height: 1.15; white-space: normal; }
   [data-swpane="scan"] .rt-lread { line-height: 1.75rem; height: 1.75rem; margin: 0; padding-right: 13rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  [data-swpane="scan"] .rt-lread:has(+ .rt-saverow [data-need]) { padding-right: 19rem; }                /* (the buttons with what they need beside them) */
   [data-swpane="scan"] .rt-lread + .rt-saverow { margin: -1.75rem 0 0; min-height: 1.75rem; align-self: flex-end; }
   @media (max-width: 900px) { [data-swpane="scan"] .rt-lread { padding-right: 9.6rem; } #scanMore { font-size: 0; } #scanMore::before { content: 'More…'; font-size: 0.75rem; } }
   #scanPlot[style*="display: block"] ~ .rt-scan-what { display: none; }          /* (what the tab does, said where its plot will be) */

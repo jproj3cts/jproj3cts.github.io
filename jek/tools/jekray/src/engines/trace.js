@@ -3444,7 +3444,7 @@ function traceSceneAsPosed() {
     if (at) { tallyOf(b).axisStop = at[1].el; break; }
   }
   lastTrace = { light: lightMode(), raySc, srcMw, srcPw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed,
-    tally, systems: Object.fromEntries([...probeSrcs].map(([b, e]) => [b, firstOrder(probes.filter(p => p.src === e.id), e)])), net, pulses };
+    tally, systems: Object.fromEntries([...probeSrcs].map(([b, e]) => [b, firstOrder(probes.filter(p => p.src === e.id), e, beams)])), net, pulses };
   // Light the tips sent out may come back into a fibre (off a mirror into the same tip, or
   // across to another): the network again with it, so it reaches the photodiodes. If that
   // changes what the tips send out (light round a loop through free space), the bench is
@@ -3602,7 +3602,18 @@ function fanCone(axis, fan, ang, alike) {
   const t = Math.abs(slope) * openWidth(axis, up, 1) / 2;
   return slope * high < 0 && t > 5e-4 ? t : null;
 }
-function firstOrder(all, src) {
+/* the same of a Gaussian beam that has spread on its way to the first part it meets (by a tenth or more: a small waist, whose
+   light fills the lens and not the source's width): the tangent of its half angle past the last part, less what the openings
+   on its way keep. null where it comes to no focus there, undefined for a beam as wide there as it left */
+function beamCone(axis, up, src, beams) {
+  const of = beams.filter(b => b.src === src.id && !b.fan), b0 = of.find(b => b.parent < 0 && b.endEl);
+  if (!b0) return undefined;
+  const lam = b0.nm * 1e-6 * (src.m2 > 1 ? src.m2 : 1), w = z => Math.sqrt(lam * (z * z + b0.qi * b0.qi) / (Math.PI * b0.qi)), w1 = w(b0.qr + b0.len);
+  if (!(w1 > 1.1 * w(b0.qr))) return undefined;
+  const out = of.filter(b => b.parent >= 0 && beams[b.parent].endEl === axis.last.el && b.endEl !== axis.last.el && b.dx * axis.dx + b.dy * axis.dy > 0.99).sort((a, b) => b.w - a.w)[0];
+  return out && out.qr < 0 && out.qi > 0 ? Math.sqrt(lam / (Math.PI * out.qi)) * openWidth(axis, up, 2 * w1) / (2 * w1) : null;
+}
+function firstOrder(all, src, beams) {
   const probes = all.filter(p => !p.k);
   if (!src || probes.length < 3) return null;
   const axis = probes.find(p => p.h === 0);
@@ -3636,7 +3647,7 @@ function firstOrder(all, src) {
   // it crosses ahead or has crossed on the way (a relay's inner focus turns the light over, and the figure with it). Each
   // mirror swaps the axis's left for its right, and the slope's sign with it
   const efl = (axis.par ? 1 : -1) * h / Math.tan(u);
-  const D = openWidth(axis, up, src.width || 0), own = src.divergence && !beamOn(src) ? fanCone(axis, all.filter(p => p.k), ang, alike) : undefined;
+  const D = openWidth(axis, up, src.width || 0), own = beamOn(src) ? beamCone(axis, up, src, beams || []) : src.divergence ? fanCone(axis, all.filter(p => p.k), ang, alike) : undefined;
   return {
     efl, bfd, focus, skew: axis.last.skew || null, last: axis.last.el,       // (the part whose face the back focal distance is from)
     fan: own !== undefined,

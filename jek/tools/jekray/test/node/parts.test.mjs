@@ -87,7 +87,7 @@ test('every part has its page side: drawn, picked and edited', () => {
   assert.deepEqual(Object.keys(PART_UI).sort(), Object.keys(PARTS).sort());
 });
 test('every part in every palette has the plain words it is searched by (what it is for)', async () => {
-  const { PART_USES, partWords } = await import('../../src/ui/part-uses.js');
+  const { PART_USES, beginsWord, partWords } = await import('../../src/ui/part-uses.js');
   await import('../../src/engines/elec.js'); await import('../../src/engines/pic.js');
   const keys = Object.keys(PALETTES).flatMap(pal => PALETTES[pal].map(r => r[0]));
   assert.ok(keys.length > 100, keys.length + ' parts');
@@ -96,6 +96,8 @@ test('every part in every palette has the plain words it is searched by (what it
   const find = q => keys.filter(k => q.split(' ').every(w => partWords({ key: k, short: '', long: '' }).includes(w)));
   assert.ok(find('focus').includes('lens')); assert.ok(find('measure power').includes('detector'));
   for (const q of ['iris', 'block', 'dump', 'obstacle', 'card']) assert.ok(find(q).includes('stop'), q);
+  // (“edge” begins a word of the stop's, and is only in the sampler's “wedged”)
+  const w = k => partWords({ key: k, short: '', long: '' }); assert.ok(beginsWord(w('stop'), ['edge'])); assert.ok(find('edge').filter(k => !beginsWord(w(k), ['edge'])).includes('sampler'));
   // (by the job, in a newcomer's words)
   assert.ok(find('voltage').includes('waveplate')); assert.ok(find('compare').includes('balanced')); assert.ok(find('clean').includes('stop'));
   assert.ok(find('split').includes('cube')); assert.ok(find('beam splitter').includes('platesplit')); assert.ok(find('window').includes('window')); assert.ok(find('frequency doubling').includes('nlc'));

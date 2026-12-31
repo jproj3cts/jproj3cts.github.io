@@ -2626,6 +2626,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   #sweepsDock .rt-scanrange input[type="text"] { width: 4.4rem; height: 1.35rem; padding: 0 0.3rem; text-align: right; font: 0.8125rem var(--jek-mono); border: 1px solid var(--jek-line-2); border-radius: 4px; background: var(--jek-well); color: inherit; }
   #sweepsDock .rt-rows > .rt-f > select.rt-two { height: 2.4rem; line-height: 1.15; white-space: normal; }
   [data-swpane="scan"] .rt-lread { line-height: 1.75rem; height: 1.75rem; margin: 0; padding-right: 13rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  [data-swpane="scan"] .rt-lread:has(+ .rt-saverow [data-need]) { padding-right: 19rem; }                /* (the buttons with what they need beside them) */
   [data-swpane="scan"] .rt-lread + .rt-saverow { margin: -1.75rem 0 0; min-height: 1.75rem; align-self: flex-end; }
   @media (max-width: 900px) { [data-swpane="scan"] .rt-lread { padding-right: 9.6rem; } #scanMore { font-size: 0; } #scanMore::before { content: 'More…'; font-size: 0.75rem; } }
   #scanPlot[style*="display: block"] ~ .rt-scan-what { display: none; }          /* (what the tab does, said where its plot will be) */
@@ -27236,7 +27237,7 @@ function traceSceneAsPosed() {
     if (at) { tallyOf(b).axisStop = at[1].el; break; }
   }
   lastTrace = { light: lightMode(), raySc, srcMw, srcPw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, caught, rayN, absorbed,
-    tally, systems: Object.fromEntries([...probeSrcs].map(([b, e]) => [b, firstOrder(probes.filter(p => p.src === e.id), e)])), net, pulses };
+    tally, systems: Object.fromEntries([...probeSrcs].map(([b, e]) => [b, firstOrder(probes.filter(p => p.src === e.id), e, beams)])), net, pulses };
   // Light the tips sent out may come back into a fibre (off a mirror into the same tip, or
   // across to another): the network again with it, so it reaches the photodiodes. If that
   // changes what the tips send out (light round a loop through free space), the bench is
@@ -27394,7 +27395,18 @@ function fanCone(axis, fan, ang, alike) {
   const t = Math.abs(slope) * openWidth(axis, up, 1) / 2;
   return slope * high < 0 && t > 5e-4 ? t : null;
 }
-function firstOrder(all, src) {
+/* the same of a Gaussian beam that has spread on its way to the first part it meets (by a tenth or more: a small waist, whose
+   light fills the lens and not the source's width): the tangent of its half angle past the last part, less what the openings
+   on its way keep. null where it comes to no focus there, undefined for a beam as wide there as it left */
+function beamCone(axis, up, src, beams) {
+  const of = beams.filter(b => b.src === src.id && !b.fan), b0 = of.find(b => b.parent < 0 && b.endEl);
+  if (!b0) return undefined;
+  const lam = b0.nm * 1e-6 * (src.m2 > 1 ? src.m2 : 1), w = z => Math.sqrt(lam * (z * z + b0.qi * b0.qi) / (Math.PI * b0.qi)), w1 = w(b0.qr + b0.len);
+  if (!(w1 > 1.1 * w(b0.qr))) return undefined;
+  const out = of.filter(b => b.parent >= 0 && beams[b.parent].endEl === axis.last.el && b.endEl !== axis.last.el && b.dx * axis.dx + b.dy * axis.dy > 0.99).sort((a, b) => b.w - a.w)[0];
+  return out && out.qr < 0 && out.qi > 0 ? Math.sqrt(lam / (Math.PI * out.qi)) * openWidth(axis, up, 2 * w1) / (2 * w1) : null;
+}
+function firstOrder(all, src, beams) {
   const probes = all.filter(p => !p.k);
   if (!src || probes.length < 3) return null;
   const axis = probes.find(p => p.h === 0);
@@ -27428,7 +27440,7 @@ function firstOrder(all, src) {
   // it crosses ahead or has crossed on the way (a relay's inner focus turns the light over, and the figure with it). Each
   // mirror swaps the axis's left for its right, and the slope's sign with it
   const efl = (axis.par ? 1 : -1) * h / Math.tan(u);
-  const D = openWidth(axis, up, src.width || 0), own = src.divergence && !beamOn(src) ? fanCone(axis, all.filter(p => p.k), ang, alike) : undefined;
+  const D = openWidth(axis, up, src.width || 0), own = beamOn(src) ? beamCone(axis, up, src, beams || []) : src.divergence ? fanCone(axis, all.filter(p => p.k), ang, alike) : undefined;
   return {
     efl, bfd, focus, skew: axis.last.skew || null, last: axis.last.el,       // (the part whose face the back focal distance is from)
     fan: own !== undefined,
@@ -32591,7 +32603,7 @@ function overlapping() {
   const L = project.elements.filter(e => onTab(e) && SOLID.has(e.type)).map(solidBody).filter(Boolean).sort((a, b) => a.x0 - b.x0), out = [];
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length && L[j].x0 < L[i].x1; j++) {
     const A = L[i], B = L[j];
-    if (A.y0 >= B.y1 || B.y0 >= A.y1 || Math.abs(A.z - B.z) >= A.r + B.r || groupOf(A.el).includes(B.el)) continue;
+    if (A.y0 >= B.y1 || B.y0 >= A.y1 || Math.abs(A.z - B.z) >= A.r + B.r || groupOf(A.el).includes(B.el) || (A.el.type === 'source' && B.el.type === 'source' && !A.el.gauss && !B.el.gauss && !A.el.lamp && !B.el.lamp)) continue;       // (two bundles of rays, as a lens's fields are: no housings)
     if (bodiesMeet(A, B)) out.push([A.el, B.el]);
   }
   const at = new Map(project.elements.map((e, i) => [e, i]));                  // (each pair in the bench's own order)
@@ -39596,6 +39608,11 @@ function steerPose(el) {
   const a = el.angle, t = el.tip || 0, back = driveOn(el);
   try { return [el.angle - a, (el.tip || 0) - t]; } finally { back(); }
 }
+/* a waveplate's retardance now, in waves: what it rests at and what its signal adds */
+function retardNow(el) {
+  const back = driveOn(el);
+  try { return el.retard; } finally { back(); }
+}
 /* the drives as the page plays them, one a source: { id, from, to: [the drives], f: its slowest Hz, held }; only those
    slow enough to watch */
 /* and every drive on the bench, quick ones too: { id, from, to, f: the Hz of its strongest tone }, the quickest first */
@@ -41651,7 +41668,7 @@ const ELEC = {
   chopperReadout: elecChopperReadout,
   moreReadout: elecMoreReadout,
   ports: portList,
-  driveOn, driveKey, quickDue, quickFrom, quickHolds, steerPose, drivesMoving, driveGroups, driveAll, drivesOf, driveLevel, driveRates, driveShape,
+  driveOn, driveKey, quickDue, quickFrom, quickHolds, steerPose, retardNow, drivesMoving, driveGroups, driveAll, drivesOf, driveLevel, driveRates, driveShape,
   names: elecNames,
   label: el => ELEC_KINDS[el.kind] ? ELEC_KINDS[el.kind].label : 'Electronics',
 };
@@ -52558,6 +52575,11 @@ function elecOpticPanel(el) {
     panel.append(h('label', { class: 'rt-check' }, tick, 'Set by a signal (liquid crystal)'));
     if (!el.driven) return;
     rows.append(param('Change per volt (waves/V)', el, 'retK', { wide: true }), ...actRows(el, ['retBw']));
+    if (ELEC.drivesOf(el).length) {
+      const now = h('p', { class: 'note wide' });
+      bindSync(now, () => { const r = ELEC.retardNow(el); now.textContent = 'Now ' + (+r.toPrecision(5)) + ' waves, a phase delay of ' + (+(360 * r).toPrecision(5)) + '\u00b0, with its signal.'; });
+      rows.append(now);
+    }
     what = 'Its retard input adds its change per volt times the voltage to the retardance, whatever its axis: between crossed polarisers with its axis at 45\u00b0 it is a variable attenuator. A liquid crystal takes milliseconds to follow, which its Bandwidth sets.';
   } else if (steerable) {
     // a mirror steered by a signal: offered on a bench with electronics (or a mirror that is one already, or stands on a piezo)
@@ -54159,7 +54181,7 @@ function jonesPanel(el) {
   rows.append(param(wp ? 'Fast axis from p (\u00b0)' : 'Transmission axis from p (\u00b0)', el, 'axis', { wide: true }),
     param('Diameter (mm)', el, 'length', { wide: true }));
   // (a waveplate's retardance as an angle: its waves times 360)
-  if (wp) rows.append(readRow({ name: 'Phase delay', unit: '\u00b0', read: () => (isFinite(el.retard) ? String(+(360 * el.retard).toPrecision(5)) : null), title: 'The phase it puts between its fast and slow axes: its retardance in waves times 360\u00b0.' }));
+  if (wp) rows.append(readRow({ name: 'Phase delay', unit: '\u00b0', read: () => (isFinite(el.retard) ? String(+(360 * el.retard).toPrecision(5)) : null), title: 'The phase it puts between its fast and slow axes: its retardance in waves times 360\u00b0' + (el.driven ? ', at rest. What its signal makes of it is under Electronics.' : '.') }));
   panel.append(rows);
   panel.append(h('p', { style: 'margin-top:0.6rem' }, wp
     ? 'Rays pass straight through; only the polarisation changes. A quarter wave at 45\u00b0 turns linear light circular, and a half wave at \u03b8 rotates linear light by 2\u03b8. Retardance is taken as given at every wavelength. Its Roll, under Position, turns the axis too: the two add.'
@@ -55942,7 +55964,7 @@ function fillReadout(box, el) {
       ...lateRows(late, r.qpd ? qpdRows(r.qpd, f) : []),
       ...lateRows(late, r.pair && !(r.off && !isFinite(r.mw)) ? [['Light on +', fmtMw(r.pair[0].mw)], ['Light on \u2212', fmtMw(r.pair[1].mw)]] : []),
       r.mw > 0 && !r.pair ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
-      ...lateRows(late, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : r.off && !isFinite(r.mw) ? [] : [['Photocurrent' + of, f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + of, Number.isNaN(r.V) ? 'not worked out: ' + r.off : f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ...swingRow(r.span && r.span.V, v => f(v) + ' V'),
+      ...lateRows(late, r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : r.off && !isFinite(r.mw) ? [] : [['Photocurrent' + of, r.pending && !isLit ? '\u2014' : f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output' + of, r.pending && !isLit ? '\u2014' : Number.isNaN(r.V) ? 'not worked out: ' + r.off : f(r.V) + ' V' + (r.sat ? ', at its limit' : '')], ...swingRow(r.span && r.span.V, v => f(v) + ' V'),
       ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', snrSaid(r)]])],
       (isLit || r.pending ? '' : floorNote(el)) + 'Sources count at the power set on each, as their drives have it. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).' + (!L ? '' : L.unsure ? ' The servo\u2019s loop is not worked out to its end: read where its run stopped.' : L.no ? ' The servo\u2019s loop does not hold this light (' + L.no + '): read where it ends.' : ' The servo\u2019s loop is closed: read where it ends.')];
   } else if (el.type === 'aom') {
@@ -65457,9 +65479,15 @@ const fmtR = v => v === null || v === undefined ? 'Flat' : wsFmt(v, 7);
 
 /* the light the bench sends the assembly, as conditions: null when none reaches it */
 const linesOf = id => { const e = getEl(id); return !e ? [] : e.type === 'source' ? sourceLines(e) : isFinite(e.wavelength) ? [e.wavelength] : []; };
+/* a Gaussian beam as three rays, for where and how it comes in: its middle, and its two edges (1/e²) as they run at its end */
+function beamEdges(b) {
+  if (b.fan || !(b.qi > 0) || !(b.len > 0)) return [];
+  const src = getEl(b.src), m2 = src && src.m2 > 1 ? src.m2 : 1, z = b.qr + b.len, w = Math.sqrt(b.nm * 1e-6 * m2 * (z * z + b.qi * b.qi) / (Math.PI * b.qi)), k = popInvR([z, b.qi]);
+  return [0, 1, -1].map(s => { const y1 = s * w, y0 = y1 * (1 - k * b.len); return { bench: b.bench, src: b.src, pts: [b.x0 - b.dy * y0, b.y0 + b.dx * y0, b.x0 + b.dx * b.len - b.dy * y1, b.y0 + b.dy * b.len + b.dx * y1] }; });
+}
 function asmBenchLight(asm, P) {
   traceScene();
-  return condFromRays(asm, P || designPrescription(asm), lastTrace.rays || [], linesOf);
+  return condFromRays(asm, P || designPrescription(asm), (lastTrace.rays || []).concat((lastTrace.beams || []).flatMap(b => beamEdges(b))), linesOf);
 }
 
 function openLensDesign(asm, opts) {
@@ -84425,7 +84453,7 @@ function solveDesign(asm, P) {
   if (si && si.kind === 'hold') P.image = imageHeld(P, si.v);
   else if (si) {
     const b = imageSolved(P, c, si);
-    if (isFinite(b)) P.image = b; else notes.push('The system is afocal: it has no ' + (si.kind === 'spot' ? '' : 'paraxial ') + 'focus.');
+    if (isFinite(b) && !(farOff(b, P) && telescopeOf(designSystem(asm, P), P))) P.image = b; else notes.push('The system is afocal: it has no ' + (si.kind === 'spot' ? '' : 'paraxial ') + 'focus.');
   }
   // the stop opens to suit the entrance pupil the conditions set
   if (P.stopIndex >= 0) {
@@ -84968,6 +84996,8 @@ function imageHeight(S, fmax, d, image) {
 
 /* ---------- What the design gives ----------
    First order at the primary wavelength and the Seidel sums over the largest field */
+/* a focus so far from the last surface, against the system's own length, that a telescope has none */
+const farOff = (b, P) => !(Math.abs(b) < 1000 * Math.max(1, P.gaps.reduce((a, g) => a + Math.abs(g), 0)));
 /* light that leaves parallel, as a telescope's does (none, from an object at infinity, comes to a focus): its angular
    magnification, the angle a field leaves at over the angle it came in at (paraxial; negative upside down, its size alone
    where mirrors turn the light), and the exit pupil, where the eye goes: its width and its distance after the last surface.
@@ -84984,10 +85014,11 @@ function designFigures(asm, P) {
   const lo = Math.min(...nms), hi = Math.max(...nms), o = objOpts(c, { epd: 2 * S.epr, image: P.image });
   const Ss = hi > lo ? lensSystem(P, lo, o) : null, Sl = hi > lo ? lensSystem(P, hi, o) : null;
   const fmax = Math.max(...c.fields.map(f => Math.abs(f.deg)));
-  const efl = S.par.efl, d = objectOf(c);
+  // (a telescope whose radii are typed to a few figures: its light is parallel but for their rounding, and meets nowhere that matters)
+  const scope = telescopeOf(S, P), far = scope && farOff(S.par.bfl, P), efl = far ? Infinity : S.par.efl, d = objectOf(c);
   // the F-number, paraxial, from the marginal ray's last angle (from infinity, the focal length over the pupil); the working one, wfno, from the real edge rays'
   const fno = Math.abs(S.par.uEp) > 0 ? 1 / (2 * S.epr * Math.abs(S.par.uEp)) : Infinity;
-  return { S, scope: telescopeOf(S, P), epd: 2 * S.epr, efl, bfl: S.par.bfl, fno, wfno: workingCone(S).fw, track: P.gaps.reduce((a, b) => a + b, 0) + P.image,
+  return { S, scope, epd: 2 * S.epr, efl, bfl: far ? Infinity : S.par.bfl, fno, wfno: workingCone(S).fw, track: P.gaps.reduce((a, b) => a + b, 0) + P.image,
     epz: S.par.epz, xpz: S.par.xpz - S.z[S.N - 1], imgH: imageHeight(S, fmax, d, P.image), fmax, seidel: seidel(S, fmax, Ss, Sl), lo, hi,
     object: d, mag: d ? S.par.mag : 0, imgDist: S.par.back, na: d ? Math.sin(Math.atan(S.epr / (d + S.par.epz))) : 0 };
 }
@@ -95838,6 +95869,8 @@ const PART_USES = {
    as "la" may be a lamp) */
 const PART_CALLED = { source: 'laser' };
 const partCalled = (key, q) => q.length > 2 && (PART_CALLED[key] || '').startsWith(q.toLowerCase());
+/* whether each of the words typed begins a word of a text, and is not only somewhere in one */
+const beginsWord = (text, words) => { const T = ' ' + text.replace(/[^\p{L}\p{N}.]+/gu, ' '); return words.every(w => T.includes(' ' + w)); };
 const partWords = (p, palName) => (p.short + ' ' + p.long + ' ' + (palName || '') + ' ' + (PART_USES[p.key] || '')).toLowerCase();
 /* ==========================================================================
    Wiring
@@ -96232,7 +96265,9 @@ function fillPicker(q) {
       // by name first (on the palette on show, one called just that, or that at the bench, before the rest: “laser”), then by what a part is
       // for (“focus”, “split”, “measure power”)
       const all = palettesOn().flatMap(pal => partsOf(pal)), first = all.filter(p => p.pal === palette && (partCalled(p.key, t) || p.short.toLowerCase() === t)), rest = all.filter(p => !first.includes(p));
-      const hits = [...first, ...rest.filter(named), ...rest.filter(p => !named(p) && words.every(w => partWords(p, PALETTE_NAMES[p.pal]).includes(w)))];
+      // (a word begun, before one that only has the letters in it: “edge”, before “wedged”)
+      const starts = p => beginsWord(partWords(p, PALETTE_NAMES[p.pal]), words);
+      const byName = rest.filter(named), hits = [...first, ...byName.filter(starts), ...rest.filter(p => !named(p) && starts(p)), ...byName.filter(p => !starts(p)), ...rest.filter(p => !named(p) && !starts(p) && words.every(w => partWords(p, PALETTE_NAMES[p.pal]).includes(w)))];
       const ph = packHits(words);
       if (ph.length) body.append(h('h4', null, 'From packs'), h('div', { class: 'rt-pgrid' }, ...ph.map(({ pk, i }) => packTile(pk, i, e => { if (!e.shiftKey) pickerShown(false); }))), ...(hits.length ? [h('h4', null, 'Parts')] : []));
       if (hits.length) body.append(h('div', { class: 'rt-pgrid' }, ...hits.map(p => partTile(p, add, true))));
@@ -103231,7 +103266,7 @@ function wireTours() {
       if (terms.some(q => q.goal === 'match' && !isFinite(q.targetVal))) { result.textContent = 'Give each Match goal a target value.'; return; }
       const of = studiesOf(), read = metricRead(terms.map(q => [q.target, q.key]));
       const gen = optimiseGen(vars, terms, { wait: true, stop: () => me.stopped || studiesOf() !== of, beforeApply: checkpoint });       // (a step of Undo only when it changes the bench)
-      runBtn.disabled = true; table.hidden = true;
+      runBtn.disabled = true; table.hidden = true; plotGone(scanCv);
       const finish = r => {
         runBtn.disabled = false;
         changed(true);

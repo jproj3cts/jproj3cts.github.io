@@ -50,6 +50,7 @@ import { savedShown } from '../../../shared/io/saved-line.js';
 import { designPro, keepSign, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { deg } from '../core/maths.js';
+import { popInvR } from '../engines/field.js';
 
 /* ==========================================================================
    The Optics designer (the lens design workspace)
@@ -73,9 +74,15 @@ const fmtR = v => v === null || v === undefined ? 'Flat' : wsFmt(v, 7);
 
 /* the light the bench sends the assembly, as conditions: null when none reaches it */
 const linesOf = id => { const e = getEl(id); return !e ? [] : e.type === 'source' ? sourceLines(e) : isFinite(e.wavelength) ? [e.wavelength] : []; };
+/* a Gaussian beam as three rays, for where and how it comes in: its middle, and its two edges (1/e²) as they run at its end */
+function beamEdges(b) {
+  if (b.fan || !(b.qi > 0) || !(b.len > 0)) return [];
+  const src = getEl(b.src), m2 = src && src.m2 > 1 ? src.m2 : 1, z = b.qr + b.len, w = Math.sqrt(b.nm * 1e-6 * m2 * (z * z + b.qi * b.qi) / (Math.PI * b.qi)), k = popInvR([z, b.qi]);
+  return [0, 1, -1].map(s => { const y1 = s * w, y0 = y1 * (1 - k * b.len); return { bench: b.bench, src: b.src, pts: [b.x0 - b.dy * y0, b.y0 + b.dx * y0, b.x0 + b.dx * b.len - b.dy * y1, b.y0 + b.dy * b.len + b.dx * y1] }; });
+}
 export function asmBenchLight(asm, P) {
   traceScene();
-  return condFromRays(asm, P || designPrescription(asm), lastTrace.rays || [], linesOf);
+  return condFromRays(asm, P || designPrescription(asm), (lastTrace.rays || []).concat((lastTrace.beams || []).flatMap(b => beamEdges(b))), linesOf);
 }
 
 export function openLensDesign(asm, opts) {

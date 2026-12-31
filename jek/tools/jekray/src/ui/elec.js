@@ -588,6 +588,11 @@ function elecOpticPanel(el) {
     panel.append(h('label', { class: 'rt-check' }, tick, 'Set by a signal (liquid crystal)'));
     if (!el.driven) return;
     rows.append(param('Change per volt (waves/V)', el, 'retK', { wide: true }), ...actRows(el, ['retBw']));
+    if (ELEC.drivesOf(el).length) {
+      const now = h('p', { class: 'note wide' });
+      bindSync(now, () => { const r = ELEC.retardNow(el); now.textContent = 'Now ' + (+r.toPrecision(5)) + ' waves, a phase delay of ' + (+(360 * r).toPrecision(5)) + '\u00b0, with its signal.'; });
+      rows.append(now);
+    }
     what = 'Its retard input adds its change per volt times the voltage to the retardance, whatever its axis: between crossed polarisers with its axis at 45\u00b0 it is a variable attenuator. A liquid crystal takes milliseconds to follow, which its Bandwidth sets.';
   } else if (steerable) {
     // a mirror steered by a signal: offered on a bench with electronics (or a mirror that is one already, or stands on a piezo)

@@ -1269,6 +1269,11 @@ function steerPose(el) {
   const a = el.angle, t = el.tip || 0, back = driveOn(el);
   try { return [el.angle - a, (el.tip || 0) - t]; } finally { back(); }
 }
+/* a waveplate's retardance now, in waves: what it rests at and what its signal adds */
+function retardNow(el) {
+  const back = driveOn(el);
+  try { return el.retard; } finally { back(); }
+}
 /* the drives as the page plays them, one a source: { id, from, to: [the drives], f: its slowest Hz, held }; only those
    slow enough to watch */
 /* and every drive on the bench, quick ones too: { id, from, to, f: the Hz of its strongest tone }, the quickest first */
@@ -3324,7 +3329,7 @@ export const ELEC = {
   chopperReadout: elecChopperReadout,
   moreReadout: elecMoreReadout,
   ports: portList,
-  driveOn, driveKey, quickDue, quickFrom, quickHolds, steerPose, drivesMoving, driveGroups, driveAll, drivesOf, driveLevel, driveRates, driveShape,
+  driveOn, driveKey, quickDue, quickFrom, quickHolds, steerPose, retardNow, drivesMoving, driveGroups, driveAll, drivesOf, driveLevel, driveRates, driveShape,
   names: elecNames,
   label: el => ELEC_KINDS[el.kind] ? ELEC_KINDS[el.kind].label : 'Electronics',
 };

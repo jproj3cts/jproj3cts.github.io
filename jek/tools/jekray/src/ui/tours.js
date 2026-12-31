@@ -772,7 +772,7 @@ export function wireTours() {
       if (terms.some(q => q.goal === 'match' && !isFinite(q.targetVal))) { result.textContent = 'Give each Match goal a target value.'; return; }
       const of = studiesOf(), read = metricRead(terms.map(q => [q.target, q.key]));
       const gen = optimiseGen(vars, terms, { wait: true, stop: () => me.stopped || studiesOf() !== of, beforeApply: checkpoint });       // (a step of Undo only when it changes the bench)
-      runBtn.disabled = true; table.hidden = true;
+      runBtn.disabled = true; table.hidden = true; plotGone(scanCv);
       const finish = r => {
         runBtn.disabled = false;
         changed(true);

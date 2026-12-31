@@ -58,3 +58,27 @@ test('a servo’s error is the light’s own distance from its setpoint on the b
     assert.ok(Math.abs(V - sp) < 1e-5 * sp, sp + ': ' + (V - sp));
   }
 });
+
+test('a laser that has spread on its way to a lens: the working f/number is its own cone past the lens, not its waist over the focal length', async () => {
+  const lens = { type: 'lens', id: 'G', name: 'G', x: 0, y: 0, angle: 0, gaps: [4], diameter: 25.4, surfaces: [{ R: 206 }, { R: -206 }], materials: [{ glass: 'N-BK7' }] };
+  const at = async w0 => { await open([las({ x: -400, w0, z0: 0, width: 2 * w0 }), lens]); return Object.values(E.TRACE.lastTrace.systems)[0]; };
+  // imaged one to one by twice the focal length each way: the cone comes in as it went out, lambda / (pi w0)
+  const S = await at(0.01), NA = 633e-6 / (Math.PI * 0.01);
+  assert.ok(Math.abs(S.na / NA - 1) < 0.03, S.na + ' against ' + NA); assert.ok(S.fan);
+  // a smaller waist overfills the lens, which then sets it: its half width over the image distance
+  const F = await at(0.005); assert.ok(Math.abs(F.na / (12.7 / 402) - 1) < 0.02, 'filled: ' + F.na);
+  // a wide beam is as it was: its width over the focal length
+  const W = await at(2); assert.ok(Math.abs(W.fnum / (W.efl / 4) - 1) < 1e-9);
+});
+test('a waveplate’s phase delay with its signal is what it rests at and the volts times its change per volt', async () => {
+  await open([las(), { id: 'W', type: 'waveplate', name: 'W', x: 0, y: 0, angle: 0, retard: 0.25, driven: true, retK: 0.1 }, { id: 'V', type: 'elec', kind: 'dc', name: 'V', x: 0, y: -80, angle: 0, v: 2.5 }],
+    { fibres: [{ a: ['V', 0], b: ['W', 0], wire: true }] });
+  const n = E.EL.getEl('W'); E.ELEC.solve();
+  assert.ok(Math.abs(E.ELEC.ELEC.retardNow(n) - 0.5) < 1e-9, String(E.ELEC.ELEC.retardNow(n))); assert.equal(n.retard, 0.25);
+});
+test('a design’s fields side by side are not said to overlap; two lasers in one place are', async () => {
+  const V = await import('../../src/ui/overlaps.js');
+  const s = (id, y, o) => ({ id, type: 'source', name: id, x: -60, y, angle: 0, wavelength: 588, width: 10, rays: 9, power: 1, ...o });
+  await open([s('A', 0, {}), s('B', 1, { angle: 5 })]); assert.equal(V.overlapping().length, 0);
+  await open([s('A', 0, { gauss: true, w0: 2 }), s('B', 1, { gauss: true, w0: 2 })]); assert.equal(V.overlapping().length, 1);
+});

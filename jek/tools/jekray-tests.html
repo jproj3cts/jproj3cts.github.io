@@ -24435,6 +24435,26 @@ const TESTS = [
     }),
   },
   {
+    name: 'A sensor picked as a cycle plays: what it reads at every step is worked out in turn, counted on the bar, and each is a fresh bench’s reading',
+    why: 'a wavefront sensor’s readings were asked for one at a time, of whatever step was on show, so a cycle of 49 steps still had some missing a minute on, and nothing said how many. A lens swept in 8 steps, played in the diffracted field; the sensor picked: the bar counts its steps, all 8 are kept, no more work is begun, and the wavefront at the step it is paused at is the one of the same bench opened with the lens there. 1 when all hold.',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, wait, until }) => {
+      const B = x => bench('reads ahead', [src({ name: 'Laser', x: -60, gauss: true, w0: 0.6, rays: 1 }),
+        { id: 'L', type: 'lens', name: 'Lens', x, y: 0, angle: 0, diameter: 12.7, surfaces: [{ R: 200 }, { R: -200 }], gaps: [3], materials: [{ glass: 'N-BK7' }], sweeps: { x: { min: -8, max: 8, freq: 0.5, phase: 0, wave: 'ramp', steps: 8 } } },
+        { id: 'WF', type: 'ccd', name: 'Sensor', x: 60, y: 0, angle: 180, nx: 384, ny: 384, noise: false, arr: {} }], { light: { rays: false, envelope: false, field: true } });
+      J.load(B(0)); await J.settled(40000); J.select(null); D.getElementById('btnPlayAll').click();
+      await until(() => J.finer().steps === 8 && !J.activity().bench, 1200);
+      const was = J.finer().reads.done, said = new Set(); J.select('Sensor');
+      const all = await until(() => { const a = J.activity().bench; if (/reads at each step: \d+ of 8/.test(a)) said.add(a); return J.finer().reads.done > was; }, 1200);
+      const kept = (J.stepInfo().layers.ccd || {}).run; await wait(1500); const again = J.finer().reads;
+      J.sweepPause(); await wait(200); const x = J.getParam('Lens', 'x'), a = J.wavefront('Sensor');
+      J.load(B(x)); await J.settled(40000); const b = J.wavefront('Sensor'), same = !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
+      const ok = all && said.size > 0 && kept === 8 && !again.run && again.done === was + 1 && same;
+      if (!ok) console.log('readings ahead: ' + JSON.stringify({ all, said: [...said].slice(0, 2), kept, again, was, x, a: JSON.stringify(a).slice(0, 200), b: JSON.stringify(b).slice(0, 200) }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
     name: 'A drive’s cycle in the diffracted field is traced once: from the second time round each step is the trace kept, with the readings it was made with',
     why: 'a modulator driven at 1 Hz, the diffracted field, Live. The field of each step was kept but not its trace, so a laser lock was traced afresh at every step of every cycle and showed 3 steps a second. Watched for three seconds once every step has been in: no trace is made; each step’s beams are the ones that came of its first trace; and back in Steady state the traces are let go. 1 when all hold.',
     want: 1, tol: 0, unit: '',

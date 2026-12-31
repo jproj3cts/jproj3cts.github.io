@@ -151,6 +151,13 @@ export function workerMain() {
         const el = getEl(args.id);
         out = el && el.type === 'ccd' ? ccdJob(el) : null;
         if (out) transfer.push(out.C.counts.buffer);
+      } else if (kind === 'stepccd') {
+        // the same of a sweep's step, for the render pool (ui/finer.js readsAhead)
+        loopStep(); setStep(args.sets); loopTake(args.loop);
+        traceScene();
+        const el = getEl(args.id);
+        out = el && el.type === 'ccd' ? ccdJob(el) : null;
+        if (out) transfer.push(out.C.counts.buffer);
       } else if (kind === 'detlevels') {
         // field-sampled detectors at each level of the drives the page traced them at (engines/elec.js askLevels)
         out = { mw: detLevels(args.states) };

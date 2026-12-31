@@ -1,8 +1,10 @@
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { CLOCK_ID } from '../state/clock.js';
-import { project } from '../state/project.js';
+import { project, selectedId } from '../state/project.js';
+import { getEl } from '../state/elements.js';
 import { MODS } from '../core/modulators.js';
 import { loadGen } from '../engines/trace.js';
+import { CCD_STEPS, ccdTake } from '../engines/ccd.js';
 import { lightMs } from '../engines/screen-stats.js';
 import { stepBytes, stepKeyOf, stepStore } from '../engines/sweep-store.js';
 import { fieldCardArg } from './field-card.js';
@@ -86,6 +88,53 @@ export function finerAsk({ base, n, P, setsAt, live, ready, take }) {
     // (the workers stopped on purpose, for another render: looked at again; failed, let be: the cycle plays as it is)
     if (!(err && err.stopped)) { FINER.no = base; console.warn('JEKray, the steps between:', err && err.message); }
   });
+}
+/* A camera's or a wavefront sensor's readings at every step of a cycle that plays, where its panel is open and a step has none
+   (engines/ccd.js): worked out in turn on the render workers, coarse to fine, and kept. Asked for only as each step came round,
+   a step was answered after it had gone by, and a cycle of fifty took minutes to have them all, with no saying how long.
+   As finerAsk's arguments; after it, so that the steps are the ones the cycle stays on */
+export const AHEAD = { run: null, no: null, done: 0 };
+export function readsAhead({ base, n, P, setsAt, live }) {
+  const id = CCD_STEPS.id;
+  if (AHEAD.run) { if (AHEAD.run.base !== base) { AHEAD.run = null; CCD_STEPS.ahead = null; } return; }
+  if (id === null || FINER.run || TEST_MODE || sweepJob || midDrag() || recHolds() || MODS.packs.size) return;
+  CCD_STEPS.id = null;
+  const el = getEl(id), what = el && base.n + '|' + ccdReads(el);
+  if (!el || AHEAD.no && AHEAD.no.base === base && AHEAD.no.what === what) return;
+  const pool = swPool();
+  if (!pool) return;
+  const gen = loadGen, run = AHEAD.run = { base, i: 0, of: 0, clock: null, left: () => 0, name: el.name };
+  const on = () => AHEAD.run === run && live() && !sweepJob && !recHolds() && loadGen === gen && getEl(id) === el && selectedId === id && ccdReads(el) === what.slice(what.indexOf('|') + 1);
+  const proj = fwProject(), lanes = pool, order = stepsOnce(sweepCoarseToFine(n), i => JSON.stringify(setsAt(i, n))).once;
+  let next = 0;
+  CCD_STEPS.ahead = id;
+  run.of = order.length; run.clock = poolClock(lanes.length); run.left = () => run.clock.left(order.length - next);
+  const one = async W => {
+    while (on() && next < order.length) {
+      const sets = setsAt(order[next++], n), step = sets.some(s => s[0] !== CLOCK_ID) ? stepKeyOf(sets) : undefined;
+      run.clock.step(W);
+      const o = await swAsk(W, proj, { sets, id, loop: loopFor(sets) }, 'stepccd');
+      if (!on()) return;
+      if (o) ccdTake(o, step);
+      run.i++;
+    }
+    run.clock.step(W, performance.now(), false);
+  };
+  const over = whole => {
+    if (AHEAD.run === run) { AHEAD.run = null; CCD_STEPS.ahead = null; }
+    if (whole) { AHEAD.no = { base, what }; AHEAD.done++; }
+    if (!sweepJob) swRelease();
+  };
+  Promise.all(lanes.map(one)).then(() => over(on() && run.i >= run.of), err => { over(!(err && err.stopped)); if (!(err && err.stopped)) console.warn('JEKray, a sensor\u2019s readings:', err && err.message); });
+}
+// (what a sensor makes of its light, not where it is: that may be what is swept)
+const ccdReads = el => JSON.stringify([el.id, el.nx, el.ny, el.pitch, el.pixH, el.fill, el.line, el.bayer, el.exposure, el.gain, el.bits, el.well, el.read, el.dark, el.noise, el.seed, el.arr]);
+/* the bar's words for them, or null */
+export function readsSaid() {
+  const R = AHEAD.run;
+  if (!R) return null;
+  const t = leftText(R.left());
+  return { text: 'Playing; working out what ' + R.name + ' reads at each step: ' + Math.min(R.of, R.i + 1) + ' of ' + R.of + (t ? ', ' + t : ''), frac: R.i / R.of };
 }
 /* the bar's words for it, or null */
 export function finerSaid() {

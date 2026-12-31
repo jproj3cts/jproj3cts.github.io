@@ -170,6 +170,9 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
+- **The bench's optimiser in a narrow valley** (two settings that must move together, as a lens's place and its radius): it can close up part way along and say it settled there, or run out of traces before the
+  end (31 Dec 2026, NB-49). Two replacements tried and dropped: a step along the least-curved direction with half the traces came out worse on two test benches over 12 seeds, and fresh
+  simplexes laid along the way of the last changed nothing.
 - **"Custom accuracy opens at its top, and says inside itself…"** failed once on GitHub (31 Dec 2026, `bar: 0`): the progress bar was not seen in 15 s though the field asked for takes seconds. Two
   runs of its group on a loaded machine passed. Cause not found.
 - **"A part dragged while sweeps play on a bench slow to trace"** (Smoothness) can still fail on a loaded machine: the worker makes fewer than the 3 traces the check asks for in the 2.5 s of the

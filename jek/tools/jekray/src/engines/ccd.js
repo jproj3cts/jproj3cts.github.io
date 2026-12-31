@@ -238,6 +238,11 @@ const ccdAway = el => !!el.arr || lightMode() !== 'field';
    at a time for a sensor: while the bench goes on changing, that one is finished and shown, and the next is of the bench as
    it is then. old: of the bench as it was */
 const ccdAsked = new Map(), ccdLast = new Map();
+/* The sensor whose reading a step of a playing sweep has not got (id, null for none), and the one whose readings are being worked out for every
+   step on the render workers (ahead, ui/finer.js): none is then asked for here, a step at a time as each comes round */
+export const CCD_STEPS = { id: null, ahead: null };
+/* a step's reading from one of them (ccdJob's), kept as the page's own is, though the step is not the one on show */
+export function ccdTake(o, step) { const k = hereKey() + o.key; if (!stepMaps.ccd.has(k)) stepKeep('ccd', k, coloured(o.C), { bytes: slimBytes(o.C), step, loose: { count: 8, bytes: 48e6 } }); return k; }
 const keepReading = (el, key, C, step) => { ccdLast.set(el.id, { gen: loadGen, key, C }); return stepKeep('ccd', key, C, { bytes: slimBytes(C), step, loose: { count: 8, bytes: 48e6 } }); };
 export function ccdReadLater(el) {
   if (lightMode() !== 'field') { const C = ccdMeanOf(el); if (C) return { C, busy: false }; if (steadyWaits()) return { C: null, busy: true }; }
@@ -247,7 +252,8 @@ export function ccdReadLater(el) {
   if (!hooks.fieldWorker()) { const busy = !!el.arr && facePending(el); return busy ? { C: null, busy } : { C: keepReading(el, key, ccdSlim(el, ccdOf(el, null))), busy }; }
   // (a panel left up of a part no longer on the bench asks for nothing: a part of the same id may be there now)
   if (getEl(el.id) !== el) return { C: L && L.gen === loadGen ? L.C : null, busy: false };
-  if (!ccdAsked.has(el.id)) {
+  if (stepNow() !== null) CCD_STEPS.id = el.id;
+  if (!ccdAsked.has(el.id) && !(stepNow() !== null && CCD_STEPS.ahead === el.id)) {
     const step = stepNow(), J = { key }, here = hereKey();
     ccdAsked.set(el.id, J);
     const over = () => { if (ccdAsked.get(el.id) === J) ccdAsked.delete(el.id); hooks.answered(); };

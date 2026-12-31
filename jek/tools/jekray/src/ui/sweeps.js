@@ -24,7 +24,7 @@ import { pins, syncPanel, vs } from './panel.js';
 import { tabsJoined } from '../state/tabs.js';
 import { h } from '../../../shared/ui/dom.js';
 import { cavJob, cavOwn } from './panel-cavity.js';
-import { FINER, finerAsk, finerSaid } from './finer.js';
+import { FINER, finerAsk, finerSaid, readsAhead, readsSaid } from './finer.js';
 import { cavitiesOf } from '../engines/cavity.js';
 import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popSourcesJoined, popState, runShare, runSlim } from '../engines/beam-tree.js';
 import { CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
@@ -941,8 +941,10 @@ export function sweepFiner(P) {
   const R = fieldRendered;
   if (!R || R.pending || R.preview || R.done || !R.ref || TRACES.edited) return;
   const list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
+  const at = { base: R, n: R.n, P, setsAt: (i, m) => stepSets(list, i, m, P), live: () => fieldRendered === R && playing.size > 0 && !TRACES.edited };
+  readsAhead(at);
   if (list.some(([e, p]) => e.sweeps[p].steps)) return;
-  finerAsk({ base: R, n: R.n, P, setsAt: (i, m) => stepSets(list, i, m, P), live: () => fieldRendered === R && playing.size > 0 && !TRACES.edited,
+  finerAsk({ ...at,
     ready: m => { framesLast = m; sweepRun(list, m, () => P); }, take: m => finerTake(R, m) });
 }
 export let playStep = null, stepSince = 0;    // the rendered step on show while they play, and since when
@@ -1663,7 +1665,7 @@ export function activityNow() {
   // the playing, not something to wait for, and the bar was up nearly all the time)
   const seen = viewTime() !== null || playing.size > 0, busy = fwBusy().filter(k => !(k === 'steady' && seen)), at0 = busy.includes('loop') ? 'loop' : busy[0];
   if (!jobs.length && busy.length) jobs.push(KIND_SAID[at0] || 'the field');
-  if (!jobs.length) return finerSaid();
+  if (!jobs.length) return readsSaid() || finerSaid();
   // (a servo's loop at work beside them, on a worker of its own, is what takes the longest: first, with its own count, which
   // is none of the field's)
   const own = jobs.length === 1 && jobs[0] === KIND_SAID[at0], J = loopSaid(fwJobSaid(at0), at0);

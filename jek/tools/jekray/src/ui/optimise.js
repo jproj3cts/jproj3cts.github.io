@@ -597,7 +597,7 @@ export function optimiseMany(vars, terms, opts) {
 export function optimiseSaid(r, names) {
   const n = r.evals + ' traces', f = v => +(+v).toPrecision(5), at = i => { const sw = r.vars[i][0].sweeps[r.vars[i][1]]; return [Math.min(sw.min, sw.max), Math.max(sw.min, sw.max)]; };
   const out = [r.improved
-    ? r.stopped ? 'Better (' + n + ', stopped early).' : r.settled ? 'Better, and settled (' + n + ').' : 'Better, but it ran out of traces (' + r.evals + ') before it settled: run it again to go on from here.'
+    ? r.stopped ? 'Better (' + n + ', stopped early).' : r.settled ? 'Better, and settled (' + n + ').' + (names.length > 1 ? ' That is the best near here: with several settings together a better one can lie elsewhere in their ranges.' : '') : 'Better, but it ran out of traces (' + r.evals + ') before it settled: run it again to go on from here.'
     : 'Nothing beat the starting settings; they are kept (' + n + (r.stopped ? ', stopped early' : r.settled ? '' : ', all it had') + ').'];
   names.forEach((name, i) => {
     if (r.ends[i] && !r.stopped) out.push(name + ' ended at the ' + (r.ends[i] < 0 ? 'low' : 'high') + ' end of its range (' + f(at(i)[r.ends[i] < 0 ? 0 : 1]) + '): the best may lie past it.');

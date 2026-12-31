@@ -1,6 +1,6 @@
 import { diodesOf, isPair } from '../core/det-pair.js';
 import { pdLimit } from '../core/pd-model.js';
-import { fieldLine, fieldSays } from './readouts.js';
+import { fieldLine, fieldSays, lightShare } from './readouts.js';
 import { runKept } from './drives.js';
 import { swBusyNow, sweepsListChanged, sweepsSync } from './sweeps-window.js';
 import { fmtFixed, fmtFs, fmtFs2, fmtLen, fmtMw } from '../core/format.js';
@@ -267,7 +267,7 @@ export function partHeadline(el) {
   const v2 = d => metricRaw(d, 'dmw');
   const reads = { screen: ['power', x => x > 1e-12], detector: ['dmw', x => x > 1e-20], ccd: ['cmw', x => x > 1e-20], fibre: ['couple', x => x !== null] }[el.type];
   // (a balanced detector's light may be the same on both its diodes, and their difference nothing)
-  if (reads && (noSource() || !(isPair(el) ? diodesOf(el).some(d => reads[1](v2(d))) : reads[1](v(reads[0]))))) { const why = darkLine(el); if (why) return why; if (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el)) return NO_BEAM; }
+  if (reads && (noSource() || !(isPair(el) ? diodesOf(el).some(d => reads[1](v2(d))) : reads[1](v(reads[0]))))) { const why = darkLine(el) || (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el) ? NO_BEAM : ''); if (why) return why === NO_BEAM ? NO_BEAM + ' \u00b7 0 mW on it' : why; }
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   const no = el.type === 'detector' || el.type === 'ccd' ? notRead(el) : '';
   if (no) return 'Not read in Rays: ' + no[0].toLowerCase() + no.slice(1).replace(/: (rays carry no phase|read it with).*$/, (m, a) => a[0] === 'r' && a[1] === 'a' ? ', and rays carry no phase' : '');
@@ -288,7 +288,7 @@ export function partHeadline(el) {
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
     const inBeams = lightMode() !== 'rays' && screenStats(el).beam, lost = inBeams ? lostAberration(el) : null, spots = inBeams && lightMode() === 'gauss' ? lostSpots(el) : '';
     // (rays' powers add as powers, where by two paths of one laser they would interfere)
-    return 'Spot ' + t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + (spots ? ', without the spots of ' + spots : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) + countedFrom(countedRays(el)) : '')
+    return 'Spot ' + t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + (spots ? ', without the spots of ' + spots : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + (p > 100.05 ? lightShare(el, p, whoseLight(screenStats(el))) : t('power', p) + ' of ' + whoseLight(screenStats(el))) + countedFrom(countedRays(el)) : '')
       + (lightMode() === 'rays' && twoPaths(el) ? '. Its power and spot add the paths as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '')
       + (lightMode() === 'field' ? ' \u00b7 from the ' + screenReadFrom(screenStats(el)).join(' and the ') : '');
   };

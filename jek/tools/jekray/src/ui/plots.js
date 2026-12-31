@@ -1,3 +1,4 @@
+import { lightShare } from './readouts.js';
 import { tightFaces } from '../core/geometry.js';
 import { fmtGHz, fmtLen, fmtWl } from '../core/format.js';
 import { GLASS, absorbRange, glassKey, matLabel, refIndex, glassInfo, glassSearch } from '../core/glass.js';
@@ -9,7 +10,7 @@ import { allSources, benchNms, fieldDec, getEl, lightMode } from '../state/eleme
 import { finerHint, steepHint } from './accuracy.js';
 import { getCss, inkA, niceStep } from './render.js';
 import { allSweeps, playing } from './sweeps.js';
-import { pctTxt, stopSweepsFor } from './optimise.js';
+import { stopSweepsFor } from './optimise.js';
 import { bindSync, naming, panel, propTable, vs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { ELEC } from '../engines/elec.js';
@@ -448,7 +449,7 @@ export function diffractionSection(el, more) {
     // (a sweep's steps are rendered without it: worked out once the sweep is paused, engines/pd-cavity.js strehlLater)
     rows2.push(['Strehl ratio', D.strehlLeft ? (playing.size ? 'when paused' : 'working it out\u2026') : D.strehl === null ? 'n/a' : String(+D.strehl.toPrecision(4))]);
     rows2.push(['Peak irradiance', (+D.peak.toPrecision(4)) + ' /mm\u00b2 per unit power' + (D.lasers > 1 && D.laser ? ' of ' + D.laser.name : '')]);
-    rows2.push(['Power arriving', pctTxt(100 * D.power)]);
+    rows2.push(['Power arriving', lightShare(el, 100 * D.power)]);
     if (D.interference !== null) rows2.push(['Interference', (+(100 * D.interference).toPrecision(4)) + '% of the incoherent sum']);
     if (D.visibility !== null) rows2.push(['Fringe visibility', String(+D.visibility.toPrecision(3))]);
     if (D.vector) {
@@ -525,7 +526,7 @@ function phaseRgb(ph, a) {
   const v = Math.max(0, Math.min(1, a));
   return [f(5), f(3), f(1)].map(x => Math.round(255 * v * (0.15 + 0.85 * x)));
 }
-/* how circular the light is (S3/S0: -1 blue, left-handed; 0 white, linear; +1 red, right-handed), by its brightness */
+/* how circular the light is (S3/S0: -1 blue, left-handed; 0 white, linear or unpolarised; +1 red, right-handed), by its brightness */
 function polRgb(c, a) {
   c = Math.max(-1, Math.min(1, c || 0)); const v = Math.max(0, Math.min(1, a));
   const rgb = c >= 0 ? [235, 235 - 175 * c, 235 - 195 * c] : [235 + 190 * c, 235 + 120 * c, 235];
@@ -540,7 +541,7 @@ function diffKey(view, el) {
   g.putImageData(im, 0, 0);
   // (while sweeps or drives play the map's scale is the whole sweep's or cycle's, unless each step's own is asked for: holdScale)
   const dB = 10 * fieldDec(el.mapScale), top = sweepTop(el) || (playing.size || cycleShown() ? 'this step\u2019s peak' : 'the peak');
-  const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, ' + top]] : [[0, '0'], [0.5, 'half'], [1, top]]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
+  const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, ' + top]] : [[0, '0'], [0.5, 'half'], [1, top]]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'not circular'], [1, 'right circular']];
   return [bar, h('div', { class: 'tk' }, ...ticks.map(([f, t]) => h('span', { style: 'left:' + (100 * f) + '%' }, t)))];
 }
 /* A map's picture, a pixel a sample, kept with the map for as long as it is asked for in the same way (view, peak, decades):

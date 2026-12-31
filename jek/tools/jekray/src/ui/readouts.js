@@ -43,7 +43,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
 import { blockedFrom, blockedPct, blockedRays, countedFrom, countedRays, fieldLeftOut, throughCavity } from '../engines/pd-cavity.js';
 import { leftOutWords } from './heavy.js';
-import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
+import { fewRays, screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
 import { darkLine, lightEnds, missedSide, noSource, underFloor, unlit } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { gainNow } from '../engines/cavity.js';
@@ -344,7 +344,7 @@ function fillReadout(box, el) {
       rows = [model, ...(el.absorb && missedSide(el) === 'back' ? [['Light on its back', 'some, stopped there']] : []), ...(st.beams ? [[stops ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
         [stops ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit' + countedFrom(countedRays(el))],
         ...cavityRow(el), ...(st.beams && beamWasCut(el) ? [['Beam', 'cut on its way; its spread from the cut is in the diffracted field']] : []),
-        ...(st.dark ? [['Spot', 'none: the beams cancel'], ['Power without interference', fmtMw(st.incMw)]] : [['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid, st.centroidV), ['RMS spot', fmtLen(st.rms)], [widthName(st), fmtLen(st.full)]]),
+        ...(st.dark ? [['Spot', 'none: the beams cancel'], ['Power without interference', fmtMw(st.incMw)]] : [['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid, st.centroidV), ['RMS spot', fmtLen(st.rms) + fewRays(st)], [widthName(st), fmtLen(st.full)]]),
         ['Mean optical path', fmtLen(st.oplMean)]];
       const K = st.stokes;
       if (K.S0 > 0) {

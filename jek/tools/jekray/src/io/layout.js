@@ -3,6 +3,7 @@ import { V, project } from '../state/project.js';
 import { lastTrace, setExporting } from '../engines/trace.js';
 import { DPR, H, W, canvas, ctx, render, requestRender, setCtx, setDPR } from '../ui/render.js';
 import { diffraction } from '../engines/pd-cavity.js';
+import { LIGHT_NAMES, lightMode } from '../state/elements.js';
 import { binnedField, screenStats } from '../engines/screen-stats.js';
 import { downloadFile, fitView, safeFileName, toast } from '../ui/actions.js';
 import { accountGate } from '../../../shared/ui/pro.js';
@@ -118,6 +119,7 @@ export function exportScreen(el) {
   L.push('JEKray screen export');
   L.push('bench,' + JSON.stringify(project.name));
   L.push('screen,' + JSON.stringify(el.name));
+  L.push('light model,' + LIGHT_NAMES[lightMode()]);
   L.push('');
   L.push('section,rays');
   L.push('position_mm,power,optical_path_mm,wavelength_nm,s_power,p_power');
@@ -148,7 +150,7 @@ export function exportScreen(el) {
     L.push(D.symmetric ? 'frequency_lp_per_mm,mtf' : 'frequency_lp_per_mm,mtf_in_plane,mtf_out_of_plane');
     for (let i = 0; i < D.freq.length; i++) L.push((+D.freq[i].toPrecision(8)) + ',' + (+D.mtf[i].toPrecision(6)) + (D.symmetric ? '' : ',' + (+D.mtfY[i].toPrecision(6))));
   }
-  const name = safeFileName(project.name + ' ' + el.name) + '.csv';
+  const name = safeFileName(project.name) + ' - ' + safeFileName(el.name + ' all data, ' + LIGHT_NAMES[lightMode()].toLowerCase().replace('gaussian', 'Gaussian')) + '.csv';
   downloadFile(name, new Blob([L.join('\n')], { type: 'text/csv' }));
   toast('Saved ' + name);
 }

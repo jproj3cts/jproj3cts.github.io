@@ -40,7 +40,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
 import { blockedFrom, blockedPct, blockedRays, countedFrom, countedRays, diffraction, strehlOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
-import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
+import { fewRays, screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
 import { lostAberration, lostSpots, wfsLost } from '../engines/aberration.js';
 import { randn, seededRng } from '../../../shared/core/numeric.js';
 import { recHolds } from '../io/video.js';
@@ -291,7 +291,7 @@ export function partHeadline(el) {
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
     const inBeams = lightMode() !== 'rays' && screenStats(el).beam, lost = inBeams ? lostAberration(el) : null, spots = inBeams && lightMode() === 'gauss' ? lostSpots(el) : '';
     // (rays' powers add as powers, where by two paths of one laser they would interfere)
-    return 'Spot ' + t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + (spots ? ', without the spots of ' + spots : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) + countedFrom(countedRays(el)) : '')
+    return 'Spot ' + t('rms', r) + ' RMS' + fewRays(screenStats(el)) + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + (spots ? ', without the spots of ' + spots : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) + countedFrom(countedRays(el)) : '')
       + (lightMode() === 'rays' && twoPaths(el) ? '. Its power and spot add the paths as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '')
       + (lightMode() === 'field' ? ' \u00b7 from the ' + screenReadFrom(screenStats(el)).join(' and the ') : '');
   };

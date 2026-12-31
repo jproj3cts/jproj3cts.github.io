@@ -19,7 +19,7 @@ Choose **File › Export › Data…**. The window lists each kind of data with 
 | NumPy | one `.npz` file | JEKrayPro |
 | MATLAB | one `.mat` file (Level 5) | JEKrayPro |
 
-**File › Export › Data…** needs [JEKrayPro](/jek/products/design-software/jekray/#pricing), in every format. A plot's own **CSV** and a screen's **Export data (CSV)**, in their panels, need only a free account.
+**File › Export › Data…** needs [JEKrayPro](/jek/products/design-software/jekray/#pricing), in every format. A plot's own **CSV** and a screen's **All screen data (CSV)** (its rays, its binned intensity and, in the diffracted field, its profile, enclosed energy and MTF; its file is named for the light model), in their panels, need only a free account.
 
 The numbers are the ones the panels show, worked out for the bench as it is when you export: a screen's diffracted field is worked out to the end first if it has not been yet, so a big field can take a few seconds.
 

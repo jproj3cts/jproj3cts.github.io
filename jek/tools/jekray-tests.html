@@ -25837,6 +25837,40 @@ const TESTS = [
     },
   },
   {
+    name: 'A screen’s plots say what is at the pointer, keep their keys off the curves, and tell an unpolarised ray’s two halves apart',
+    why: 'an unpolarised source’s three rays through a tilted lens: the spot diagram fits them (it was 0.2 mm high whatever the spot); the power plot draws each ray’s halves as a dot and a ring; the ray fan runs from \u22121 to 1 (it was the ray number, 0 to 2); the spot’s RMS says it is from 3 rays; the line under each plot reads the dot at the pointer; the saved file has one name for its button and the light model in its own. Of the field’s: the map says the share of its peak at the pointer, the polarisation map draws no ellipses and says the light is unpolarised, and the profile’s key is above its curves. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, $ = q => D.querySelector('#panel ' + q);
+      const load = field => J.load({ format: 'jekray', version: 1, light: field ? LM.field : LM.rays, elements: [{ type: 'source', id: 's', name: 'S', x: -60, y: 0, angle: 0, wavelength: 532, width: 4, rays: 3, gauss: true, w0: 1 }, bk7Lens({ x: 0, y: 0, angle: 4, diameter: 25, surfaces: [{ R: 50 }, { R: -50 }] }), { type: 'screen', id: 'c', name: 'Sc', x: 47, y: 0, angle: 180, length: 25 }] });
+      const pick = async v => { const s = [...D.querySelectorAll('#panel select')].find(q => [...q.options].some(o => o.value === v)); s.value = v; s.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(150); return $('canvas'); };
+      const at = (cv, x, y) => { const r = cv.getBoundingClientRect(); cv.dispatchEvent(new W.PointerEvent('pointermove', { bubbles: true, clientX: r.left + x, clientY: r.top + y })); return ($('[data-at]') || {}).textContent || ''; };
+      const P = W.CanvasRenderingContext2D.prototype, arc = P.arc, text = P.fillText, ell = P.ellipse, click = W.HTMLAnchorElement.prototype.click;
+      let dots = [], words = [], ellipses = 0, files = [];
+      P.arc = function (x, y, r) { if (this.canvas._full && this.canvas._area) dots.push([x, y, r]); return arc.apply(this, arguments); };
+      P.fillText = function (t, x, y) { words.push([String(t), x, y]); return text.apply(this, arguments); };
+      P.ellipse = function () { ellipses++; return ell.apply(this, arguments); };
+      W.HTMLAnchorElement.prototype.click = function () { if (this.download) files.push(this.download); else click.call(this); };
+      try {
+        load(false); J.select('Sc', 'figs'); await wait(200);
+        out.rms = /from 3 rays/.test(D.querySelector('#panel').textContent);
+        const all = [...D.querySelectorAll('#panel button')].find(b => /data \(CSV\)/.test(b.textContent)); out.button = all.textContent === 'All screen data (CSV)' && all.title.length > 20; all.click(); await wait(50); out.file = files.some(f => /Sc all data, rays\.csv$/.test(f));
+        J.select('Sc', 'rays'); await wait(150);
+        let cv = await pick('spot'); const w = J.stats('Sc').full; out.spot = cv._full.x[1] - cv._full.x[0] < 1.6 * w && cv._full.y[1] - cv._full.y[0] < 1.2 * w;
+        dots = []; cv = await pick('power'); const A = cv._area, once = f => [...new Map(dots.filter(f).map(q => [q.join(), q])).values()], rings = once(q => q[2] > 3), fill = once(q => q[2] < 2); out.halves = rings.length === 4 && fill.length === 4 && dots.every(q => q[1] < A.t || q[0] - A.l > 3 && A.l + A.w - q[0] > 3);
+        out.csv = cv._csv.cols.includes('half') && cv._csv.rows.filter(r => r[2] === 'p').length === 3;
+        const ring = rings.find(q => q[1] > A.t); out.said = !!ring && / mW \(p half\)$/.test(at(cv, ring[0], ring[1]));
+        cv = await pick('fan'); const xs = cv._csv.rows.map(r => r[0]); out.fan = Math.min(...xs) === -1 && Math.max(...xs) === 1;
+        load(true); J.select('Sc', 'plots'); const view = async (t, ready) => { [...D.querySelectorAll('#panel .rt-view')].find(b => b.textContent === t).click(); for (let i = 0; i < 80; i++) { await wait(100); const c = $('canvas'); if (c && c._csv && ready.test(c._csv.name)) return c; } return $('canvas'); };
+        cv = await view('Irradiance', /irradiance/); out.map = /^-?[\d.]+ .m along, -?[\d.]+ .m up: [\d.]+% of its peak$/.test(at(cv, cv._area.l + cv._area.w / 2, cv._area.t + cv._area.h / 2));
+        ellipses = 0; cv = await view('Polarisation', /polarisation/); out.pol = ellipses === 0 && /unpolarised/.test($('.rt-diffkey').textContent) && /unpolarised$/.test(at(cv, cv._area.l + cv._area.w / 2, cv._area.t + cv._area.h / 2));
+        words = []; cv = await view('Profiles', /profile/); const key = words.filter(q => /of the plane$|^in the plane$/.test(q[0])); out.key = key.length >= 2 && key.every(q => q[2] < cv._area.t) && /in plane 0?\.?\d.* of the peak$/.test(at(cv, cv._area.l + cv._area.w / 2, cv._area.t + 20));
+      } finally { P.arc = arc; P.fillText = text; P.ellipse = ell; W.HTMLAnchorElement.prototype.click = click; J.select(null); }
+      const ok = Object.values(out).every(Boolean); if (!ok) console.log('screen plots', JSON.stringify(out));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A round beam’s spot diagram is round: a millimetre up is as long as a millimetre across',
     why: 'each axis had a scale of its own, so the circle was drawn as an ellipse as wide as the panel (SP-301). The dots drawn, as many pixels up as across within 3%. 1 when all hold',
     want: 1, tol: 0, unit: '',

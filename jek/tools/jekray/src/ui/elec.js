@@ -2,9 +2,10 @@ import { fmtHz, fmtTime } from '../core/format.js';
 import { V, nextName, project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
-import { frame } from '../core/mask.js';
+import { frame, toWorld } from '../core/mask.js';
+import { detBox, detHoused, jackName } from '../core/det-housing.js';
 import {
-  bodyFill, ctx, drawNetBody, figure, getCss, keepOffLabel, portR, pathLocal, portFill, portsInUse, removeFibre,
+  bodyFill, bodyText, ctx, drawNetBody, housingInk, figure, getCss, keepOffLabel, portR, pathLocal, portFill, portsInUse, removeFibre,
   selInk, sx, sy, untinted, inkFill
 } from './render.js';
 import { pkey, portName, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
@@ -488,6 +489,8 @@ function elecDrawExtras(el) {
   const X = elecExtra(el);
   if (!X.length) return;
   const base = portsOf(el).length - X.length, used = portsInUse(), r = portR(1.0), X_AT = X.map((P, k) => portWorld(el, base + k));
+  const B = el.type === 'detector' && detHoused(el) ? detBox(el) : null, F = B && frame(el);
+  const body = B && [[B.x0, B.y0], [B.x1, B.y0], [B.x1, B.y1], [B.x0, B.y1]].map(([u, v]) => { const [x, y] = toWorld(F, u, v); return [sx(x), sy(y)]; });
   X.forEach((P, k) => {
     const Q = portWorld(el, base + k), on = used.has(pkey(el.id, base + k));
     ctx.beginPath(); ctx.arc(sx(Q.x), sy(Q.y), r, 0, 2 * Math.PI);
@@ -501,6 +504,14 @@ function elecDrawExtras(el) {
       const tx = side ? X + Q.dx * (r + 3) : X + r + 3, tw = ctx.measureText(P.name).width, fs = parseFloat(ctx.font);
       // (over its own port; of several close together, a mirror's tip, piezo and turn, the lowest one's under it and one between beside it)
       const near = q => side && Math.abs(sx(q.x) - X) < 30 && Math.abs(sy(q.y) - Y) < 2 * PORT_PX + 3, above = X_AT.some(q => near(q) && sy(q.y) < Y - 1), below = X_AT.some(q => near(q) && sy(q.y) > Y + 1);
+      // (a jack on a housing: its name on the housing, in an ink that reads there, or clear of it)
+      const J = body && jackName(X, Y, r, [Q.dx, -Q.dy], tw, fs, body, X_AT.filter(q => q !== X_AT[k]).map(q => [sx(q.x), sy(q.y)]));
+      if (J) {
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        bodyText(J.on ? housingInk(el) : selInk(0.8), P.name, J.x, J.y + fs / 2);
+        keepOffLabel({ x: J.x, y: J.y, w: tw, h: fs + 1 });
+        ctx.restore(); return;
+      }
       const ty = side ? Y + (!above ? -3 : below ? fs / 2 : 3 + fs) : Y - Q.dy * (r + 4);
       ctx.fillText(P.name, tx, ty);
       keepOffLabel({ x: ctx.textAlign === 'right' ? tx - tw : tx, y: side ? ty - fs : ty - fs / 2, w: tw, h: fs + 1 });   // the part's name steps out of its way

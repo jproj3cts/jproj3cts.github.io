@@ -23,6 +23,23 @@ export function detBox(el) {
 // top; a balanced one's in a row on its top with its power socket, mon +, mon - and the difference; a QPD's three in a row across its back, X, Y and the sum (QPD_CH in engines/fibre-face.js). Its power socket on its top
 export const detJacks = el => { if (isPdva(el)) return [[...pdvaPlace(el, 9.7 - PDVA.ends, -6, -8.5), el.up === 'knob' ? 2 : 0]]; const H = DET_HOUSING, x0 = H.front - H.d; return isPair(el) ? [33, 11, -11].map(y => [x0 + 8, y, H.top, 0]) : el.qpd ? [[x0, 15, -12, 1], [x0, 0, -12, 1], [x0, -15, -12, 1]] : [[x0 + 9, 11, H.top, 0]]; };
 export const detPowerJack = el => { const x0 = DET_HOUSING.front - DET_HOUSING.d; return isPair(el) ? [x0 + 8, -33] : el.qpd ? [x0 + 11, 0] : [x0 + 9, -12]; };
+/* Where a connector's name goes on the page, w by h px, beside its port at (X, Y) (r its radius, way the unit vector it points along,
+   down the page positive): on the housing (corners, round it) beside the port, towards the way it points; the other side of the port where
+   it would cross the housing's edge there, unless the name of another port (others, [X, Y] each) goes there; off the housing past that edge where neither side has the room. Its left, its top, and
+   whether it is on the housing; null for a port that is not on it (a jack on its back) */
+export function jackName(X, Y, r, way, w, h, corners, others = []) {
+  const n = corners.length, area = corners.reduce((s, [x, y], i) => { const [u, v] = corners[(i + 1) % n]; return s + x * v - u * y; }, 0), side = Math.abs(way[0]) > 0.3;
+  // (how far inside the edges a point is: under 0, off it)
+  const deep = (x, y) => Math.min(...corners.map(([a, b], i) => { const [c, d] = corners[(i + 1) % n]; return Math.sign(area) * ((c - a) * (y - b) - (d - b) * (x - a)) / Math.hypot(c - a, d - b); }));
+  if (deep(X, Y) < 1) return null;
+  const spots = (X, Y) => { const top = side ? Y - 3 - h : Y + way[1] * (r + 4) - h / 2, right = [X + r + 3, top], left = [X - r - 3 - w, top]; return side && way[0] < 0 ? [left, right] : [right, left]; };
+  const [first, second] = spots(X, Y), taken = others.some(q => { const [x, y] = spots(...q)[0]; return Math.abs(x - second[0]) < w + 2 && Math.abs(y - second[1]) < h; });
+  for (const [x, y] of taken ? [first] : [first, second]) if ([[x, y], [x + w, y], [x, y + h], [x + w, y + h]].every(q => deep(...q) >= 2)) return { x, y, on: true };
+  for (let t = 0; ; t++) {
+    const cx = X + way[0] * t, cy = Y + way[1] * t, x = cx - w / 2, y = cy - h / 2, C = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]];
+    if (corners.some(([a, b], i) => { const [c, d] = corners[(i + 1) % n]; return C.every(([u, v]) => Math.sign(area) * ((c - a) * (v - b) - (d - b) * (u - a)) / Math.hypot(c - a, d - b) <= -3); }) || t > 1e4) return { x, y, on: false };
+  }
+}
 /* a bare photodiode's own housing: the can in a black threaded barrel, its face 1.2 mm proud of the diode's, a BNC out of its
    back; the SM05 thread (Ø13.6) for a diode up to 8.4 mm across, else SM1 (Ø26.3), or wider for a diode wider still (mm) */
 export const diodeBarrel = el => { const L = Math.hypot(el.length || 1, el.areaH || 0) / 2, sm05 = L <= 4.2; return { sm05, r: sm05 ? 6.8 : Math.max(13.14, L + 1.6), x0: -11, x1: 1.2 }; };

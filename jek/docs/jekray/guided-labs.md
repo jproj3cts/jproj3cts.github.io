@@ -30,7 +30,8 @@ the traced pulses for the speed of light. **Adapt** opens a copy of either lab t
 2. Place the parts with **+ Add**. This layout is the one your students will build.
 3. In **Student settings**, tick what students may change, set the range of each, and tick the readouts they see.
 4. In **Lesson slides**, write the text. Each part has a slide of its own to start from. A PDF manual of up to 8 MB can be attached.
-5. **Preview** runs the lab as a student sees it.
+5. Say whether students can sweep a setting. A sweep plots the number readouts you tick, such as a screen's power.
+6. **Preview** runs the lab as a student sees it.
 
 A lab you are making is kept in this browser as you go. If the page closes, Guided Labs offers it again under
 **Carry on**. **Save locally** keeps the finished lab in this browser alone.
@@ -52,8 +53,26 @@ the lab. The two built-in labs have marked places, because their readings are wo
 **Export .jeklab** saves the lab as a file, which needs a free account. Students choose **Open .jeklab** in Guided Labs.
 A lab opened from a file can only fill in a lesson's own words and settings, so one from someone else is safe to open.
 
-The student's readings are kept in their browser until they finish the lab. **CSV**, on the last slides of the two built-in
-labs, saves them with the student's name, number and group, the lab and the time of each reading. It needs no account.
+## Take results away for a report
+
+Nothing is handed in through JEKray. Students download their own results and write the report themselves, with no account.
+**My results**, on the bench and on the slides, lists what there is to take:
+
+| Result | Files |
+|---|---|
+| Readings from the steps of the built-in labs | CSV, and a graph with the fitted line or λL/d |
+| Readings noted with **Note reading**: the settings and the number readouts at that moment | CSV |
+| Each sweep | CSV, and a graph for each readout |
+| The graphs beside the bench, as they stand | CSV and PNG |
+| The setup | A labelled picture, and a CSV of every part's settings |
+
+**Download all (.zip)** has everything in one file. Graphs are black on white for a report, whichever theme the page is in.
+Readings and sweeps carry the student's name, number and group, the lab and the time.
+
+To run a sweep, choose a setting under **Sweep**, its range and the number of points. The bench is traced at each step, and
+the setting goes back to where it was. In the diffracted field, each step can take half a second or more.
+
+Results are kept in the browser until the student finishes the lab. JEKray asks first if they have not been downloaded.
 
 ## Assumptions
 

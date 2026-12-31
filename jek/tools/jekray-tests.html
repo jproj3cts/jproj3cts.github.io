@@ -9505,6 +9505,44 @@ const TESTS = [
     },
   },
   {
+    name: 'A student sweeps a setting, notes a reading and takes it all away in one zip, with no account',
+    why: 'a mirror turned from 130° to 140° in 5 steps, the light on the screen read at each: the greatest at 135°, the mirror put back where it was; then the zip holds the sweep, the noted reading with the name and number, the graphs and the setup (1 when all so)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const file = { format: 'jeklab', version: 5, id: 'sweep1', kind: 'custom', title: 'Turn', controls: [{ key: '1.angle', min: 120, max: 150 }], pinned: ['2.power'],
+        bench: { format: 'jekray', version: 1, name: 'Turn', light: { rays: true, envelope: false, field: false }, elements: [{ id: 's', type: 'source', name: 'Laser', x: -80, y: 0, angle: 0, rays: 5, width: 2, power: 1 }, { id: 'm', type: 'mirror', name: 'Mirror', x: 0, y: 0, angle: 135, length: 25 }, { id: 'd', type: 'screen', name: 'Screen', x: 0, y: 80, angle: -90, length: 12 }] },
+        pages: [{ stage: 2, title: 'Build', text: 'Build it.', eq: '', art: 'layout', action: 'align', target: null }, { stage: 3, title: 'Try', text: 'Turn the mirror.', eq: '', art: 'none', action: 'practice', target: null }, { stage: 5, title: 'Done', text: 'Built.', eq: '', art: 'none', action: '', target: null }] };
+      const real = W.HTMLInputElement.prototype.click, link = W.HTMLAnchorElement.prototype.click, make = W.URL.createObjectURL; let blob = null, saved = null;
+      W.HTMLInputElement.prototype.click = function () { if (this.type !== 'file') return real.call(this); const t = new W.DataTransfer(); t.items.add(new W.File([JSON.stringify(file)], 'x.jeklab')); this.files = t.files; this.onchange(); };
+      W.URL.createObjectURL = b => { blob = b; return make.call(W.URL, b); };
+      W.HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute('download')) saved = { name: this.download, blob }; else link.call(this); };
+      const press = t => { const b = [...D.querySelectorAll('#labDialog[open] button, #lessonBar:not([hidden]) button')].find(q => q.textContent.startsWith(t)); if (b) b.click(); return !!b; };
+      const until = async (f, ms = 15000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await wait(40); return f(); };
+      let best = null, back = null, text = '', name = '';
+      try {
+        D.getElementById('openGuidedLabs').click(); await wait(60); press('Open .jeklab'); await wait(200);
+        D.querySelector('[data-who=name]').value = 'Ada'; D.querySelector('[data-who=number]').value = '0042'; press('Start the lab'); await wait(30); press('Open bench'); await wait(300);
+        for (let k = 0; k < 3; k++) { D.querySelectorAll('#labLeft [data-part]')[k].click(); const s = D.querySelectorAll('#labSurface [data-slot]')[k], r = s.getBoundingClientRect(); s.dispatchEvent(new W.MouseEvent('click', { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 })); await wait(40); }
+        press('Check layout'); await wait(100); press('Open bench'); await wait(200); press('Note reading');
+        for (const [k, v] of [['from', 130], ['to', 140], ['count', 5]]) D.querySelector(`[data-sweep=${k}]`).value = v;
+        D.querySelector('#labLeft .sweep button').click(); await until(() => /Sweep done/.test(D.querySelector('#lessonBar .instruction').textContent));
+        const w = Object.keys(W.localStorage).filter(k => k.startsWith('gl15-')).map(k => JSON.parse(W.localStorage.getItem(k))).find(q => q.sweeps && q.sweeps.length), rows = w.sweeps[0].rows;
+        best = rows.length === 5 && rows.reduce((a, r) => (r[1] > a[1] ? r : a), [0, -1])[0]; back = J.serialize().elements.find(e => e.id === 'm').angle;
+        press('My results'); await wait(100); press('Download all'); await until(() => saved);
+        name = saved.name; text = new TextDecoder('latin1').decode(await saved.blob.arrayBuffer());
+      } finally {
+        W.HTMLInputElement.prototype.click = real; W.HTMLAnchorElement.prototype.click = link; W.URL.createObjectURL = make;
+        for (let i = 0; i < 2; i++) { const c = D.querySelector('#labDialog[open] .close') || D.querySelector('#lessonBar .close'); if (c) c.click(); await wait(60); }
+        if (D.getElementById('labDialog').open) D.getElementById('labDialog').close(); for (const k of Object.keys(W.localStorage)) if (k.startsWith('gl15-')) W.localStorage.removeItem(k);
+      }
+      const has = ['Noted readings.csv', 'Sweep 1 Mirror Rotation θ.csv', 'Setup.png', 'Setup.csv'].map(f => text.includes([...new TextEncoder().encode(f)].map(b => String.fromCharCode(b)).join('')) || text.includes(f.replace('θ', '\u00ce\u00b8')));
+      const ok = best === 135 && back === 135 && name === 'Turn - Ada.zip' && has.every(Boolean);
+      if (!ok) console.log('sweep and take away', { best, back, name, has });
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A lab being made is kept as it goes, and let go of when it is closed',
     why: 'Create lab, a title and a mirror: within three seconds the browser holds the draft with its title and its part; closing it, with the question answered yes, takes the draft away (1 when both)',
     want: 1, tol: 0, unit: '',

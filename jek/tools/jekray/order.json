@@ -365,6 +365,7 @@
   "io/box-files.js",
   "ui/second-press.js",
   "core/lessons.js",
+  "ui/lesson-plot.js",
   "ui/guided-labs.js",
   "ui/boot.js"
 ]

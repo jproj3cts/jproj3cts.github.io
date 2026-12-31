@@ -1777,3 +1777,14 @@
 #labLeft .pose b{grid-column:1/-1;font-weight:600}
 #labLeft .pose label{font-size:13px;color:var(--jek-ink-soft)}
 #labLeft .pose input{padding:4px 6px;font-size:14px}
+#labDialog.results .takes>div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 18px;align-items:center;padding:9px 0;border-bottom:1px solid var(--jek-line)}
+#labDialog.results .takes small{color:var(--jek-ink-soft)}
+#labDialog.results .takes span{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+#labDialog.results .takes button{padding:5px 11px;min-height:0;font-size:14px}
+#labLeft .sweep select{width:100%;margin:0 0 6px;padding:5px 6px;font:500 14px var(--jek-sans);background:var(--rt-surface);color:var(--jek-ink);border:1px solid var(--jek-line-2);border-radius:var(--jek-radius)}
+#labLeft .sweep button{padding:8px 12px;font-size:14px}
+#labLeft [inert]{opacity:.55}
+#labRight .saves{display:flex;gap:6px;margin:6px 0 0}
+#labRight .saves button{padding:3px 9px;font:500 13px var(--jek-sans);cursor:pointer;background:var(--rt-surface);color:var(--jek-ink);border:1px solid var(--jek-line-2);border-radius:var(--jek-radius)}
+#labRight .saves button:hover{background:var(--jek-well)}
+@media(max-width:700px){#labDialog.results .takes>div{grid-template-columns:minmax(0,1fr) auto}#labDialog.results .takes span{grid-column:1/-1;justify-content:flex-start}}

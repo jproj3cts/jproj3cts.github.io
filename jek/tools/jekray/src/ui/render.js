@@ -309,6 +309,11 @@ export function themeShown() {
   document.dispatchEvent(new Event('rt-theme'));     // the coating and lens workspaces drawn again
   requestRender();
 }
+// what fn draws, drawn as on the light page (a graph for a report), the page itself left as it is
+export function onPaper(fn) {
+  const was = themePref, root = document.documentElement.dataset, clear = () => { for (const k in cssCache) delete cssCache[k]; };
+  try { themePref = 'light'; root.rtTheme = 'light'; clear(); return fn(); } finally { themePref = was; root.rtTheme = themeDark() ? 'dark' : 'light'; clear(); }
+}
 export const benchHoles = () => benchStyle().holes !== false;
 export function benchLight(bg = benchBg()) {
   const [r, g, b] = hexRgb(bg).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });

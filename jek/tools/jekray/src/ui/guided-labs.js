@@ -15,9 +15,12 @@ import { pulseReport } from '../engines/pulse.js';
 import { renderBenchTabs } from './tabs.js';
 import { renderPanel, pins, setPins, panelClosed, setPanelClosed, vs } from './panel.js';
 import { downloadFile, safeFileName, toast, updateUndoButtons, unsaved, markUnsaved } from './actions.js';
-import { requestRender, resize, sx, sy, symbolCanvas, wx, wy } from './render.js';
+import { onPaper, requestRender, resize, sx, sy, symbolCanvas, wx, wy } from './render.js';
 import { pauseAll } from './sweeps.js';
 import { V3D } from './view3d.js';
+import { lessonPlot } from './lesson-plot.js';
+import { figureBlob, makeFigure } from '../io/figure.js';
+import { dfZip } from '../../../shared/core/datafiles.js';
 import { hideWelcome } from './welcome.js';
 
 export function wireGuidedLabs(){
@@ -61,7 +64,7 @@ function addScope(){
  const isolate=stepNow().action==='isolate',x=piece(2).x;
  if(!active.cursors||x!==active.lastX){active.cursors=[active.cursors?.[0],null];active.lastX=x}
  const a=active.cursors;
- const box=makeBox('flightScope','section');right.append(box);
+ const box=makeBox('flightScope','section');right.append(box);graphs.push(scopeGraph(peaks));
  const masks=['Reference','Rail'];
  if(!active.visible)active.visible=[true,true];
  if(!isolate)active.visible=[true,true];
@@ -106,6 +109,11 @@ function addScope(){
   }
  }
  repaint()
+}
+// the timing display as a graph to keep: the same envelopes, over the same ten nanoseconds
+function scopeGraph(peaks){
+ const curve=p=>Array.from({length:1001},(_,k)=>[k/100,p.power/Math.cosh(1.762747*(k/100-p.time)/p.width)**2]);
+ return {name:'Pulse timing',plot:{title:'Pulse timing',x:'Time (ns)',y:'Normalised optical envelope',series:peaks.map((p,i)=>({name:i?'B, rail':'A, reference',pts:curve(p)}))}}
 }
 function flightLog(){
  right.insertAdjacentHTML('beforeend','<section><h3>Recorded pairs</h3><table><thead><tr><th>x (mm)</th><th>A (ns)</th><th>B (ns)</th><th>Δt (ns)</th></tr></thead><tbody>'+active.rows.map(r=>'<tr><td>'+r.L+'</td><td>'+r.A.toFixed(2)+'</td><td>'+r.B.toFixed(2)+'</td><td>'+r.y.toFixed(2)+'</td></tr>').join('')+'</tbody></table></section>')
@@ -227,7 +235,8 @@ function settingsPage(){
   return '<article><h3>'+esc(e.name||e.type)+'</h3><div>'+ (inputs||'Fixed settings')+'</div><div>'+ (outputs||'—')+'</div></article>'
  }).join('');
  const where=l.kind==='custom'?'<label class="where">Placing the parts<select data-place><option value="set">Marked places: each part has its own spot</option><option value="free" '+(l.placement==='free'?'selected':'')+'>Free: students choose where parts go and how they face</option></select></label>':'';
- openCard('author settings','<header><strong>Student settings</strong><span class="grow"></span>'+btn('Reset defaults',()=>{configured(l);editState.dirty=true;settingsPage()})+'</header><section>'+where+'<small>Students place each instrument on your layout. Only checked controls can be changed. Keep the starting value inside each range.</small><article class="legend"><b>Equipment</b><b>Left · Adjustable quantities</b><b>Right · Pinned readouts</b></article>'+form+'</section><div class="glfoot"><span class="grow"></span>'+next('Done',()=>{validateSettings(l);settingsDone()})+'</div>');
+ openCard('author settings','<header><strong>Student settings</strong><span class="grow"></span>'+btn('Reset defaults',()=>{configured(l);editState.dirty=true;settingsPage()})+'</header><section>'+where+'<label class="where"><input type="checkbox" data-sweeps '+(l.sweeps===false?'':'checked')+'>Students can sweep a setting and plot the number readouts you tick</label><small>Students place each instrument on your layout. Only checked controls can be changed. Keep the starting value inside each range.</small><article class="legend"><b>Equipment</b><b>Left · Adjustable quantities</b><b>Right · Pinned readouts</b></article>'+form+'</section><div class="glfoot"><span class="grow"></span>'+next('Done',()=>{validateSettings(l);settingsDone()})+'</div>');
+ dialog.querySelector('[data-sweeps]').onchange=ev=>{l.sweeps=ev.target.checked;editState.dirty=true};
  const place=dialog.querySelector('[data-place]');
  if(place)place.onchange=()=>{
   const p=l.pages.find(q=>q.action==='align');if(p&&p.text===PLACE_TEXT[l.placement||'set'])p.text=PLACE_TEXT[place.value];
@@ -380,13 +389,132 @@ function art(key,l,p={}){
  }
  return ''
 }
-// a student's readings are theirs to take away, account or not (owner, 31 Dec 2026)
-function exportData(){
- const {lab,rows,who}=active,slit=lab.kind==='slits',fit=slit?null:fitDelays(rows);
+// ---- What a student takes away for their report: readings, sweeps, graphs, the setup. Theirs, account or not (owner,
+// 31 Dec 2026); nothing is handed in through JEKray.
+const UNITS={gap:'mm',delay:'ns',mw:'mW',V:'V',power:'mW',centroid:'mm',rms:'mm'};
+function numberOf(e,k){
+ let v=null;
+ try{v=k==='gap'?fringeSpacing(diffraction(e)?.cutX)?.y:k==='delay'?delay(e):k==='mw'||k==='V'?detectorReading(e)?.[k]:screenStats(e)?.[k==='power'?'mw':k]}catch{}
+ return Number.isFinite(v)?v:null
+}
+// the readouts that are one number: those the teacher shows, and the double slit's spacing, which is what it is about
+const numbers=l=>optionsFor(l).pins.filter(p=>UNITS[p.type]&&(l.pinned.includes(p.key)||l.kind==='slits'&&p.type==='gap'));
+const partName=n=>caption(kit(active.lab)[n]),colOf=(n,name,unit)=>(name.startsWith(partName(n))?'':partName(n)+' ')+name+' ('+unit+')';
+const baseName=()=>safeFileName(active.lab.title+(active.who?.name?' - '+active.who.name:''));
+function takeAway(name,data,type){downloadFile(name,data instanceof Blob?data:new Blob([data],{type}))}
+const csvOf=(head,rows,at)=>{const w=active.who||{};return lessonCsv([['name','student_number','group','lab','recorded',...head],...rows.map((r,i)=>[w.name||'',w.number||'',w.group||'',active.lab.title,at(i)||'',...r.map(v=>v??'')])])};
+const pngOf=cv=>new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(Error('The graph could not be saved here.')),'image/png'));
+// what a student may change, and with free placement where each part is too
+function settingsOf(l){
+ const list=chosen(l).controls.map(c=>({n:c.n,path:c.path,name:c.name,unit:c.unit}));
+ if(l.placement==='free')for(const [n] of kit(l).entries())for(const [path,name,unit] of [['x','Position x','mm'],['y','Position y','mm'],['angle','Rotation θ','°']])if(!list.some(c=>c.n===n&&c.path===path))list.push({n,path,name,unit});
+ return list
+}
+const noteCols=l=>[...settingsOf(l),...numbers(l).map(p=>({n:p.n,name:p.name,unit:UNITS[p.type]}))].map(c=>colOf(c.n,c.name,c.unit));
+function noteReading(){
+ if(pending)refreshReadings();
+ const l=active.lab,row=[...settingsOf(l).map(c=>getPath(piece(c.n),c.path)),...numbers(l).map(p=>numberOf(piece(p.n),p.type))];
+ if(active.notes.length>=500)throw Error('That is 500 readings. Download them and clear some first.');
+ active.notes.push({at:new Date().toISOString(),v:row});active.fresh=true;persist();
+ say('Reading '+active.notes.length+' noted. It is in My results.')
+}
+const sweepGraph=(s,j)=>({title:s.reads[j]+' against '+s.name,x:s.name,y:s.reads[j],series:[{name:s.reads[j],pts:s.rows.map(r=>[r[0],r[j+1]])}]});
+function readingsGraph(){
+ const {lab,rows}=active,pts=rows.map(r=>[r.L,r.y]).sort((a,b)=>a[0]-b[0]);
+ if(lab.kind==='slits')return {title:'Fringe spacing against screen distance',x:'Screen distance L (mm)',y:'Fringe spacing Δy (mm)',series:[{name:'Measured',pts,dots:true},{name:'λL/d',pts:rows.map(r=>[r.L,r.ideal]).sort((a,b)=>a[0]-b[0]),dash:true}]};
+ const f=fitDelays(rows);
+ return {title:'Delay against mirror position',x:'Mirror position x (mm)',y:'Delay Δt (ns)',series:[{name:'Measured',pts,dots:true},...(f?[{name:'Straight-line fit',pts:pts.map(q=>[q[0],f.m*q[0]+f.b]),dash:true}]:[])]}
+}
+function readingsCsv(){
+ const {lab,rows}=active,slit=lab.kind==='slits',fit=slit?null:fitDelays(rows)||{};
  const head=slit?['L_mm','left_peak_mm','right_peak_mm','spacing_mm','ideal_mm','wavelength_nm','separation_mm','width_mm']:['mirror_x_mm','reference_A_ns','rail_B_ns','delta_t_ns','fit_ns','residual_ns','slope_ns_per_mm','intercept_ns','speed_m_per_s','slope_se_ns_per_mm','speed_se_m_per_s'];
- const cells=r=>slit?[r.L,r.left,r.right,r.y,r.ideal,r.nm,r.d,r.a]:[r.L,r.A,r.B,r.y,fit.m*r.L+fit.b,r.y-fit.m*r.L-fit.b,fit.m,fit.b,fit.v,fit.se,fit.sv];
- const text=lessonCsv([['name','student_number','group','lab','recorded',...head],...rows.map(r=>[who?.name||'',who?.number||'',who?.group||'',lab.title,r.at||'',...cells(r)])]);
- downloadFile(safeFileName(lab.title+(who?.name?' - '+who.name:''))+'.csv',new Blob([text],{type:'text/csv'}))
+ return csvOf(head,rows.map(r=>slit?[r.L,r.left,r.right,r.y,r.ideal,r.nm,r.d,r.a]:[r.L,r.A,r.B,r.y,fit.m*r.L+fit.b,r.y-fit.m*r.L-fit.b,fit.m,fit.b,fit.v,fit.se,fit.sv]),i=>rows[i].at)
+}
+function setupCsv(){
+ const l=active.lab,list=optionsFor(l).list.map(c=>[partName(c.n),c.name,getPath(piece(c.n),c.path),c.unit]);
+ for(const [n] of kit(l).entries())for(const [k,w,u] of [['x','Position x','mm'],['y','Position y','mm'],['angle','Rotation θ','°']])if(!optionsFor(l).list.some(c=>c.n===n&&c.path===k))list.push([partName(n),w,piece(n)[k],u]);
+ return lessonCsv([['part','setting','value','unit'],...list])
+}
+// everything there is to take, each with the files it comes as; made only when asked for
+let graphs=[];
+const graphPng=g=>pngOf(g.plot?lessonPlot(g.plot):onPaper(()=>{
+ const cv=document.createElement('canvas'),c=document.createElement('canvas');cv._dpr=4;g.paint(cv);
+ c.width=cv.width;c.height=cv.height;const q=c.getContext('2d');q.fillStyle='#fff';q.fillRect(0,0,c.width,c.height);q.drawImage(cv,0,0);return c
+}));
+const graphCsv=g=>{const D=g.plot?{cols:[g.plot.x,...g.plot.series.map(s=>s.name)],rows:g.plot.series[0].pts.map((q,i)=>[q[0],...g.plot.series.map(s=>s.pts[i][1])])}:g.cv._csv;return lessonCsv([D.cols,...(typeof D.rows==='function'?D.rows():D.rows)])};
+function results(){
+ const {lab,rows,notes,sweeps}=active,csv=(name,make)=>({as:'CSV',name:name+'.csv',type:'text/csv',make}),png=(name,make,as='PNG')=>({as,name:name+'.png',make}),out=[],n=(k,w)=>k+' '+w+(k===1?'':'s');
+ if(rows.length)out.push({what:'Readings from the steps',about:n(rows.length,'reading'),files:[csv('Readings',readingsCsv),png('Readings',()=>pngOf(lessonPlot(readingsGraph())))]});
+ if(notes.length)out.push({what:'Readings you noted',about:n(notes.length,'reading'),files:[csv('Noted readings',()=>csvOf(noteCols(lab),notes.map(r=>r.v),i=>notes[i].at))],drop:()=>{active.notes=[]}});
+ sweeps.forEach((s,i)=>{
+  const name='Sweep '+(i+1)+' '+safeFileName(s.name.replace(/ \([^)]*\)$/,''));
+  out.push({what:'Sweep of '+s.name,about:n(s.rows.length,'point'),files:[csv(name,()=>csvOf([s.name,...s.reads],s.rows,()=>s.at)),...s.reads.map((r,j)=>png(name+(s.reads.length>1?' - '+safeFileName(r.replace(/ \([^)]*\)$/,'')):''),()=>pngOf(lessonPlot(sweepGraph(s,j))),s.reads.length>1?'PNG '+(j+1):'PNG'))],drop:()=>{sweeps.splice(i,1)}})
+ });
+ if(active.prepared&&!remaining()){
+  for(const g of graphs)out.push({what:g.name,about:'as the bench is now',files:[...(g.plot||g.cv._csv?[csv(safeFileName(g.name),()=>graphCsv(g))]:[]),png(safeFileName(g.name),()=>graphPng(g))]});
+  out.push({what:'The setup',about:'as the bench is now',files:[csv('Setup',setupCsv),png('Setup',()=>figureBlob(makeFigure('journal',{width:174,fmt:'png'})))]})
+ }
+ return out
+}
+async function takeOne(f){try{takeAway(baseName()+' - '+f.name,await f.make(),f.type)}catch(e){errorMsg(e.message)}}
+async function takeAll(){
+ const base=baseName(),files=[];
+ try{
+  for(const r of results())for(const f of r.files){const d=await f.make();if(!active)return;files.push({name:base+'/'+f.name,data:typeof d==='string'?d:new Uint8Array(await d.arrayBuffer())})}
+  takeAway(base+'.zip',await dfZip(files),'application/zip');if(active)active.fresh=false
+ }catch(e){errorMsg(e.message)}
+}
+function resultsPage(){
+ stopSweep();if(pending)refreshReadings();cancelPending();reset();
+ const list=results();
+ openCard('results','<header>'+cat()+'<div><strong>My results</strong><small>'+esc(active.lab.title)+'</small></div><span class="grow"></span>'+closeBtn(present)+'</header><section><p>Download what you need for your report. Your results are kept in this browser until you finish the lab.</p>'+
+ (list.length?'<div class="takes">'+list.map(r=>'<div><b>'+esc(r.what)+'</b><small>'+esc(r.about)+'</small><span>'+r.files.map(f=>btn(f.as,()=>takeOne(f),'quiet','aria-label="'+esc(r.what+', '+f.as)+'"')).join('')+(r.drop?btn('Clear',()=>{r.drop();persist();resultsPage()},'quiet','aria-label="'+esc('Clear '+r.what)+'"'):'')+'</span></div>').join('')+'</div>':'<p>Nothing yet. Place the parts and take a reading first.</p>')+'</section><div class="glfoot">'+btn('← Back',present)+'<span class="grow"></span>'+(list.length?next('Download all (.zip)',takeAll):'')+'</div>')
+}
+// ---- A sweep: one setting stepped across its range, every number read at each step from the bench traced there
+const SWEEPS_KEPT=20;
+function stopSweep(){const r=active?.run;if(!r)return;active.run=null;setParam(r.e,r.path,r.was);left.querySelectorAll(':scope>:not(.sweep)').forEach(x=>{x.inert=false})}
+async function runSweep(c,from,to,count){
+ const l=active.lab,reads=numbers(l),e=piece(c.n),mine=active;
+ if(![from,to].every(v=>Number.isFinite(v)&&v>=c.min&&v<=c.max)||from===to)throw Error('Sweep '+c.name+' between two values from '+c.min+' to '+c.max+' '+c.unit+'.');
+ if(!Number.isInteger(count)||count<2||count>201)throw Error('Choose from 2 to 201 points.');
+ if(active.sweeps.length>=SWEEPS_KEPT)throw Error('That is '+SWEEPS_KEPT+' sweeps. Clear some in My results first.');
+ cancelPending();const run=active.run={e,path:c.path,was:getPath(e,c.path)},rows=[];
+ left.querySelectorAll(':scope>:not(.sweep)').forEach(x=>{x.inert=true});
+ const go=left.querySelector('.sweep button');go.textContent='Stop';
+ for(let i=0;i<count&&active===mine&&active.run===run;i++){
+  setParam(e,c.path,from+(to-from)*i/(count-1));setLastTraceKey(null);traceScene();requestRender();
+  rows.push([getPath(e,c.path),...reads.map(p=>numberOf(piece(p.n),p.type))]);
+  say('Sweeping '+c.name+': '+(i+1)+' of '+count);await new Promise(r=>setTimeout(r,0))
+ }
+ if(active!==mine)return;
+ const done=active.run===run;stopSweep();
+ if(done){active.sweeps.push({name:colOf(c.n,c.name,c.unit),reads:reads.map(p=>colOf(p.n,p.name,UNITS[p.type])),rows,at:new Date().toISOString()});active.fresh=true}
+ persist();if(!studentOn())return;
+ controlsPanel();refreshReadings();say(done?'Sweep done. The graph is on the right, and in My results.':'Sweep stopped.')
+}
+const canSweep=()=>active.lab.sweeps!==false&&numbers(active.lab).length>0&&chosen(active.lab).controls.length>0;
+function sweepPanel(){
+ if(!canSweep())return;
+ const list=chosen(active.lab).controls,box=makeBox('','section');box.removeAttribute('id');box.className='sweep';
+ box.innerHTML='<h3>Sweep</h3><select aria-label="Setting to sweep">'+list.map((c,i)=>'<option value="'+i+'">'+esc(partName(c.n)+' · '+c.name)+'</option>').join('')+'</select><div class="pose">'+[['from','From'],['to','To'],['count','Points']].map(([k,w])=>'<label>'+w+'<input type="number" step="any" data-sweep="'+k+'"></label>').join('')+'</div><button type="button">Run sweep</button>';
+ const pick=box.querySelector('select'),at=k=>box.querySelector('[data-sweep='+k+']'),keep=active.sweepAt;
+ const fill=()=>{const c=list[+pick.value];at('from').value=c.min;at('to').value=c.max};
+ pick.onchange=fill;at('count').value=keep?.count||21;
+ if(keep&&list[keep.i]){pick.value=keep.i;at('from').value=keep.from;at('to').value=keep.to}else fill();
+ box.querySelector('button').onclick=()=>{
+  if(active.run){stopSweep();return}
+  const from=at('from').valueAsNumber,to=at('to').valueAsNumber,count=at('count').valueAsNumber;active.sweepAt={i:+pick.value,from,to,count};
+  runSweep(list[+pick.value],from,to,count).catch(e=>say(e.message,true))
+ };
+ const before=left.querySelector('.gl-clear');if(before)before.after(box);else left.append(box)
+}
+// the graphs of the last sweep, over the readouts, and the buttons that save a graph
+function saveRow(files){const r=makeBox('','div');r.removeAttribute('id');r.className='saves';for(const f of files){const b=document.createElement('button');b.type='button';b.textContent=f.as;b.setAttribute('aria-label','Save '+f.name);b.onclick=()=>takeOne(f);r.append(b)}return r}
+function sweepShown(){
+ const s=active.sweeps.at(-1);if(!s||!canSweep())return;
+ const box=makeBox('','section');box.removeAttribute('id');box.innerHTML='<small>Last sweep</small><h3>'+esc(s.name)+'</h3>';
+ s.reads.forEach((r,j)=>{const cv=lessonPlot({...sweepGraph(s,j),title:''},{w:300,h:200,k:Math.max(2,window.devicePixelRatio||1),paper:false});cv.setAttribute('role','img');cv.setAttribute('aria-label',r+' against '+s.name);box.append(cv)});
+ box.append(saveRow(results().find(r=>r.what==='Sweep of '+s.name&&r.files[0].name.startsWith('Sweep '+active.sweeps.length+' ')).files));right.append(box)
 }
 
 function library(){
@@ -399,8 +527,8 @@ function library(){
 function saved(l){try{return JSON.parse(localStorage.getItem('gl15-'+l.id))}catch{return null}}
 function persist(){
  if(!active||preview||!keepHere())return;
- const {i,rows,lab,prepared,who}=active;
- try{localStorage.setItem('gl15-'+lab.id,JSON.stringify({i,rows,prepared,who,scene:prepared?serialize():active.scene||null}))}catch{}
+ const {i,rows,lab,prepared,who,notes,sweeps}=active;if(active.run)return;
+ try{localStorage.setItem('gl15-'+lab.id,JSON.stringify({i,rows,prepared,who,notes,sweeps,scene:prepared?serialize():active.scene||null}))}catch{}
 }
 function preserve(){
  if(cloud||cloudOpening)throw Error('A bench from the cloud is open. Choose File › New bench first, then come back to Guided Labs.');
@@ -424,28 +552,30 @@ function restore(){
 function askName(){
  reset();const w=active.who||{};
  const start=()=>{const v=k=>dialog.querySelector('[data-who='+k+']').value.trim();active.who={name:v('name'),number:v('number'),group:v('group')};present()};
- openCard('who','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(active.lab.title)+'</small></div><span class="grow"></span>'+closeBtn(()=>active.who?present():end())+'</header><section><h1>Whose work is this?</h1><p>These go on your readings, so your teacher can tell whose they are. They stay in this browser.</p><div class="row who"><label>Name<input data-who="name" maxlength="80" autocomplete="off" value="'+esc(w.name)+'"></label><label>Student number<input data-who="number" maxlength="40" autocomplete="off" value="'+esc(w.number)+'"></label><label>Class or group<input data-who="group" maxlength="80" autocomplete="off" value="'+esc(w.group)+'"></label></div></section><div class="glfoot"><span class="grow"></span>'+next(active.who?'Done':'Start the lab',start)+'</div>');
+ openCard('who','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(active.lab.title)+'</small></div><span class="grow"></span>'+closeBtn(()=>active.who?present():end())+'</header><section><h1>Whose work is this?</h1><p>These go on the readings you download for your report. They stay in this browser.</p><div class="row who"><label>Name<input data-who="name" maxlength="80" autocomplete="off" value="'+esc(w.name)+'"></label><label>Student number<input data-who="number" maxlength="40" autocomplete="off" value="'+esc(w.number)+'"></label><label>Class or group<input data-who="group" maxlength="80" autocomplete="off" value="'+esc(w.group)+'"></label></div></section><div class="glfoot"><span class="grow"></span>'+next(active.who?'Done':'Start the lab',start)+'</div>');
  const box=dialog.querySelector('[data-who=name]');box.focus();
  dialog.querySelectorAll('[data-who]').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();start()}})
 }
 function begin(l,progress=null){
- active={lab:clone(l),i:progress?.i||0,rows:progress?.rows||[],prepared:false,scene:progress?.scene,who:progress?.who||null};
+ active={lab:clone(l),i:progress?.i||0,rows:progress?.rows||[],notes:progress?.notes||[],sweeps:progress?.sweeps||[],prepared:false,scene:progress?.scene,who:progress?.who||null};
  if(preview||progress)present();else askName()
 }
 function end(finished=false){
+ stopSweep();if(finished&&!preview&&active.fresh&&!confirm('Finish without downloading all your results? They are cleared from this browser when you finish.')){resultsPage();return}
+ graphs=[];
  if(finished&&!preview){try{localStorage.removeItem('gl15-'+active.lab.id)}catch{}}else persist();
  stopStudent();active=null;dialog.close();bar.hidden=true;restore();
  if(preview){preview=false;if(teacher){studio.hidden=false;if(teacher.previewBench){teacher.previewBench=false;returnToBench();return}}editor()}else if(finished)library()
 }
 function present(){
- cancelPending();
+ stopSweep();cancelPending();
  reset();const {lab:l,i}=active,p=stepNow(),last=i===l.pages.length-1;
  const picture=p.action==='align'&&free()?'':art(p.art,l,p),act=!!p.action;
  const guide=p.action==='read'&&chosen(l).controls.find(c=>c.path==='x'&&p.target>=c.min&&p.target<=c.max);
  const note=p.eq||(guide?(l.kind==='flight'?'Suggested position  x = ':'Suggested distance  L = ')+p.target+' mm':'');
  openCard('deck','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(l.title)+'</small></div><span class="grow"></span>'+(preview?'':btn(active.who?.name||'Add your name',askName,'quiet','title="Whose work this is"'))+(l.pdf?btn('Manual',()=>pdf(l)):'')+closeBtn(()=>end())+'</header>'+
  '<main class="slide '+(picture?'':'noart')+'"><div class="copy"><h1>'+esc(p.title)+'</h1><p>'+esc(p.text)+'</p>'+(note?'<div class="equation">'+esc(note)+'</div>':'')+'</div>'+picture+'</main>'+
- '<div class="glfoot">'+(p.stage>=4&&active.rows.length?btn('CSV',exportData):'')+btn(i?'← Back':preview?'Editor':'Labs',back)+'<div class="pages"><span>'+esc(stages[p.stage])+' · '+(i+1)+' of '+l.pages.length+'</span><progress max="'+l.pages.length+'" value="'+(i+1)+'"></progress></div>'+next(act?'Open bench →':last?(preview?'Return to editor':'Finish'):'Next →',proceed)+'</div>');
+ '<div class="glfoot">'+(active.prepared||active.rows.length||active.notes.length||active.sweeps.length?btn('My results',resultsPage):'')+btn(i?'← Back':preview?'Editor':'Labs',back)+'<div class="pages"><span>'+esc(stages[p.stage])+' · '+(i+1)+' of '+l.pages.length+'</span><progress max="'+l.pages.length+'" value="'+(i+1)+'"></progress></div>'+next(act?'Open bench →':last?(preview?'Return to editor':'Finish'):'Next →',proceed)+'</div>');
  persist()
 }
 function back(){if(active.i){active.i--;present()}else{end();if(!editState)library()}}
@@ -495,7 +625,7 @@ function openBenchTask(){
  chosenPart=null;reset();bar.hidden=false;
  const place=p.action==='align',practice=p.action==='practice'||p.action==='isolate';
  const instruction=place?(free()?'Drag each part to where it belongs. Drag it again to move it, and type its angle to turn it.':'Drag each part onto the bench or select it and click its position.'):practice?(p.action==='isolate'?'Show each arm alone, then switch both back on.':p.text):'Reading '+(l.pages.filter(q=>q.action==='read').indexOf(p)+1)+' / '+l.pages.filter(q=>q.action==='read').length+'  ·  '+(l.kind==='slits'?'Watch the fringes as you adjust one quantity.':'Mark both peaks and record the separation.');
- bar.innerHTML=btn('← Slide',present)+'<div class="instruction" role="status">'+esc(instruction)+'</div>'+next(place?'Check layout':practice?'Continue':'Record reading',completeTask)+btn('×',()=>end(),'close','aria-label="Exit lesson"');
+ bar.innerHTML=btn('← Slide',present)+'<div class="instruction" role="status">'+esc(instruction)+'</div>'+(place?'':(p.action==='practice'&&numbers(l).length?btn('Note reading',noteReading,'','title="Keep these settings and readouts in My results"'):'')+btn('My results',resultsPage))+next(place?'Check layout':practice?'Continue':'Record reading',completeTask)+btn('×',()=>end(),'close','aria-label="Exit lesson"');
  surface.classList.toggle('placing',place);
  if(place)inventory();else controlsPanel();
  resize();frameLayout();refreshReadings();persist();
@@ -568,7 +698,7 @@ function moveTo(n,x,y){
 }
 let carried=null;
 surface.addEventListener('pointerdown',ev=>{
- if(ev.button!==0||!studentOn()||!free()||chosenPart!==null)return;
+ if(ev.button!==0||!studentOn()||!free()||chosenPart!==null||active.run)return;
  const r=surface.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
  const near=kit(active.lab).map((e,n)=>[piece(n),n]).filter(([e])=>e&&!e.suppressed).map(([e,n])=>({n,d:Math.hypot(sx(e.x)-x,sy(e.y)-y),dx:sx(e.x)-x,dy:sy(e.y)-y})).sort((a,b)=>a.d-b.d)[0];
  if(!near||near.d>34)return;
@@ -650,6 +780,7 @@ function controlsPanel(){
   num.onchange=()=>update(num.valueAsNumber)
  });
  if(free())wirePoses();
+ sweepPanel();
  const resetBtn=left.querySelector('.gl-clear');
  if(resetBtn)resetBtn.onclick=()=>{
   controls.forEach(c=>setParam(piece(c.n),c.path,c.v));controlsPanel();drawTargets();refreshReadings();persist();say('Starting values restored.')
@@ -668,7 +799,8 @@ function refreshReadings(){
  const l=active.lab,{pins}=chosen(l),waiting=remaining()>0,scroll=right.scrollTop;
  right.removeAttribute('aria-busy');
  right.innerHTML='<h2>Readouts</h2>'+(stepNow().action==='align'&&!free()?'<div class="mini">'+art('layout',l)+'</div>':'');
- if(!pins.length)right.innerHTML+='<small>No pinned readouts</small>';
+ graphs=[];if(!pins.length)right.innerHTML+='<small>No pinned readouts</small>';
+ if(stepNow().action!=='align')sweepShown();
  const fields=new Map();
  for(const p of pins){
   const e=piece(p.n),k=p.type;
@@ -685,8 +817,7 @@ function refreshReadings(){
    if(['map','psf','phase','mtf','gap'].includes(k)){
     if(!fields.has(e.id))fields.set(e.id,diffraction(e));
     const D=fields.get(e.id);
-    if(k==='gap'){v=fringeSpacing(D?.cutX)?.y;u='mm'}
-    else if(D){
+    if(D&&k!=='gap'){
      const cv=document.createElement('canvas'),s=vs(e);
      cv.dataset.plot=k;
      active.scale=active.scale||{};
@@ -694,21 +825,22 @@ function refreshReadings(){
      zoom.setAttribute('aria-label',p.name+' zoom');
      for(const z of [1,2,4,8,16])zoom.append(new window.Option(z+'×',String(z)));
      zoom.value=String(active.scale[p.key]||(l.kind==='slits'?(k==='map'?4:k==='psf'?2:1):1));
-     const paint=()=>{
+     const paint=(cv0=cv)=>{
       const old=s.diffView,oldZoom=s.zoom,z=+zoom.value;
       try{
        s.diffView=k;
        s.zoom={[k]:{kx:z,ky:k==='map'||k==='phase'?z:1,cx:.5,cy:.5,own:true}};
-       drawDiff(cv,D,e,false)
+       drawDiff(cv0,D,e,false)
       }finally{s.diffView=old;s.zoom=oldZoom}
      };
      zoom.onchange=()=>{active.scale[p.key]=+zoom.value;paint()};
      section.prepend(zoom);section.append(cv);paint();
+     const g={name:p.name.replace(/^.*· /,'')+' at '+caption(e),cv,paint};graphs.push(g);
+     section.append(saveRow([...(cv._csv?[{as:'CSV',name:safeFileName(g.name)+'.csv',type:'text/csv',make:()=>graphCsv(g)}]:[]),{as:'PNG',name:safeFileName(g.name)+'.png',make:()=>graphPng(g)}]));
      continue
     }
-   }else if(k==='delay'){v=delay(e);u='ns'}
-   else if(k==='mw'||k==='V'){v=detectorReading(e)?.[k];u=k==='mw'?'mW':'V'}
-   else{v=screenStats(e)?.[k==='power'?'mw':k];u=k==='power'?'mW':'mm'}
+   }
+   if(UNITS[k]){v=numberOf(e,k);u=UNITS[k]}
   }catch{v=null}
   const value=document.createElement('output');value.dataset.read=k;
   value.textContent=Number.isFinite(v)?fmt(v,7)+' '+u:'No signal';section.append(value)
@@ -717,6 +849,7 @@ function refreshReadings(){
 }
 function completeTask(){
  const {lab:l,rows}=active,p=stepNow();
+ if(active.run)throw Error('Wait for the sweep to finish, or stop it.');
  if(remaining())throw Error('Place all the supplied instruments first.');
  if(p.action==='align'&&free()){
   if(pending)refreshReadings();
@@ -739,7 +872,7 @@ function completeTask(){
  }
  if(rows.some(r=>r.target!==row.target&&r.L===L&&(!slit||r.nm===row.nm&&r.d===row.d&&r.a===row.a)))throw Error(slit?'Change one adjustable quantity before recording again.':'Move the rail mirror to a distinct position for each reading.');
  const found=rows.findIndex(r=>r.target===p.target);
- if(found<0)rows.push(row);else rows[found]=row;
+ if(found<0)rows.push(row);else rows[found]=row;active.fresh=true;
  if(!slit){rows.sort((a,b)=>a.L-b.L);active.cursors=[null,null]}advance()
 }
 

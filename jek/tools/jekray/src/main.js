@@ -365,5 +365,6 @@ import './ui/boxes.js';
 import './io/box-files.js';
 import './ui/second-press.js';
 import './core/lessons.js';
+import './ui/lesson-plot.js';
 import './ui/guided-labs.js';
 import './ui/boot.js';

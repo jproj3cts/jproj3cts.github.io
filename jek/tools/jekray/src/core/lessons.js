@@ -41,6 +41,7 @@ export function cleanLesson(file, normPart) {
     // detector gets in the teacher's layout, part by part, which a free layout is held to
     placement: file.kind === 'custom' && file.placement === 'free' ? 'free' : 'set',
     light: (Array.isArray(file.light) ? file.light : []).filter(q => q && Number.isInteger(q.n) && q.n >= 0 && q.n < elements.length && q.mw > 0 && Number.isFinite(q.mw)).map(q => ({ n: q.n, mw: q.mw })),
+    sweeps: file.sweeps !== false,                           // may students sweep a setting and plot the readouts
     pinned: (Array.isArray(file.pinned) ? file.pinned : []).filter(key),
   };
   if (file.pdf !== undefined) {

@@ -18,6 +18,7 @@ test('a lesson as JEKray writes it comes back the same', () => {
   assert.deepEqual(c.bench.elements.map(e => [e.id, e.type, e.name, e.x, e.angle]), [['s', 'source', 'Laser', -50, 0], ['m', 'mirror', 'Mirror', 20, 180]]);
   assert.deepEqual(cleanLesson(JSON.parse(JSON.stringify(c)), normElement), c, 'read again, it does not change');
   assert.equal(c.placement, 'set', 'a lesson that does not say has marked places');
+  assert.equal(c.sweeps, true); assert.equal(cleanLesson({ ...l, sweeps: false }, normElement).sweeps, false);
 });
 
 test('nothing but a number stands where a number belongs, and nothing a lesson does not have comes through', () => {

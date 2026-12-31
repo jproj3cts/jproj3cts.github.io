@@ -11,7 +11,7 @@ export const AREAS = {
   },
   labs: {
     what: 'Guided Labs: lessons on the bench, the teacher\u2019s side, lesson files',
-    src: ['src/core/lessons.js', 'src/ui/guided-labs.js', '../../assets/img/photon'],
+    src: ['src/core/lessons.js', 'src/ui/guided-labs.js', 'src/ui/lesson-plot.js', '../../assets/img/photon'],
     node: ['lessons.test.mjs', 'pro-gate.test.mjs'], browser: ['Guided Labs'],
   },
   build: {

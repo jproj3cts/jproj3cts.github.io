@@ -7,7 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
-    '<b>Guided Labs</b>, under File: lessons that run on the bench, where a student places the parts, changes what the teacher allows and records readings. Double-slit interference and the speed of light are built in, and you can make your own, with marked places or free placement, and give it to students as a file.',
+    '<b>Guided Labs</b>, under File: lessons that run on the bench, where a student places the parts, changes what the teacher allows, records readings and runs sweeps, then downloads the data, graphs and a picture of the setup for a report. Double-slit interference and the speed of light are built in, and you can make your own, with marked places or free placement, and give it to students as a file.',
     'The Optics designer’s <b>clear radii follow the beam</b> until you type them, so a wider aperture no longer meets a lens too small for it. Press A beside one to let it follow again. Designs made before keep the radii they have.',
     'A design in the Optics designer can <b>start empty or from a concave mirror</b>, beside the singlet and the doublet.',
     'The Optics designer’s File menu <b>opens and saves .zmx files</b>, and saves the layout as a PNG, SVG or PDF.',

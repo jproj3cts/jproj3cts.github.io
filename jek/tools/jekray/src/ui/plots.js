@@ -574,7 +574,7 @@ function mapPicture(P, view, pk, dec, B = 1) {
 }
 export function drawDiff(cv, D, el, late) {
   const mW = D && D.laser ? D.laser.mW : 1;
-  const dpr = window.devicePixelRatio || 1, view = vs(el).diffView, Z = plotZoom(el, view);
+  const dpr = cv._dpr || window.devicePixelRatio || 1, view = vs(el).diffView, Z = plotZoom(el, view);
   const w = cv.clientWidth || 280, square = ['map', 'phase', 'pol'].includes(view);
   const c = cv.getContext('2d');
   cv._full = null; cv._csv = null;

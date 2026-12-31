@@ -11,3 +11,8 @@ test('no class the bar takes on when it is narrow has a rule of anything else', 
   const css = (read('style.css') + read('../shared/base.css')).replace(/\/\*[\s\S]*?\*\//g, '');
   for (const n of names) for (const m of css.matchAll(new RegExp('[^\\s,{}]*\\.' + n + '(?![\\w-])[^\\s,{]*', 'g'))) assert.match(m[0], /^\.rt-bar\./, n + ' in ' + m[0]);
 });
+
+test('the logo opens the product page in a tab of its own, not over the bench (visit F9E)', () => {
+  const a = /<h1 class="rt-title"><a ([^>]*)>/.exec(read('page.html'))[1];
+  assert.match(a, /target="_blank"/); assert.match(a, /rel="noopener"/);
+});

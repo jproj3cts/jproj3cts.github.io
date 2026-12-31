@@ -230,8 +230,9 @@ export const metricFams = el => {
 /* The far end of a tolerance study's trials (sorted, lowest first), by which way the reading is wanted: large (power, coupling),
    small (a spot), or at what the bench as set gives (a place, a tilt: either side of it is as bad). most: what 90% of them
    keep to, says: in what words; worst: the trial furthest gone */
+const wantedWay = (M, nominal) => (!M || M.absolute || !isFinite(nominal) || nominal === null ? 'match' : M.goals[0]);
 export function trialsWorst(samples, nominal, M) {
-  const n = samples.length, want = !M || M.absolute || !isFinite(nominal) || nominal === null ? 'match' : M.goals[0];
+  const n = samples.length, want = wantedWay(M, nominal);
   if (want === 'max') return { most: samples[Math.min(n - 1, Math.floor(0.1 * n))], says: ', 90% at least ', worst: samples[0] };
   if (want === 'min') return { most: samples[Math.min(n - 1, Math.floor(0.9 * n))], says: ', 90% at most ', worst: samples[n - 1] };
   const at = nominal !== null && isFinite(nominal) ? nominal : samples[n >> 1], off = samples.map(v => Math.abs(v - at)).sort((a, b) => a - b);
@@ -881,6 +882,60 @@ export function* monteCarloGen(vars, target, key, trials, dist) {
   }
   run.end();
   return { samples: samples.sort((a, b) => a - b), nominal, met, done: i };
+}
+
+/* The worst case: every setting at one end or the other of its spread at once, the bench traced there. Up to WORST_ALL
+   settings, every combination of ends (2 to the number of them). With more, a search: each setting's two ends are traced
+   alone, then all together, from the ends that were worst alone and from the opposite ones; from both, one setting at a
+   time is turned to its other end wherever that is worse, until none is. A reading that is bad either way (trialsWorst)
+   is searched up and down. Returns { nominal, samples (sorted), worst, at: [{ hi, v }] a setting, where it stood at the
+   worst, tried, of (how many combinations there are), met, none }, or null with the bench changed meanwhile. met: the
+   combinations that ran a part into another, none: those with no reading. */
+export const WORST_ALL = 8;
+export function* worstCaseGen(vars, target, key) {
+  pauseAll();
+  const n = vars.length, ends = vars.map(([el, path]) => tolSpread(el, path, getPath(el, path))), whole = n <= WORST_ALL, M = metricByKey(key);
+  const run = studyRun(true, vars.map(([el]) => el), () => vars.every(([el]) => getEl(el.id) === el) && getEl(target.id) === target);
+  const was = overlapping(), seen = new Map();
+  let traces = 0, moved = false;
+  const now = () => ({ i: traces, n: whole ? 2 ** n + 1 : 0 });
+  // c: an end a setting, 0 or 1 (null: left where it is set)
+  const at = function* (c) {
+    const k = c.map(e => e ?? '-').join('');
+    if (seen.has(k)) return seen.get(k);
+    if (moved) return { v: null };
+    let meet = '', stood = null;
+    const r = yield* run.read(() => vars.forEach(([el, path], i) => { if (c[i] !== null) setParam(el, path, ends[i][c[i]]); }),
+      () => { stood = vars.map(([el, path]) => getPath(el, path)); return (meet = nowMeet(was)) ? null : metricRaw(target, key); }, now);
+    if (r.moved) { moved = true; return { v: null }; }
+    const q = { c: c.slice(), v: r.v !== null && isFinite(r.v) ? r.v : null, meet, stood };
+    seen.set(k, q); traces++;
+    if (!(yield* run.turn(now))) moved = true;
+    return q;
+  };
+  const nominal = (yield* at(vars.map(() => null))).v;
+  if (whole) for (let m = 0; m < 2 ** n && !moved; m++) yield* at(vars.map((_, i) => m >> i & 1));
+  else {
+    const alone = [];
+    for (let i = 0; i < n; i++) { const one = e => vars.map((_, j) => (j === i ? e : null)); alone.push([(yield* at(one(0))).v, (yield* at(one(1))).v]); }
+    const want = wantedWay(M, nominal);
+    for (const way of want === 'max' ? [-1] : want === 'min' ? [1] : [1, -1]) {
+      const bad = v => (v === null ? -Infinity : way * v), first = alone.map(([a, b]) => (bad(b) > bad(a) ? 1 : 0));
+      for (const from of [first, first.map(e => 1 - e)]) {
+        let best = yield* at(from);
+        for (let i = 0, still = 0; still < n && !moved; i = (i + 1) % n) {
+          const q = yield* at(best.c.map((e, j) => (j === i ? 1 - e : e)));
+          if (bad(q.v) > bad(best.v)) { best = q; still = 0; } else still++;
+        }
+        if (moved) break;
+      }
+    }
+  }
+  if (moved) return null;
+  run.end();
+  const all = [...seen.values()].filter(q => !q.c.includes(null)), read = all.filter(q => q.v !== null), samples = read.map(q => q.v).sort((a, b) => a - b);
+  const worst = samples.length ? trialsWorst(samples, nominal, M).worst : null, q = read.find(x => x.v === worst);
+  return { nominal, samples, worst, at: q ? q.c.map((e, i) => ({ hi: !!e, v: q.stood[i] })) : [], tried: all.length, of: 2 ** n, met: all.filter(x => x.meet).length, none: all.filter(x => x.v === null && !x.meet).length };
 }
 
 export function drawHistogram(cv, samples, key) {

@@ -1505,6 +1505,9 @@
   #scanPlot[style*="display: block"] ~ .rt-scan-what { display: none; }          /* (what the tab does, said where its plot will be) */
   [data-swpane="scan"] > div > .rt-actions { flex-wrap: wrap; gap: 0.3rem 0.4rem; }
   [data-swpane="scan"] > div > .rt-actions .rt-btn { padding: 0.15rem 0.7rem; max-width: 100%; box-sizing: border-box; }
+  /* (its three buttons on one line where the dock is narrow) */
+  [data-swpane="tol"] > div > .rt-actions { gap: 0.3rem 0.4rem; }
+  [data-swpane="tol"] > div > .rt-actions .rt-btn { padding-left: 0.4rem; padding-right: 0.4rem; }
   /* a study's plot fills the height its column has (redrawn as it changes: plotSize in ui/optimise.js) */
   .rt-dock-two > div:last-child { display: flex; flex-direction: column; }
   .rt-dock-two > div:last-child > * { flex: none; }

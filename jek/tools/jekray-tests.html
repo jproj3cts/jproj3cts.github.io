@@ -4846,6 +4846,29 @@ const TESTS = [
     },
   },
   {
+    name: 'Tolerance: Worst case traces every combination of the spreads\u2019 ends, each result names its distribution and spreads, and is marked out of date once a setting it was made with changes',
+    why: 'a lens and a screen at \u00b10.5 mm were 21% worse together than the swings added up said, and a Gaussian histogram stood beside the word Uniform with no mark (visit E8P). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => D.getElementById(id), idle = async () => { for (let i = 0; i < 400 && (i < 3 || $('tolRun').disabled); i++) await wait(25); }, sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine', tol: 0.5 }), out = [];
+      J.load(bench('worst', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ name: 'Lens', sweeps: { x: sw(-2, 2) } }), screen({ name: 'Screen', x: 50, sweeps: { x: sw(45, 55) } })]));
+      const said = () => $('tolResult').textContent, pick = (id, v) => { $(id).value = v; $(id).dispatchEvent(new W.Event('change', { bubbles: true })); }, n0 = $('tolN').value, d0 = $('tolDist').value;
+      $('btnTol').click(); await wait(60); out.push(/press \u223f beside it/.test(D.querySelector('[data-swpane="tol"] p').textContent));
+      pick('tolMetric', 'rms'); $('tolWorstRun').click(); await idle();
+      const w = said(); out.push(/^Worst case /.test(w), /All 4 combinations of ends were traced/.test(w), /Moved: Lens: x \u00b10.5 mm; Screen: x \u00b10.5 mm\./i.test(w), D.querySelectorAll('#tolSens tr').length === 3, J.byName('Lens').x === 0);
+      pick('tolDist', 'gauss'); pick('tolN', '20'); $('tolRun').click(); await idle();
+      const g = said(); out.push(/^20 trials of [^.]*, Gaussian, each spread 3 sigma/.test(g));
+      pick('tolDist', 'uniform'); await wait(60); out.push(/^Out of date: /.test(said()) && $('tolHist').style.opacity === '0.55');
+      pick('tolDist', 'gauss'); await wait(60); out.push(said() === g && !$('tolHist').style.opacity);
+      const pm = D.querySelector('#tolVars .rt-tolpm'); pm.value = '0.25'; pm.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(100); out.push(/^Out of date: /.test(said()));
+      J.undo(); await wait(100); out.push(said() === g);
+      J.select('Lens'); await wait(60); const dia = [...D.querySelectorAll('#panel .rt-f')].find(r => /^Diameter/.test(r.textContent)).querySelector('input'); dia.focus(); dia.value = '20'; dia.dispatchEvent(new W.Event('input', { bubbles: true })); dia.dispatchEvent(new W.Event('change', { bubbles: true })); dia.blur(); await wait(400); out.push(/^Out of date: the bench/.test(said()));
+      $('tolN').value = n0; $('tolDist').value = d0; $('sweepsClose').click();
+      if (!out.every(Boolean)) console.log('worst case', JSON.stringify({ out, w, g, now: said() }));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'Monte Carlo stopped shows the trials it got through, and a study stopped with nothing leaves the one before it on show',
     why: 'a lens moved at random, a sensitivity table on show: it stays while 5000 trials run; stopped, they give their own figures, “Stopped after … of 5000” and their plot (it said only that it had stopped, and the table was gone: SP-232); a sensitivity run stopped at its first step leaves those. 1 when all hold',
     want: 1, tol: 0, unit: '',
@@ -5076,7 +5099,7 @@ const TESTS = [
     },
   },
   {
-    name: 'On a window of 1280 x 720 with both side panels open, Sensitivity and Monte Carlo are in view and can be pressed, at the dock\u2019s own height and at its least',
+    name: 'On a window of 1280 x 720 with both side panels open, Sensitivity, Worst case and Monte Carlo are in view and can be pressed, at the dock\u2019s own height and at its least',
     why: 'with several settings swept the two buttons stood under the list, 82 px below the window\u2019s foot (1 = as described)',
     want: 1, tol: 0, unit: '',
     run: async J => {
@@ -5085,7 +5108,7 @@ const TESTS = [
         rig.style.width = '1280px'; rig.style.height = '720px'; await wait(200);
         J.load(bench('toltabs', [src({ name: 'HeNe', width: 10, rays: 15, sweeps: { y: sw(-1, 1) } }), bk7Lens({ name: 'Lens', sweeps: { x: sw(-1, 1), y: sw(-1, 1), angle: sw(-1, 1), 'gaps.0': sw(4, 6) } }), screen({ name: 'Screen', x: 60, sweeps: { x: sw(50, 70) } })]));
         J.select('Lens'); $('btnTol').click(); await wait(80);
-        const look = () => ['tolSensRun', 'tolRun'].every(id => { const r = $(id).getBoundingClientRect(); return r.bottom <= W.innerHeight && [r.top + 4, r.bottom - 4].every(y => d.elementFromPoint(r.left + 6, y) === $(id)); });
+        const look = () => ['tolSensRun', 'tolWorstRun', 'tolRun'].every(id => { const r = $(id).getBoundingClientRect(); return r.bottom <= W.innerHeight && [r.top + 4, r.bottom - 4].every(y => d.elementFromPoint(r.left + 6, y) === $(id)); });
         const sides = $('panel').offsetWidth > 100 && $('sweepsDock').offsetWidth < 700, a = look(), h0 = $('sweepsDock').offsetHeight;
         for (let i = 0; i < 20; i++) $('sweepsGrip').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowDown' }));
         await wait(60); const low = $('sweepsDock').offsetHeight, b = look();

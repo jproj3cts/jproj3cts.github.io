@@ -32,7 +32,7 @@ export const DATA_KINDS = [['readouts', 'Readouts'], ['plots', 'Plots'], ['scree
 
 /* What the bench's studies found, kept for the export as they are run (ui/tours.js): the sensitivity table,
    the Monte Carlo's trials and the optimiser's search, each with what it measured. Plain data: names, not parts */
-export const STUDIES = { sensitivity: null, tolerance: null, optimiser: null, scan: null };
+export const STUDIES = { sensitivity: null, tolerance: null, worst: null, optimiser: null, scan: null };
 /* the bench they are of: another project on the page (loadProject, New bench) is another number, and they go; Undo back
    over that brings the number back with the bench (ui/tabs.js snapshot), and the studies of the one left go too */
 let studyBench = 0, studyBenches = 0;
@@ -295,6 +295,9 @@ export function sweepsData() {
   const M = STUDIES.tolerance;
   if (M) items.push({ kind: 'table', name: 'monte carlo', about: 'Sweeps › Tolerance › Monte Carlo: ' + M.samples.length + ' trials of ' + M.metric + ' on ' + M.target + ' (' + M.dist + '), sorted; nominal ' + M.nominal + (M.met ? '; ' + M.met + ' more trials left out, as parts met in them' : ''),
     cols: [col('trial', '', M.samples.map((_, i) => i + 1), 'int'), col(M.metric, '', M.samples.slice())] });
+  const W = STUDIES.worst;
+  if (W) items.push({ kind: 'table', name: 'worst case', about: 'Sweeps › Tolerance › Worst case: every setting at an end of its spread at once, ' + W.tried + ' of the ' + W.combinations + ' combinations of ends traced; the worst ' + W.metric + ' on ' + W.target + ' is ' + W.worst + ' (nominal ' + W.base + '), with the settings here',
+    cols: [col('part', '', W.rows.map(r => r.part), 'str'), col('parameter', '', W.rows.map(r => r.path), 'str'), col('value at the worst', '', W.rows.map(r => r.at)), col('end', '', W.rows.map(r => (r.hi ? 'high' : 'low')), 'str')] });
   const Sc = STUDIES.scan;
   if (Sc) items.push({ kind: 'table', name: 'scan', about: 'Sweeps › Scan: ' + Sc.setting + ' stepped through its range, the bench traced at each step, and ' + Sc.metric + ' on ' + Sc.target + ' (set at ' + Sc.start + ')',
     cols: [col(Sc.setting, Sc.unit || '', Sc.points.map(q => q.v)), col(Sc.metric, '', Sc.points.map(q => (q.raw === null ? NaN : q.raw)))] });
@@ -336,7 +339,7 @@ export function sweepsHeld() {
   const E = project.elements, out = [];
   if (E.some(el => Object.keys(el.sweeps || {}).length)) out.push('the sweeps set');
   if (E.some(el => el.type === 'detector' && el.mmw && !el.mmw.part)) out.push('RF frequency sweeps');
-  for (const [k, t] of [['scan', 'the last scan'], ['sensitivity', 'the sensitivities'], ['tolerance', 'the Monte Carlo trials'], ['optimiser', 'the optimiser’s search']]) if (STUDIES[k]) out.push(t);
+  for (const [k, t] of [['scan', 'the last scan'], ['sensitivity', 'the sensitivities'], ['tolerance', 'the Monte Carlo trials'], ['worst', 'the worst case'], ['optimiser', 'the optimiser’s search']]) if (STUDIES[k]) out.push(t);
   return out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out.join('');
 }
 /* the kinds named, gathered: { items, parts } (the plots left to the page) */

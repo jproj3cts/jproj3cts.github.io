@@ -483,20 +483,21 @@
             </section>
             <section data-swpane="tol" role="tabpanel" class="rt-dock-two" hidden>
               <div>
-                <p class="rt-hint">Moves the ticked settings within their spread, ± about where each is set, to see how far the reading moves.</p>
+                <p class="rt-hint">Moves the ticked settings within their spread, ± about where each is set, to see how far the reading moves. To add a setting, press <b>∿</b> beside it in its part’s panel. It need not be played.</p>
                 <div id="tolVars" class="rt-tol-vars"></div>
                 <div class="rt-rows">
                   <div class="rt-f"><label for="tolTarget">Measured on</label><select id="tolTarget"></select></div>
                   <div class="rt-f"><label for="tolFam">Measured with</label><select id="tolFam"></select></div>
                   <div class="rt-f"><label for="tolMetric">Metric</label><select id="tolMetric"></select></div>
-                  <div class="rt-f"><label for="tolDist">Distribution</label><select id="tolDist">
-                    <option value="gauss">Gaussian, the spread 3 sigma</option>
+                  <div class="rt-f"><label for="tolDist">Distribution</label><select id="tolDist" title="How Monte Carlo draws each setting. Gaussian: the edge of the spread is 3 sigma from where it is set, and a draw past it (1 in 370) is held at the edge. Uniform: anywhere in the spread alike">
+                    <option value="gauss">Gaussian, cut at the spread (3 sigma)</option>
                     <option value="uniform">Uniform across the spread</option>
                   </select></div>
                   <div class="rt-f"><label for="tolN">Trials</label><input id="tolN" type="text" inputmode="numeric" value="200"></div>
                 </div>
                 <div class="rt-actions">
-                  <button class="rt-btn" type="button" id="tolSensRun">Sensitivity</button>
+                  <button class="rt-btn" type="button" id="tolSensRun" title="Each setting alone at each end of its spread">Sensitivity</button>
+                  <button class="rt-btn" type="button" id="tolWorstRun" title="Every setting at an end of its spread at once, the bench traced there. Up to 8 settings, every combination of ends; with more, a search for the worst">Worst case</button>
                   <button class="rt-btn primary" type="button" id="tolRun">Monte Carlo</button>
                 </div>
               </div>

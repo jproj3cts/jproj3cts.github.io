@@ -12,10 +12,11 @@ The faults are in `NEW-BUGS.md` (NB-1 to NB-63); what is left there is NB-10, NB
 - The laser lock's first minute is 30 s here, from 32.
 
 ## Decisions asked of the owner (recommendation)
+All fourteen agreed, 31 Dec 2026; 14 in the Optics designer's own session.
 1. The laser lock's light levels shared over several workers, as sweeps are (yes, as a piece of its own).
 2. Forty parts stacked on each other trace slowly (leave).
 3. A group that keeps whole mounted parts, NB-19 (yes).
-4. A logarithmic scale for the drawn field, to bring up weak beams (yes).
+4. Display › Field intensity's logarithmic scales left weak beams dark: a beam's strength goes on the scale too (yes; done, `log-scale.test.mjs`).
 5. A photodetector says what share of the light misses its chip, NB-11 (yes).
 6. "Set by a signal" always shown on a part that can be driven, NB-10 (yes).
 7. The balanced detector: + and - on its windows in 2D, its common-mode leak named, its line reworded and saying it is clipped (yes).

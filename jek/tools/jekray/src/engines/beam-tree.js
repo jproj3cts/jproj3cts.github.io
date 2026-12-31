@@ -297,7 +297,7 @@ function sliceGet(k) {
   return e.v;
 }
 function sliceSet(k, v) {
-  const C = popSliceCache, b = v.lin.byteLength + v.gs.byteLength + 16 * v.ts.length + k.length * 2;
+  const C = popSliceCache, b = v.lin.byteLength + 2 * v.gs.byteLength + 16 * v.ts.length + k.length * 2;
   const old = C.map.get(k);
   if (old) { C.bytes -= old.b; C.map.delete(k); }
   C.map.set(k, { v, b }); C.bytes += b;
@@ -787,11 +787,11 @@ function* popRunOne(beams, srcs, opts = {}) {
     for (const item of items) {
       // (slices kept from a run of the same light are drawn as they are: see popSliceCache)
       const sk = sliceKey(item, opts.per), kept = sk ? sliceGet(sk) : undefined;
-      if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice(), kept.Yi.slice(), kept.top);
+      if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice(), kept.Yi.slice(), kept.top, kept.pw.slice());
       else {
         popSlices([item], opts.per);
         const D = item.lead.draw;
-        if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), Yi: D.Yi.slice(), lin: D.lin.slice(), gs: D.gs.slice(), top: D.top });
+        if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), Yi: D.Yi.slice(), lin: D.lin.slice(), gs: D.gs.slice(), pw: D.pw.slice(), top: D.top });
       }
       at.drawn++;
       busy += performance.now() - t0; yield; t0 = performance.now();

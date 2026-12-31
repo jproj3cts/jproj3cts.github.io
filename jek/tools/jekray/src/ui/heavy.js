@@ -407,7 +407,7 @@ function drawPopOn(c, R, beams) {
   for (const sg of R.segs) {
     const D = sg.draw, b = sg.b;
     if (!D || b.bench !== project.tab) continue;
-    if (D.lin && D.dec !== dec) { D.cv = popSliceImage(D.lin, D.gs, D.rgb, dec); D.dec = dec; }   // drawn again at the scale now chosen
+    if (D.lin && D.dec !== dec) { D.cv = popSliceImage(D.lin, D.gs, D.rgb, dec, D.pw, D.bright); D.dec = dec; }   // drawn again at the scale now chosen
     const i = at.get([b.bench, b.x0, b.y0, b.dx, b.dy].join(',')), PL = i !== undefined ? segPlanes(TB, i) : { p0: null, p1: null };
     const ts = D.ts, last = ts.length - 1, e0 = PL.p0 ? Math.min(5, PL.p0.tan) * D.Ys[0] : 0, e1 = PL.p1 ? Math.min(5, PL.p1.tan) * D.Ys[last] : 0;
     c.save();
@@ -415,7 +415,7 @@ function drawPopOn(c, R, beams) {
     clipSegPlanes(PL, (b.len3 || b.len) + 6 * Math.max(...D.Ys), c, true);
     const nx = -b.dy, ny = b.dx;
     c.setTransform(DPR * s * b.dx, -DPR * s * b.dy, DPR * s * nx, -DPR * s * ny, DPR * sx(b.x0), DPR * sy(b.y0));
-    const A = glowA(0.95 * D.alpha), px = 1 / (DPR * s), cores = D.lin ? D.cores || (D.cores = sliceCores(D)) : null;
+    const A = glowA(0.95 * (dec ? 1 : D.alpha)), px = 1 / (DPR * s), cores = D.lin ? D.cores || (D.cores = sliceCores(D)) : null;
     c.globalAlpha = A;
     // slices bunch up where the samples do (about a waist): one under two pixels wide is drawn
     // together with the next, as the edges of slices that thin, filtered, show as dark and bright lines

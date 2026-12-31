@@ -76870,7 +76870,7 @@ function sliceGet(k) {
   return e.v;
 }
 function sliceSet(k, v) {
-  const C = popSliceCache, b = v.lin.byteLength + v.gs.byteLength + 16 * v.ts.length + k.length * 2;
+  const C = popSliceCache, b = v.lin.byteLength + 2 * v.gs.byteLength + 16 * v.ts.length + k.length * 2;
   const old = C.map.get(k);
   if (old) { C.bytes -= old.b; C.map.delete(k); }
   C.map.set(k, { v, b }); C.bytes += b;
@@ -77360,11 +77360,11 @@ function* popRunOne(beams, srcs, opts = {}) {
     for (const item of items) {
       // (slices kept from a run of the same light are drawn as they are: see popSliceCache)
       const sk = sliceKey(item, opts.per), kept = sk ? sliceGet(sk) : undefined;
-      if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice(), kept.Yi.slice(), kept.top);
+      if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice(), kept.Yi.slice(), kept.top, kept.pw.slice());
       else {
         popSlices([item], opts.per);
         const D = item.lead.draw;
-        if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), Yi: D.Yi.slice(), lin: D.lin.slice(), gs: D.gs.slice(), top: D.top });
+        if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), Yi: D.Yi.slice(), lin: D.lin.slice(), gs: D.gs.slice(), pw: D.pw.slice(), top: D.top });
       }
       at.drawn++;
       busy += performance.now() - t0; yield; t0 = performance.now();
@@ -78753,16 +78753,20 @@ function popTimes(F0, len, n) {
 
 /* a beam's drawn slices as an image at an intensity scale: lin holds each column's rows (linear), gs each column's gain, dec the
    decades shown (0: linear). Each column three pixels wide, drawn from its middle one, so smoothing never reaches into
-   the next column and the seams between them do not show */
-function popSliceImage(lin, gs, rgb, dec) {
-  const nc = gs.length, img = new ImageData(3 * nc, POP_ROWS), [cr, cg, cb] = rgb;
+   the next column and the seams between them do not show. On a logarithmic scale the light a beam carries is on that scale
+   too, as its profile is: pw is each column's share of it, with no floor under it, and bright the beam's own (a reflection
+   22 dB down is drawn at 63% on 60 dB; its strength was laid over the picture as it is, and it stayed as dark as on the
+   linear scale). A beam below the scale keeps a trace, as on the linear one */
+function popSliceImage(lin, gs, rgb, dec, pw = gs, bright = 1) {
+  const nc = gs.length, img = new ImageData(3 * nc, POP_ROWS), [cr, cg, cb] = rgb, on = v => (v > 0 ? 1 + Math.log10(Math.max(v, 1e-12)) / dec : 0);
   for (let c = 0; c < nc; c++) {
+    const g = dec ? 1 : gs[c], down = dec ? 1 - on(pw[c] * bright) : 0;
     for (let row = 0; row < POP_ROWS; row++) {
-      const v = lin[c * POP_ROWS + row], a = dec ? (v > 0 ? Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec) : 0) : v;
+      const v = lin[c * POP_ROWS + row], q = dec ? Math.max(0, on(v)) : v, a = dec ? Math.max(q - down, 0.04 * q) : v;
       for (let k = 0; k < 3; k++) {
         const o = (row * 3 * nc + 3 * c + k) * 4;
         img.data[o] = cr; img.data[o + 1] = cg; img.data[o + 2] = cb;
-        img.data[o + 3] = Math.round(255 * a * gs[c]);
+        img.data[o + 3] = Math.round(255 * a * g);
       }
     }
   }
@@ -78775,18 +78779,18 @@ function popSliceImage(lin, gs, rgb, dec) {
    light (popSliceCache in beam-tree.js) are drawn by this alone. */
 /* (top: the most light on any slice, its irradiance by the square of how wide it is drawn: next to nothing where the bench
    plane is a dark line of the beam, whose slices are rounding alone) */
-function popSliceDraw(item, ts, Ys, lin, gs, Yi, top) {
+function popSliceDraw(item, ts, Ys, lin, gs, Yi, top, pw) {
   const sg = item.lead, grouped = item.members.length > 1;
   const probe = mkCanvas(1, 1).getContext('2d');
   probe.fillStyle = sg.b.colour;
   const hex = probe.fillStyle;                    // the browser hands back #rrggbb
   const rgb = [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)], log = fieldDec(lightOf().scale);
-  const cv = popSliceImage(lin, gs, rgb, log);
+  const bright = grouped ? 1 : Math.min(1, (sg.b.w || 1) * (sg.boost || 1)), cv = popSliceImage(lin, gs, rgb, log, pw, bright);
   // each branch as bright as the power it carries, so round trips fade as they leak
   // a lone branch as bright as the power it carries; a group column by column, from
   // the power its fields add up to, so a dark port is dark
   // as bright as the light it carries: one pass's share, times what a cavity built it up by
-  sg.draw = { ts, Ys, Yi: Yi || Ys.map(Y => 0.5 * Y), cv, lin, gs, rgb, dec: log, top, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
+  sg.draw = { ts, Ys, Yi: Yi || Ys.map(Y => 0.5 * Y), cv, lin, gs, pw: pw || gs, bright, rgb, dec: log, top, alpha: Math.max(0.04, bright), members: item.members.length };
 }
 /* where a group (or a lone segment) is sliced along its lead */
 /* One segment's drawing from several moments': each column the sum of theirs, each with its own strength, over the widest of
@@ -78796,7 +78800,7 @@ function popSlicesMean(G) {
   // (row r of a column and where it is across it, both ways: the middle half of the rows over -Yi to Yi)
   const yOf = (u, Y, Yi) => { const v = Math.abs(u); return Math.sign(u) * (v <= 0.5 ? 2 * v * Yi : Yi + (2 * v - 1) * (Y - Yi)); };
   const uOf = (y, Y, Yi) => { const v = Math.abs(y); return Math.sign(y) * (v <= Yi ? 0.5 * v / Yi : 0.5 + 0.5 * (v - Yi) / Math.max(1e-300, Y - Yi)); };
-  const lin = new Float32Array(D0.lin.length), gs = new Float32Array(n), Ys = [], Yis = [];
+  const lin = new Float32Array(D0.lin.length), gs = new Float32Array(n), pw = new Float32Array(n), Ys = [], Yis = [];
   for (let c = 0; c < n; c++) {
     let q = 0; G.forEach((sg, k) => { if (sg.draw.Ys[c] > G[q].draw.Ys[c]) q = k; });
     const Y = G[q].draw.Ys[c], Yi = Math.min(...G.map(sg => sg.draw.Yi[c]), 0.5 * Y); Ys.push(Y); Yis.push(Yi);
@@ -78810,10 +78814,10 @@ function popSlicesMean(G) {
       });
       lin[c * R + r] = v; if (v > top) top = v;
     }
-    gs[c] = clamp(top, 0.04, 1);
+    gs[c] = clamp(top, 0.04, 1); pw[c] = Math.min(1, G.reduce((q, sg, k) => q + bright[k] * sg.draw.pw[c], 0), top);
     if (top > 0) for (let r = 0; r < R; r++) lin[c * R + r] /= top;
   }
-  G[0].draw = Object.assign({}, D0, { Ys, Yi: Yis, lin, gs, cv: popSliceImage(lin, gs, D0.rgb, D0.dec), alpha: 1 });
+  G[0].draw = Object.assign({}, D0, { Ys, Yi: Yis, lin, gs, pw, bright: 1, cv: popSliceImage(lin, gs, D0.rgb, D0.dec, pw), alpha: 1 });
   for (const sg of G.slice(1)) sg.draw = null;
 }
 function popSliceTimes(item, per, per2) {
@@ -78957,9 +78961,9 @@ function popSlices(items, perIn) {
     }
     // kept linear, as the light is: the intensity scale (Display › Field intensity) is how it is drawn (popSliceImage), so
     // a change of scale draws the same field again and every frame a sweep rendered still holds
-    const lin = new Float32Array(dts.length * POP_ROWS), gs = new Float32Array(dts.length);
+    const lin = new Float32Array(dts.length * POP_ROWS), gs = new Float32Array(dts.length), pw = Float32Array.from(dgs, g => clamp(g, 0, 1));
     dcols.forEach((col, c) => { gs[c] = clamp(dgs[c], 0.03, 1); lin.set(col, c * POP_ROWS); });
-    popSliceDraw(item, dts, dYs, lin, gs, dYi, cuts.reduce((a, c, k) => Math.max(a, c.Imax * Ys[k] * Ys[k]), 0));
+    popSliceDraw(item, dts, dYs, lin, gs, dYi, cuts.reduce((a, c, k) => Math.max(a, c.Imax * Ys[k] * Ys[k]), 0), pw);
   }
 }
 
@@ -79341,7 +79345,7 @@ function drawPopOn(c, R, beams) {
   for (const sg of R.segs) {
     const D = sg.draw, b = sg.b;
     if (!D || b.bench !== project.tab) continue;
-    if (D.lin && D.dec !== dec) { D.cv = popSliceImage(D.lin, D.gs, D.rgb, dec); D.dec = dec; }   // drawn again at the scale now chosen
+    if (D.lin && D.dec !== dec) { D.cv = popSliceImage(D.lin, D.gs, D.rgb, dec, D.pw, D.bright); D.dec = dec; }   // drawn again at the scale now chosen
     const i = at.get([b.bench, b.x0, b.y0, b.dx, b.dy].join(',')), PL = i !== undefined ? segPlanes(TB, i) : { p0: null, p1: null };
     const ts = D.ts, last = ts.length - 1, e0 = PL.p0 ? Math.min(5, PL.p0.tan) * D.Ys[0] : 0, e1 = PL.p1 ? Math.min(5, PL.p1.tan) * D.Ys[last] : 0;
     c.save();
@@ -79349,7 +79353,7 @@ function drawPopOn(c, R, beams) {
     clipSegPlanes(PL, (b.len3 || b.len) + 6 * Math.max(...D.Ys), c, true);
     const nx = -b.dy, ny = b.dx;
     c.setTransform(DPR * s * b.dx, -DPR * s * b.dy, DPR * s * nx, -DPR * s * ny, DPR * sx(b.x0), DPR * sy(b.y0));
-    const A = glowA(0.95 * D.alpha), px = 1 / (DPR * s), cores = D.lin ? D.cores || (D.cores = sliceCores(D)) : null;
+    const A = glowA(0.95 * (dec ? 1 : D.alpha)), px = 1 / (DPR * s), cores = D.lin ? D.cores || (D.cores = sliceCores(D)) : null;
     c.globalAlpha = A;
     // slices bunch up where the samples do (about a waist): one under two pixels wide is drawn
     // together with the next, as the edges of slices that thin, filtered, show as dark and bright lines
@@ -101281,7 +101285,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["The page no longer stops for a moment as a large <b>diffracted field</b> finishes: a bench of hundreds of beams could hold it for a second or two.","A setting that a <b>playing sweep</b> moves is shown to a readable number of figures in its panel, and in full once the sweep stops.","Playing a sweep on a bench with <b>mounts</b> no longer holds the page still for a moment as it starts.","Optics designer: a <b>telescope</b>’s image plane stays by its exit pupil where the light leaves parallel, so the layout keeps its lenses in view.","The <b>Aberrations</b> summary gives the best focus at each edge of the field where the two differ, and a <b>balanced detector</b> past its limit reads the limit everywhere.","The menu bar no longer turns red under the pointer in a narrow window.","Moving a part to another tab with <b>On tab</b> takes its mount and post with it, and a part <b>duplicated while its sweep plays</b> is copied from where the sweep began.","A <b>wavefront sensor</b> says apart when only the faint edge of the light runs past the field’s grid: its reading stands, and more points are not asked for.","Pick a <b>camera or a wavefront sensor</b> while a sweep plays in the diffracted field, and what it reads at every step is worked out in turn, with a count and the time left.","The <b>optimiser</b> says it has settled only when a fresh start from its best gains nothing. It could stop part way along a slow slope.","A <b>tolerance study</b> gives its 90% figure and its worst trial on the side that is bad for the reading: the lowest power, the largest spot, or the furthest from nominal either way.","Fixed: <b>unpolarised rays</b> were drawn brighter after a coated plate or a pellicle than before it.","A wavefront sensor’s reading says when the diffracted field’s grid is <b>too coarse</b> to trust it.","The <b>wavefront sensor</b> reads a flat beam as flat to the edge, holds its tilt steady in noise, and says when Gaussian beams leave a lens’s aberration out of its reading.","A setting typed <b>past what a part can be</b> is held to its limit at once, with a word beside it.","A bench <b>saved or shared while a sweep plays</b> keeps its holders where they belong.","A <b>slow sweep</b> says how many seconds each step takes. The scale bar stays clear of the map, and a connector’s name can be read in both themes.","Fixed: a <b>mirror in a holder</b> could end a few microns off its place after its angle was swept or turned on a slow bench.","Fixed: light that <b>misses two small lenses in a row</b> now goes past both. It was sent through the second.","A <b>shared link</b> shows everyone who opens it that it is a shared bench, with Play for its sweeps."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],744],
+  ["1.1","12 October 2026",["Display › Field intensity on a <b>logarithmic</b> scale brings up weak beams: a reflection 22 dB down is drawn at 63% on 60 dB. It had widened each beam and left the weak ones dark.","The page no longer stops for a moment as a large <b>diffracted field</b> finishes: a bench of hundreds of beams could hold it for a second or two.","A setting that a <b>playing sweep</b> moves is shown to a readable number of figures in its panel, and in full once the sweep stops.","Playing a sweep on a bench with <b>mounts</b> no longer holds the page still for a moment as it starts.","Optics designer: a <b>telescope</b>’s image plane stays by its exit pupil where the light leaves parallel, so the layout keeps its lenses in view.","The <b>Aberrations</b> summary gives the best focus at each edge of the field where the two differ, and a <b>balanced detector</b> past its limit reads the limit everywhere.","The menu bar no longer turns red under the pointer in a narrow window.","Moving a part to another tab with <b>On tab</b> takes its mount and post with it, and a part <b>duplicated while its sweep plays</b> is copied from where the sweep began.","A <b>wavefront sensor</b> says apart when only the faint edge of the light runs past the field’s grid: its reading stands, and more points are not asked for.","Pick a <b>camera or a wavefront sensor</b> while a sweep plays in the diffracted field, and what it reads at every step is worked out in turn, with a count and the time left.","The <b>optimiser</b> says it has settled only when a fresh start from its best gains nothing. It could stop part way along a slow slope.","A <b>tolerance study</b> gives its 90% figure and its worst trial on the side that is bad for the reading: the lowest power, the largest spot, or the furthest from nominal either way.","Fixed: <b>unpolarised rays</b> were drawn brighter after a coated plate or a pellicle than before it.","A wavefront sensor’s reading says when the diffracted field’s grid is <b>too coarse</b> to trust it.","The <b>wavefront sensor</b> reads a flat beam as flat to the edge, holds its tilt steady in noise, and says when Gaussian beams leave a lens’s aberration out of its reading.","A setting typed <b>past what a part can be</b> is held to its limit at once, with a word beside it.","A bench <b>saved or shared while a sweep plays</b> keeps its holders where they belong.","A <b>slow sweep</b> says how many seconds each step takes. The scale bar stays clear of the map, and a connector’s name can be read in both themes.","Fixed: a <b>mirror in a holder</b> could end a few microns off its place after its angle was swept or turned on a slow bench.","Fixed: light that <b>misses two small lenses in a row</b> now goes past both. It was sent through the second."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],745],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

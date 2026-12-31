@@ -200,5 +200,13 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   const r = await page(); out.drop = await r.evaluate(async t => { const d = new DataTransfer(); d.items.add(new File([t], 'doublet.zmx')); const e = new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true }); document.getElementById('lensWs').dispatchEvent(e); await new Promise(f => setTimeout(f, 1200)); return [e.defaultPrevented, window.JEKray.serialize().elements.length].join(); }, zmx);
   say('11 lens files and the layout from the File menu', is(out.import) && !out.zmx && !out.png && !out.svg && !out.pdf && !out.menu && out.open === 3 && out.drop === 'true,3', out);
 }
+{
+  // the ready-made design is nobody's work: a new one asked for says nothing of it, on a first visit and after a reload; one that was changed is said, and kept
+  const p = await (await b.newContext({ viewport: { width: 1500, height: 900 } })).newPage(), at = `http://localhost:${srv.address().port}/jek/tools/jekray.html?optic`, ready = async () => { await p.locator('.rt-ldata input[aria-label*="adius"]').first().waitFor(); await p.waitForTimeout(1200); };
+  const said = () => p.getByText('was not saved').count(), dot = () => p.evaluate(() => !document.getElementById('saveDot').hidden), fresh = async () => { await p.evaluate(() => { location.hash = '#new'; }); await p.waitForTimeout(1200); return [await said(), await dot()].join(); }, out = [];
+  await p.goto(at + '#new'); await ready(); out.push([await said(), await dot()].join()); await p.reload(); await ready(); out.push(await fresh(), await fresh());
+  const i = p.locator('.rt-ldata input[aria-label*="adius"]').first(); await i.click(); await p.keyboard.press('Control+A'); await p.keyboard.type('70'); await p.keyboard.press('Enter'); await p.waitForTimeout(500); const edited = await dot(); out.push(await fresh());
+  say('17 a new design says nothing of the ready-made one, and says what became of one that was changed', edited && out.join('|') === '0,false|0,false|0,false|1,false', [edited, out]);
+}
 await b.close(); srv.close();
 process.exit(failed ? 1 : 0);

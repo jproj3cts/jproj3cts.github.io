@@ -8607,6 +8607,37 @@ const TESTS = [
     },
   },
   {
+    name: 'An embed with its parts locked has no handles on the part the link was made with, and moves none in 3D',
+    why: 'a link made with a lens selected, opened as ?embed=locked in a frame of its own: nothing is selected, in 2D or in 3D, and in 3D a drag on the lens leaves it where it is (visit H4E: it had its turning handle; in 3D its arrows, and it could be dragged). Unlocked, the lens is still the part selected. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0 }, bk7Lens({ name: 'Lens', x: 0 })] }); J.select('Lens');
+      const link = J.savedNow().link; J.select(null);
+      const open = async (q, v3d, fn) => {
+        const L = JSON.parse(JSON.stringify(link)); if (v3d) L.ui.v3d = {};
+        const f = document.createElement('iframe'), bytes = new TextEncoder().encode(JSON.stringify(L));
+        f.style.cssText = 'position:absolute;left:-5000px;top:0;width:800px;height:500px;border:0';
+        f.src = '/jek/tools/jekray' + (/[?&]dev=1/.test(location.search) ? '-dev' : '') + '.html?' + q + '#p=j' + btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        document.body.append(f);
+        try {
+          const E = () => f.contentWindow.JEKray;
+          for (let i = 0; i < 300 && !(E() && E().savedNow && E().byName('Lens') && (!v3d || f.contentDocument.querySelector('.rt-stage.v3d'))); i++) await wait(100);
+          await wait(300); return await fn(E());
+        } finally { f.remove(); }
+      };
+      const sel = E => (E.savedNow().link.ui || {}).sel;
+      out.push(await open('embed', false, sel) === link.elements.find(e => e.type === 'lens').id, await open('embed=locked', false, sel) === undefined);
+      out.push(await open('embed=locked', true, async E => {
+        const at = () => { const e = E.byName('Lens'); return [e.x, e.y, e.z, e.angle].join(); }, a = at(), s = E.view3d.screenOf('Lens');
+        E.view3d.pointer('pointerdown', s.x, s.y); for (const d of [10, 30, 60]) { E.view3d.pointer('pointermove', s.x + d, s.y); await wait(30); } E.view3d.pointer('pointerup', s.x + 60, s.y, { buttons: 0 }); await wait(100);
+        return at() === a && sel(E) === undefined;
+      }));
+      if (!out.every(Boolean)) console.log('locked embed', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A bench survives a share link unchanged',
     why: 'a Michelson, a PDH lock, a bench on two tabs joined by link planes and a fibre network, each through a link and back: the same project every time',
     want: 4, tol: 0, unit: ' of 4',

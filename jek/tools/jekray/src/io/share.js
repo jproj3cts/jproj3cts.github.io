@@ -54,7 +54,7 @@ export function applyUi(ui) {
     if (el && v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (plainVal(x)) vs(el)[k] = x;
   }
   setPins((Array.isArray(ui.pins) ? ui.pins : []).filter(id => typeof id === 'string' && pinOk(id)));
-  if (typeof ui.sel === 'string' && getEl(ui.sel)) selectOne(ui.sel);
+  if (typeof ui.sel === 'string' && getEl(ui.sel) && !LOCKED) selectOne(ui.sel);      // (a locked embed has no panel, and nothing to take hold of)
   traceScene();
   renderPanel(); requestRender();
   if (ui.v3d && typeof ui.v3d === 'object') {

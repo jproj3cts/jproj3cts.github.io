@@ -3,7 +3,6 @@
    whole beam went dark at that place. A slice is drawn against the light that carries it. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { openBench, engine } from '../../headless.mjs';
 const E = await engine();
 // (the picture itself is not looked at here, only what it is made from)
@@ -45,14 +44,21 @@ test('a reflection that carries real power sets the brightness of the slice as i
   assert.ok(g.members.length > 1);
   assert.equal(C.top, Math.max(...C.I));
 });
-test('a reflection the tracer gives a real share, most of it lost past the lens\u2019s rim, counts by what is left of it', async () => {
-  // (the levitated trap's first lens, its beam returned along itself: 8% by the axis's figure, 0.13% of the power)
-  const d = JSON.parse(readFileSync(new URL('../../../demos/levitated-trap.jekray', import.meta.url), 'utf8'));
-  d.elements = d.elements.filter(e => e.type !== 'particle');
-  for (const e of d.elements) if (e.sweeps && e.sweeps.y) { e.y = 0.03; delete e.sweeps; }
-  d.elements.push({ type: 'screen', id: 'blk', name: 'Blk', x: -30, y: 0, angle: 180, length: 10, absorb: true });
-  await openBench(d); E.TRACE.setLastTraceKey(null); E.TRACE.traceScene();
-  const g = popGroups(popRun(E.TRACE.lastTrace.beams, popSources()).segs).find(g => g.members.length > 1 && g.lead.b.dx < 0 && Math.abs(g.lead.b.x0 + 2.97) < 0.05), T = [2, 2.88, 4].map(t => popGroupCut(g, t));
-  assert.ok(Math.max(...T[1].I) > 10 * Math.max(...T[0].I), 'the stray focus: ' + T.map(C => Math.max(...C.I)));
-  assert.ok(Math.abs(T[1].top / T[0].top - 1) < 0.02 && Math.abs(T[1].top / T[2].top - 1) < 0.02, 'drawn against: ' + T.map(C => C.top));
+test('light the tracer gives a real share, most of it lost past a small lens\u2019s rim, counts by what is left of it', async () => {
+  // (a beam of 5 mm split in two and brought together again, a lens 0.6 mm across in one arm: its reference ray carries that
+  // arm's half of the light through, and the field on it is cut to the 0.7% the lens catches)
+  const cube = (id, x, y) => ({ type: 'cube', id, name: id, x, y, angle: 0, size: 25.4 }), mirror = (id, x, y, angle) => ({ type: 'mirror', id, name: id, x, y, angle, diameter: 50 });
+  await openBench({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
+    { type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 5, width: 15, rays: 9, power: 1, pol: 's' },
+    cube('A', 0, 0), mirror('M1', 0, 60, -45), mirror('M2', 60, 0, 135), cube('B', 60, 60),
+    { type: 'lens', id: 'T', name: 'T', x: 30, y: 60, angle: 0, diameter: 0.6, surfaces: [{ R: 25 }, { R: null }], gaps: [0.1], materials: [{ glass: 'custom', n: 1.5 }] },
+    { type: 'screen', id: 'D', name: 'D', x: 160, y: 60, angle: 180, length: 30, absorb: true }] });
+  E.TRACE.setLastTraceKey(null); E.TRACE.traceScene();
+  const g = popGroups(popRun(E.TRACE.lastTrace.beams, popSources()).segs).find(g => g.members.length > 1 && g.lead.b.endEl === 'D');
+  const small = g.members.find(m => m !== g.lead); assert.ok(small.b.w > 0.1, 'a real share by the tracer: ' + small.b.w);
+  const on = t => popGroupCut(g, t), bright = t => Math.max(...on(t).I);
+  let t0 = 0; for (let t = 0; t < 60; t += 0.5) if (bright(t) > bright(t0)) t0 = t;
+  const T = [t0, t0 + 25, t0 + 50].map(on);
+  assert.ok(bright(t0) > 10 * bright(t0 + 50), 'its focus, at ' + t0 + ': ' + T.map(C => Math.max(...C.I)));
+  assert.ok(Math.abs(T[0].top / T[2].top - 1) < 0.02 && Math.abs(T[1].top / T[2].top - 1) < 0.02, 'drawn against: ' + T.map(C => C.top));
 });

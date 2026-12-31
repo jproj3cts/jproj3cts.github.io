@@ -1708,6 +1708,8 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   body.rt-embed .rt-stage canvas.rt-minimap { bottom: 6.1rem; }   /* above the bar, which is above the 2D and 3D tabs */
   .rt-embedbar a, .rt-embedbar button { padding: 0.3rem 0.6rem; font: inherit; font-size: 0.78rem; font-weight: 600; text-decoration: none; color: #fff; background: rgba(20, 25, 28, 0.78); border: 1px solid rgba(255,255,255,0.25); border-radius: 2px; cursor: pointer; }
   .rt-embedbar a:hover, .rt-embedbar button:hover { background: rgba(0, 146, 178, 0.9); }
+  /* the Share window's list: a link's three buttons on the row of its date */
+  #shareLinks li .mono { grid-column: 2 / -1; justify-self: end; } #shareLinks li .rt-lsub { grid-column: 1; }
   .rt-meta { font-size: 0.8125rem; color: var(--jek-ink-soft); }
   /* experimental features: a menu under the version line, and a badge for what they add */
   .rt-expwrap { position: relative; display: inline-block; }
@@ -2782,7 +2784,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
            + Add part, Save and ⋯, whose items open the same menus under the bar's right end -->
       <div class="rt-row rt-bar">
         <a class="rt-switch" id="btnSpace" href="/jek/tools/jeksuite.html" target="jeksuite" title="JEKsuite: your files, the apps and your account"><span class="rt-switchmark" aria-hidden="true"></span><span class="rt-switchword">JEKsuite</span></a>
-        <h1 class="rt-title"><a href="/jek/products/design-software/jekray/" title="About JEKray: its product page" ><span class="jek-wm">JEK<b>ray</b></span></a></h1>
+        <h1 class="rt-title"><a href="/jek/products/design-software/jekray/" target="_blank" rel="noopener" title="About JEKray: its product page, in a new tab"><span class="jek-wm">JEK<b>ray</b></span></a></h1>
         <div class="rt-menubar" role="group" aria-label="Menus">
         <div class="rt-more rt-phonegone">
           <button class="rt-btn rt-mbar" id="btnFile" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="fileMenu" title="New, open, save, import and export">File</button>
@@ -3455,7 +3457,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
   </dialog>
   <dialog class="rt-dialog" id="newDialog">
     <h2>Start a new bench?</h2>
-    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Versions kept in this browser. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
+    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Versions kept in this browser. <span id="newSave">To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</span><span id="newSaved" hidden>It has not changed since it was opened or saved.</span></p>
     <div class="rt-actions">
       <button class="rt-btn" id="newCancel">Keep working</button>
       <button class="rt-btn primary" id="newConfirm">Clear the bench</button>
@@ -45394,7 +45396,7 @@ const V3D = (() => {
   // those it wants (the left button, as a rule: turning and panning stay the view's)
   let tool = null;
   // what the tool asks of the view: no parts taken hold of (picking faces)
-  const noParts = () => !!(tool && tool.noParts && tool.noParts());
+  const noParts = () => LOCKED || !!(tool && tool.noParts && tool.noParts());      // (a locked embed: its parts are looked at, not taken hold of)
 
   // fibre, electronic and chip parts (and drawings) are not drawn in 3D: their tab still opens there
   const blockers = id => project.elements.filter(e => e.bench === id && !FREE_3D.has(e.type) && !NET_3D.has(e.type));
@@ -45499,6 +45501,7 @@ const V3D = (() => {
     const lines = touch ? ['One finger turns the view, two pan and zoom', 'Tap a part to move it, again to turn it']
       : [(ctrl === 'default' ? 'Right-drag to turn the view, or click a face of the cube' : 'Drag to turn the view, or click a face of the cube') + ' \u00b7 ' + (ctrl === 'default' ? 'Ctrl+right-drag to slide it \u00b7 Scroll' : 'Two fingers to slide it \u00b7 Pinch') + ' to zoom \u00b7 F to fit', 'Click a part to move it, again to turn it'];
     // (as it was, it is let be: its place is looked for by the styles of all the stage)
+    if (LOCKED) lines[1] = '';
     const words = lines[0] + '\n' + lines[1] + draw;
     if (D.hintWords !== words) { D.hint.replaceChildren(h('div', null, lines[0]), h('div', null, lines[1] + draw)); D.hintWords = words; }
   }
@@ -60145,8 +60148,9 @@ let panelClosed = !TEST_MODE && typeof matchMedia === 'function' && matchMedia('
 let sheetTall = false, sheetFor = null;
 let mainFor = '';                          // what the main panel was last drawn for (pickKey)
 const phoneSheet = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse)').matches;
-/* a window with room for one panel beside the bench, 330 px, and not for two: the selection's takes the Bench panel's place */
-const oneColumn = () => typeof innerWidth === 'number' && innerWidth < 900;
+/* a window with room for one panel beside the bench, 330 px, and not for two (a laptop 1024 px wide: the bench between them
+   had 355 px, its parts bar on four rows over it): the selection's takes the Bench panel's place */
+const oneColumn = () => typeof innerWidth === 'number' && innerWidth < 1100;
 /* something just selected on a phone: if the sheet would cover it, the view moves it up into the bench left showing */
 function sheetReveal(el) {
   if (!el || !phoneSheet() || el.x === undefined || document.getElementById('coach')) return;      // (a tour keeps its own parts clear of the sheet and its card, tourCardPlace)
@@ -94820,8 +94824,8 @@ function shareWords(what) {
     + (left === null || left === undefined ? '' : left > 0 ? ' Your free account has room for ' + left + ' more.' : ' Your free account’s links are all in use: delete one below to make another.');
 }
 /* the links there are, into box, each with when it was made and how often opened, to copy or delete. url(id) its
-   address; current the one on show; gone(id) once one is deleted; note a line above them */
-async function shareLinksInto(box, { url, current, gone, note }) {
+   address; current the one on show; gone(id) once one is deleted; note a line above them; more(link) an app's own buttons for a link, between Copy and Delete */
+async function shareLinksInto(box, { url, current, gone, note, more }) {
   box.replaceChildren(h('p', { class: 'note' }, 'Your share links…'));
   let links;
   try { links = (await api('/v1/me/links')).links; } catch (err) { box.replaceChildren(h('p', { class: 'note' }, 'Your share links could not be listed: ' + err.message)); return; }
@@ -94829,11 +94833,12 @@ async function shareLinksInto(box, { url, current, gone, note }) {
   const rows = links.map(l => h('li', { class: l.id === current ? 'cur' : '' },
     h('span', { class: 'nm' }, l.name), h('span', { class: 'mono' }, new URL(url(l.id)).pathname), h('span', { class: 'rt-lsub' }, day(l.created_at) + ' · opened ' + l.opens + (l.opens === 1 ? ' time' : ' times')),
     h('button', { type: 'button', class: 'rt-link', onclick: e => { navigator.clipboard.writeText(url(l.id)).then(() => { e.target.textContent = 'Copied'; }, () => {}); } }, 'Copy'),
+    more ? more(l) : null,
     h('button', { type: 'button', class: 'rt-link', 'aria-label': 'Delete the link ' + l.id, onclick: async () => {
       try { await api('/v1/links/' + l.id, { method: 'DELETE' }); } catch (err) { appHooks.toast('Could not delete it: ' + err.message, true); return; }
       appHooks.toast('Deleted: ' + url(l.id) + ' no longer opens.');
       await gone(l.id);
-      shareLinksInto(box, { url, current, gone, note });
+      shareLinksInto(box, { url, current, gone, note, more });
     } }, 'Delete')));
   box.replaceChildren(h('details', { open: links.length <= 5 ? '' : null }, h('summary', null, 'Your share links (' + links.length + ')'),
     links.length && note ? h('p', { class: 'note' }, note) : null,
@@ -94871,7 +94876,7 @@ function applyUi(ui) {
     if (el && v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (plainVal(x)) vs(el)[k] = x;
   }
   setPins((Array.isArray(ui.pins) ? ui.pins : []).filter(id => typeof id === 'string' && pinOk(id)));
-  if (typeof ui.sel === 'string' && getEl(ui.sel)) selectOne(ui.sel);
+  if (typeof ui.sel === 'string' && getEl(ui.sel) && !LOCKED) selectOne(ui.sel);      // (a locked embed has no panel, and nothing to take hold of)
   traceScene();
   renderPanel(); requestRender();
   if (ui.v3d && typeof ui.v3d === 'object') {
@@ -94993,17 +94998,20 @@ async function shareLink() {
   showShare(url, hash, id, short && MADE.size === made);
   goal('share');
   try { await navigator.clipboard.writeText(url); document.getElementById('shareCopy').textContent = 'Copied'; }
-  catch (err) { document.getElementById('shareCopy').textContent = 'Copy'; }
+  catch (err) { /* the button still says Copy link */ }
 }
-/* the dialog on a link: a short one's id, and whether it was made before; without one, the bench is in the link */
-function showShare(url, hash, id, before) {
+/* the dialog on a link: a short one's id, and whether it was made before; without one, the bench is in the link. listed: one
+   chosen from the list, by its name there, which may be of a bench since changed, or of another */
+function showShare(url, hash, id, before, listed) {
   const dlg = document.getElementById('shareDialog'), box = document.getElementById('shareUrl'), note = document.getElementById('shareNote');
   shareLive(true);
   box.value = url;
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  const embed = () => { document.getElementById('shareEmbed').value = '<iframe src="' + esc(shareBase() + (document.getElementById('shareLocked').checked ? '?embed=locked' : '?embed') + hash) + '" width="800" height="500" style="border:0;max-width:100%" loading="lazy" title="' + esc('JEKray: ' + (project.name || 'bench')) + '"></iframe>'; document.getElementById('shareEmbedCopy').textContent = 'Copy embed code'; };
+  const embed = () => { document.getElementById('shareEmbed').value = '<iframe src="' + esc(shareBase() + (document.getElementById('shareLocked').checked ? '?embed=locked' : '?embed') + hash) + '" width="800" height="500" style="border:0;max-width:100%" loading="lazy" title="' + esc('JEKray: ' + (listed || project.name || 'bench')) + '"></iframe>'; document.getElementById('shareEmbedCopy').textContent = 'Copy embed code'; };
   document.getElementById('shareLocked').onchange = embed; embed();
-  if (id) { note.textContent = (before ? 'This is the link you made before, as the bench has not changed since. Anyone with it opens this bench, on the view and the part you had then' : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place') + ', and its sweeps ready to play. A copy of it is kept with your account until you delete the link below.'; linksList(id); }
+  document.getElementById('shareCopy').textContent = 'Copy link';
+  if (listed) { note.textContent = 'The link to ' + listed + '. Anyone with it opens the bench as it was when the link was made.'; document.getElementById('shareMake').hidden = false; linksList(id); }
+  else if (id) { note.textContent = (before ? 'This is the link you made before, as the bench has not changed since. Anyone with it opens this bench, on the view and the part you had then' : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place') + ', and its sweeps ready to play. A copy of it is kept with your account until you delete the link below.'; linksList(id); }
   else note.textContent = url.length.toLocaleString() + ' characters. ' + (url.length > SHARE_LONG
     ? 'That is long: some chat and email apps cut links this size. If it arrives cut short, send the .jekray file (Save .jekray) instead.'
     : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place, and its sweeps ready to play; nothing is uploaded, the bench travels in the link itself.');
@@ -95020,6 +95028,7 @@ function shareLive(on, why) {
 }
 /* the links there are, in the window; the one on show deleted, its address goes too */
 const linksList = current => shareLinksInto(document.getElementById('shareLinks'), { url: shortUrl, current, note: 'Each opens the bench as it was when the link was made.',
+  more: l => h('button', { type: 'button', class: 'rt-link', 'aria-label': 'Embed code of the link ' + l.id, title: 'The code that shows this bench in a web page', onclick: () => showShare(shortUrl(l.id), '#s=' + l.id, l.id, true, l.name) }, 'Embed code'),
   gone: async id => {
     for (const [k, v] of MADE) if (v === id) MADE.delete(k);
     await hooks.tasterRefresh();
@@ -95093,12 +95102,12 @@ function wireShare() {
   {
     const dlg = document.getElementById('shareDialog');
     const failed = err => { if (!err.shown) toast('Could not make a link: ' + err.message, true); };
-    document.getElementById('btnShare').addEventListener('click', () => { document.getElementById('shareCopy').textContent = 'Copy'; Promise.resolve(shareWindow()).catch(failed); });
+    document.getElementById('btnShare').addEventListener('click', () => { document.getElementById('shareCopy').textContent = 'Copy link'; Promise.resolve(shareWindow()).catch(failed); });
     document.getElementById('shareMake').addEventListener('click', e => { e.target.disabled = true; shareLink().catch(failed).finally(() => { e.target.disabled = false; }); });
     document.getElementById('shareClose').addEventListener('click', () => dlg.close());
     for (const [b, t] of [['shareCopy', 'shareUrl'], ['shareEmbedCopy', 'shareEmbed']]) document.getElementById(b).addEventListener('click', e => {
       const box = document.getElementById(t); box.select(); e.target.style.minWidth = e.target.offsetWidth + 'px';      // (its word changes: the button keeps its size, and the ones beside it their places)
-      for (const [o, l] of [['shareCopy', 'Copy'], ['shareEmbedCopy', 'Copy embed code']]) if (o !== b) document.getElementById(o).textContent = l;
+      for (const [o, l] of [['shareCopy', 'Copy link'], ['shareEmbedCopy', 'Copy embed code']]) if (o !== b) document.getElementById(o).textContent = l;
       navigator.clipboard.writeText(box.value).then(() => { e.target.textContent = 'Copied'; }, () => { document.execCommand('copy'); e.target.textContent = 'Copied'; });
     });
   }
@@ -96800,6 +96809,93 @@ const PART_USES = {
   'pic:ps': 'phase shift tune heater thermo optic modulate',
   'pic:pd': USE_DETECT,
 };
+/* What a part does, in a plain sentence: the second line of its tip in Add and in the bar's lists. A part of the free-space,
+   fibre and circuit palettes whose own long name (parts/*.js picker) says it, in brackets or after a colon, has none here */
+const PART_DOES = {
+  // free space
+  'source': 'Sends out a beam of light, of the wavelength, width and power you set.',
+  'mirror': 'Reflects light. Set to reflect less than 100%, it lets the rest through.',
+  'lens': 'Brings a beam to a focus, or makes a spreading one parallel.',
+  'diverging': 'Spreads a beam out: a lens of negative focal length.',
+  'asphere': 'Focuses a wide beam to a smaller spot than a lens with round faces does.',
+  'diffractive': 'A lens with fine rings on its flat face, whose diffraction cancels the colour of its glass.',
+  'grinrod': 'A glass rod with flat ends that focuses because its index falls from its middle to its edge.',
+  'cylinder': 'Focuses light in one direction only, to a line.',
+  'axicon': 'A glass cone: makes a long thin focus, and a ring of light further on.',
+  'cube': 'Splits a beam in two, or puts two into one.',
+  'prism': 'Bends light by refraction, each wavelength by its own angle.',
+  'waveplate': 'Changes polarisation. As added it is a quarter-wave plate, which makes linear light circular; its retardance can be set.',
+  'halfwave': 'Turns linear polarisation, by twice the angle between it and the plate’s axis.',
+  'polariser': 'Passes the light polarised along its axis and stops the rest.',
+  'mask': 'A pattern across the beam that dims or delays the light, written as formulas.',
+  'screen': 'Shows where the light lands: its spot, its profile and its picture.',
+  'grating': 'Fine ruled lines that send each wavelength off at its own angle.',
+  'crystal': 'Separates the two polarisations of a beam.',
+  'filter': 'Passes some wavelengths and stops others, or dims them all alike.',
+  'faraday': 'Turns polarisation the same way round whichever way the light goes through.',
+  'isolator': 'Lets light through one way and stops it the other.',
+  'gain': 'Amplifies the light that goes through it. Between mirrors it makes a laser.',
+  'cell': 'Atoms in a glass cell, which absorb light close to their own wavelengths.',
+  'nlc': 'Turns some of the light into light of half the wavelength.',
+  'fibre': 'The end of a fibre: takes light in, and sends the fibre’s light out in a cone.',
+  'collimator': 'Sends a fibre’s light out as a parallel beam, and takes such a beam in.',
+  'spectrometer': 'Measures how much light there is at each wavelength.',
+  'chopper': 'A slotted wheel that lets the beam through and stops it by turns.',
+  'aom': 'Sound in a crystal turns part of the beam aside and shifts its frequency.',
+  'eom': 'Changes the phase or the strength of the light at a radio frequency.',
+  'link': 'Light that crosses it goes on from its partner on another tab.',
+  // fibre
+  'laser': 'Laser light in a fibre.',
+  'led': 'Light over a band of wavelengths, in a fibre.',
+  'coupler': 'Two fibres side by side: light in either is shared between both.',
+  'splitter': 'Shares the light of one fibre between several.',
+  'combiner': 'Joins several fibres into one.',
+  'bpd': 'Two photodiodes, one’s current less the other’s: noise the two inputs share cancels.',
+  'pbs': 'Sends the two polarisations into two fibres, or joins them into one.',
+  'fmir': 'Reflects part of the light back along the fibre and passes the rest.',
+  'osa': 'Shows the power at each wavelength.',
+  'circ': 'Sends light in at port 1 out at 2, and light in at 2 out at 3.',
+  'iso': 'Lets light through one way and stops it the other.',
+  'wdm': 'Separates a band of wavelengths from the rest, or joins them.',
+  'voa': 'Takes a set number of dB off the light.',
+  'pc': 'Three paddles that turn the polarisation in the fibre.',
+  'pol': 'Passes the light polarised along its axis and weakens the rest.',
+  'amp': 'Makes the light in the fibre stronger, and adds noise of its own.',
+  'fm': 'Sends light back with its polarisation crossed, which undoes what the fibre did to it.',
+  'fbg': 'Reflects a narrow band of wavelengths and passes the rest.',
+  'tbf': 'Passes a band of wavelengths about the one you set and stops the rest.',
+  'switch': 'Joins two inputs to two outputs, straight across or crossed over.',
+  'delay': 'Adds a set time to the light’s way.',
+  'stretch': 'Changes the light’s phase by a voltage.',
+  'star': 'Shares the light of several inputs between several outputs.',
+  'depol': 'Scrambles the polarisation of broadband light.',
+  'soa': 'A semiconductor chip that makes the light in the fibre stronger.',
+  'term': 'Ends a fibre: absorbs the light and sends almost none back.',
+  'faom': 'Shifts the light’s frequency, and an RF input sets how much comes out.',
+  'feom': 'Changes the phase or the strength of the light in the fibre at a radio frequency.',
+  'thru': 'Carries the light on from its partner on another tab, as one fibre would.',
+  // circuits
+  'elec:dc': 'A steady voltage.',
+  'elec:sig': 'A sine, square, triangle or pulse wave.',
+  'elec:noise': 'White noise up to a set bandwidth.',
+  'elec:amp': 'Makes a voltage larger, up to its output limit.',
+  'elec:tia': 'Turns a photodiode’s current into a voltage.',
+  'elec:lpf': 'Passes frequencies below its corner and stops those above.',
+  'elec:hpf': 'Passes frequencies above its corner and stops those below, and DC.',
+  'elec:bpf': 'Passes a band of frequencies and stops the rest.',
+  'elec:att': 'Takes a set number of dB off a signal.',
+  'elec:mixer': 'Multiplies two signals, which gives the sums and differences of their frequencies.',
+  'elec:sum': 'Adds two signals, each with a gain of its own.',
+  'elec:biastee': 'Adds a DC level to an RF signal.',
+  'elec:comp': 'Gives one voltage above its threshold and another below.',
+  'elec:custom': 'Puts a function you write on a voltage or a current.',
+  'elec:scope': 'Shows voltages against time.',
+  'elec:spec': 'Shows how strong a signal is at each frequency.',
+  'elec:lockin': 'Measures the part of a signal at its reference’s frequency.',
+  'elec:daq': 'Samples a voltage at a set rate.',
+  'elec:thru': 'Carries a signal on from its partner on another tab.',
+};
+const partTip = p => p.long + (PART_DOES[p.key] ? '\n' + PART_DOES[p.key] : '');
 // the words a part is found by: its names, its palette and what it is for
 /* what a part is called at the bench where its own name is another: typed, it finds that part first (three letters or more,
    as "la" may be a lamp) */
@@ -96958,7 +97054,7 @@ const PART_DRAG = 'application/x-jekray-part';
 // a part's tile: its symbol and name; clicked to add, dragged onto the bench
 function partTile(p, onAdd, where) {
   const img = partIcon(p.key, 48);
-  const b = h('button', { type: 'button', class: 'rt-ptile ' + p.pal, 'data-add': p.key, title: p.long, draggable: 'true' }, img, h('span', null, p.short, where ? h('small', null, PALETTE_NAMES[p.pal]) : null));
+  const b = h('button', { type: 'button', class: 'rt-ptile ' + p.pal, 'data-add': p.key, title: partTip(p), draggable: 'true' }, img, h('span', null, p.short, where ? h('small', null, PALETTE_NAMES[p.pal]) : null));
   b.addEventListener('click', e => { e.stopPropagation(); onAdd(p.key, e); });
   b.addEventListener('dragstart', e => carryPart(e, p.key, img, () => [makeElement(p.key, 0, 0)]));
   return b;
@@ -97277,7 +97373,7 @@ const GROUP_ICONS = {
     'Shaping and filtering': '<path d="M12 2v7M12 15v7M9 9h6M9 15h6"/><path class="a" d="M2 12h20"/>',
     'Active and atomic': '<path class="g" d="M4 8h16v8H4z"/><path class="a" d="M1 12h22"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/>',
     'Modulators': '<path class="g" d="M8 5h8v14H8z"/><path class="dim" d="M8 9h8M8 15h8"/><path class="a" d="M1 12h7M16 12h7M16 11l6-5"/>',
-    'Tabs': '<path d="M3 5h7l2 3h9v11H3z"/><path class="a" d="M7 13h9M13 10l3 3-3 3"/>',
+    'Tabs': '<path d="M8 3v10M16 11v10"/><path class="dim" d="M8 8l8 8"/><path class="a" d="M1 8h7M16 16h7M20 13l3 3-3 3"/>',
   },
   fibre: {
     'Sources': '<path d="M2 8h11v8H2z"/><path class="a" d="M13 12c4 0 3 6 9 6"/>',
@@ -97350,16 +97446,16 @@ const PART_ICONS = {
   'retro': icP('M17 4l10 12-10 12') + icA('M3 11h19.8v10H3M6.5 17.5L3 21l3.5 3.5'),
   'lens': icG('M16 4c5 7 5 17 0 24c-5-7-5-17 0-24z') + icA('M2 10h14l14 6M2 22h14l14-6'),
   'diverging': icG('M10.5 4h11c-5 8-5 16 0 24h-11c5-8 5-16 0-24z') + icA('M2 12.5h14l14-6M2 19.5h14l14 6'),
-  'asphere': icG('M19 4c-6 0-10 5-10 12s4 12 10 12z') + icA('M2 10h17l8 6-8 6H2'),
-  'diffractive': icG('M20 3v26h-3l-4-5h4l-4.5-5c-1.2-2-1.2-4 0-6L17 8h-4l4-5z') + icA('M20 9l9 7-9 7M2 11h8.5M2 21h8.5'),
+  'asphere': icG('M20 4h-3.5c0 6-8 7-8 12s8 6 8 12H20z') + icA('M2 10h17l8 6-8 6H2'),
+  'diffractive': icG('M16 4c-6 5-6 19 0 24l3-2.5h-3l3-3h-3l3.5-4c.8-1.6 .8-3.4 0-5L16 9.5h3l-3-3h3z') + icA('M2 10h11.5M2 22h11.5M21 10l9 6-9 6'),
   'grinrod': icG('M7 9h18v14H7z') + icA('M1 12.5h6q9 0 18 3.5l6 2.5M1 19.5h6q9 0 18-3.5l6-2.5'),
   'cylinder': icG('M4 21c2-8 10-8 12 0z') + icP('M10 15l12-9M16 21l12-9H27.5c-1.4-4.5-3.5-6-5.5-6') + icA('M10 29l12-9'),
   'axicon': icG('M12 4v24l9-12z') + icA('M2 10h14.5L30 20M2 22h14.5L30 12'),
   'cube': icG('M8 8h16v16H8z') + icP('M8 24L24 8') + icA('M2 16h28M16 16V2'),
   'pellicle': '<ellipse cx="17" cy="15" rx="7" ry="12"/><ellipse class="g" cx="17" cy="15" rx="5" ry="9.5"/>' + icA('M2 15h28M17 15L8 29'),
   'sampler': icG('M7 21L20 8l5.5 4L11 25z') + icA('M2 16h10M19.5 17.5L30 18') + icF('M12 16V2'),
-  'waveplate': icO(16, 16, 11, 'g') + icD('M8.2 23.8L23.8 8.2') + icA('M21 16a5 5 0 1 1-2-4M19.3 8.6V12h-3.4'),
-  'halfwave': icO(16, 16, 11, 'g') + icD('M8.2 23.8L23.8 8.2') + icA('M16 24V9M13.5 11.5L16 9l2.5 2.5M8 16h15M20.5 13.5L23 16l-2.5 2.5'),
+  'waveplate': icG('M13 4h5v24h-5z') + icA('M6 9v14M3.5 11.5L6 9l2.5 2.5M3.5 20.5L6 23l2.5-2.5M29.5 16a4 4 0 1 1-1.6-3.2M28.2 9.6v3.4h-3.4'),
+  'halfwave': icG('M13 4h5v24h-5z') + icA('M6 9v14M3.5 11.5L6 9l2.5 2.5M3.5 20.5L6 23l2.5-2.5M20 16h11M22.5 13.5L20 16l2.5 2.5M28.5 13.5L31 16l-2.5 2.5'),
   'polariser': icO(16, 16, 11) + icD('M8 8.5v15M12 5.7v20.6M20 5.7v20.6M24 8.5v15') + icA('M16 9v14M13.5 11.5L16 9l2.5 2.5M13.5 20.5L16 23l2.5-2.5'),
   'crystal': icG('M10 7h16l-4 18H6z') + icA('M1 16h7l17 0h6') + icB('M8 16l16.5-4.5H31'),
   'faraday': icG('M8 10h16v14H8z') + icD('M9 5h13M19 2.5L22 5l-3 2.5') + icA('M1 17h7M24 17h7M12 19a4.2 4.2 0 1 1 7.5 .600M20.8 16.8l-1.3 3-3-1.3'),
@@ -97380,7 +97476,7 @@ const PART_ICONS = {
   'aom': icG('M10 5h9v18h-9z') + icD('M10 8.5h9M10 11.5h9M10 14.5h9M10 17.5h9M10 20.5h9') + icP('M11 23h7v4h-7z') + icA('M1 14h9M19 14h11M19 14l11-7'),
   'eom': icG('M7 12h18v8H7z') + icP('M7 9.5h18M7 22.5h18M16 9.5v-4M16 22.5v4') + icO(16, 4, 1.5) + icO(16, 28, 1.5) + icA('M1 16h30'),
   'chopper': icO(16, 16, 12) + '<path class="ink dim" d="M16 16V4a12 12 0 0 1 10.4 6zM16 16l10.4 6A12 12 0 0 1 16 28zM16 16L5.6 22a12 12 0 0 1 0-12z"/>' + icO(23.5, 16, 1.8, 'dot'),
-  'link': icP('M4 7h9l3 4h12v15H4z') + icA('M9 18.5h13M18.5 15l3.5 3.5-3.5 3.5'),
+  'link': icP('M11 4v13M21 15v13') + icD('M11 10.5l10 11') + icA('M2 10.5h9M21 21.5h9M26.5 18l3.5 3.5-3.5 3.5'),
   'fibre': icP('M12 13h7v6h-7z') + icA('M2 25c6 0 4-9 10-9M20 15l10-5M20 17l10 5'),
   'collimator': icP('M9 10h12v12H9z') + icG('M21 10c3.5 3.5 3.5 8.5 0 12z') + icA('M1 25c5 0 3-9 8-9M25 12.5h6M25 19.5h6'),
   /* fibre network */
@@ -97627,7 +97723,7 @@ function fillRail() {
     // every palette's groups, one after another, a line between palettes, each group its palette's colour
     i ? h('span', { class: 'rt-rsep ' + pal, 'aria-hidden': 'true' }) : null,
     ...partGroups(pal).map(g => {
-      const b = h('button', { type: 'button', class: 'rt-rgroup ' + pal, title: PALETTE_NAMES[pal] + ': ' + g.name, 'aria-label': PALETTE_NAMES[pal] + ': ' + g.name, 'data-parts': g.parts.map(p => p.key).join(' ') }, groupIcon(pal, g.name));
+      const b = h('button', { type: 'button', class: 'rt-rgroup ' + pal, title: PALETTE_NAMES[pal] + ': ' + g.name + ' (' + g.parts.map(p => p.short).join(', ') + ')', 'aria-label': PALETTE_NAMES[pal] + ': ' + g.name, 'data-parts': g.parts.map(p => p.key).join(' ') }, groupIcon(pal, g.name));
       b.addEventListener('click', e => { e.stopPropagation(); if (palette !== pal) { assignPalette(pal); lastParts = pal; try { localStorage.setItem(appStoreKey('jek-raytracer-palette'), pal); } catch (err) { /* fine */ } } flyShown(b, g); });
       return b;
     })]).filter(Boolean);
@@ -101373,7 +101469,7 @@ function opticPageSetup() {
     say('#btnOpen', 'Open a .jekrf file…', 'A JEKrf bench, a JEKray bench to carry on here as a JEKrf one, or an RF design (.rfd)');
     say('#btnSaveFile', 'Save as .jekrf');
     const file = document.getElementById('fileJekray'); if (file) file.accept = '.jekrf,.jekray,.rfd,application/json';
-    const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'Everything on this bench will be cleared, on every tab. Save it as a .jekrf file first if you want to keep it. You can still undo this.';
+    const ns = document.getElementById('newSave'); if (ns) ns.textContent = 'To keep it as a .jekrf file, save it first.';
     // the optical designers and JEKfilm are JEKray's; share links (short ones open in JEKray for now) are to come
     hide(['#btnNewLens', '#btnLensOfSel', '#btnOptics', '#btnCoatDesign', '#btnShare', '#fileMenu [data-click="btnShare"]']);
     return;
@@ -101761,7 +101857,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["<b>Tolerancing</b> traces a worst case with every setting at its limit, names its distribution, and marks results that are out of date.","<b>Stop</b> a sweep while its steps are being worked out: it goes back to where it began.","<b>Enter</b> in a number box takes the value and stays in the box; the arrows go from row to row.","A mirror’s <b>angle sweep</b> starts at ±0.05°, small enough to see fringes move.","<b>Side panels</b> widen by dragging their edge, and each part’s panel opens on the side you left it on.","<b>Undo</b> and <b>Redo</b> say what they did.","A <b>screen’s plots</b> give the value at the pointer, with their keys clear of the curves, and the spot diagram fits its spot.","Parts <b>grouped</b> with their holders on stay mounted: each is still one part of the group, and Ungroup gives it back whole.","A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.","A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.","A photodetector’s Readout says what share of the light <b>misses its chip</b>.","Setting a waveplate, laser or mirror <b>by a signal</b> is always offered in its panel, which says what it needs.","A <b>wavefront sensor</b>’s figures and Zernike terms can be saved, and its picture keeps one scale while a sweep plays.","Light built up in a <b>cavity</b> is given as so many times the light sent.","Display › Field intensity on a <b>logarithmic</b> scale brings up weak beams: a reflection 22 dB down is drawn at 63% on 60 dB. It had widened each beam and left the weak ones dark.","The page no longer stops for a moment as a large <b>diffracted field</b> finishes: a bench of hundreds of beams could hold it for a second or two.","A setting that a <b>playing sweep</b> moves is shown to a readable number of figures in its panel, and in full once the sweep stops.","Playing a sweep on a bench with <b>mounts</b> no longer holds the page still for a moment as it starts.","Optics designer: a <b>telescope</b>’s image plane stays by its exit pupil where the light leaves parallel, so the layout keeps its lenses in view.","The <b>Aberrations</b> summary gives the best focus at each edge of the field where the two differ, and a <b>balanced detector</b> past its limit reads the limit everywhere."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],759],
+  ["1.1","12 October 2026",["JEKray’s <b>logo</b> opens its product page in a new tab, so your bench stays open.","<b>New bench</b> asks you to save only when there are unsaved changes.","Reload the page in <b>3D</b> and it opens in 3D again, from the same place.","In an <b>embed with its parts locked</b>, no part is selected and none can be moved in 3D.","Each link in the <b>Share</b> window has its embed code.","In a window under 1100 pixels wide, a part’s panel takes the <b>Bench panel</b>’s place until the part is put down.","The <b>parts bar</b>’s tips list the parts under each button and say what a part does, and six icons are redrawn.","<b>Tolerancing</b> traces a worst case with every setting at its limit, names its distribution, and marks results that are out of date.","<b>Stop</b> a sweep while its steps are being worked out: it goes back to where it began.","<b>Enter</b> in a number box takes the value and stays in the box; the arrows go from row to row.","A mirror’s <b>angle sweep</b> starts at ±0.05°, small enough to see fringes move.","<b>Side panels</b> widen by dragging their edge, and each part’s panel opens on the side you left it on.","<b>Undo</b> and <b>Redo</b> say what they did.","A <b>screen’s plots</b> give the value at the pointer, with their keys clear of the curves, and the spot diagram fits its spot.","Parts <b>grouped</b> with their holders on stay mounted: each is still one part of the group, and Ungroup gives it back whole.","A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.","A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.","A photodetector’s Readout says what share of the light <b>misses its chip</b>.","Setting a waveplate, laser or mirror <b>by a signal</b> is always offered in its panel, which says what it needs.","A <b>wavefront sensor</b>’s figures and Zernike terms can be saved, and its picture keeps one scale while a sweep plays."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],766],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -104518,7 +104614,11 @@ function wireTours() {
   }
 
   document.getElementById('btnNew').addEventListener('click', () => {
-    if (project.elements.length) newDlg.showModal(); else startNewBench();
+    if (!project.elements.length) { startNewBench(); return; }
+    // (as Save's dot has it: a bench just saved is not asked to be saved. A designer's own words have no such line)
+    const ask = document.getElementById('newSave'), kept = document.getElementById('newSaved');
+    if (ask && kept) { ask.hidden = !unsaved; kept.hidden = unsaved; }
+    newDlg.showModal();
   });
 
   document.getElementById('newCancel').addEventListener('click', () => newDlg.close());
@@ -108382,6 +108482,16 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   }
   // (an address that asks for something, a cloud bench, a new bench or an example, gets that and no welcome)
   else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !location.hash && !/[?&](demo=|tour=|examples|pro\b|ex=)/.test(location.search) && firstVisit()) openWelcome();
+  // the 3D view, open as the page was reloaded (or left to sign in), is open again from the same camera. Written only as the
+  // page goes, and in this tab's own store: a page that failed in 3D, and another visit, start in 2D
+  if (!TEST_MODE && !EMBED && !DESIGNER) {
+    const KEY = appStoreKey('jek-3d-open');
+    try {
+      const was = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY);
+      if (was && restored && !blankFirst && !exArr && !ig && !/[#?&]demo=/.test(arrived)) V3D.open(JSON.parse(was).cam);
+    } catch (err) { /* in 2D */ }
+    window.addEventListener('pagehide', () => { try { const c = V3D.active() && V3D.api.camera(); if (c) sessionStorage.setItem(KEY, JSON.stringify({ cam: { p: c.p, t: c.t } })); else sessionStorage.removeItem(KEY); } catch (err) { /* in 2D next time */ } });
+  }
   // the Optics designer: its design open, the page its workspace; a bench: its designs in the cloud that moved on, offered
   if (DESIGNER) opticShow();
   else if (restored && accountsOn()) whenAccount(() => setTimeout(opticOffers, 2500));

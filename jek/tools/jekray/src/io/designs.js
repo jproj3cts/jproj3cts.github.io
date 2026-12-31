@@ -407,7 +407,7 @@ export function opticPageSetup() {
     say('#btnOpen', 'Open a .jekrf file…', 'A JEKrf bench, a JEKray bench to carry on here as a JEKrf one, or an RF design (.rfd)');
     say('#btnSaveFile', 'Save as .jekrf');
     const file = document.getElementById('fileJekray'); if (file) file.accept = '.jekrf,.jekray,.rfd,application/json';
-    const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'Everything on this bench will be cleared, on every tab. Save it as a .jekrf file first if you want to keep it. You can still undo this.';
+    const ns = document.getElementById('newSave'); if (ns) ns.textContent = 'To keep it as a .jekrf file, save it first.';
     // the optical designers and JEKfilm are JEKray's; share links (short ones open in JEKray for now) are to come
     hide(['#btnNewLens', '#btnLensOfSel', '#btnOptics', '#btnCoatDesign', '#btnShare', '#fileMenu [data-click="btnShare"]']);
     return;

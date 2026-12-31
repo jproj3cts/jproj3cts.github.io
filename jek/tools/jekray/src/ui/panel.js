@@ -841,8 +841,9 @@ export let panelClosed = !TEST_MODE && typeof matchMedia === 'function' && match
 let sheetTall = false, sheetFor = null;
 let mainFor = '';                          // what the main panel was last drawn for (pickKey)
 export const phoneSheet = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse)').matches;
-/* a window with room for one panel beside the bench, 330 px, and not for two: the selection's takes the Bench panel's place */
-const oneColumn = () => typeof innerWidth === 'number' && innerWidth < 900;
+/* a window with room for one panel beside the bench, 330 px, and not for two (a laptop 1024 px wide: the bench between them
+   had 355 px, its parts bar on four rows over it): the selection's takes the Bench panel's place */
+const oneColumn = () => typeof innerWidth === 'number' && innerWidth < 1100;
 /* something just selected on a phone: if the sheet would cover it, the view moves it up into the bench left showing */
 function sheetReveal(el) {
   if (!el || !phoneSheet() || el.x === undefined || document.getElementById('coach')) return;      // (a tour keeps its own parts clear of the sheet and its card, tourCardPlace)

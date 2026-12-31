@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>759 changes</small></summary>
+<summary>3D benches, STL models and data export <small>766 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,13 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>JEKray’s <b>logo</b> opens its product page in a new tab, so your bench stays open.</li>
+<li><b>New bench</b> asks you to save only when there are unsaved changes.</li>
+<li>Reload the page in <b>3D</b> and it opens in 3D again, from the same place.</li>
+<li>In an <b>embed with its parts locked</b>, no part is selected and none can be moved in 3D.</li>
+<li>Each link in the <b>Share</b> window has its embed code.</li>
+<li>In a window under 1100 pixels wide, a part’s panel takes the <b>Bench panel</b>’s place until the part is put down.</li>
+<li>The <b>parts bar</b>’s tips list the parts under each button and say what a part does, and six icons are redrawn.</li>
 <li><b>Tolerancing</b> traces a worst case with every setting at its limit, names its distribution, and marks results that are out of date.</li>
 <li><b>Stop</b> a sweep while its steps are being worked out: it goes back to where it began.</li>
 <li><b>Enter</b> in a number box takes the value and stays in the box; the arrows go from row to row.</li>
@@ -44,6 +51,10 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A photodetector’s Readout says what share of the light <b>misses its chip</b>.</li>
 <li>Setting a waveplate, laser or mirror <b>by a signal</b> is always offered in its panel, which says what it needs.</li>
 <li>A <b>wavefront sensor</b>’s figures and Zernike terms can be saved, and its picture keeps one scale while a sweep plays.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>746</small></summary>
+<ul>
 <li>Light built up in a <b>cavity</b> is given as so many times the light sent.</li>
 <li>Display › Field intensity on a <b>logarithmic</b> scale brings up weak beams: a reflection 22 dB down is drawn at 63% on 60 dB. It had widened each beam and left the weak ones dark.</li>
 <li>The page no longer stops for a moment as a large <b>diffracted field</b> finishes: a bench of hundreds of beams could hold it for a second or two.</li>
@@ -51,10 +62,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>Playing a sweep on a bench with <b>mounts</b> no longer holds the page still for a moment as it starts.</li>
 <li>Optics designer: a <b>telescope</b>’s image plane stays by its exit pupil where the light leaves parallel, so the layout keeps its lenses in view.</li>
 <li>The <b>Aberrations</b> summary gives the best focus at each edge of the field where the two differ, and a <b>balanced detector</b> past its limit reads the limit everywhere.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>739</small></summary>
-<ul>
 <li>The menu bar no longer turns red under the pointer in a narrow window.</li>
 <li>Moving a part to another tab with <b>On tab</b> takes its mount and post with it, and a part <b>duplicated while its sweep plays</b> is copied from where the sweep began.</li>
 <li>A <b>wavefront sensor</b> says apart when only the faint edge of the light runs past the field’s grid: its reading stands, and more points are not asked for.</li>

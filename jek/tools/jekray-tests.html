@@ -8607,6 +8607,57 @@ const TESTS = [
     },
   },
   {
+    name: 'A link in the Share window’s list has its embed code, without another link being made',
+    why: 'two links there are, the bench on the page another one: Embed code beside the second puts that link’s address and code in the window, named as the link is, locked with the tick, and Make a link is still there (visits H4S and H4E: the code was shown only as a link was made). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), was = W.fetch, wait = ms => new Promise(r => setTimeout(r, ms)), json = o => new W.Response(JSON.stringify(o), { status: 200, headers: { 'Content-Type': 'application/json' } }), asked = [];
+      const links = [{ id: 'abcdefghij', name: 'Bench', created_at: 1.8e12, opens: 0 }, { id: 'other56789', name: 'Folded focus', created_at: 1.8e12, opens: 2 }];
+      W.fetch = async (url, o) => { const u = String(url); if (/\/v1\/me\/links$/.test(u)) return json({ links }); if (/\/v1\/links/.test(u)) asked.push(u); return was(url, o); };
+      try {
+        J.load(bench('sh', [screen({ x: 60 })])); J.showShare('abcdefghij'); await wait(60);
+        const code = () => D.getElementById('shareEmbed').value, b = D.querySelector('#shareLinks [aria-label="Embed code of the link other56789"]'), out = [!!b];
+        if (b) { b.click(); await wait(60); }
+        out.push(/\?embed#s=other56789"/.test(code()), /title="JEKray: Folded focus"/.test(code()), D.getElementById('shareUrl').value.endsWith('/s/other56789'), D.querySelector('#shareLinks li.cur .nm').textContent === 'Folded focus', D.getElementById('shareCopy').textContent === 'Copy link');
+        const L = D.getElementById('shareLocked'); L.checked = true; L.onchange(); out.push(/\?embed=locked#s=other56789"/.test(code())); L.checked = false;
+        D.getElementById('shareClose').click(); out.push(!asked.length);
+        if (!out.every(Boolean)) console.log('embed code listed', JSON.stringify(out), code());
+        return out.every(Boolean) ? 1 : 0;
+      } finally { W.fetch = was; }
+    },
+  },
+  {
+    name: 'An embed with its parts locked has no handles on the part the link was made with, and moves none in 3D',
+    why: 'a link made with a lens selected, opened as ?embed=locked in a frame of its own: nothing is selected, in 2D or in 3D, and in 3D a drag on the lens leaves it where it is (visit H4E: it had its turning handle; in 3D its arrows, and it could be dragged). Unlocked, the lens is still the part selected. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0 }, bk7Lens({ name: 'Lens', x: 0 })] }); J.select('Lens');
+      const link = J.savedNow().link; J.select(null);
+      const open = async (q, v3d, fn) => {
+        const L = JSON.parse(JSON.stringify(link)); if (v3d) L.ui.v3d = {};
+        const f = document.createElement('iframe'), bytes = new TextEncoder().encode(JSON.stringify(L));
+        f.style.cssText = 'position:absolute;left:-5000px;top:0;width:800px;height:500px;border:0';
+        f.src = '/jek/tools/jekray' + (/[?&]dev=1/.test(location.search) ? '-dev' : '') + '.html?' + q + '#p=j' + btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        document.body.append(f);
+        try {
+          const E = () => f.contentWindow.JEKray;
+          for (let i = 0; i < 300 && !(E() && E().savedNow && E().byName('Lens') && (!v3d || f.contentDocument.querySelector('.rt-stage.v3d'))); i++) await wait(100);
+          await wait(300); return await fn(E());
+        } finally { f.remove(); }
+      };
+      const sel = E => (E.savedNow().link.ui || {}).sel;
+      out.push(await open('embed', false, sel) === link.elements.find(e => e.type === 'lens').id, await open('embed=locked', false, sel) === undefined);
+      out.push(await open('embed=locked', true, async E => {
+        const at = () => { const e = E.byName('Lens'); return [e.x, e.y, e.z, e.angle].join(); }, a = at(), s = E.view3d.screenOf('Lens');
+        E.view3d.pointer('pointerdown', s.x, s.y); for (const d of [10, 30, 60]) { E.view3d.pointer('pointermove', s.x + d, s.y); await wait(30); } E.view3d.pointer('pointerup', s.x + 60, s.y, { buttons: 0 }); await wait(100);
+        return at() === a && sel(E) === undefined;
+      }));
+      if (!out.every(Boolean)) console.log('locked embed', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A bench survives a share link unchanged',
     why: 'a Michelson, a PDH lock, a bench on two tabs joined by link planes and a fibre network, each through a link and back: the same project every time',
     want: 4, tol: 0, unit: ' of 4',
@@ -22241,6 +22292,38 @@ const TESTS = [
     },
   },
   {
+    name: 'On a laptop 1024 px wide a part’s panel takes the Bench panel’s place, and the parts bar is two rows at most',
+    why: 'with a panel each side the bench had 355 px and the parts bar stood four rows deep over it (visits E53E, E53N and E53S). At 1024 px, a part picked: one panel, the bench over 600 px wide and the bar under 80 px high; put down, the Bench panel is back; at 1280 px both are out. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const rig = document.getElementById('rig'), was = rig.style.cssText, D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+      const panels = () => [...D.querySelectorAll('.rt-panel')].filter(p => p.getClientRects().length).length, W = () => D.getElementById('stage').getBoundingClientRect().width;
+      const tab = D.getElementById('btnSideTab');
+      try {
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', name: 'S', x: 0, y: 0 }] });
+        rig.style.height = '590px'; rig.style.width = '1280px'; await wait(120); if (!tab.classList.contains('open')) tab.click();
+        J.select('S'); await wait(120); out.push(panels() === 2);
+        J.select(null); rig.style.width = '1024px'; await wait(120); out.push(panels() === 1 && tab.classList.contains('open'));
+        J.select('S'); await wait(120); out.push(panels() === 1 && !tab.classList.contains('open'), W() > 600, D.getElementById('rail').offsetHeight < 80);
+        J.select(null); await wait(120); out.push(panels() === 1 && tab.classList.contains('open'));
+      } finally { rig.style.cssText = was; J.select(null); await wait(80); }
+      if (!out.every(Boolean)) console.log('1024 px', JSON.stringify(out), W(), D.getElementById('rail').offsetHeight);
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
+    name: 'A button of the parts bar says in its tip which parts are under it, and a part what it does',
+    why: 'the tips were the group’s name alone (“Free space: Tabs”) and the part’s name over again (visits F9E, E51S and E51N): every group’s names all its parts, and the Waveplate’s has a second line. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => {
+      const D = rigDoc(), G = [...D.querySelectorAll('#rail .rt-rgroup[data-parts]')], bad = G.filter(b => { const m = /^[^:]+: .+ \((.+)\)$/.exec(b.title); return !m || m[1].split(', ').length < b.dataset.parts.split(' ').length; }).map(b => b.title);
+      const b = G.find(q => q.dataset.parts.split(' ').includes('waveplate')); b.click();
+      const tip = D.querySelector('.rt-flyout [data-add="waveplate"]').title; b.click();
+      if (bad.length || !/^Waveplate\n.+\.$/.test(tip)) console.log('bar tips', JSON.stringify(bad), tip);
+      return G.length > 15 && !bad.length && /^Waveplate\n.+\.$/.test(tip) ? 1 : 0;
+    },
+  },
+  {
     name: 'A screen\u2019s Readout gives its centroid\u2019s place on the bench beside its distance along the screen',
     why: 'light 1 mm above the axis on a screen as it is added (facing back along x) read a centroid of \u22121 mm, the screen\u2019s own axis running the other way: an inverted image could be taken for an upright one (1 when both are given)',
     want: 1, tol: 0, unit: '',
@@ -22353,7 +22436,7 @@ const TESTS = [
     why: 'dragging the Lenses button onto the bench did nothing at all: now its list opens to pick or drag the lens from, and the click the browser sends as the button is let go over the bench does not close it (1 when both hold and no part was added)',
     want: 1, tol: 0, unit: '',
     run: J => {
-      const W = rigWin(), D = rigDoc(), b = [...D.querySelectorAll('.rt-rgroup')].find(x => /: Lenses$/.test(x.title)), bench = D.getElementById('bench'), r = b.getBoundingClientRect(), n = J.serialize().elements.length;
+      const W = rigWin(), D = rigDoc(), b = [...D.querySelectorAll('.rt-rgroup')].find(x => x.getAttribute('aria-label') === 'Free space: Lenses'), bench = D.getElementById('bench'), r = b.getBoundingClientRect(), n = J.serialize().elements.length;
       const ev = (t, type, x, y, buttons) => t.dispatchEvent(new W.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons, clientX: x, clientY: y }));
       const x = r.left + 10, y = r.top + 10;
       ev(b, 'pointerdown', x, y, 1); ev(b, 'pointermove', x + 3, y + 3, 1); ev(bench, 'pointermove', x + 80, y + 250, 1); ev(bench, 'pointerup', x + 80, y + 250, 0); ev(D.getElementById('stage'), 'click', x + 80, y + 250, 0);
@@ -25825,6 +25908,35 @@ const TESTS = [
     }),
   },
   {
+    name: 'A page reloaded in 3D is in 3D again, seen from where it was; reloaded in 2D it is in 2D',
+    why: 'the page as a reader has it: the bench turned to in 3D, the page reloaded: 3D, from the same camera (visits A59D and A59S: it came back in 2D); gone back to 2D and reloaded: 2D. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ W, wait, until }) => {
+      const J = () => W.JEKray, in3d = () => !!W.document.querySelector('.rt-stage.v3d'), out = [];
+      const again = async () => { W.__old = true; W.location.reload(); await until(() => !W.__old && J() && J().load && J().settled); await wait(400); };
+      const cam = () => { const c = J().view3d.camera(); return c ? [...c.p, ...c.t].map(v => v.toFixed(1)).join() : ''; };
+      J().load({ format: 'jekray', version: 1, light: LM.rays, elements: [bk7Lens({ name: 'Lens', x: 0 })] });
+      await J().view3d.set(true); await until(in3d); J().view3d.view('front'); await wait(1200); const was = cam();
+      await again(); await until(in3d, 300); await wait(300); out.push(in3d(), cam() === was);
+      await J().view3d.set(false); await wait(500); await again(); await wait(1500); out.push(!in3d());
+      if (!out.every(Boolean)) console.log('3D after a reload', JSON.stringify(out), was, cam());
+      return out.every(Boolean) ? 1 : 0;
+    }),
+  },
+  {
+    name: 'New bench asks for the bench to be saved only while it has changes not saved',
+    why: 'the page as a reader has it: a lens nudged by the keyboard: “save it first”; saved as a file with nothing changed since: the window says it has not changed, and asks for nothing (visit H1S took it that the save had not counted). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, W, wait }) => {
+      const words = async () => { D.getElementById('btnNew').click(); await wait(50); const t = D.querySelector('#newDialog p').innerText; D.getElementById('newCancel').click(); return [/save it first/.test(t), /has not changed since it was opened or saved/.test(t)].join(); };
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [bk7Lens({ name: 'Lens', x: 0 })] });
+      J.select('Lens'); benchKey('ArrowUp', { target: D.getElementById('bench') }); await wait(200); const a = await words();
+      W.HTMLAnchorElement.prototype.click = () => {}; D.getElementById('btnSaveFile').click(); await wait(100); const b = await words();
+      if (a !== 'true,false' || b !== 'false,true') console.log('new bench asks', a, b);
+      return a === 'true,false' && b === 'false,true' ? 1 : 0;
+    }),
+  },
+  {
     name: 'A Diffraction tab left for Rays is open again when the field is back; one left by hand stays left',
     why: 'the panel stayed on the Screen tab (SP-284). 1 when all hold',
     want: 1, tol: 0, unit: '',
@@ -26270,7 +26382,7 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, elements: [] });
       const typed = q => { if (D.getElementById('btnAddPart').getAttribute('aria-expanded') === 'true') D.body.click(); D.getElementById('btnAddPart').click(); const s = D.querySelector('.rt-psearch'); s.value = q; s.dispatchEvent(new W.Event('input')); return [...D.querySelectorAll('.rt-pbody [data-add]')].map(b => b.dataset.add); };
       const pal = k => { typed(''); D.querySelector('.rt-ptab.' + k).click(); };
-      pal('free'); const free = typed('laser'), lamp = typed('la'), tile = D.querySelector('.rt-pbody [data-add=source]').title; pal('fibre'); const fibre = typed('laser'); pal('free');
+      pal('free'); const free = typed('laser'), lamp = typed('la'), tile = D.querySelector('.rt-pbody [data-add=source]').title.split('\n')[0]; pal('fibre'); const fibre = typed('laser'); pal('free');
       D.body.click();
       D.getElementById('btnCmd').click(); const box = D.querySelector('#cmdDialog input'); box.value = 'laser'; box.dispatchEvent(new W.Event('input'));
       const cmd = [...D.querySelectorAll('#cmdList li')].filter(li => /Add a part/.test(li.textContent)).map(li => li.querySelector('.rt-cmdname').textContent), top = D.querySelector('#cmdList .rt-cmdname').textContent;
@@ -26646,6 +26758,7 @@ async function asReader(fn, { width = 1200, height = 700 } = {}) {
   const f = document.createElement('iframe'), wait = ms => new Promise(r => setTimeout(r, ms));
   const until = async (is, n = 600) => { for (let i = 0; i < n; i++) { if (is()) return true; await wait(50); } return false; };
   f.style.cssText = `position:absolute;left:-5000px;top:0;width:${width}px;height:${height}px;border:0`;
+  try { sessionStorage.removeItem('jek-3d-open'); } catch (err) { /* none */ }      // (a frame before this one, shut in 3D: the tab’s own store is every frame’s)
   f.src = '/jek/tools/' + (/[?&]dev=1/.test(location.search) ? 'jekray-dev.html' : 'jekray.html') + '?said';
   document.body.append(f);
   try {

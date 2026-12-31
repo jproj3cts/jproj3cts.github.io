@@ -54,7 +54,7 @@ export function applyUi(ui) {
     if (el && v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (plainVal(x)) vs(el)[k] = x;
   }
   setPins((Array.isArray(ui.pins) ? ui.pins : []).filter(id => typeof id === 'string' && pinOk(id)));
-  if (typeof ui.sel === 'string' && getEl(ui.sel)) selectOne(ui.sel);
+  if (typeof ui.sel === 'string' && getEl(ui.sel) && !LOCKED) selectOne(ui.sel);      // (a locked embed has no panel, and nothing to take hold of)
   traceScene();
   renderPanel(); requestRender();
   if (ui.v3d && typeof ui.v3d === 'object') {
@@ -176,17 +176,20 @@ async function shareLink() {
   showShare(url, hash, id, short && MADE.size === made);
   goal('share');
   try { await navigator.clipboard.writeText(url); document.getElementById('shareCopy').textContent = 'Copied'; }
-  catch (err) { document.getElementById('shareCopy').textContent = 'Copy'; }
+  catch (err) { /* the button still says Copy link */ }
 }
-/* the dialog on a link: a short one's id, and whether it was made before; without one, the bench is in the link */
-export function showShare(url, hash, id, before) {
+/* the dialog on a link: a short one's id, and whether it was made before; without one, the bench is in the link. listed: one
+   chosen from the list, by its name there, which may be of a bench since changed, or of another */
+export function showShare(url, hash, id, before, listed) {
   const dlg = document.getElementById('shareDialog'), box = document.getElementById('shareUrl'), note = document.getElementById('shareNote');
   shareLive(true);
   box.value = url;
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  const embed = () => { document.getElementById('shareEmbed').value = '<iframe src="' + esc(shareBase() + (document.getElementById('shareLocked').checked ? '?embed=locked' : '?embed') + hash) + '" width="800" height="500" style="border:0;max-width:100%" loading="lazy" title="' + esc('JEKray: ' + (project.name || 'bench')) + '"></iframe>'; document.getElementById('shareEmbedCopy').textContent = 'Copy embed code'; };
+  const embed = () => { document.getElementById('shareEmbed').value = '<iframe src="' + esc(shareBase() + (document.getElementById('shareLocked').checked ? '?embed=locked' : '?embed') + hash) + '" width="800" height="500" style="border:0;max-width:100%" loading="lazy" title="' + esc('JEKray: ' + (listed || project.name || 'bench')) + '"></iframe>'; document.getElementById('shareEmbedCopy').textContent = 'Copy embed code'; };
   document.getElementById('shareLocked').onchange = embed; embed();
-  if (id) { note.textContent = (before ? 'This is the link you made before, as the bench has not changed since. Anyone with it opens this bench, on the view and the part you had then' : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place') + ', and its sweeps ready to play. A copy of it is kept with your account until you delete the link below.'; linksList(id); }
+  document.getElementById('shareCopy').textContent = 'Copy link';
+  if (listed) { note.textContent = 'The link to ' + listed + '. Anyone with it opens the bench as it was when the link was made.'; document.getElementById('shareMake').hidden = false; linksList(id); }
+  else if (id) { note.textContent = (before ? 'This is the link you made before, as the bench has not changed since. Anyone with it opens this bench, on the view and the part you had then' : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place') + ', and its sweeps ready to play. A copy of it is kept with your account until you delete the link below.'; linksList(id); }
   else note.textContent = url.length.toLocaleString() + ' characters. ' + (url.length > SHARE_LONG
     ? 'That is long: some chat and email apps cut links this size. If it arrives cut short, send the .jekray file (Save .jekray) instead.'
     : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place, and its sweeps ready to play; nothing is uploaded, the bench travels in the link itself.');
@@ -203,6 +206,7 @@ function shareLive(on, why) {
 }
 /* the links there are, in the window; the one on show deleted, its address goes too */
 const linksList = current => shareLinksInto(document.getElementById('shareLinks'), { url: shortUrl, current, note: 'Each opens the bench as it was when the link was made.',
+  more: l => h('button', { type: 'button', class: 'rt-link', 'aria-label': 'Embed code of the link ' + l.id, title: 'The code that shows this bench in a web page', onclick: () => showShare(shortUrl(l.id), '#s=' + l.id, l.id, true, l.name) }, 'Embed code'),
   gone: async id => {
     for (const [k, v] of MADE) if (v === id) MADE.delete(k);
     await hooks.tasterRefresh();
@@ -276,12 +280,12 @@ export function wireShare() {
   {
     const dlg = document.getElementById('shareDialog');
     const failed = err => { if (!err.shown) toast('Could not make a link: ' + err.message, true); };
-    document.getElementById('btnShare').addEventListener('click', () => { document.getElementById('shareCopy').textContent = 'Copy'; Promise.resolve(shareWindow()).catch(failed); });
+    document.getElementById('btnShare').addEventListener('click', () => { document.getElementById('shareCopy').textContent = 'Copy link'; Promise.resolve(shareWindow()).catch(failed); });
     document.getElementById('shareMake').addEventListener('click', e => { e.target.disabled = true; shareLink().catch(failed).finally(() => { e.target.disabled = false; }); });
     document.getElementById('shareClose').addEventListener('click', () => dlg.close());
     for (const [b, t] of [['shareCopy', 'shareUrl'], ['shareEmbedCopy', 'shareEmbed']]) document.getElementById(b).addEventListener('click', e => {
       const box = document.getElementById(t); box.select(); e.target.style.minWidth = e.target.offsetWidth + 'px';      // (its word changes: the button keeps its size, and the ones beside it their places)
-      for (const [o, l] of [['shareCopy', 'Copy'], ['shareEmbedCopy', 'Copy embed code']]) if (o !== b) document.getElementById(o).textContent = l;
+      for (const [o, l] of [['shareCopy', 'Copy link'], ['shareEmbedCopy', 'Copy embed code']]) if (o !== b) document.getElementById(o).textContent = l;
       navigator.clipboard.writeText(box.value).then(() => { e.target.textContent = 'Copied'; }, () => { document.execCommand('copy'); e.target.textContent = 'Copied'; });
     });
   }

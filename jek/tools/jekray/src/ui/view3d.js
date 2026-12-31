@@ -9,7 +9,7 @@ import { ffSag } from '../core/freeform.js';
 import { grinDesign } from '../core/grin.js';
 import { VOL_ROWS, BEAM_Z, Z_MAX } from '../core/constants.js';
 import { clamp } from '../../../shared/core/limits.js';
-import { TEST_MODE } from '../../../shared/core/runtime.js';
+import { LOCKED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
 import { fmtIrr, fmtLine } from '../core/format.js';
 import { MOD_COLOURS } from '../core/modulators.js';
@@ -118,7 +118,7 @@ export const V3D = (() => {
   // those it wants (the left button, as a rule: turning and panning stay the view's)
   let tool = null;
   // what the tool asks of the view: no parts taken hold of (picking faces)
-  const noParts = () => !!(tool && tool.noParts && tool.noParts());
+  const noParts = () => LOCKED || !!(tool && tool.noParts && tool.noParts());      // (a locked embed: its parts are looked at, not taken hold of)
 
   // fibre, electronic and chip parts (and drawings) are not drawn in 3D: their tab still opens there
   const blockers = id => project.elements.filter(e => e.bench === id && !FREE_3D.has(e.type) && !NET_3D.has(e.type));
@@ -223,6 +223,7 @@ export const V3D = (() => {
     const lines = touch ? ['One finger turns the view, two pan and zoom', 'Tap a part to move it, again to turn it']
       : [(ctrl === 'default' ? 'Right-drag to turn the view, or click a face of the cube' : 'Drag to turn the view, or click a face of the cube') + ' \u00b7 ' + (ctrl === 'default' ? 'Ctrl+right-drag to slide it \u00b7 Scroll' : 'Two fingers to slide it \u00b7 Pinch') + ' to zoom \u00b7 F to fit', 'Click a part to move it, again to turn it'];
     // (as it was, it is let be: its place is looked for by the styles of all the stage)
+    if (LOCKED) lines[1] = '';
     const words = lines[0] + '\n' + lines[1] + draw;
     if (D.hintWords !== words) { D.hint.replaceChildren(h('div', null, lines[0]), h('div', null, lines[1] + draw)); D.hintWords = words; }
   }

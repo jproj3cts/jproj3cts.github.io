@@ -9,7 +9,7 @@ import { labelBoxes } from './drawings.js';
 import { wireBoxes } from './boxes.js';
 import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
 import { autosaveText, keeper, scheduleSave, wireAutosave } from '../io/autosave.js';
-import { DESIGNER, PAGE_MODE, PAGE_QUERY, cloud, cloudOpening } from '../core/constants.js';
+import { DESIGNER, PAGE_MODE, PAGE_QUERY, appStoreKey, cloud, cloudOpening } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { glassInfo, refIndex } from '../core/glass.js';
 import { atomLines, gasDamping, sphereAlpha, trapAlpha, trapPhysics, waterViscosity } from '../core/traps.js';
@@ -245,6 +245,16 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   }
   // (an address that asks for something, a cloud bench, a new bench or an example, gets that and no welcome)
   else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !location.hash && !/[?&](demo=|tour=|examples|pro\b|ex=)/.test(location.search) && firstVisit()) openWelcome();
+  // the 3D view, open as the page was reloaded (or left to sign in), is open again from the same camera. Written only as the
+  // page goes, and in this tab's own store: a page that failed in 3D, and another visit, start in 2D
+  if (!TEST_MODE && !EMBED && !DESIGNER) {
+    const KEY = appStoreKey('jek-3d-open');
+    try {
+      const was = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY);
+      if (was && restored && !blankFirst && !exArr && !ig && !/[#?&]demo=/.test(arrived)) V3D.open(JSON.parse(was).cam);
+    } catch (err) { /* in 2D */ }
+    window.addEventListener('pagehide', () => { try { const c = V3D.active() && V3D.api.camera(); if (c) sessionStorage.setItem(KEY, JSON.stringify({ cam: { p: c.p, t: c.t } })); else sessionStorage.removeItem(KEY); } catch (err) { /* in 2D next time */ } });
+  }
   // the Optics designer: its design open, the page its workspace; a bench: its designs in the cloud that moved on, offered
   if (DESIGNER) opticShow();
   else if (restored && accountsOn()) whenAccount(() => setTimeout(opticOffers, 2500));

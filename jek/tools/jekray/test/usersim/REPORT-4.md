@@ -13,7 +13,7 @@ The faults are in `NEW-BUGS.md` (NB-1 to NB-63); what is left there is NB-10, NB
 
 ## Decisions asked of the owner (recommendation)
 All fourteen agreed, 31 Dec 2026; 14 in the Optics designer's own session.
-1. The laser lock's light levels shared over several workers, as sweeps are (yes, as a piece of its own).
+1. The laser lock's light levels shared over several workers, as sweeps are (tried 31 Dec: 25.3 to 24.0 s on four cores, so not kept).
 2. Forty parts stacked on each other trace slowly (leave).
 3. A group that keeps whole mounted parts, NB-19 (yes; done).
 4. Display › Field intensity's logarithmic scales left weak beams dark: a beam's strength goes on the scale too (yes; done, `log-scale.test.mjs`).
@@ -39,7 +39,7 @@ All fourteen agreed, 31 Dec 2026; 14 in the Optics designer's own session.
 - Panels: not widenable; opens on Readout after a sensor's Readout; Pro mark on Optimise; "Limited to 1.7573593 or more" with no why;
   Optimise's choices cut off; the overlap warning in the part's own panel; the servo's Sign tooltip; Undo naming every step.
 - The page: small-screen crowding; "New bench" saying save it first after a save; the logo leaving the page; the 3D view after a reload;
-  embed code on links already made; handles on a locked embed; icons and tips of the parts rail.
+  embed code on links already made; handles on a locked embed; icons and tips of the parts rail. (done)
 
 ## Seen, and recommended to leave
 Dark current of a photodiode; a conic for a bench lens's face; a surface in air; the balanced detector's own post and its snapping to a beam;

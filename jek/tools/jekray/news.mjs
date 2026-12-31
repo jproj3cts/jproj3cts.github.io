@@ -7,6 +7,13 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'JEKray’s <b>logo</b> opens its product page in a new tab, so your bench stays open.',
+    '<b>New bench</b> asks you to save only when there are unsaved changes.',
+    'Reload the page in <b>3D</b> and it opens in 3D again, from the same place.',
+    'In an <b>embed with its parts locked</b>, no part is selected and none can be moved in 3D.',
+    'Each link in the <b>Share</b> window has its embed code.',
+    'In a window under 1100 pixels wide, a part’s panel takes the <b>Bench panel</b>’s place until the part is put down.',
+    'The <b>parts bar</b>’s tips list the parts under each button and say what a part does, and six icons are redrawn.',
     '<b>Tolerancing</b> traces a worst case with every setting at its limit, names its distribution, and marks results that are out of date.',
     '<b>Stop</b> a sweep while its steps are being worked out: it goes back to where it began.',
     '<b>Enter</b> in a number box takes the value and stays in the box; the arrows go from row to row.',

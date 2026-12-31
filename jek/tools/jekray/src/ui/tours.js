@@ -28,7 +28,7 @@ import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots
 import { screenStats } from '../engines/screen-stats.js';
 import { loopClosedHere } from '../engines/loop.js';
 import { STUDIES, keepStudy, studiesNew, studiesOf } from '../engines/data-export.js';
-import { changed, fitView, suppressEls, toast , markUnsaved } from './actions.js';
+import { changed, fitView, suppressEls, toast, markUnsaved, unsaved } from './actions.js';
 import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
 import { exportLayout } from '../io/layout.js';
 import { openJekray, opening, openProjectData } from '../io/open.js';
@@ -1057,7 +1057,11 @@ export function wireTours() {
   }
 
   document.getElementById('btnNew').addEventListener('click', () => {
-    if (project.elements.length) newDlg.showModal(); else startNewBench();
+    if (!project.elements.length) { startNewBench(); return; }
+    // (as Save's dot has it: a bench just saved is not asked to be saved. A designer's own words have no such line)
+    const ask = document.getElementById('newSave'), kept = document.getElementById('newSaved');
+    if (ask && kept) { ask.hidden = !unsaved; kept.hidden = unsaved; }
+    newDlg.showModal();
   });
 
   document.getElementById('newCancel').addEventListener('click', () => newDlg.close());

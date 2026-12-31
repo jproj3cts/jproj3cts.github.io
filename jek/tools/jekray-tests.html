@@ -25825,6 +25825,19 @@ const TESTS = [
     }),
   },
   {
+    name: 'New bench asks for the bench to be saved only while it has changes not saved',
+    why: 'the page as a reader has it: a lens nudged by the keyboard: “save it first”; saved as a file with nothing changed since: the window says it has not changed, and asks for nothing (visit H1S took it that the save had not counted). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, W, wait }) => {
+      const words = async () => { D.getElementById('btnNew').click(); await wait(50); const t = D.querySelector('#newDialog p').innerText; D.getElementById('newCancel').click(); return [/save it first/.test(t), /has not changed since it was opened or saved/.test(t)].join(); };
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [bk7Lens({ name: 'Lens', x: 0 })] });
+      J.select('Lens'); benchKey('ArrowUp', { target: D.getElementById('bench') }); await wait(200); const a = await words();
+      W.HTMLAnchorElement.prototype.click = () => {}; D.getElementById('btnSaveFile').click(); await wait(100); const b = await words();
+      if (a !== 'true,false' || b !== 'false,true') console.log('new bench asks', a, b);
+      return a === 'true,false' && b === 'false,true' ? 1 : 0;
+    }),
+  },
+  {
     name: 'A Diffraction tab left for Rays is open again when the field is back; one left by hand stays left',
     why: 'the panel stayed on the Screen tab (SP-284). 1 when all hold',
     want: 1, tol: 0, unit: '',

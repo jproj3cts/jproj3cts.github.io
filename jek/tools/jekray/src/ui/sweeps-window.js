@@ -1,7 +1,8 @@
 import { ELEC } from '../engines/elec.js';
 import { driveButtons, driveFrom, driveTo } from './drives.js';
 import { h } from '../../../shared/ui/dom.js';
-import { selected } from '../state/elements.js';
+import { holderOf, selected } from '../state/elements.js';
+import { holderKind, kinLimit } from '../core/holders.js';
 import { showAboveDock } from './render.js';
 import {
   beginEdit, bindSync, endEdit, enterStays, fid, numInput, panelInto, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay,
@@ -263,6 +264,17 @@ function fillDrives() {
     return h('div', { class: 'rt-driveline', 'data-drive': g.id }, B.btn, h('b', null, driveFrom(g)), h('span', null, 'moves ' + driveTo(g)), B.say);
   })));
 }
+/* what a sweep moves besides its setting: an optic in a kinematic mount turns about the mount's ball, off its middle (within
+   the adjuster's reach: turned further, the holder is put down again facing the new way), '' for any other */
+function pivotSaid(el, path) {
+  const tilt = path === 'angle' || path === 'held.tilt';
+  if (!tilt && path !== 'tip' || holderKind(el) !== 'ring') return '';
+  const H = holderOf(el), sw = el.sweeps[path], lim = kinLimit(el), from = path === 'angle' && el.held ? el.held.post || 0 : 0;
+  if (!H || H.optic !== el || !H.bodies.some(b => b.stock && b.stock.piece === 'mount' && b.stock.pivot)) return '';
+  const off = v => Math.abs(((v - from) % 360 + 540) % 360 - 180);
+  if (Math.max(off(sw.min), off(sw.max)) > lim) return '';
+  return 'Its mount turns it about the ball at the plate\u2019s corner, so its ' + (tilt ? 'X and Y move' : 'X, Y and Z move') + ' as well.';
+}
 function fillPlay() {
   const box = document.getElementById('swPlayList'), note = document.getElementById('swPlayNote');
   const list = allSweeps();
@@ -342,6 +354,7 @@ function fillPlay() {
         if (v0 !== undefined) back.textContent = 'Back to ' + (typeof v0 === 'number' ? fmtNum(v0) : swNone(path)) + (unit && typeof v0 === 'number' ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
         // (its line kept for as long as it plays: how fast it goes is said and unsaid as it does, and the rows under it moved each time)
         sub.hidden = !status.textContent && back.hidden && !isPlaying(el, path);
+        if (!status.textContent) { const p = pivotSaid(el, path); if (p) { status.textContent = p; sub.hidden = false; } }
         if (!sub.hidden && !status.textContent && back.hidden) status.textContent = '\u00a0';
         const f = r ? sweepJobSaid().frac : 0;
         pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));

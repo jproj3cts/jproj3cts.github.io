@@ -4491,6 +4491,25 @@ const TESTS = [
     },
   },
   {
+    name: 'A mounted mirror\u2019s Angle swept starts 0.05\u00b0 either way, and its row says that the mount\u2019s ball moves X and Y with it, as it does; with no mount neither is said',
+    why: 'it started at -105 to -75, and X and Y moved by 10 \u00b5m, some 30 fringes, with no word (visit D54S). 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [], M = { type: 'mirror', id: 'M', name: 'M', x: 0, y: 90, angle: -90, length: 25.4 };
+      const row = () => { const r = D.querySelector('#swPlayList .rt-swsub'); return r && !r.hidden ? r.textContent : ''; }, xy = () => [J.byName('M').x, J.byName('M').y];
+      for (const mounted of [false, true]) {
+        J.load(bench('pivot', [src({ name: 'HeNe', width: 2, rays: 5 }), { ...M }])); J.select('M'); await wait(60);
+        if (mounted) { const s = [...D.querySelectorAll('#panel select')].find(q => [...q.options].some(o => o.value === 'kin')); s.value = 'kin'; s.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); await wait(100); J.select('M'); await wait(60); }
+        D.querySelector('#panel input[data-path="angle"]').closest('.rt-pt-row').querySelector('.rt-sweep-toggle').click(); await wait(100);
+        const s = J.byName('M').sweeps.angle, was = xy(); out.push(s.min === -90.05 && s.max === -89.95, /X and Y move/.test(row()) === mounted);
+        J.setParam('M', 'angle', -89.95); J.trace(); const now = xy(), by = Math.hypot(now[0] - was[0], now[1] - was[1]); out.push(mounted ? by > 0.005 && by < 0.05 : by === 0);
+        D.getElementById('sweepsClose').click();
+      }
+      if (!out.every(Boolean)) console.log('pivot', JSON.stringify({ out, row: row(), at: xy() }));
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
+  {
     name: 'A sweep paused away from where it began says so on its row and goes back when pressed, after one play or two and wherever its slider or a drag then takes it; typed since, or playing, it does not',
     why: 'Pause leaves the setting where it stopped, and nothing on the screen said what it had been',
     want: 1, tol: 0, unit: ' (1 = as described)',

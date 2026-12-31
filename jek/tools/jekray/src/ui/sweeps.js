@@ -3,7 +3,7 @@ import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, future, project, selectedId } from '../state/project.js';
 import { CLOCK, CLOCK_ID, clockT, setClockT, drivesHold, viewTime } from '../state/clock.js';
-import { fieldDec, getEl, lightOf, holdersFor, serialize } from '../state/elements.js';
+import { benchNms, fieldDec, getEl, lightOf, holdersFor, serialize } from '../state/elements.js';
 import { loopClosedHere, loopTake } from '../engines/loop.js';
 import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
@@ -140,6 +140,10 @@ function cavityRange(path, v, el) {
   }
   return null;
 }
+/* a mirror's Angle starts at this either way (degrees): at each end the returned beam is tilted by twice it, some 3 fringes
+   across each millimetre of a red beam in an interferometer. (Light longer than 0.1 mm, an RF bench's, has no fringes that
+   close: as any other part's) */
+const MIRROR_TURN = 0.05;
 /* the range a setting's sweep starts with: v what it is set to, el its part */
 export function sweepDefault(path, v, el) {
   const last = path.split('.').pop();
@@ -150,6 +154,7 @@ export function sweepDefault(path, v, el) {
   }
   const cav = cavityRange(path, v, el);
   if (cav) return { min: cav[0], max: cav[1], freq: 0.5, phase: 0, wave: 'sine' };
+  if (path === 'angle' && el && el.type === 'mirror' && !el.mmw && !benchNms().some(nm => nm > 1e5)) return { min: +(v - MIRROR_TURN).toFixed(6), max: +(v + MIRROR_TURN).toFixed(6), freq: 0.5, phase: 0, wave: 'sine' };
   let lo, hi;
   if (last === 'R' && v === null) { lo = 100; hi = 1000; }
   else if (last === 'reflect') { lo = 0; hi = 100; }

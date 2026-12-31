@@ -1686,12 +1686,15 @@ export function niceStep(target) {
   return 10 * p;
 }
 function drawScaleBar() {
-  const mm = niceStep(90 / V().scale);
-  const px = mm * V().scale;
-  const words = fmtLen(mm), x = 14;
+  const x = 14, map = exporting ? null : document.getElementById('minimap'), room = map && !map.hidden ? map.offsetLeft - 8 : Infinity;
   ctx.font = '11px ' + getCss('--jek-mono');
+  // (shorter where the map stands in the way of its end)
+  let mm, px, words, end;
+  for (const want of [90, 50, 25, 12]) { mm = niceStep(want / V().scale); px = mm * V().scale; words = fmtLen(mm); end = x + px + 8 + ctx.measureText(words).width; if (end + 6 <= room) break; }
   // above the bench's tabs, and above the switches at its foot where they come as far left as it does
-  const y = H - (exporting ? 16 : clearOfSwitches(x + px + 16 + ctx.measureText(words).width, 44, 10, W));
+  const y = H - (exporting ? 16 : clearOfSwitches(end + 8, 44, 10, W));
+  // on a backing, so it reads over a part
+  if (!exporting) { ctx.fillStyle = getCss('--rt-over'); ctx.beginPath(); ctx.roundRect(x - 6, y - 10, end - x + 12, 16, 4); ctx.fill(); }
   ctx.strokeStyle = lightLayer ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.7)';           // dark with its words on a light bench
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + px, y); ctx.lineTo(x + px, y - 5); ctx.stroke();

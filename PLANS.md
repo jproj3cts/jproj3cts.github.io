@@ -162,7 +162,10 @@ would open a new tab beside the bench they are meant for.
   are. Not started, the owner's to decide: both ask for their levels as they go, and would have to wait for them.
 
 ## Later (agreed as the proper model, not scheduled)
-
+  Tried 31 Dec 2026, not kept: the closed loop's levels shared over helper workers, the same numbers to the last digit, took the
+  `green-pdh-lock` example from 25.3 to 24.0 s on four cores (the helpers start late and compete with the page's own field, and
+  much of the wait is the run in time). Seen then: after the loop's answer, that example's light averaged over a cycle (`steady`)
+  runs on for some 50 s in one worker. Whether that can be shared has not been looked at.
 - **Coherent ray sums in Rays.** Rays carry no phase today, so in Rays a detector reached by one laser's light by two
   paths refuses its reading. The proper model: each ray carries an amplitude and its optical path, added as fields.
 - **Mixing of unrelated tones in the electronics.** Two tones with no common period (1 kHz and 1.1 kHz) through a

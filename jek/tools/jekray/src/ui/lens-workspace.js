@@ -687,7 +687,10 @@ const placesOf = P => { let z = 0; const m = new Map(); P.surfaces.forEach((s, j
 /* after a part is taken out: the others have not moved, so the thickness before it is now all the way to the next; or a
    solve on that thickness has moved them */
 function saidGone(i, was) {
-  const P = WS && designPrescription(WS.asm); if (!P || !(i > 0 && i < P.surfaces.length)) return;
+  const P = WS && designPrescription(WS.asm), n = P ? P.surfaces.length : 0; if (!n) return;
+  // (the first or the last of them: which is now)
+  if (i <= 0) { toast('Taken out. ' + surfaceName(P, surfaceParts(P), 0) + ' now comes first.'); return; }
+  if (i >= n) { toast('Taken out. ' + surfaceName(P, surfaceParts(P), n - 1) + ' now comes last, ' + wsFmt(P.image, 5) + ' mm before the image.'); return; }
   const now = placesOf(P), stayed = !was || now.every(z => was.some(q => Math.abs(q - z) < 1e-6)), who = surfaceName(P, surfaceParts(P), i - 1) + '’s thickness is now ' + wsFmt(P.gaps[i - 1], 5) + ' mm';
   toast(stayed ? 'Taken out. The parts either side have not moved: ' + who + '.' : 'Taken out. ' + who + ', where its solve or pickup puts it: what is after it has moved.');
 }
@@ -983,7 +986,8 @@ function putMirror(asm, at, kind) {
   checkpoint(); const r = insertMirror(asm, designPrescription(asm), at, kind); if (typeof r === 'string') { toast(r, true); return; } followNew(asm, r.id); WS.sel = -1; changed(true); renderWs(); saidPut(r);
 }
 function takeOut(asm, sel) {
-  checkpoint(); const was = placesOf(designPrescription(asm)), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel, was);
+  // (at: where what goes began, a part's first surface where the whole of it goes)
+  checkpoint(); const P0 = designPrescription(asm), sp = surfaceParts(P0)[sel], n0 = P0.surfaces.length, was = placesOf(P0), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sp && n0 - designPrescription(asm).surfaces.length === sp.n ? sel - sp.j : sel, was);
 }
 /* a row's right-click menu: only what that row can take */
 function rowMenu(x, y, i) {

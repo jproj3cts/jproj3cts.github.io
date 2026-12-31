@@ -208,5 +208,17 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
   const i = p.locator('.rt-ldata input[aria-label*="adius"]').first(); await i.click(); await p.keyboard.press('Control+A'); await p.keyboard.type('70'); await p.keyboard.press('Enter'); await p.waitForTimeout(500); const edited = await dot(); out.push(await fresh());
   say('17 a new design says nothing of the ready-made one, and says what became of one that was changed', edited && out.join('|') === '0,false|0,false|0,false|1,false', [edited, out]);
 }
+{
+  // the first lens of a design taken out, and the last: said, as one in the middle is (a lens, the stop, a lens, read from a .zmx)
+  const surf = (n, c, t, more = []) => ['SURF ' + n, ...more, '  TYPE STANDARD', '  CURV ' + c, '  DISZ ' + t, ...(n && n < 6 ? ['  DIAM 8 1 0 0 1 ""'] : [])], glass = ['  GLAS N-BK7 0 0 1.5168 64.17'];
+  const zmx = ['VERS 140124 258 36214', 'MODE SEQ', 'UNIT MM X W X CM MR CPMM', 'ENPD 8', 'FTYP 0 0 1 1 0 0 0', 'YFLN 0', 'WAVM 1 0.55 1', 'PWAV 1', ...surf(0, 0, 'INFINITY'), ...surf(1, 0.02, 4, glass), ...surf(2, -0.02, 3), ...surf(3, 0, 3, ['  STOP']), ...surf(4, 0.01, 3, glass), ...surf(5, -0.01, 25), ...surf(6, 0, 0)].join('\n');
+  const p = await page(), out = [];
+  await p.evaluate(async t => { const d = new DataTransfer(); d.items.add(new File([t], 'two.zmx')); document.getElementById('lensWs').dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })); await new Promise(f => setTimeout(f, 1500)); }, zmx);
+  for (const k of [1, 2, 5]) {              // (its first lens, by its front and by its back, and its last)
+    await p.locator('.rt-ldata table.rt-ltable tbody tr').nth(k).locator('td').first().click(); await p.waitForTimeout(200); await p.getByRole('button', { name: 'Remove', exact: true }).click(); await p.waitForTimeout(400);
+    out.push(await p.evaluate(() => { const t = document.getElementById('lensToast'); return t.classList.contains('show') ? t.textContent : 'nothing said'; })); await p.locator('#lensWs button[aria-label="Undo"]').click(); await p.waitForTimeout(400);
+  }
+  say('18 a lens taken out at either end is said', [0, 1].every(i => /^Taken out\. .*now comes first\./.test(out[i])) && /^Taken out\. .+ now comes last, [\d.]+ mm before the image\./.test(out[2]), out);
+}
 await b.close(); srv.close();
 process.exit(failed ? 1 : 0);

@@ -6298,6 +6298,18 @@ const TESTS = [
     },
   },
   {
+    name: 'A wavefront sensor says 0 for a slope that is only the sum\u2019s rounding',
+    why: 'a beam straight on, noise off: Tilt across and Tilt up read 0 mrad, no Zernike term reads \u22120.0; turned by 0.01 mrad, the tilt is said (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r))), txt = () => D.getElementById('panel').textContent;
+      const at = async a => { J.load(bench('wfs', [src({ id: 'L', name: 'L', x: -100, y: 0, angle: a * 180 / Math.PI, power: 1, width: 1, rays: 1, gauss: true, w0: 1 })])); const n = J.add('wfs'); Object.assign(J.byName(n), { x: 0, y: 0, angle: 180, noise: false }); J.select(n, 'frame'); await wait(); await wait(); return txt(); };
+      const t = await at(0), u = await at(1e-5), flat = /Tilt across0 mrad/.test(t) && /Tilt up0 mrad/.test(t), zero = !/\u22120\.0(?!\d)/.test(t) && !/\de-\d/.test(t), said = +((u.match(/Tilt across\u2212?([0-9.]+) mrad/) || [])[1]), lean = Math.abs(said - 0.01) < 0.002;
+      if (!(flat && zero && lean)) console.log('wfs rounding', JSON.stringify({ flat, zero, said, t: t.slice(0, 400), u: u.slice(0, 200) }));
+      return flat && zero && lean ? 1 : 0;
+    },
+  },
+  {
     name: 'A wavefront sensor\u2019s panel follows its settings as they are typed, and its buttons still work after',
     why: 'Pitch typed 0.2: Spot width and Lenslets are worked out again (5.12 mm of pixels hold 25 \u00d7 25 whole ones); Put the pixels at the focus moves them; the exposure\u2019s tick and Readout\u2019s Show take (1 when all hold)',
     want: 1, tol: 0, unit: '',

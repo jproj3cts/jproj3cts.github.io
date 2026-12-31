@@ -100,18 +100,20 @@ export function wfsSection(el, picture) {
     for (const n of [cv, rows, terms, key]) n.classList.toggle('rt-stale', !!old);
     if (!C) return;
     const W = wfsRead(el, C), F = W && W.fit, r = [];
+    // (under a millionth of a pixel at the pixels, less than one count moves a spot by, a slope is the sum's own rounding: 0)
+    const least = W ? 1e-6 * ccdGrid(C.of).px / W.d : 0, slope = v => (Math.abs(v) < least ? 0 : v), height = v => (F && v < least * F.a ? 0 : v);
     if (!(C.mW > 0)) r.push(['Light', 'None reaches its pixels']);
     else if (!F) r.push(['Lenslets lit', String(W.spots.length)], ['', 'Too few to say how the wavefront lies.']);
     else {
-      r.push(['Lenslets lit', String(W.spots.length)], ['Tilt across', fig(F.tiltU * 1e3) + ' mrad']);
-      if (!F.line) r.push(['Tilt up', fig(F.tiltV * 1e3) + ' mrad']);
+      r.push(['Lenslets lit', String(W.spots.length)], ['Tilt across', fig(slope(F.tiltU) * 1e3) + ' mrad']);
+      if (!F.line) r.push(['Tilt up', fig(slope(F.tiltV) * 1e3) + ' mrad']);
       r.push(['Wavefront radius', Math.abs(F.curv) * F.a * F.a / 2 < W.nm * 1e-6 / 20 ? 'flat, to a twentieth of a wave' : fig(1 / Math.abs(F.curv), 4) + ' mm, ' + (F.curv > 0 ? 'converging' : 'diverging')]);
       if (F.line) r.push(['', 'Its light is a fan of rays in the bench\u2019s plane, on one row of lenslets. For the whole wavefront, use Gaussian beams or the diffracted field.']);
       else {
-        const s = F.rms / (W.nm * 1e-6);
-        r.push(['RMS', fig(F.rms * 1e6) + ' nm (' + fig(s) + ' waves), ' + OFF_SAYS[A.off]], ['Peak to valley', fig(F.pv * 1e6) + ' nm']);
+        const s = height(F.rms) / (W.nm * 1e-6);
+        r.push(['RMS', fig(height(F.rms) * 1e6) + ' nm (' + fig(s) + ' waves), ' + OFF_SAYS[A.off]], ['Peak to valley', fig(height(F.pv) * 1e6) + ' nm']);
         if (s < 0.1) r.push(['Strehl ratio', Math.exp(-((2 * Math.PI * s) ** 2)).toFixed(3) + ' (from the RMS)']);
-        r.push(['Pupil', fig(2 * F.a) + ' mm across'], ['Left of the slopes', fig(F.left * 1e6) + ' \u00b5rad RMS']);
+        r.push(['Pupil', fig(2 * F.a) + ' mm across'], ['Left of the slopes', fig(slope(F.left) * 1e6) + ' \u00b5rad RMS']);
       }
       const near = W.spots.filter(q => Math.max(Math.abs(q.du), Math.abs(q.dv)) > 0.8 * wfsMost(A, W.nm) * W.d).length;
       if (near) r.push(['', near + (near === 1 ? ' spot is near the edge of its cell' : ' spots are near the edges of their cells') + '. A steeper wavefront would move spots into the next cell, and be read wrongly.']);
@@ -121,7 +123,7 @@ export function wfsSection(el, picture) {
     const s2 = JSON.stringify([r, F && F.coef]);
     if (s2 !== sig) {
       sig = s2; rows.replaceChildren(h('dl', null, ...r.flatMap(([a, b2]) => [h('dt', null, a), h('dd', null, b2)])));
-      terms.replaceChildren(...(F && F.coef ? [h('h3', null, 'Zernike terms'), h('table', { class: 'rt-ltable rt-lzern' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Term'), h('th', { scope: 'col' }, 'nm'))), h('tbody', null, ...F.coef.map((v, i) => h('tr', null, h('td', null, ZERNIKE_NAMES[i + 1]), h('td', { class: 'mono' }, (v * 1e6).toFixed(1).replace('-', '\u2212'))))))] : []));
+      terms.replaceChildren(...(F && F.coef ? [h('h3', null, 'Zernike terms'), h('table', { class: 'rt-ltable rt-lzern' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Term'), h('th', { scope: 'col' }, 'nm'))), h('tbody', null, ...F.coef.map((v, i) => h('tr', null, h('td', null, ZERNIKE_NAMES[i + 1]), h('td', { class: 'mono' }, (v * 1e6).toFixed(1).replace(/^-(?=0\.0$)/, '').replace('-', '\u2212'))))))] : []));
     }
     const d = A.show + '|' + A.off;
     if (C !== shown || d !== drawn) { shown = C; drawn = d; (A.show === 'map' ? map : frame)(C, W); }

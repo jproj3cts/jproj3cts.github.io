@@ -18,8 +18,10 @@ How to keep it:
 - **Guided Labs** (Peiyao's, with edits by the owner's session; branch `feature/guided-labs`, its pull request open). Lessons on the bench, `src/ui/guided-labs.js`
   and `src/core/lessons.js`. Done: lesson files read safely, a teacher's unfinished lab kept, JEKray's own look, Photon
   (`jek/assets/img/photon-education.svg` in the lessons, `photon.svg` everywhere else), tests and docs. Settled (owner, 31 Dec 2026): no
-  toolbar button or homepage card for now, and it launches as an experiment tried with lecturers; teaching is to be a paid feature, perhaps above JEKrayPro. **Open, before it is merged**: how students get in
-  (the owner's lean: by invitation from a teacher's account, with a link that carries the bench), and with it whether a student's CSV needs an account.
+  toolbar button or homepage card for now, and it launches as an experiment tried with lecturers; teaching is to be a paid feature, perhaps above JEKrayPro. Students need no account and
+  put a name (and class) on their work; their CSV is free (built). The two built-in labs stay open to everyone. A teacher chooses marked places or free placement (built).
+  Teachers see their students' readings, from the first version (owner, 31 Dec 2026). **Open, before it is merged**: the invitation link, the class page and
+  handing in, which need the API; the plan is to be agreed first.
 - **The Optics designer after its QA campaign, what is left** (owner's session, branch `claude/cool-faraday-2ux2r8`; restore point `pre-qa-optics`, `4ec5558`: never push to it, merge into it or
   delete it). The fixes and the ten changes the owner agreed on 30 Dec 2026 are on main. Open: the smaller questions in `jek/tools/jekray/test/usersim/OPTIC-BUGS.md`, with OD-70 and OD-71. Decided:
   the aperture, the F-number solve and the merit's FNO and NA terms stay paraxial (old files are unchanged); on the bench the image screen follows its design, the sources do not.

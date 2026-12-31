@@ -37,6 +37,10 @@ export function cleanLesson(file, normPart) {
       };
     }),
     controls: (Array.isArray(file.controls) ? file.controls : []).filter(c => c && key(c.key) && Number.isFinite(c.min) && Number.isFinite(c.max)).map(c => ({ key: c.key, min: c.min, max: c.max })),
+    // where students put the parts: marked places, or free (a lab of a teacher's own); and the light (mW) each screen and
+    // detector gets in the teacher's layout, part by part, which a free layout is held to
+    placement: file.kind === 'custom' && file.placement === 'free' ? 'free' : 'set',
+    light: (Array.isArray(file.light) ? file.light : []).filter(q => q && Number.isInteger(q.n) && q.n >= 0 && q.n < elements.length && q.mw > 0 && Number.isFinite(q.mw)).map(q => ({ n: q.n, mw: q.mw })),
     pinned: (Array.isArray(file.pinned) ? file.pinned : []).filter(key),
   };
   if (file.pdf !== undefined) {
@@ -67,4 +71,15 @@ export function fringeSpacing(cut) {
   const n = peaks.reduce((a, b, j) => (Math.abs(b) < Math.abs(peaks[a]) ? j : a), 0);
   if (!(peaks[n - 1] < 0 && peaks[n + 1] > 0)) return null;
   return { left: peaks[n - 1], right: peaks[n + 1], y: (peaks[n + 1] - peaks[n - 1]) / 2 };
+}
+
+/* Rows as CSV (RFC 4180, with the mark that has Excel read it as UTF-8). Words that a spreadsheet would run as a formula
+   are led by an apostrophe: a student types them and a teacher opens them. */
+export function lessonCsv(rows) {
+  const cell = v => {
+    if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '';
+    const s = /^[=+\-@\t\r]/.test(v) ? "'" + v : String(v);
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  return '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }

@@ -11,6 +11,9 @@ open and comes back when you leave it.
 
 Open **File › Guided Labs…**. A bench from the cloud has to be closed first (**File › New bench**).
 
+A lab begins by asking whose work it is. The name and the class or group are optional and need no account. The name is
+shown at the top of each slide, where it can be changed, and is on every row of the readings.
+
 ## The two built-in labs
 
 | Lab | What the student measures | What it comes to |
@@ -32,13 +35,25 @@ the traced pulses for the speed of light. **Adapt** opens a copy of either lab t
 A lab you are making is kept in this browser as you go. If the page closes, Guided Labs offers it again under
 **Carry on**. **Save locally** keeps the finished lab in this browser alone.
 
+### Marked places or free placement
+
+**Placing the parts**, in **Student settings**, sets how much of the layout students work out for themselves.
+
+| Setting | What the student does | What Check layout asks for |
+|---|---|---|
+| Marked places | Puts each part on its own mark, already facing the right way | Every part on its mark |
+| Free | Chooses where each part goes, drags it to move it, and types its position and angle. Every part starts at 0° | Every part on the bench, and at least a tenth of the light your own layout sends to each screen and detector |
+
+With free placement the layout diagram is not shown, and students can go on moving and turning the parts for the rest of
+the lab. The two built-in labs have marked places, because their readings are worked out from them.
+
 ## Give it to students
 
 **Export .jeklab** saves the lab as a file, which needs a free account. Students choose **Open .jeklab** in Guided Labs.
 A lab opened from a file can only fill in a lesson's own words and settings, so one from someone else is safe to open.
 
-The student's readings are kept in their browser until they finish the lab. **CSV**, on the last slides, exports them
-and needs a free account.
+The student's readings are kept in their browser until they finish the lab. **CSV**, on the last slides of the two built-in
+labs, saves them with the student's name, group, the lab and the time of each reading. It needs no account.
 
 ## Assumptions
 

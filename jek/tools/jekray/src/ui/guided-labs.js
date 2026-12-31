@@ -1,6 +1,6 @@
 import { savedFit } from '../../../shared/io/saved-line.js';
 import { useLessonBench } from '../io/autosave.js';
-import { cleanLesson, fitDelays, fringeSpacing } from '../core/lessons.js';
+import { cleanLesson, lessonCsv, fitDelays, fringeSpacing } from '../core/lessons.js';
 import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { cloud, cloudOpening } from '../core/constants.js';
 import { getPath, setParam } from '../state/params.js';
@@ -15,7 +15,7 @@ import { pulseReport } from '../engines/pulse.js';
 import { renderBenchTabs } from './tabs.js';
 import { renderPanel, pins, setPins, panelClosed, setPanelClosed, vs } from './panel.js';
 import { downloadFile, safeFileName, toast, updateUndoButtons, unsaved, markUnsaved } from './actions.js';
-import { requestRender, resize, sx, sy, symbolCanvas } from './render.js';
+import { requestRender, resize, sx, sy, symbolCanvas, wx, wy } from './render.js';
 import { pauseAll } from './sweeps.js';
 import { V3D } from './view3d.js';
 import { hideWelcome } from './welcome.js';
@@ -186,6 +186,12 @@ function optionsFor(l){
  }
  return {list,pins}
 }
+// Placement, the teacher's choice for a lab of their own. 'set': each part has a marked place. 'free': the student chooses
+// where each part goes and which way it faces, and may move and turn it for the rest of the lab. What is checked is then the
+// light: each screen and detector must get at least a tenth of what it gets in the teacher's own layout (l.light).
+const LIGHT_SHARE=.1,free=()=>active.lab.placement==='free';
+const lightOn=e=>{const v=e.type==='screen'?screenStats(e)?.mw:e.type==='detector'?detectorReading(e)?.mw:null;return Number.isFinite(v)?v:0};
+const PLACE_TEXT={set:'Use the diagram to place each instrument on the bench. Each marker corresponds to one of the supplied parts.',free:'Decide where each instrument belongs, then place it on the bench and turn it to face the right way. The light has to reach every screen and detector.'};
 function configured(l){
  const {list,pins}=optionsFor(l);
  l.controls=list.filter(c=>l.kind==='slits'||l.kind==='flight'&&c.path==='x').map(({key,min,max})=>({key,min,max}));
@@ -220,7 +226,13 @@ function settingsPage(){
   const outputs=pins.filter(p=>p.n===n).map(p=>'<label><input type="checkbox" data-pin="'+p.key+'" '+(l.pinned.includes(p.key)?'checked':'')+'>'+esc(p.name)+'</label>').join('');
   return '<article><h3>'+esc(e.name||e.type)+'</h3><div>'+ (inputs||'Fixed settings')+'</div><div>'+ (outputs||'—')+'</div></article>'
  }).join('');
- openCard('author settings','<header><strong>Student settings</strong><span class="grow"></span>'+btn('Reset defaults',()=>{configured(l);editState.dirty=true;settingsPage()})+'</header><section><small>Students place each instrument on your layout. Only checked controls can be changed. Keep the starting value inside each range.</small><article class="legend"><b>Equipment</b><b>Left · Adjustable quantities</b><b>Right · Pinned readouts</b></article>'+form+'</section><div class="glfoot"><span class="grow"></span>'+next('Done',()=>{validateSettings(l);settingsDone()})+'</div>');
+ const where=l.kind==='custom'?'<label class="where">Placing the parts<select data-place><option value="set">Marked places: each part has its own spot</option><option value="free" '+(l.placement==='free'?'selected':'')+'>Free: students choose where parts go and how they face</option></select></label>':'';
+ openCard('author settings','<header><strong>Student settings</strong><span class="grow"></span>'+btn('Reset defaults',()=>{configured(l);editState.dirty=true;settingsPage()})+'</header><section>'+where+'<small>Students place each instrument on your layout. Only checked controls can be changed. Keep the starting value inside each range.</small><article class="legend"><b>Equipment</b><b>Left · Adjustable quantities</b><b>Right · Pinned readouts</b></article>'+form+'</section><div class="glfoot"><span class="grow"></span>'+next('Done',()=>{validateSettings(l);settingsDone()})+'</div>');
+ const place=dialog.querySelector('[data-place]');
+ if(place)place.onchange=()=>{
+  const p=l.pages.find(q=>q.action==='align');if(p&&p.text===PLACE_TEXT[l.placement||'set'])p.text=PLACE_TEXT[place.value];
+  l.placement=place.value;editState.dirty=true
+ };
  dialog.querySelectorAll('[data-limit]').forEach(i=>i.oninput=()=>{l.controls.find(x=>x.key===i.dataset.limit)[i.dataset.end]=i.valueAsNumber;editState.dirty=true});
  dialog.querySelectorAll('[data-switch],[data-pin]').forEach(i=>i.onchange=()=>{
   const k=i.dataset.switch||i.dataset.pin;
@@ -368,12 +380,13 @@ function art(key,l,p={}){
  }
  return ''
 }
+// a student's readings are theirs to take away, account or not (owner, 31 Dec 2026)
 function exportData(){
- if(!accountGate('export your readings'))return;
- const {lab,rows}=active,slit=lab.kind==='slits';
- const head=slit?'L_mm,left_peak_mm,right_peak_mm,spacing_mm,ideal_mm,wavelength_nm,separation_mm,width_mm':'mirror_x_mm,reference_A_ns,rail_B_ns,delta_t_ns,fit_ns,residual_ns,slope_ns_per_mm,intercept_ns,speed_m_per_s,slope_se_ns_per_mm,speed_se_m_per_s';
- const fit=slit?null:fitDelays(rows);
- downloadFile(lab.kind+'.csv',new Blob([[head,...rows.map((r,i)=>slit?[r.L,r.left,r.right,r.y,r.ideal,r.nm,r.d,r.a].join(','):[r.L,r.A,r.B,r.y,fit.m*r.L+fit.b,r.y-fit.m*r.L-fit.b,fit.m,fit.b,fit.v,fit.se,fit.sv].join(','))].join('\r\n')],{type:'text/csv'}))
+ const {lab,rows,who}=active,slit=lab.kind==='slits',fit=slit?null:fitDelays(rows);
+ const head=slit?['L_mm','left_peak_mm','right_peak_mm','spacing_mm','ideal_mm','wavelength_nm','separation_mm','width_mm']:['mirror_x_mm','reference_A_ns','rail_B_ns','delta_t_ns','fit_ns','residual_ns','slope_ns_per_mm','intercept_ns','speed_m_per_s','slope_se_ns_per_mm','speed_se_m_per_s'];
+ const cells=r=>slit?[r.L,r.left,r.right,r.y,r.ideal,r.nm,r.d,r.a]:[r.L,r.A,r.B,r.y,fit.m*r.L+fit.b,r.y-fit.m*r.L-fit.b,fit.m,fit.b,fit.v,fit.se,fit.sv];
+ const text=lessonCsv([['name','group','lab','recorded',...head],...rows.map(r=>[who?.name||'',who?.group||'',lab.title,r.at||'',...cells(r)])]);
+ downloadFile(safeFileName(lab.title+(who?.name?' - '+who.name:''))+'.csv',new Blob([text],{type:'text/csv'}))
 }
 
 function library(){
@@ -381,13 +394,13 @@ function library(){
  reset();const list=examples.concat(personal);
  openCard('library','<header><b>JEKray</b>'+closeBtn(()=>dialog.close())+'</header><section><h1>Guided Labs</h1>'+
  drafts.map(d=>'<div class="row draft"><span><b>'+esc(d.lab.title||'Untitled lab')+'</b> is not saved yet.</span>'+btn('Carry on',()=>resumeDraft(d))+btn('Discard',()=>{if(confirm('Discard this lab?')){forgetDraft(d.id);library()}})+'</div>').join('')+'<div class="cards">'+list.map((l,i)=>
- '<article><div class="thumb">'+art(l.kind==='slits'?'waves':l.kind==='flight'?'flight':'layout',l)+'</div><h2>'+esc(l.title)+'</h2><div class="row">'+next('Start',()=>begin(l))+(saved(l)?btn('Resume',()=>begin(l,saved(l))):'')+btn(i<2?'Adapt':'Edit',()=>edit(l,i<2))+'</div></article>').join('')+'</div></section><div class="glfoot">'+btn('Open .jeklab',importLab)+btn('Create lab',()=>create(false))+btn('Edit .jeklab',()=>importLab(true))+'<a href="mailto:sales@jeksys.net?subject=Guided%20Labs">Teaching support</a></div>')
+ '<article><div class="thumb">'+art(l.kind==='slits'?'waves':l.kind==='flight'?'flight':'layout',l)+'</div><h2>'+esc(l.title)+'</h2><div class="row">'+next('Start',()=>begin(l))+(saved(l)?btn(saved(l).who?.name?'Resume '+saved(l).who.name+'’s work':'Resume',()=>begin(l,saved(l))):'')+btn(i<2?'Adapt':'Edit',()=>edit(l,i<2))+'</div></article>').join('')+'</div></section><div class="glfoot">'+btn('Open .jeklab',importLab)+btn('Create lab',()=>create(false))+btn('Edit .jeklab',()=>importLab(true))+'<a href="mailto:sales@jeksys.net?subject=Guided%20Labs">Teaching support</a></div>')
 }
 function saved(l){try{return JSON.parse(localStorage.getItem('gl15-'+l.id))}catch{return null}}
 function persist(){
  if(!active||preview||!keepHere())return;
- const {i,rows,lab,prepared}=active;
- try{localStorage.setItem('gl15-'+lab.id,JSON.stringify({i,rows,prepared,scene:prepared?serialize():active.scene||null}))}catch{}
+ const {i,rows,lab,prepared,who}=active;
+ try{localStorage.setItem('gl15-'+lab.id,JSON.stringify({i,rows,prepared,who,scene:prepared?serialize():active.scene||null}))}catch{}
 }
 function preserve(){
  if(cloud||cloudOpening)throw Error('A bench from the cloud is open. Choose File › New bench first, then come back to Guided Labs.');
@@ -406,8 +419,18 @@ function restore(){
  setPanelClosed(o.panelClosed);setPins(o.pins);install(o.b,o.sel);setHistory(o.h);setFuture(o.f);updateUndoButtons();markUnsaved(o.dirty);savedFit();useLessonBench(!!teacher);
  if(o.three)V3D.setOn(true)
 }
+// Whose work it is: asked at the start, no account and never required, said at the top of each slide and in every row of
+// the CSV. Not offered again to the next student at the same computer.
+function askName(){
+ reset();const w=active.who||{};
+ const start=()=>{const v=k=>dialog.querySelector('[data-who='+k+']').value.trim();active.who={name:v('name'),group:v('group')};present()};
+ openCard('who','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(active.lab.title)+'</small></div><span class="grow"></span>'+closeBtn(()=>active.who?present():end())+'</header><section><h1>Whose work is this?</h1><p>Your name goes on your readings, so your teacher can tell whose they are. It stays in this browser.</p><div class="row who"><label>Name<input data-who="name" maxlength="80" autocomplete="off" value="'+esc(w.name)+'"></label><label>Class or group<input data-who="group" maxlength="80" autocomplete="off" value="'+esc(w.group)+'"></label></div></section><div class="glfoot"><span class="grow"></span>'+next(active.who?'Done':'Start the lab',start)+'</div>');
+ const box=dialog.querySelector('[data-who=name]');box.focus();
+ dialog.querySelectorAll('[data-who]').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();start()}})
+}
 function begin(l,progress=null){
- active={lab:clone(l),i:progress?.i||0,rows:progress?.rows||[],prepared:false,scene:progress?.scene};present()
+ active={lab:clone(l),i:progress?.i||0,rows:progress?.rows||[],prepared:false,scene:progress?.scene,who:progress?.who||null};
+ if(preview||progress)present();else askName()
 }
 function end(finished=false){
  if(finished&&!preview){try{localStorage.removeItem('gl15-'+active.lab.id)}catch{}}else persist();
@@ -417,10 +440,10 @@ function end(finished=false){
 function present(){
  cancelPending();
  reset();const {lab:l,i}=active,p=stepNow(),last=i===l.pages.length-1;
- const picture=art(p.art,l,p),act=!!p.action;
+ const picture=p.action==='align'&&free()?'':art(p.art,l,p),act=!!p.action;
  const guide=p.action==='read'&&chosen(l).controls.find(c=>c.path==='x'&&p.target>=c.min&&p.target<=c.max);
  const note=p.eq||(guide?(l.kind==='flight'?'Suggested position  x = ':'Suggested distance  L = ')+p.target+' mm':'');
- openCard('deck','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(l.title)+'</small></div><span class="grow"></span>'+(l.pdf?btn('Manual',()=>pdf(l)):'')+closeBtn(()=>end())+'</header>'+
+ openCard('deck','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(l.title)+'</small></div><span class="grow"></span>'+(preview?'':btn(active.who?.name||'Add your name',askName,'quiet','title="Whose work this is"'))+(l.pdf?btn('Manual',()=>pdf(l)):'')+closeBtn(()=>end())+'</header>'+
  '<main class="slide '+(picture?'':'noart')+'"><div class="copy"><h1>'+esc(p.title)+'</h1><p>'+esc(p.text)+'</p>'+(note?'<div class="equation">'+esc(note)+'</div>':'')+'</div>'+picture+'</main>'+
  '<div class="glfoot">'+(p.stage>=4&&active.rows.length?btn('CSV',exportData):'')+btn(i?'← Back':preview?'Editor':'Labs',back)+'<div class="pages"><span>'+esc(stages[p.stage])+' · '+(i+1)+' of '+l.pages.length+'</span><progress max="'+l.pages.length+'" value="'+(i+1)+'"></progress></div>'+next(act?'Open bench →':last?(preview?'Return to editor':'Finish'):'Next →',proceed)+'</div>');
  persist()
@@ -458,18 +481,20 @@ for(const box of [bar,surface,left,right]){
 }
 const piece=n=>allParts().find(e=>e.id===kit(active.lab)[n].id);
 const remaining=()=>kit(active.lab).filter((e,n)=>piece(n)?.suppressed).length;
+// (where the teacher put a part, and the way it faces, are not given away: it starts facing along the bench)
+function unplace(b){const ids=new Set(kit(active.lab).map(e=>e.id));for(const e of b.elements)if(ids.has(e.id))e.angle=0}
 function openBenchTask(){
  const l=active.lab,p=stepNow(),first=!active.prepared;
  preserve();dialog.close();shell.classList.add('studentLab');shell.classList.toggle('flightLab',l.kind==='flight');
  if(first){
   const bench=clone(active.scene||l.bench);
-  if(!active.scene)bench.elements.forEach(e=>{e.suppressed=true});
+  if(!active.scene)bench.elements.forEach(e=>{e.suppressed=true});if(free())unplace(bench);
   install(bench);active.prepared=true
  }
  if(p.action!=='align'&&remaining()){active.i=l.pages.findIndex(q=>q.action==='align');openBenchTask();return}
  chosenPart=null;reset();bar.hidden=false;
  const place=p.action==='align',practice=p.action==='practice'||p.action==='isolate';
- const instruction=place?'Drag each part onto the bench or select it and click its position.':practice?(p.action==='isolate'?'Show each arm alone, then switch both back on.':p.text):'Reading '+(l.pages.filter(q=>q.action==='read').indexOf(p)+1)+' / '+l.pages.filter(q=>q.action==='read').length+'  ·  '+(l.kind==='slits'?'Watch the fringes as you adjust one quantity.':'Mark both peaks and record the separation.');
+ const instruction=place?(free()?'Drag each part to where it belongs. Drag it again to move it, and type its angle to turn it.':'Drag each part onto the bench or select it and click its position.'):practice?(p.action==='isolate'?'Show each arm alone, then switch both back on.':p.text):'Reading '+(l.pages.filter(q=>q.action==='read').indexOf(p)+1)+' / '+l.pages.filter(q=>q.action==='read').length+'  ·  '+(l.kind==='slits'?'Watch the fringes as you adjust one quantity.':'Mark both peaks and record the separation.');
  bar.innerHTML=btn('← Slide',present)+'<div class="instruction" role="status">'+esc(instruction)+'</div>'+next(place?'Check layout':practice?'Continue':'Record reading',completeTask)+btn('×',()=>end(),'close','aria-label="Exit lesson"');
  surface.classList.toggle('placing',place);
  if(place)inventory();else controlsPanel();
@@ -480,9 +505,10 @@ function openBenchTask(){
 function frameLayout(){
  const l=active.lab,parts=kit(l),xs=parts.map(e=>e.x),ys=parts.map(e=>e.y);
  if(stepNow().action!=='align'){
-  for(const c of chosen(l).controls)if(c.path==='x'||c.path==='y')(c.path==='x'?xs:ys).push(c.min,c.max)
+  for(const c of l.placement==='free'?[]:chosen(l).controls)if(c.path==='x'||c.path==='y')(c.path==='x'?xs:ys).push(c.min,c.max)
  }
- const a=Math.min(...xs)-55,b=Math.max(...xs)+35,c=Math.min(...ys)-30,d=Math.max(...ys)+30;
+ const room=l.placement==='free'?.25*Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys),80):0;
+ const a=Math.min(...xs)-55-room,b=Math.max(...xs)+35+room,c=Math.min(...ys)-30-room,d=Math.max(...ys)+30+room;
  const w=surface.clientWidth,h=surface.clientHeight;
  Object.assign(V(),{cx:(a+b)/2,cy:(c+d)/2,scale:Math.max(.05,Math.min(5,(w-88)/(b-a),(h-128)/(d-c)))});
  requestRender();drawTargets()
@@ -497,6 +523,7 @@ function drawTargets(){
   }
   return
  }
+ if(free()){surface.innerHTML='<div class="gl-scale">Placement &nbsp; / &nbsp; '+(parts.length-remaining())+' of '+parts.length+'</div>';return}
  surface.innerHTML=parts.map((e,n)=>{
   const x=sx(e.x),y=sy(e.y),placed=!piece(n)?.suppressed;
   const label=l.kind==='custom'?'#'+(n+1):l.kind==='flight'?['−180 mm','0','400 mm','+150 mm','−150 mm'][n]:fmt(e.x)+' mm';
@@ -505,7 +532,8 @@ function drawTargets(){
 }
 function inventory(){
  const l=active.lab;
- left.innerHTML='<h2>Equipment</h2><small>Place on the bench</small>'+kit(l).map((e,n)=>'<button class="supply" type="button" data-part="'+n+'" aria-pressed="false" '+(piece(n)?.suppressed?'':'disabled')+'><span>'+esc(e.name||e.type)+'</span><b>'+(piece(n)?.suppressed?'⠿':'✓')+'</b></button>').join('')+'<button class="gl-clear" type="button">Reset layout</button>';
+ left.innerHTML='<h2>Equipment</h2><small>Place on the bench</small>'+kit(l).map((e,n)=>'<button class="supply" type="button" data-part="'+n+'" aria-pressed="false" '+(piece(n)?.suppressed?'':'disabled')+'><span>'+esc(e.name||e.type)+'</span><b>'+(piece(n)?.suppressed?'⠿':'✓')+'</b></button>').join('')+(free()?poses():'')+'<button class="gl-clear" type="button">Reset layout</button>';
+ if(free())wirePoses();
  left.querySelectorAll('[data-part]').forEach(b=>{
   const n=+b.dataset.part,e=piece(n);
   if(e)b.prepend(symbolCanvas(e,54,34,1.7));
@@ -516,9 +544,42 @@ function inventory(){
   b.onclick=()=>selectSupply(n)
  });
  left.querySelector('.gl-clear').onclick=()=>{
-  active.rows=[];const b=clone(l.bench);b.elements.forEach(e=>e.suppressed=true);install(b);openBenchTask()
+  active.rows=[];const b=clone(l.bench);b.elements.forEach(e=>e.suppressed=true);if(free())unplace(b);install(b);openBenchTask()
  }
 }
+// free placement: where each part on the bench is, and the way it faces, to type; dragging it on the bench moves it too
+function poses(){
+ const on=kit(active.lab).map((e,n)=>[piece(n),n]).filter(([e])=>e&&!e.suppressed);
+ return on.length?'<section class="poses"><h3>On the bench</h3>'+on.map(([e,n])=>'<div class="pose" data-pose="'+n+'"><b>'+esc(e.name||e.type)+'</b>'+[['x','x','mm'],['y','y','mm'],['angle','Angle','°']].map(([k,w,u])=>'<label>'+w+' ('+u+')<input type="number" step="any" data-at="'+k+'" value="'+(+e[k].toFixed(3))+'"></label>').join('')+'</div>').join('')+'</section>':''
+}
+function wirePoses(){
+ left.querySelectorAll('[data-pose] input').forEach(i=>i.onchange=()=>{
+  const e=piece(+i.closest('[data-pose]').dataset.pose),k=i.dataset.at,v=i.valueAsNumber;
+  if(Number.isFinite(v)&&Math.abs(v)<=(k==='angle'?360:1e5))setParam(e,k,v);
+  i.value=+e[k].toFixed(3);queueReadings();requestRender();persist();moved()
+ })
+}
+// (a word about the layout as it was is not left standing over the layout as it is)
+function moved(){if(stepNow().action==='align'&&!remaining())say('All parts are on the bench. Choose Check layout when the light goes where it should.')}
+function moveTo(n,x,y){
+ const e=piece(n);setParam(e,'x',Math.round(wx(x)));setParam(e,'y',Math.round(wy(y)));
+ for(const k of ['x','y']){const i=left.querySelector('[data-pose="'+n+'"] [data-at='+k+']');if(i)i.value=e[k]}
+ requestRender()
+}
+let carried=null;
+surface.addEventListener('pointerdown',ev=>{
+ if(ev.button!==0||!studentOn()||!free()||chosenPart!==null)return;
+ const r=surface.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
+ const near=kit(active.lab).map((e,n)=>[piece(n),n]).filter(([e])=>e&&!e.suppressed).map(([e,n])=>({n,d:Math.hypot(sx(e.x)-x,sy(e.y)-y),dx:sx(e.x)-x,dy:sy(e.y)-y})).sort((a,b)=>a.d-b.d)[0];
+ if(!near||near.d>34)return;
+ ev.preventDefault();carried={...near,pointer:ev.pointerId};surface.setPointerCapture?.(ev.pointerId)
+});
+surface.addEventListener('pointermove',ev=>{
+ if(!carried||ev.pointerId!==carried.pointer||!studentOn())return;
+ const r=surface.getBoundingClientRect(),at=(v,most)=>Math.max(8,Math.min(most-8,v));
+ carried.moved=true;moveTo(carried.n,at(ev.clientX-r.left+carried.dx,r.width),at(ev.clientY-r.top+carried.dy,r.height));queueReadings()
+});
+for(const type of ['pointerup','pointercancel'])surface.addEventListener(type,()=>{if(carried?.moved&&studentOn()){refreshReadings();persist();moved()}carried=null});
 function selectSupply(n){
  chosenPart=n;
  left.querySelectorAll('[data-part]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.part===n)));
@@ -527,14 +588,20 @@ function selectSupply(n){
 function say(msg,bad=false){const b=bar.querySelector('.instruction');b.textContent=msg;b.classList.toggle('problem',bad)}
 function tryPlace(n,x,y,explicit){
  if(!studentOn()||stepNow().action!=='align')return;
+ if(n===null&&free()&&remaining()<kit(active.lab).length)return;
  if(n===null){say('Select a part on the left first.',true);return}
  const parts=kit(active.lab),e=parts[n];
  if(!piece(n)?.suppressed)return;
+ if(free()){moveTo(n,x,y);placed(n);return}
  const gap=k=>Math.hypot(x-sx(parts[k].x),y-sy(parts[k].y));
  const nearest=parts.reduce((a,_,k)=>gap(k)<gap(a)?k:a,n);
  if((gap(n)<5?false:explicit!==undefined?explicit!==n:gap(n)>34||nearest!==n)){
   say('That position does not match '+(e.name||e.type)+'. Check the layout and try again.',true);return
  }
+ placed(n)
+}
+function placed(n){
+ const e=kit(active.lab)[n];
  setSuppressed([piece(n)],false);chosenPart=null;
  const count=remaining();
  if(!count){
@@ -563,9 +630,10 @@ window.addEventListener('pointerup',ev=>{
  clearDrag();if(x>=0&&y>=0&&x<=r.width&&y<=r.height)tryPlace(n,x,y)
 },true);
 function controlsPanel(){
- const l=active.lab,{controls}=chosen(l);
- left.innerHTML='<h2>Controls</h2>'+kit(l).map((e,n)=>{
+ const l=active.lab,controls=chosen(l).controls.filter(c=>!free()||!['x','y','angle'].includes(c.path));
+ left.innerHTML='<h2>Controls</h2>'+(free()?poses():'')+kit(l).map((e,n)=>{
   const rows=controls.filter(c=>c.n===n);
+  if(free()&&!rows.length)return '';
   return '<section><h3>'+esc(e.name||e.type)+'</h3>'+(rows.length?rows.map(c=>{
    const v=getPath(piece(n),c.path);
    return '<div class="gl-control" data-control="'+c.key+'"><label for="lab'+c.key+'">'+esc(c.name)+'</label><div><input id="lab'+c.key+'" type="number" step="any" min="'+c.min+'" max="'+c.max+'" value="'+v+'"><span>'+esc(c.unit)+'</span></div><input type="range" aria-label="'+esc(c.name)+'" min="'+c.min+'" max="'+c.max+'" step="'+c.step+'" value="'+v+'"></div>'
@@ -581,6 +649,7 @@ function controlsPanel(){
   range.oninput=()=>update(range.valueAsNumber);
   num.onchange=()=>update(num.valueAsNumber)
  });
+ if(free())wirePoses();
  const resetBtn=left.querySelector('.gl-clear');
  if(resetBtn)resetBtn.onclick=()=>{
   controls.forEach(c=>setParam(piece(c.n),c.path,c.v));controlsPanel();drawTargets();refreshReadings();persist();say('Starting values restored.')
@@ -598,7 +667,7 @@ function refreshReadings(){
  cancelPending();setLastTraceKey(null);traceScene();requestRender();
  const l=active.lab,{pins}=chosen(l),waiting=remaining()>0,scroll=right.scrollTop;
  right.removeAttribute('aria-busy');
- right.innerHTML='<h2>Readouts</h2>'+(stepNow().action==='align'?'<div class="mini">'+art('layout',l)+'</div>':'');
+ right.innerHTML='<h2>Readouts</h2>'+(stepNow().action==='align'&&!free()?'<div class="mini">'+art('layout',l)+'</div>':'');
  if(!pins.length)right.innerHTML+='<small>No pinned readouts</small>';
  const fields=new Map();
  for(const p of pins){
@@ -649,11 +718,16 @@ function refreshReadings(){
 function completeTask(){
  const {lab:l,rows}=active,p=stepNow();
  if(remaining())throw Error('Place all the supplied instruments first.');
+ if(p.action==='align'&&free()){
+  if(pending)refreshReadings();
+  const dark=(l.light||[]).find(q=>piece(q.n)&&lightOn(piece(q.n))<LIGHT_SHARE*q.mw);
+  if(dark)throw Error('Too little light reaches '+caption(piece(dark.n))+'. Check where each part is and which way it faces.')
+ }
  if(p.action==='isolate'&&(active.seen!==3||!active.visible?.every(Boolean)))throw Error('Show each arm on its own, then restore both traces.');
  if(p.action!=='read'){advance();return}
  if(pending)refreshReadings();
  const slit=l.kind==='slits',scr=screen(),L=slit?scr.x:piece(2).x;
- let row={target:p.target,L};
+ let row={target:p.target,L,at:new Date().toISOString()};
  if(slit){
   const source=piece(0),stop=piece(1);
   if(lightMode()!=='field')throw Error('The bench needs the diffracted field model.');
@@ -704,7 +778,7 @@ function seed(l,old){
   pages.splice(j,0,...equipment);return pages
  }
  return [slide(0,'Purpose and principle','Trace the light through this optical system and relate a change in the setup to the observed output.','none'),
- ...equipment,slide(2,'Build the optical path','Use the diagram to place each instrument on the bench. Each marker corresponds to one of the supplied parts.','layout','','align'),
+ ...equipment,slide(2,'Build the optical path',PLACE_TEXT[l.placement==='free'?'free':'set'],'layout','','align'),
  slide(3,'Take a reading','Inspect the starting configuration. Change one available control at a time and note the response.','none','','practice'),
  slide(4,'Compare the observations','Compare the initial and final readings using the same units. Identify the quantity held constant and the quantity you varied.','none'),
  slide(5,'Conclusion','Relate the observed change to the optical path and the function of each instrument.','none')]
@@ -747,6 +821,8 @@ function syncBench(){
  const old=l.pages.length?clone(l):null;
  l.bench=b;l.pages=seed(l,old);
  editState.i=Math.min(editState.i,l.pages.length-1);
+ setLastTraceKey(null);traceScene();
+ l.light=parts.flatMap((e,n)=>{const q=project.elements.find(a=>a.id===e.id),mw=q?lightOn(q):0;return mw>0?[{n,mw}]:[]});
  configured(l);
  if(old){
   const opts=optionsFor(l),prev=kit(old);

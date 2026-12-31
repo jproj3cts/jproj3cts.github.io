@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { cleanLesson, fitDelays, fringeSpacing } from '../../src/core/lessons.js';
+import { cleanLesson, lessonCsv, fitDelays, fringeSpacing } from '../../src/core/lessons.js';
 import { normElement } from '../../src/state/elements.js';
 
 const lesson = () => ({
@@ -17,6 +17,7 @@ test('a lesson as JEKray writes it comes back the same', () => {
   assert.deepEqual(c.pages, l.pages); assert.deepEqual(c.controls, l.controls); assert.deepEqual(c.pinned, l.pinned);
   assert.deepEqual(c.bench.elements.map(e => [e.id, e.type, e.name, e.x, e.angle]), [['s', 'source', 'Laser', -50, 0], ['m', 'mirror', 'Mirror', 20, 180]]);
   assert.deepEqual(cleanLesson(JSON.parse(JSON.stringify(c)), normElement), c, 'read again, it does not change');
+  assert.equal(c.placement, 'set', 'a lesson that does not say has marked places');
 });
 
 test('nothing but a number stands where a number belongs, and nothing a lesson does not have comes through', () => {
@@ -31,6 +32,18 @@ test('nothing but a number stands where a number belongs, and nothing a lesson d
   assert.deepEqual(c.controls, [{ key: '1.angle', min: 1, max: 2 }]); assert.deepEqual(c.pinned, ['1.map']);
   assert.match(c.id, /^[\w-]*$/); assert.ok(!('extra' in c)); assert.ok(!('onclick' in m));
   assert.ok(!/[<>]/.test(JSON.stringify(c)), 'no markup is left anywhere in it');
+});
+
+test('free placement is a teacher’s own lab’s alone, held to real amounts of light', () => {
+  const light = [{ n: 1, mw: 0.8 }, { n: 9, mw: 1 }, { n: 0, mw: -1 }, { n: 0, mw: '<b>' }, null], c = cleanLesson({ ...lesson(), placement: 'free', light }, normElement);
+  assert.equal(c.placement, 'free'); assert.deepEqual(c.light, [{ n: 1, mw: 0.8 }]);
+  assert.equal(cleanLesson({ ...lesson(), placement: 'x' }, normElement).placement, 'set');
+  assert.equal(cleanLesson({ ...lesson(), kind: 'slits', placement: 'free' }, normElement).placement, 'set');
+});
+
+test('the readings as CSV: quoted where they must be, and no name runs as a formula in the teacher’s spreadsheet', () => {
+  assert.equal(lessonCsv([['name', 'L'], ['Ada, "L"', 500], ['=HYPERLINK("x")', -1.5], ['-1+1', NaN], ['', 0]]),
+    '\ufeffname,L\r\n"Ada, ""L""",500\r\n"\'=HYPERLINK(""x"")",-1.5\r\n\'-1+1,\r\n,0\r\n');
 });
 
 test('a file that is no lesson says so', () => {

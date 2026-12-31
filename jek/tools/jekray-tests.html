@@ -9427,8 +9427,8 @@ const TESTS = [
   { group: 'Guided Labs' },
   {
     name: 'The double-slit lesson, followed by its buttons, measures λL/d at three distances and gives the bench back',
-    why: 'File › Guided Labs, Start, each part put on its place, a reading at 500, 750 and 1000 mm: the spacing on the screen within 2% of 633 nm × L / 0.5 mm each time, and afterwards the bench there was (the count of readings, and one for the bench)',
-    want: 4, tol: 0, unit: '',
+    why: 'File › Guided Labs, Start, each part put on its place, a reading at 500, 750 and 1000 mm: the spacing on the screen within 2% of 633 nm × L / 0.5 mm each time, and afterwards the bench there was ; the name typed at the start is kept with the work and shown (the count of readings, one for the name and one for the bench)',
+    want: 5, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), E = W.Event;
       J.load({ format: 'jekray', version: 1, name: 'Mine', elements: [{ type: 'mirror', id: 'mine', name: 'Mine', x: 7, y: 0, angle: 180 }] });
@@ -9436,6 +9436,7 @@ const TESTS = [
       const until = async (f, ms = 8000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await wait(40); return f(); };
       let n = 0; const seen = [];
       D.getElementById('openGuidedLabs').click(); await wait(60); press('Start');
+      D.querySelector('[data-who=name]').value = 'Ada'; press('Start the lab');
       try {
         for (let i = 0; i < 7; i++) { press('Next'); await wait(20); }
         press('Open bench'); await until(() => D.querySelector('#labLeft [data-part]'));
@@ -9446,11 +9447,11 @@ const TESTS = [
           const box = [...D.querySelectorAll('#labLeft [data-control]')].find(r => r.dataset.control === '2.x').querySelector('input[type=number]');
           box.value = L; box.dispatchEvent(new E('change')); await wait(300); press('Record reading'); await wait(80);
         }
-        const rows = JSON.parse(W.localStorage.getItem('gl15-slits15')).rows;
+        const { rows, who } = JSON.parse(W.localStorage.getItem('gl15-slits15')); if (who.name === 'Ada' && D.querySelector('#labDialog header').textContent.includes('Ada')) n++;
         for (const r of rows) { seen.push([r.L, r.y]); if (Math.abs(r.y / (633e-6 * r.L / 0.5) - 1) < 0.02) n++; }
       } finally { const x = D.querySelector('#labDialog[open] .close'); if (x) x.click(); W.localStorage.removeItem('gl15-slits15'); await wait(60); }
       const back = J.serialize().elements; if (back.length === 1 && back[0].name === 'Mine' && back[0].x === 7) n++;
-      if (n !== 4) console.log('double-slit lesson', seen, back.map(e => e.name));
+      if (n !== 5) console.log('double-slit lesson', seen, back.map(e => e.name));
       return n;
     },
   },
@@ -9467,12 +9468,39 @@ const TESTS = [
       const press = t => { const b = [...D.querySelectorAll('#labDialog[open] button')].find(q => q.textContent.startsWith(t)); if (b) b.click(); return !!b; };
       let ok = false, words = '';
       try {
-        D.getElementById('openGuidedLabs').click(); await wait(60); press('Open .jeklab'); await wait(200);
+        D.getElementById('openGuidedLabs').click(); await wait(60); press('Open .jeklab'); await wait(200); press('Start the lab'); await wait(30);
         const opened = press('Open bench'); await wait(400);
         words = (D.querySelector('#labLeft') || {}).textContent || '';
         ok = given && opened && words.includes('onerror') && !W.labScriptRan && !D.querySelector('#labLeft img, #labRight img, #labSurface img, #lessonBar img');
       } finally { W.HTMLInputElement.prototype.click = real; const c = D.querySelector('#lessonBar .close') || D.querySelector('#labDialog[open] .close'); if (c) c.click(); await wait(60); if (D.getElementById('labDialog').open) D.getElementById('labDialog').close(); }
       if (!ok) console.log('crafted lesson', { given, words, ran: W.labScriptRan });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'With free placement the parts go where the student puts them, and the layout passes when the light arrives',
+    why: 'a laser, a mirror and a screen, placed anywhere and all facing along the bench: Check layout refuses, naming the screen; the mirror at 135° and the screen facing down, in line, it goes on (1 when both, and no marked places are shown)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const file = { format: 'jeklab', version: 5, id: 'free1', kind: 'custom', title: 'Fold', placement: 'free', light: [{ n: 2, mw: 1 }], controls: [], pinned: ['2.power'],
+        bench: { format: 'jekray', version: 1, name: 'Fold', light: { rays: true, envelope: false, field: false }, elements: [{ id: 's', type: 'source', name: 'Laser', x: -80, y: 0, angle: 0, rays: 5, width: 2, power: 1 }, { id: 'm', type: 'mirror', name: 'Mirror', x: 0, y: 0, angle: 135, length: 25 }, { id: 'd', type: 'screen', name: 'Screen', x: 0, y: 80, angle: -90, length: 30 }] },
+        pages: [{ stage: 2, title: 'Build', text: 'Build it.', eq: '', art: 'layout', action: 'align', target: null }, { stage: 5, title: 'Done', text: 'Built.', eq: '', art: 'none', action: '', target: null }] };
+      const real = W.HTMLInputElement.prototype.click;
+      W.HTMLInputElement.prototype.click = function () { if (this.type !== 'file') return real.call(this); const t = new W.DataTransfer(); t.items.add(new W.File([JSON.stringify(file)], 'x.jeklab')); this.files = t.files; this.onchange(); };
+      const press = t => { const b = [...D.querySelectorAll('#labDialog[open] button, #lessonBar:not([hidden]) button')].find(q => q.textContent.startsWith(t)); if (b) b.click(); return !!b; };
+      const type = (n, k, v) => { const i = D.querySelector(`[data-pose="${n}"] [data-at=${k}]`); i.value = v; i.dispatchEvent(new W.Event('change')); };
+      let refused = false, passed = false, marks = -1, said = '';
+      try {
+        D.getElementById('openGuidedLabs').click(); await wait(60); press('Open .jeklab'); await wait(200); press('Start the lab'); await wait(30); press('Open bench'); await wait(300);
+        const r = D.getElementById('labSurface').getBoundingClientRect(); marks = D.querySelectorAll('#labSurface [data-slot]').length;
+        for (const [n, fx, fy] of [[0, 0.25, 0.7], [1, 0.6, 0.7], [2, 0.6, 0.3]]) { D.querySelector(`#labLeft [data-part="${n}"]`).click(); D.getElementById('labSurface').dispatchEvent(new W.MouseEvent('click', { bubbles: true, clientX: r.x + r.width * fx, clientY: r.y + r.height * fy })); await wait(40); }
+        press('Check layout'); await wait(100); said = D.querySelector('#lessonBar .instruction').textContent; refused = /Too little light reaches Screen/.test(said);
+        type(0, 'x', -90); type(0, 'y', 5); type(1, 'x', 10); type(1, 'y', 5); type(1, 'angle', 135); type(2, 'x', 10); type(2, 'y', 70); type(2, 'angle', -90); await wait(250);
+        press('Check layout'); await wait(150); passed = D.getElementById('labDialog').open && /Built\./.test(D.getElementById('labDialog').textContent);
+      } finally { W.HTMLInputElement.prototype.click = real; const c = D.querySelector('#labDialog[open] .close') || D.querySelector('#lessonBar .close'); if (c) c.click(); await wait(60); if (D.getElementById('labDialog').open) D.getElementById('labDialog').close(); for (const k of Object.keys(W.localStorage)) if (k.startsWith('gl15-')) W.localStorage.removeItem(k); }
+      const ok = refused && passed && marks === 0;
+      if (!ok) console.log('free placement', { refused, passed, marks, said });
       return ok ? 1 : 0;
     },
   },

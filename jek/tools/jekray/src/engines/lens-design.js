@@ -4,7 +4,7 @@ import { deg } from '../core/maths.js';
 import { nextName, project, uid } from '../state/project.js';
 import { normElement } from '../state/elements.js';
 import { LENS } from '../parts/lens.js';
-import { lensSystem, seidel } from './lens-engine.js';
+import { aimRay, launch, lensSystem, pupilRings, rayAt, seidel, traceRay, workingCone } from './lens-engine.js';
 import { sagInPlane } from '../core/sag.js';
 
 /* ==========================================================================
@@ -16,7 +16,8 @@ import { sagInPlane } from '../core/sag.js';
      solves: values worked out from others: the image distance at the paraxial focus ("focus"), a
        radius that gives the system an F-number ("fno", v), a thickness that gives an edge
        thickness ("edge", v);
-     pickups: a value that follows another, times a scale plus an offset.
+     pickups: a value that follows another, times a scale plus an offset;
+     follow: the surfaces whose clear radius is as wide as the beam there, not typed.
    A key names one value of one surface by where it came from, so it survives surfaces inserted
    or taken out around it: "R:<part id>.<surface>", "k:..." (its conic), "t:..." (the gap after it),
    "g:..." (the glass after it), "a4:..." to "a16:..." (its even aspheric coefficients, A4 to A16),
@@ -186,8 +187,34 @@ export function designPrescription(asm) {
   // the image distance is the design's alone: kept at focus, or the image plane held where it is, whatever changed the parts on the bench
   const si = D.solves['t:image'];
   if (si && si.kind === 'hold') P.image = D.image = imageHeld(P, si.v);
-  else if (si) { const b = lensSystem(P, primaryNm(asm.cond), objOpts(asm.cond)).par.back; if (isFinite(b)) P.image = D.image = b; }
+  else if (si) { const b = imageSolved(P, asm.cond, si); if (isFinite(b)) P.image = D.image = b; }
   return P;
+}
+/* the image distance a focus solve gives: the paraxial focus of the primary wavelength ('focus'), or where the rays' mean
+   square spot is least ('spot'), over every field and wavelength at the weights the conditions give them, each field about
+   its own centroid. Along straight rays that mean square is a parabola in the distance, so its least is had in one step.
+   The rays are those that come through (all of them, where none does). Infinite for a system without a focus */
+export function imageSolved(P, c, si) {
+  const nm0 = primaryNm(c), S0 = lensSystem(P, nm0, objOpts(c)), b = S0.par.back;
+  if (si.kind !== 'spot' || !isFinite(b)) return b;
+  const o = objOpts(c, { epd: designEpd(c, S0), image: b }), Sw = c.waves.map(w => lensSystem(P, w.nm, o)), pts = pupilRings(4, 12), R = new Float64Array(8);
+  const least = all => {
+    let num = 0, den = 0;
+    for (const f of c.fields) {
+      const L = []; let W = 0, x = 0, y = 0, u = 0, v = 0;
+      c.waves.forEach((wl, wi) => { for (const p of pts) {
+        const r = rayAt(Sw[wi], f.deg * deg, p[0], p[1], R, all); if (!r || r[7] !== 0 || !(Math.abs(r[5]) > 1e-6)) continue;
+        const w = wl.w * p[2], q = [w, r[0], r[1], r[3] / r[5], r[4] / r[5]];
+        L.push(q); W += w; x += w * q[1]; y += w * q[2]; u += w * q[3]; v += w * q[4];
+      } });
+      if (!(W > 0)) continue;
+      x /= W; y /= W; u /= W; v /= W;
+      for (const q of L) { const k = f.w * q[0] / W; num += k * ((q[1] - x) * (q[3] - u) + (q[2] - y) * (q[4] - v)); den += k * ((q[3] - u) ** 2 + (q[4] - v) ** 2); }
+    }
+    return den > 0 ? b - num / den : NaN;
+  };
+  const z = least(false), z1 = isFinite(z) ? z : least(true);
+  return isFinite(z1) ? z1 : b;
 }
 /* the image distance that puts the image plane v mm from the first surface along the axis: v less every gap before it */
 export const imageHeld = (P, v) => v - P.gaps.reduce((a, b) => a + b, 0);
@@ -207,6 +234,64 @@ function pickupAll(D, P) {
     if (!at || !src) continue;
     const v = getV(P, src);
     setV(P, at, v === null ? (at.q === 'R' ? null : 0) : p.scale * v + p.off);
+  }
+}
+/* ---------- Clear radii that follow the beam ----------
+   A surface's clear radius is typed, or (its key in the design's follow) worked out: as far from its vertex as the edge
+   rays of any field meet it, traced past every blocking, and a twentieth over. A lens is then as wide as the widest of its
+   faces. Not for a face the light meets more than once, one stacked on another, or a section of a mirror, whose widths are
+   more than the beam's */
+export const FOLLOW_OVER = 1.05;
+export function mayFollow(P, i) {
+  const s = P.surfaces[i], sp = surfaceParts(P)[i];
+  return !!s && !!sp && (sp.kind === 'lens' || sp.kind === 'mirror') && !!s.from && !s.from.v && !s.link && !s.own && !s.faceOwn && !s.sec;
+}
+export const followsBeam = (D, P, i) => !!(D.follow && D.follow.includes('c:' + sidOf(P.surfaces[i]))) && mayFollow(P, i);
+/* marks surfaces as following it, or typed (on false) */
+export function setFollow(D, keys, on = true) {
+  const F = (D.follow || []).filter(k => !keys.includes(k)).concat(on ? keys : []);
+  if (F.length) D.follow = F; else delete D.follow;
+  if (on) D.vars = D.vars.filter(k => !keys.includes(k));
+}
+/* a part just put in (or its surfaces, i to j alone), its clear radii following the beam until they are typed; a rod's or a
+   cylinder's own width is left as it is made */
+export function followNew(asm, id, i, j) {
+  const el = project.elements.find(e => e.id === id), P = designPrescription(asm), D = designOf(asm);
+  if (!el || el.graded || el.cyl) return;
+  const keys = P.surfaces.map((s, k) => (s.from && s.from.id === id && (i === undefined || (k >= i && k <= j)) && mayFollow(P, k) ? 'c:' + sidOf(s) : null)).filter(Boolean);
+  if (keys.length) { setFollow(D, keys); commitDesign(asm, P); }
+}
+/* how far from its vertex the beam meets each surface: 0 where no edge ray gets that far */
+export function edgeReach(P, c) {
+  const nm = primaryNm(c), S = lensSystem(P, nm, objOpts(c, { epd: designEpd(c, lensSystem(P, nm, objOpts(c))) })), out = new Array(P.surfaces.length).fill(0), R = new Float64Array(8);
+  for (const f of c.fields) for (const [px, py] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+    const ab = aimRay(S, f.deg * deg, px, py);
+    if (!ab || !launch(S, f.deg * deg, ab[0], ab[1], R)) continue;
+    for (let i = 0; i < S.N; i++) {
+      traceRay(S, R, i, i, true);
+      if (R[7] !== 0) break;
+      const F = S.fr && S.fr[i], d = F ? [R[0] - F.o[0], R[1] - F.o[1], R[2] - F.o[2]] : null, Q = F && F.R;
+      const r = F ? Math.hypot(Q[0] * d[0] + Q[3] * d[1] + Q[6] * d[2], Q[1] * d[0] + Q[4] * d[1] + Q[7] * d[2]) : Math.hypot(R[0], R[1]);
+      if (r > out[i]) out[i] = r;
+    }
+  }
+  return out;
+}
+function followBeam(D, c, P) {
+  if (!D.follow || !P.surfaces.some((_, i) => followsBeam(D, P, i))) return;
+  const reach = edgeReach(P, c);
+  P.surfaces.forEach((s, i) => { if (reach[i] > 0 && isFinite(reach[i]) && followsBeam(D, P, i)) { s.semi = Math.max(0.05, (s.hole || 0) + 1e-3, FOLLOW_OVER * reach[i]); delete s.semiX; } });
+}
+/* a lens with a face that follows, as wide as its faces ask */
+function followWidths(asm, P) {
+  const D = designOf(asm);
+  if (!D.follow) return;
+  let i0 = 0;
+  for (const p of P.parts) {
+    const S = P.surfaces.slice(i0, i0 + p.n), on = S.map((_, j) => followsBeam(D, P, i0 + j)); i0 += p.n;
+    if (p.kind !== 'lens' || !on.some(Boolean)) continue;
+    const el = project.elements.find(e => e.id === p.id), w = 2 * Math.max(...S.map(s => s.semi));
+    if (el && isFinite(w)) el.diameter = on.every(Boolean) ? w : Math.max(w, el.diameter);
   }
 }
 export function solveDesign(asm, P) {
@@ -238,12 +323,13 @@ export function solveDesign(asm, P) {
       }
     }
     pickupAll(D, P);
+    followBeam(D, c, P);
   }
   const si = D.solves['t:image'];
   if (si && si.kind === 'hold') P.image = imageHeld(P, si.v);
   else if (si) {
-    const b = lensSystem(P, nm, objOpts(c)).par.back;
-    if (isFinite(b)) P.image = b; else notes.push('The system is afocal: it has no paraxial focus.');
+    const b = imageSolved(P, c, si);
+    if (isFinite(b)) P.image = b; else notes.push('The system is afocal: it has no ' + (si.kind === 'spot' ? '' : 'paraxial ') + 'focus.');
   }
   // the stop opens to suit the entrance pupil the conditions set
   if (P.stopIndex >= 0) {
@@ -256,7 +342,10 @@ export function solveDesign(asm, P) {
 /* a change made: solved, written to the parts; with configurations, the active one's values kept as
    its own and every other configuration solved again round the change */
 export function commitDesign(asm, P) {
-  const notes = solveDesign(asm, P);
+  const notes = solveDesign(asm, P), M = mcOf(designOf(asm)), D = designOf(asm);
+  // (with configurations, wide enough for the beam in each of them)
+  if (M && D.follow) M.configs.forEach((_, ci) => { if (ci !== M.active) cfgSolved(asm, P, ci).surfaces.forEach((s, i) => { if (followsBeam(D, P, i) && s.semi > P.surfaces[i].semi) P.surfaces[i].semi = s.semi; }); });
+  followWidths(asm, P);
   asmApply(asm, P);
   mcStore(asm, P);
   mcRefresh(asm, P);
@@ -379,14 +468,14 @@ function reKey(asm, P, edit) {
   const pos = k => { const at = posOf(P, k); return at ? { q: at.q, i: at.image ? -1 : at.i } : null; };
   const vars = D.vars.map(k => [pos(k)]), solves = Object.entries(D.solves).map(([k, s]) => [pos(k), s]);
   const picks = Object.entries(D.pickups).map(([k, p]) => [pos(k), pos(p.from), p]);
-  const mcKeys = mcOf(D) ? D.mc.keys.map(k => [k, pos(k)]) : null;
+  const mcKeys = mcOf(D) ? D.mc.keys.map(k => [k, pos(k)]) : null, foll = (D.follow || []).map(pos);
   const map = edit();
   if (!map) return false;
   asmApply(asm, P);
   const P2 = asmPrescription(asm);
   P2.image = P.image;
   const back = a => { if (!a) return null; if (a.i === -1) return 't:image'; const j = map(a.i); return j < 0 || j >= P2.surfaces.length ? null : keyAt(P2, a.q, j); };
-  const nd = { image: P.image, vars: vars.map(([a]) => back(a)).filter(Boolean), solves: {}, pickups: {}, merit: D.merit, tol: D.tol };
+  const nd = { image: P.image, vars: vars.map(([a]) => back(a)).filter(Boolean), solves: {}, pickups: {}, merit: D.merit, tol: D.tol, follow: foll.map(back).filter(Boolean) };
   for (const [a, s] of solves) { const k = back(a); if (k) nd.solves[k] = s; }
   for (const [a, f, p] of picks) { const k = back(a), kf = back(f); if (k && kf) nd.pickups[k] = Object.assign({}, p, { from: kf }); }
   if (mcKeys) {
@@ -413,34 +502,50 @@ export const SURFACE_KINDS = [
   ['same', 'Duplicate surface type', 'A surface of the same kind as the one selected: its radius and conic, with the same kinds of term, nil'],
 ];
 /* ---------- What a new design starts from ----------
-   A singlet, or a cemented doublet: crown (N-BK7) in front, flint (N-SF5) behind, of the same focal length and diameter.
+   Nothing but its stop; a singlet; a concave mirror; or a cemented doublet: crown (N-BK7) in front, flint (N-SF5) behind, of the same focal length and diameter.
    The doublet's radii are the solution of three conditions, worked out by this engine: f = 50 mm at the d line, no
    primary axial colour between F and C, and no third-order coma with the stop 8 mm in front of its middle; what is left is a
    little spherical aberration and, off the axis, the field's curvature. Its merit has the axial colour as a term. */
 export const LENS_STARTS = {
+  empty: { label: 'Empty', what: 'A stop alone: put in your own surfaces, lenses and mirrors after it', ops: [] },
   singlet: { label: 'Singlet', what: 'A biconvex N-BK7 lens, f = 50 mm: blue and red light focus 0.77 mm apart', ops: [],
     lens: { diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] } },
   doublet: { label: 'Cemented doublet', what: 'An achromat, f = 50 mm: N-BK7 cemented to N-SF5, blue and red light at one focus, with axial colour in its merit', ops: [{ op: 'CL', target: 0, weight: 100 }],
     lens: { diameter: 25.4, surfaces: [{ R: 29.45 }, { R: -19.67 }, { R: -62 }], gaps: [9, 2.5], materials: [{ glass: 'N-BK7' }, { glass: 'N-SF5' }] } },
+  mirror: { label: 'Concave mirror', what: 'A paraboloid, f = 100 mm, with the stop at it: a star on its axis comes to a point', ops: [], mirror: { length: 25.4, R: 200, k: -1 } },
 };
+/* the part a start has after its stop, made to stand by it at (x, y) with the light running at angle (degrees): a lens's middle 8 mm on, a mirror's face at the stop; null for an empty one */
+export function startPart(kind, x, y, angle) {
+  const K = LENS_STARTS[kind], copy = o => JSON.parse(JSON.stringify(o));
+  if (K.lens) return normElement(Object.assign({ type: 'lens', id: uid(), name: K.label, x: x + 8 * Math.cos(angle * deg), y: y + 8 * Math.sin(angle * deg), angle }, copy(K.lens)));
+  if (K.mirror) return normElement(Object.assign({ type: 'mirror', id: uid(), name: K.label, x, y, angle: angle > 0 ? angle - 180 : angle + 180 }, copy(K.mirror)));
+  return null;
+}
 export const startDesign = kind => normDesign({ solves: { 't:image': { kind: 'focus' } }, merit: { ops: LENS_STARTS[kind].ops } });
 /* which of them a design still is, nothing changed since: its stop and its lens as made, nothing varied, solved or picked up
    (its conditions may have been set); null once it is a design of its own */
 export function startOf(asm) {
-  const M = asmMembers(asm), lens = M.find(e => e.type === 'lens'), stop = M.find(e => e.type === 'stop'), D = designOf(asm);
-  if (M.length !== 2 || !lens || !stop || lens.asphere || lens.diffractive || lens.graded || lens.coat || D.vars.length || Object.keys(D.pickups).length || Object.keys(D.solves).join() !== 't:image' || D.solves['t:image'].kind !== 'focus' || D.mc) return null;
-  const bare = JSON.stringify(D.merit);
-  return Object.keys(LENS_STARTS).find(kind => {
-    const L = LENS_STARTS[kind].lens, as = normElement(Object.assign({ type: 'lens' }, L)), one = e => JSON.stringify([e.diameter, e.surfaces, e.gaps, e.materials]);
-    return one(lens) === one(as) && bare === JSON.stringify(startDesign(kind).merit);
-  }) || null;
+  const M = asmMembers(asm), part = M.find(e => e.type !== 'stop'), stop = M.find(e => e.type === 'stop'), D = designOf(asm);
+  if (M.length !== (part ? 2 : 1) || !stop || D.vars.length || Object.keys(D.pickups).length || Object.keys(D.solves).join() !== 't:image' || D.solves['t:image'].kind !== 'focus' || D.mc) return null;
+  if (part && (part.asphere || part.diffractive || part.graded || part.coat || part.aspheric || part.hole || part.offset)) return null;
+  // (its width is the beam's while it follows it)
+  const wide = !(D.follow && D.follow.length === (part ? (part.surfaces || [0]).length : 0));
+  const bare = JSON.stringify(D.merit), one = e => (e ? JSON.stringify(e.type === 'lens' ? [wide && e.diameter, wide ? e.surfaces : e.surfaces.map(s => Object.assign({}, s, { semi: null })), e.gaps, e.materials] : [e.type, wide && e.length, e.R, e.k]) : '');
+  return Object.keys(LENS_STARTS).find(kind => one(part) === one(startPart(kind, 0, 0, 0)) && bare === JSON.stringify(startDesign(kind).merit)) || null;
 }
-/* one that is still as it started, started from the other instead: the lens where it stood */
+/* one that is still as it started, started from another instead: its stop where it stood, its conditions as set */
 export function startAs(asm, kind) {
-  const lens = asmMembers(asm).find(e => e.type === 'lens'), as = normElement(Object.assign({ type: 'lens' }, LENS_STARTS[kind].lens));
-  for (const k of ['diameter', 'surfaces', 'gaps', 'materials']) lens[k] = as[k];
-  nameByMakeup(lens.id);
+  const M = asmMembers(asm), stop = M.find(e => e.type === 'stop'), P = asmPrescription(asm), ang = Math.atan2(P.dir[1], P.dir[0]) / deg;
+  const gone = new Set(M.filter(e => e !== stop).map(e => e.id)), el = startPart(kind, stop.x, stop.y, ang);
+  for (let i = project.elements.length - 1; i >= 0; i--) if (gone.has(project.elements[i].id)) project.elements.splice(i, 1);
+  stop.angle = ang;
+  if (el) {
+    el.group = asm.id; el.bench = asm.bench; if (stop.z !== undefined) el.z = stop.z;
+    project.elements.push(el);
+  }
+  asm.ref = el ? el.id : stop.id; asm.rev = false; delete asm.seq; delete asm.turn; delete asm.off;
   asm.design = startDesign(kind);
+  if (el) followNew(asm, el.id);
 }
 const LINKED_MSG = 'That row is the light meeting a face again: the face is edited at its first row.';
 /* a lens still called what it was made as (Singlet, a number after it or not) called by the glasses in it now: a surface put
@@ -566,7 +671,7 @@ function partRenumber(asm, P, el, to) {
   const re = key => key.replace(rx, (m, q, k, v) => { const k2 = to(+k); return k2 < 0 ? '' : q + ':' + el.id + '.' + k2 + (v || ''); });
   const ok = key => !!re(key);
   const nd = { image: D.image, vars: D.vars.filter(ok).map(re), solves: Object.fromEntries(Object.entries(D.solves).filter(([k]) => ok(k)).map(([k, v]) => [re(k), v])),
-    pickups: Object.fromEntries(Object.entries(D.pickups).filter(([k, v]) => ok(k) && ok(v.from)).map(([k, v]) => [re(k), Object.assign({}, v, { from: re(v.from) })])), merit: D.merit, tol: D.tol };
+    pickups: Object.fromEntries(Object.entries(D.pickups).filter(([k, v]) => ok(k) && ok(v.from)).map(([k, v]) => [re(k), Object.assign({}, v, { from: re(v.from) })])), merit: D.merit, tol: D.tol, follow: (D.follow || []).filter(ok).map(re) };
   if (mcOf(D)) {
     const keys = D.mc.keys.filter(ok);
     nd.mc = { active: D.mc.active, keys: keys.map(re), configs: D.mc.configs.map(c => Object.assign({}, c, { v: Object.fromEntries(Object.entries(c.v).filter(([k]) => ok(k)).map(([k, v]) => [re(k), v])) })) };
@@ -767,15 +872,26 @@ function imageHeight(S, fmax, d, image) {
 
 /* ---------- What the design gives ----------
    First order at the primary wavelength and the Seidel sums over the largest field */
+/* light that leaves parallel, as a telescope's does (none, from an object at infinity, comes to a focus): its angular
+   magnification, the angle a field leaves at over the angle it came in at (paraxial; negative upside down, its size alone
+   where mirrors turn the light), and the exit pupil, where the eye goes: its width and its distance after the last surface.
+   Eyepieces are set by hand, so light within f/100 of parallel counts, unless its field leaves as it came (a weak lens).
+   Null for everything else, and for an object close by, whose light has no one angle */
+export function telescopeOf(S, P) {
+  if (S.obj) return null;
+  const u = Math.abs(S.par.uEp) * S.epr, m = P.surfaces.some(s => s.mirror) ? Math.abs(S.par.uChief) : S.par.uChief;
+  if (!(u < 1e-9 || (u < 0.005 && Math.abs(Math.abs(m) - 1) > 0.05)) || !P.surfaces.some(s => s.R)) return null;
+  return { mag: m, xpd: 2 * S.epr * S.par.xpr, xpz: S.par.xpz - S.z[S.N - 1] };
+}
 export function designFigures(asm, P) {
   const c = asm.cond, nms = c.waves.map(w => w.nm), S = designSystem(asm, P);
   const lo = Math.min(...nms), hi = Math.max(...nms), o = objOpts(c, { epd: 2 * S.epr, image: P.image });
   const Ss = hi > lo ? lensSystem(P, lo, o) : null, Sl = hi > lo ? lensSystem(P, hi, o) : null;
   const fmax = Math.max(...c.fields.map(f => Math.abs(f.deg)));
   const efl = S.par.efl, d = objectOf(c);
-  // the working F-number from the marginal ray's last angle (from infinity, the focal length over the pupil)
+  // the F-number, paraxial, from the marginal ray's last angle (from infinity, the focal length over the pupil); the working one, wfno, from the real edge rays'
   const fno = Math.abs(S.par.uEp) > 0 ? 1 / (2 * S.epr * Math.abs(S.par.uEp)) : Infinity;
-  return { S, epd: 2 * S.epr, efl, bfl: S.par.bfl, fno, track: P.gaps.reduce((a, b) => a + b, 0) + P.image,
+  return { S, scope: telescopeOf(S, P), epd: 2 * S.epr, efl, bfl: S.par.bfl, fno, wfno: workingCone(S).fw, track: P.gaps.reduce((a, b) => a + b, 0) + P.image,
     epz: S.par.epz, xpz: S.par.xpz - S.z[S.N - 1], imgH: imageHeight(S, fmax, d, P.image), fmax, seidel: seidel(S, fmax, Ss, Sl), lo, hi,
     object: d, mag: d ? S.par.mag : 0, imgDist: S.par.back, na: d ? Math.sin(Math.atan(S.epr / (d + S.par.epz))) : 0 };
 }

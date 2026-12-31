@@ -15,12 +15,9 @@ How to keep it:
 
 ## In progress
 
-- **The Optics designer after its QA campaign** (owner's session, branch `claude/cool-faraday-2ux2r8`; restore point `pre-qa-optics`, `4ec5558`: never push to it, merge into it or
-  delete it). The campaign's fixes land first; findings and the smaller questions are in `jek/tools/jekray/test/usersim/OPTIC-BUGS.md`. Then these ten, agreed by the owner on 30 Dec 2026, none built yet:
-  the F-number, Airy radius and FFT PSF from the real edge ray, as other programs have them (up to 23% out at f/1); an empty table and a mirror to start from; .zmx import and export and the layout's export in the
-  designer's File menu; "smallest spot" beside "paraxial focus"; clear radii that follow the beam until set by hand; the table's names kept in view and a right-click menu on its rows;
-  angular magnification and exit pupil where light leaves parallel; Use on a bench on an empty bench, and its image screen moved with the design; the optimiser ending by itself when it has all but
-  stopped, and its need of Pro said before the setting up; Ctrl+O the app's own Open (the browser's replaces the page). Part panels and Sweeps are not touched.
+- **The Optics designer after its QA campaign, what is left** (owner's session, branch `claude/cool-faraday-2ux2r8`; restore point `pre-qa-optics`, `4ec5558`: never push to it, merge into it or
+  delete it). The fixes and the ten changes the owner agreed on 30 Dec 2026 are on main. Open: the smaller questions in `jek/tools/jekray/test/usersim/OPTIC-BUGS.md`, with OD-70 and OD-71. Decided:
+  the aperture, the F-number solve and the merit's FNO and NA terms stay paraxial (old files are unchanged); on the bench the image screen follows its design, the sources do not.
 - **The 3D look, what is left** (owner, 28 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`: main's four failed checks of 29 Dec first,
   then the campaign, sweeps and freezes first (owner, 29 Dec 2026; `test/usersim/sweep-stalls.mjs` plays every example that moves and lists each stall); hand-over in `QA-3D-LOOK.md` on `claude/happy-mayer-l3lfbs`, never to be merged). The look itself is on main, and since 30 Dec 2026 (4ec5558c)
   so is what the QA session made of it: the examples gone through in 3D in both themes, closer gallery pictures, the icons and JEKcad's view cube, the moving
@@ -170,9 +167,15 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
-- **"A part dragged while sweeps play on a bench slow to trace"** (Smoothness) has failed twice, once in a full run here and once in CI (both 30 Dec 2026), and passes alone and in every other run. In CI the readings
-  after the drag differed from a full trace's only in the last digit (0.21939624851740158 for 0.21939624851740164). Where the two part is not known. Not it, by Node runs of the same bench: tracing it
-  again, loading it from its text, handing the trace over as the worker does, and separate processes tracing in opposite orders all agree to the last digit; nor does hot code round differently in Node or Chromium. Left to try: the drag itself in a real page.
+- **"A part dragged while sweeps play on a bench slow to trace"** (Smoothness) failed once in a full run (30 Dec 2026, `new-parts`): the readings after the drag were not a full trace's. Alone it passed 12 of 12 there and
+  12 of 12 on main. The check now logs the first reading that differs.
+  Run on its own with a second copy beside it (30 Dec 2026): main at `ddf12e9` failed 6 of 24, the Optics designer's branch 0 of 24 (and 1 of 6 run singly; once on GitHub). Two ways: the
+  worker makes fewer than the 3 traces the check asks for in the 2.5 s of the drag (0.5 to 2.5), the readings right; or the readings after differ in the last figure (0.21939624851740155 for
+  0.2193962485174016), so what is kept from the drag is not the very same trace. Not looked into: Sweeps are the other branch's.
+  Not the cause, by Node runs of like benches (30 Dec 2026): tracing again, loading the bench from its text, handing the trace over as the worker does, and separate processes tracing in opposite
+  orders all agree to the last digit. Left to try: the drag itself in a real page.
+- **Hand test 10, Ctrl+O** (`test/optic-hand.mjs`, run on GitHub too) can fail now and then: of 240 presses the page stopped the browser's own Open and clicked its file box every time, and headless Chromium
+  gave Playwright no file chooser for 4 (30 Dec 2026). Not seen, nor looked for, in a browser with a window.
 - **The 2D field on the graphics card**, on for everyone since 30 Dec 2026, has been tried on a software renderer alone since it was given its checks
   (`engines/field-card.js`): to be tried on a real card.
 - The browser check 'A polarisation sweep of a Mie particle: two solves…' passes with its group and fails on its own (`kept` 5 of 8 steps): it leans on what the checks

@@ -189,7 +189,7 @@ test('experimental features need only a signed-in account, not a plan', () => {
 
 /* ---- exports: an account's (a free one is enough); the bench's own .jekray file anyone's ---- */
 const EXPORTS = [['io/layout.js', 'exportLayout', 'export the layout'], ['io/layout.js', 'exportScreen', 'export a screen\u2019s data'],
-  ['io/cad-export.js', 'exportCad', 'export for CAD'], ['io/zmx-export.js', 'exportZmx', 'export an element'],
+  ['io/cad-export.js', 'exportCad', 'export for CAD'], ['io/zmx-export.js', 'exportZmx', 'export an element'], ['io/optic-files.js', 'saveDesignLayout', 'export the layout'],
   ['ui/plots.js', 'savePlot', 'save plots'], ['ui/view3d.js', 'png', 'save a picture of the 3D view'], ['io/packs.js', 'makePack', 'make a part pack'],
   ['io/packs.js', 'packSave', 'make a part pack'], ['io/packs.js', 'packSignFile', 'make a part pack'],
   ['io/figure.js', 'exportFigure', 'export a figure'], ['io/video.js', 'recordVideo', 'export a video'], ['io/video.js', 'recordVideo', 'export a GIF'],

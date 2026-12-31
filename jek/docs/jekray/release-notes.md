@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>708 changes</small></summary>
+<summary>3D benches, STL models and data export <small>718 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,16 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>The Optics designer’s <b>clear radii follow the beam</b> until you type them, so a wider aperture no longer meets a lens too small for it. Press A beside one to let it follow again. Designs made before keep the radii they have.</li>
+<li>A design in the Optics designer can <b>start empty or from a concave mirror</b>, beside the singlet and the doublet.</li>
+<li>The Optics designer’s File menu <b>opens and saves .zmx files</b>, and saves the layout as a PNG, SVG or PDF.</li>
+<li>In the Optics designer the image plane can be set where the <b>spots are smallest</b>, over every field and wavelength, beside the paraxial focus.</li>
+<li>The Optics designer shows a telescope’s <b>angular magnification and exit pupil</b> when its light leaves parallel.</li>
+<li>In the Optics designer’s table the <b>surfaces’ names stay in view</b> as it is scrolled sideways, and a row has a right-click menu.</li>
+<li><b>Use on a bench</b> gives a design an empty bench tab of its own, and the screen at its image moves with it as the design changes.</li>
+<li>The Optics designer’s <b>optimiser stops when it has all but ended</b>: less than 0.1% off the merit in 200 cycles.</li>
+<li>The Optics designer’s <b>working F-number</b> is from the real rays at the pupil’s edge, and with it the Airy radius, the FFT PSF and the MTF’s cutoff. At f/1 they could be 23% out. The paraxial F-number is shown beside it.</li>
+<li><b>Ctrl+O</b> opens JEKray’s own Open. The browser’s put the chosen file’s text in place of the page.</li>
 <li>A <b>Wavefront sensor</b>, in the Detectors group: a plate of microlenses over a camera’s pixels. Its panel shows the wavefront its spots say, with its tilt, radius, RMS and Zernike terms, and it can be a measure for the optimiser. A <b>Microlens array</b> on its own is in the Shaping and filtering group.</li>
 <li>Fixed: a <b>freeform face’s own terms</b> were left out of the diffracted field, which saw the face without them. They are now in it, as they were for rays.</li>
 <li>Fixed: a screen’s <b>Strehl ratio</b> could be worked out from the wrong beams, or its figures not come at all, if the bench changed while they were being worked out on a browser without background workers.</li>
@@ -41,6 +51,10 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>In the Optics designer an <b>analysis already open follows every change</b>. After a freeform term or a tilt alone was changed, the spot diagram, the MTF and the others went on showing the design as it was before.</li>
 <li>The Optics designer can be worked <b>from the keyboard</b>: Return, Undo, the V buttons and a solve’s panel keep your place, Escape gives an entry up, and the arrows go along the tabs.</li>
 <li>In the Optics designer, <b>mirrors go in where you put them</b>: after the row chosen, with every other row left in its order. Putting a fold in front of a lens could close the designer, or turn the lens round.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>698</small></summary>
+<ul>
 <li>The Optics designer says under its figures <b>when light is lost and why</b>: an edge that cuts it, a mirror in the way, a mirror that needs a hole, or a glass used outside the wavelengths it was measured at.</li>
 <li>The Optics designer’s <b>image height</b> is read at the image plane, wherever that is put; it was always the height at the focus.</li>
 <li>In the Optics designer the <b>first lens can be tilted and decentred</b>, a field has one colour on every plot and in the report, and a lens too wide for its faces is said wherever it is drawn.</li>
@@ -51,10 +65,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>In the Optics designer, <b>off-axis mirrors, mirrors with holes and fisheye lenses</b> trace as they should: an off-axis paraboloid focuses to a point, light passes a hole from behind, and rays are found out to 85°.</li>
 <li>In the Optics designer, <b>Undo brings back a design</b> cleared by File › New design, each entry is one step, and the table keeps its place as you type. A telescope can be made of mirrors alone.</li>
 <li>The Optics designer’s <b>spot diagram says when lenses block the beam</b>, how much and where; its largest radius takes in the edge of the pupil, and wavelengths are coloured in their own order.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>688</small></summary>
-<ul>
 <li>Numbers pasted into the Optics designer with a <b>typeset minus or thousands commas</b> are read as they stand. A radius of −51.5 could come in as Flat.</li>
 <li>A <b>design kept</b> by the Optics designer’s global search keeps its glasses with its radii, and Use puts both back.</li>
 <li>Two <b>mirrors edge to edge</b> in one plane each reflect their own share of a beam. Light that went past one was not looked for on the other.</li>

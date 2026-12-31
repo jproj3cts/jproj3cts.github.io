@@ -351,3 +351,89 @@ test('OD-74: a mirror coating that hides a lens behind it is named as the cause'
   ST.project.elements[1].surfaces[0].coat = { mode: 'mirror', metal: 'ideal' };
   const C = A.asmCheck(ST.project.elements, A.asmWay(a)); assert.equal(C.ok, false); assert.match(C.why, /mirror coating/);
 });
+test('OD-39: a fast mirror’s working F-number, Airy radius and FFT pixel are its real edge ray’s: a paraboloid at f/1, sin = t / (1 + t²/4) with t = 1/2, and the FFT PSF’s core as wide as Huygens’', () => {
+  const a = load([stopAt('S', 0, 100), { id: 'M', name: 'M', type: 'mirror', x: 150, y: 0, angle: 180, length: 130, R: 200, k: -1 }], star(100), 'S');
+  const { P, F } = look(a), L = LA.anaSystems(a, P), sin = 0.5 / (1 + 0.25 / 4);
+  close(Math.abs(F.fno), 1, 1e-6, 'paraxial'); close(F.wfno, 1 / (2 * sin), 1e-6, 'working'); close(L.na, sin, 1e-6, 'NA');
+  close(LA.spotDiagram(L, 0, 11).airy, 1.22 * 550e-6 / (2 * sin), 1e-9, 'Airy radius');
+  const T = LA.psfAnalysis(L, 0, 0, 64, 8), H = LA.huygensPsf(L, 0, 0);
+  // the half-width at half the peak, along the row through it, between pixels
+  const half = Q => {
+    let k = 0; for (let i = 0; i < Q.I.length; i++) if (Q.I[i] > Q.I[k]) k = i;
+    let x = 0; while (Q.I[k + x + 1] > Q.I[k] / 2) x++;
+    const p = Q.I[k + x], q = Q.I[k + x + 1];
+    return (x + (p - Q.I[k] / 2) / (p - q)) * Q.dx;
+  };
+  assert.ok(Math.abs(half(T) / half(H) - 1) < 0.025, half(T) + ' against ' + half(H));
+});
+test('OD-39: a slow lens’s two F-numbers agree, and light that leaves parallel has neither', () => {
+  const a = load([stopAt('S', 0, 5), lensAt('L', 5, 200, -200)], star(5)); const { F } = look(a);
+  close(F.wfno / Math.abs(F.fno), 1, 1e-3, 'f/40');
+  const b = load([stopAt('S', 0, 50), { id: 'A', name: 'A', type: 'mirror', x: 300, y: 0, angle: 180, length: 60, R: 400, k: -1 }, { id: 'B', name: 'B', type: 'mirror', x: 150, y: 0, angle: 0, length: 20, R: -100, k: -1 }], star(50), 'S');
+  const v = look(b).F; if (!isFinite(v.fno)) assert.equal(v.wfno, Infinity); else assert.ok(v.wfno > 1e3, 'f/' + v.wfno);
+});
+test('decision 1: the smallest-spot solve puts the image where the weighted RMS spot over the fields and colours is least, and keeps it there; third-order theory for one thin-ish lens on the axis', () => {
+  const a = load([stopAt('S', 0, 20), lensAt('L', 5, 100, -100)], { aperture: { kind: 'epd', v: 20 }, fields: [{ deg: 0, w: 1 }, { deg: 5, w: 2 }], waves: [{ nm: 486.1, w: 1 }, { nm: 587.6, w: 2 }, { nm: 656.3, w: 1 }], primary: 1 });
+  a.design.solves = { 't:image': { kind: 'spot' } };
+  const sq = P => { const L = LA.anaSystems(a, P); return a.cond.fields.reduce((s, f) => s + f.w * LA.spotDiagram(L, f.deg, 41).rms ** 2, 0); };
+  let P = D.designPrescription(a); D.commitDesign(a, P); P = D.designPrescription(a);
+  const at = P.image, bfl = D.designFigures(a, P).bfl; assert.ok(at < bfl - 0.5, 'inside the paraxial focus: ' + at + ', ' + bfl);
+  const v = dz => { P.image = at + dz; return sq(P); }, d = 0.2, [m, z, p] = [v(-d), v(0), v(d)];
+  close(d * (m - p) / (2 * (m - 2 * z + p)), 0, 0.01, 'the least of the spots measured about it');
+  // it follows a change
+  P = D.designPrescription(a); P.surfaces[1].R = 80; D.commitDesign(a, P); const P2 = D.designPrescription(a); assert.ok(Math.abs(P2.image - at) > 5);
+  close(P2.image, D.imageSolved(P2, a.cond, { kind: 'spot' }), 1e-9, 'solved again');
+  // on the axis with third-order spherical aberration alone, the least RMS is 2/3 of the way from the paraxial to the marginal focus
+  const b = load([stopAt('S', 0, 4), lensAt('L', 5, 100, -100)], { aperture: { kind: 'epd', v: 4 }, fields: [{ deg: 0 }], waves: [{ nm: 587.6 }] }), Q = D.designPrescription(b), L = LA.anaSystems(b, Q), r = E.rayAt(L.Sp, 0, 0, 1, new Float64Array(8));
+  const lsa = -r[1] * r[5] / r[4]; close((D.imageSolved(Q, b.cond, { kind: 'spot' }) - Q.image) / lsa, 2 / 3, 0.003, 'of the longitudinal aberration');
+  assert.deepEqual(A.normDesign({ solves: { 't:image': { kind: 'spot' }, 'R:L.0': { kind: 'spot' } } }).solves, { 't:image': { kind: 'spot' } });
+});
+test('decision 2: a design started empty (its stop alone) or from a concave mirror: known for what it is, kept through a file, and lenses go into the empty one', () => {
+  const a = load([stopAt('S', 0, 10), lensAt('L', 8, 51.5, -51.5)], star(10, [0, 2])), G = () => ST.project.elements.filter(e => e.group === 'g');
+  D.startAs(a, 'mirror'); assert.equal(D.startOf(a), 'mirror'); let { F } = look(a);
+  close(F.efl, 100, 1e-6, 'its focal length'); close(LA.spotDiagram(LA.anaSystems(a, D.designPrescription(a)), 0, 21).rms, 0, 1e-9, 'a star on its axis');
+  D.startAs(a, 'empty'); assert.equal(D.startOf(a), 'empty'); assert.deepEqual(G().map(e => e.type), ['stop']); assert.deepEqual(a.cond.fields.map(f => f.deg), [0, 2]);
+  assert.ok(A.asmCheck(G(), A.asmWay(a)).ok); assert.equal(look(a).F.efl, Infinity);
+  EL.loadProject(JSON.parse(JSON.stringify(EL.serialize()))); const b = ST.project.assemblies[0]; assert.ok(b, 'kept'); assert.equal(D.startOf(b), 'empty');
+  assert.notEqual(typeof D.insertSinglet(b, D.designPrescription(b), 0, 'singlet'), 'string'); const P = D.designPrescription(b); assert.equal(P.surfaces.length, 3); P.surfaces[1].R = 50; D.commitDesign(b, P);
+  close(look(b).F.efl, 50 / (EL && look(b).F.S.n[1 + 1] - 1), 1e-6, 'and work'); assert.equal(D.startOf(b), null);
+  // a stop alone is no assembly to make on a bench
+  assert.equal(A.asmCheck([ST.project.elements.find(e => e.type === 'stop')], {}).ok, false);
+  for (const k of Object.keys(D.LENS_STARTS)) { D.startAs(b, k); assert.equal(D.startOf(b), k); }
+});
+test('decision 5: a clear radius that follows the beam, in a lens and in a mirror, and one typed left alone', () => {
+  const a = load([stopAt('S', 0, 10), lensAt('L', 8, 51.5, -51.5)], star(10, [0, 5])), el = () => ST.project.elements.find(e => e.id === 'L'), again = () => D.commitDesign(a, D.designPrescription(a));
+  const was = el().diameter; again(); assert.equal(el().diameter, was, 'not unless it is asked');
+  D.followNew(a, 'L');
+  // the beam's own edge, traced here apart: the outermost of the two fields' edge rays on each face
+  const reach = () => { const { P, F } = look(a); let out = P.surfaces.map(() => 0); for (const f of [0, 5]) for (const y of [-1, 1]) E.rayPath(Object.assign({}, F.S, { semi: F.S.semi.map(() => Infinity) }), f * Math.PI / 180, 0, y).pts.slice(1, -1).forEach((q, i) => { out[i] = Math.max(out[i], Math.abs(q[0])); }); return { P, out }; };
+  let { P, out } = reach(); for (const i of [1, 2]) close(P.surfaces[i].semi, 1.05 * out[i], 1e-9, 'face ' + i); close(el().diameter, 2.1 * Math.max(out[1], out[2]), 1e-9, 'the lens');
+  a.cond = A.normCond(star(20, [0, 5])); again(); assert.ok(el().diameter > 20 && el().diameter < 24, 'wider with the beam');
+  const A0 = LA.anaSystems(a, D.designPrescription(a)); assert.equal(LA.spotDiagram(A0, 5, 21).vig || 0, 0, 'none of the light blocked');
+  // one face let go of and typed: it stays, the other follows on; and the file keeps which
+  P = D.designPrescription(a); D.setFollow(D.designOf(a), ['c:L.0'], false); P.surfaces[1].semi = 14; D.commitDesign(a, P); assert.equal(D.designPrescription(a).surfaces[1].semi, 14);
+  a.cond = A.normCond(star(8, [0, 5])); again(); P = D.designPrescription(a); assert.equal(P.surfaces[1].semi, 14); assert.ok(P.surfaces[2].semi < 6);
+  EL.loadProject(JSON.parse(JSON.stringify(EL.serialize()))); assert.deepEqual(ST.project.assemblies[0].design.follow, ['c:L.1']);
+  // a surface put in before it, and it is still that face that follows
+  const b = ST.project.assemblies[0]; D.insertSinglet(b, D.designPrescription(b), 'front', 'singlet'); assert.deepEqual(D.designOf(b).follow, ['c:L.1']);
+});
+test('decision 7: a telescope says its angular magnification and exit pupil, as its real rays have them; a lens that focuses says neither', () => {
+  // Kepler: f 100 and f 25, thin enough, the light left parallel by setting the space between from the first's own focus
+  const a = load([stopAt('S', -5, 20, 30), lensAt('A', 0, 100, -100), lensAt('B', 125, 25, -25)], star(20, [0, 0.5]));
+  const spaced = () => { let P = D.designPrescription(a), lo = 60, hi = 200; for (let k = 0; k < 80; k++) { const g = (lo + hi) / 2; P.gaps[2] = g; if (E.lensSystem(P, 550, { epd: 20 }).par.uEp < 0) lo = g; else hi = g; } P = D.designPrescription(a); P.gaps[2] = lo; D.commitDesign(a, P); };
+  D.designOf(a).solves = {}; spaced();
+  const { P, F } = look(a), T = F.scope; assert.ok(T, 'known for a telescope');
+  const n = F.S.n[2], f = R => 1 / ((n - 1) * (2 / R - (n - 1) * 3 / (n * R * R)));
+  close(T.mag, -f(100) / f(25), 1e-6, 'the two focal lengths over one another'); close(T.xpd, 20 / Math.abs(T.mag), 1e-9, 'the beam squeezed by as much');
+  // its real rays: the chief ray of a small field leaves at that many times the angle, and crosses the axis at the exit pupil
+  const R = E.chiefRay(F.S, 1e-4), i = F.S.N - 1; close(R[4] / R[5] / Math.tan(1e-4), T.mag, 1e-4, 'a real chief ray');
+  close(R[2] - R[1] * R[5] / R[4] - F.S.z[i], T.xpz, 1e-3, 'and where it crosses the axis');
+  // set by hand to a tenth of a millimetre it still is one; a single lens, long or short, is not
+  const P2 = D.designPrescription(a); P2.gaps[2] += 0.05; D.commitDesign(a, P2); assert.ok(look(a).F.scope);
+  for (const r of [50, 1000]) assert.equal(look(load([stopAt('S', -5, 5), lensAt('L', 0, r, -r)], star(5, [0, 1]))).F.scope, null);
+});
+test('decision 9: a run of damped least squares that has all but stopped is known for it, and one still gaining is not', async () => {
+  const O = await import('../../src/engines/lens-opt.js'), trail = f => Array.from({ length: 80 }, (_, i) => [4 * i, f(4 * i)]);
+  assert.equal(O.optStalled(trail(n => 1 - 1e-6 * n)), true, '0.02% in 200 cycles'); assert.equal(O.optStalled(trail(n => 1 - 1e-5 * n)), false, '0.2% in 200');
+  assert.equal(O.optStalled(trail(() => 1).slice(0, 50)), false, 'not before 200 cycles'); assert.equal(O.optStalled(trail(() => 1).slice(0, 51)), true); assert.equal(O.optStalled(trail(n => (n < 200 ? 2 : 1))), false, 'a gain within the last 200');
+});

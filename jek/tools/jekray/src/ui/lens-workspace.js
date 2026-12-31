@@ -15,12 +15,12 @@ import { rayPath } from '../engines/lens-engine.js';
 import { stackOrder } from '../core/sag.js';
 import { ghostPath, ghostsTraceable } from '../engines/lens-ghost.js';
 import {
-  FOUND_MAX, GLASS_MAKERS, LIMITED, atLimits, pastLimits, glassCandidates, isModel, keepFound, limitKey, meritReport, modelOf,
+  FOUND_MAX, GLASS_MAKERS, LIMITED, STALL_CYCLES, optStalled, atLimits, pastLimits, glassCandidates, isModel, keepFound, limitKey, meritReport, modelOf,
   nearestGlass, optApply, optProblem, optRun, optValues, optVars, foundApply, foundGlasses, foundHere, substIndices, withGlass
 } from '../engines/lens-opt.js';
 import {
   cfgSolved, mcAdd, mcKey, mcOf, mcRemove, mcSwitch, mcValue, startAs, startOf, designFaces, facesRefused, conicMost,
-  curvMost, ELEMENT_KINDS, LENS_STARTS, MIRROR_KINDS_NEW, SURFACE_KINDS, commitDesign, condFromBench, condFromRays,
+  curvMost, followNew, followsBeam, mayFollow, setFollow, ELEMENT_KINDS, LENS_STARTS, MIRROR_KINDS_NEW, SURFACE_KINDS, commitDesign, condFromBench, condFromRays,
   designFigures, designOf, designPrescription, editable, gapMayBeNegative, getV, insertMirror, insertSinglet,
   imageHeld, insertSurface, keyAt, posOf, primaryNm, removeSurface, setV, stackSurface, surfSag, surfaceParts,
   trackOf
@@ -39,7 +39,7 @@ import { makeCard } from './lens-make.js';
 import { stockCard } from './lens-stock.js';
 import { saveReport } from './lens-report.js';
 import { setSelection } from './render.js';
-import { changed, toast } from './actions.js';
+import { changed, showCtxMenu, toast } from './actions.js';
 import { saveBench } from '../io/cloud.js';
 import { handedLight, opticShow, useOnBench } from '../io/designs.js';
 import { checkpoint, dropStep, redo, snapshot, undo } from './tabs.js';
@@ -402,7 +402,7 @@ function conditionsCard(asm, F) {
   card.append(h('h3', null, 'Object'), h('div', { class: 'rt-lrow' }, ok, fin ? wsNumInput(c.object.d, v => condEdit(cc => { if (v > 0) cc.object.d = v; }), { label: 'Object distance' }) : ''));
   if (fin) card.append(h('p', { class: 'rt-lsub' }, 'Before the first surface. Magnification ' + wsFmt(F.mag, 4) + ', the image ' + wsFmt(F.imgDist, 6) + ' mm after the last surface (paraxial).'));
   // the aperture
-  const kind = h('select', { 'aria-label': 'Aperture given as' }, h('option', { value: 'epd' }, 'Entrance pupil diameter (mm)'), h('option', { value: 'fno' }, 'Working F-number'), ...(fin ? [h('option', { value: 'na' }, 'NA at the object')] : []));
+  const kind = h('select', { 'aria-label': 'Aperture given as' }, h('option', { value: 'epd' }, 'Entrance pupil diameter (mm)'), h('option', { value: 'fno' }, 'F-number (paraxial)'), ...(fin ? [h('option', { value: 'na' }, 'NA at the object')] : []));
   kind.value = c.aperture.kind;
   kind.addEventListener('change', fromField(kind, () => condEdit(cc => { const v = kind.value === 'fno' ? F.fno : kind.value === 'na' ? F.na : F.epd; cc.aperture = { kind: kind.value, v: isFinite(v) && v > 0 ? +v.toPrecision(6) : (kind.value === 'fno' ? 4 : kind.value === 'na' ? 0.1 : 10) }; })));
   card.append(h('h3', null, 'Aperture'), h('div', { class: 'rt-lrow' }, kind, wsNumInput(c.aperture.v, v => condEdit(cc => { cc.aperture.v = v; }), { label: 'Aperture' })));
@@ -449,7 +449,7 @@ function takeFromBench() {
 /* ---------- The layout: the meridional rays of each field, traced by the lens engine ---------- */
 function layoutCard(asm, P, F) {
   const card = h('div', { class: 'rt-lcard rt-llayout' });
-  const stats = h('span', { class: 'mono' }, F.object ? 'm ' + wsFmt(F.mag, 4) + ' · NA ' + wsFmt(Math.abs(F.na), 3) + ' at the object · f/' + wsFmt(Math.abs(F.fno), 4) + ' working · fields to ' + wsFmt(F.fmax, 4) + ' mm'
+  const stats = h('span', { class: 'mono' }, F.object ? 'm ' + wsFmt(F.mag, 4) + ' · NA ' + wsFmt(Math.abs(F.na), 3) + ' at the object · f/' + wsFmt(F.wfno, 4) + ' working · fields to ' + wsFmt(F.fmax, 4) + ' mm'
     : 'EFL ' + wsFmt(F.efl, 5) + ' mm · f/' + wsFmt(F.fno, 3) + ' · fields to ' + wsFmt(F.fmax, 3) + '°');
   card.append(h('div', { class: 'rt-lltop' }, h('span', null, 'Layout, in the plane of the fields'), stats));
   const cv = h('canvas', { role: 'img', 'aria-label': 'The design’s layout: its lenses, stop and image plane, with rays from each field' });
@@ -645,7 +645,10 @@ function figuresStrip(F, P) {
     row(cy ? 'BFL, in the plane drawn' : 'BFL', isFinite(F.bfl) ? wsFmt(F.bfl, 6) + ' mm' : '—', 'From the last surface to the paraxial focus (of an object at infinity)'),
     ...(F.object ? [row('Image distance', isFinite(F.imgDist) ? wsFmt(F.imgDist, 6) + ' mm' : '—', 'From the last surface to the paraxial image of the object'),
       row('Magnification', wsFmt(F.mag, 5), 'Paraxial: the image\u2019s height over the object\u2019s')] : []),
-    row('Working F-number', isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—'),
+    row('F-number', isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—', F.object ? 'Paraxial, at the image' : 'Paraxial: the focal length over the entrance pupil'),
+    row('Working F-number', isFinite(F.wfno) ? 'f/' + wsFmt(F.wfno, 4) : '—', 'From the angle the real edge rays come in at: it sets the Airy disc, the PSF and the MTF'),
+    ...(F.scope ? [row('Angular magnification', wsFmt(F.scope.mag, 4) + '×', 'The light leaves parallel, or nearly: the angle a field leaves at over the angle it came in at, paraxial' + (F.scope.mag < 0 ? '. Negative: the view is upside down' : '')),
+      row('Exit pupil', isFinite(F.scope.xpz) ? wsFmt(F.scope.xpd, 4) + ' mm, ' + wsFmt(Math.abs(F.scope.xpz), 4) + ' mm ' + (F.scope.xpz < 0 ? 'inside the last surface' : 'after the last surface') : 'at infinity', 'Where the fields cross again after the last surface, the place for the eye: its width, and how far on it is')] : []),
     row('Entrance pupil', wsFmt(F.epd, 5) + ' mm, ' + (Math.abs(F.epz) < 5e-7 ? 'at the first surface' : wsFmt(Math.abs(F.epz), 5) + ' mm ' + (F.epz < 0 ? 'before' : 'after') + ' the first surface') + (P.surfaces[0].stop ? ', the stop' : '')),
     row('Image height', wsFmt(F.imgH, 5) + ' mm', 'Where the paraxial chief ray of the largest field meets the image plane'),
     row('Total track', wsFmt(F.track, 6) + ' mm', 'First surface to the image')),
@@ -756,7 +759,7 @@ function dataCard(asm, P) {
   if (start) card.append(h('div', { class: 'rt-lstart', role: 'group', 'aria-label': 'Start from' }, h('span', null, 'Start from'),
     ...Object.entries(LENS_STARTS).map(([kind, q]) => h('button', { class: 'rt-btn', type: 'button', 'data-start': kind, 'aria-pressed': String(kind === start), title: q.what,
       onclick: () => { if (kind === start) return; checkpoint(); startAs(asm, kind); commitDesign(asm, designPrescription(asm)); changed(true); renderWs(); } }, q.label))));
-  const tbl = h('table', { class: 'rt-ltable' });
+  const tbl = h('table', { class: 'rt-ltable stick' });
   // tilts and decentres, where a part has them (a fold mirror always)
   const moved = P.surfaces.some(s => s.mirror || s.tilt || s.dec) || !!WS.poseOn;
   // the columns some part here can take (a mirror alone: its tilt)
@@ -809,6 +812,8 @@ function dataCard(asm, P) {
     const sp = sps[i], s = P.surfaces[i], gi = gapRow(i);
     const tr = h('tr', { class: i === WS.sel ? 'sel' : '', 'aria-selected': String(i === WS.sel) });
     tr.addEventListener('click', e => { if (e.target.closest('input,button,select')) return; WS.sel = WS.sel === i ? -1 : i; renderWs(); });
+    // (a box keeps the browser's own menu, for its text)
+    tr.addEventListener('contextmenu', e => { if (e.target.closest('input,select')) return; e.preventDefault(); const at = [e.clientX, e.clientY]; if (WS.sel !== i) { WS.sel = i; renderWs(); } rowMenu(at[0], at[1], i); });
     // a lens surface's aspheric terms: shown under it once it has any, or once asked for
     const sid = s.from ? s.from.id + '.' + s.from.i : '', asph = sp.kind === 'mirror' || sp.kind === 'lens' && !!P.parts[sp.pi].asph, nA = asph ? Math.max((s.A || []).length, (WS.asp && WS.asp[sid]) || 0) : 0;
     const nmTd = h('td', { class: 'nm' }, surfaceName(P, sps, i));
@@ -871,16 +876,18 @@ function dataCard(asm, P) {
     if (sp.kind === 'lens' && s.from) {
       // the part's own clear radius and hole (a stacked surface's: before its stack cuts it to its ring), typed or varied
       const ownC = getV(P, { q: 'c', i }), ownH = getV(P, { q: 'h', i });
-      ctd.append(ownCell('c', i, ownC, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= ownH) return 'The clear radius reaches past the hole: more than ' + wsFmt(ownH, 4) + ' mm.'; const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; const own = PP.surfaces[i].own; if (own) own.max = Math.max(own.max || 0, v); setV(PP, { q: 'c', i }, v); }), 'Clear radius of surface ' + (i + 1), '4.2rem', P, D));
+      ctd.append(ownCell('c', i, ownC, v => edit((PP, A) => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= ownH) return 'The clear radius reaches past the hole: more than ' + wsFmt(ownH, 4) + ' mm.'; typedClear(A, PP, i); const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; const own = PP.surfaces[i].own; if (own) own.max = Math.max(own.max || 0, v); setV(PP, { q: 'c', i }, v); }), 'Clear radius of surface ' + (i + 1), '4.2rem', P, D));
       htd.append(ownCell('h', i, ownH, v => edit(PP => { if (!(v >= 0)) return 'A hole radius is 0 or more.'; if (v > 0 && sp.kind === 'lens' && !lensPathed(getEl(sp.id))) return 'A hole in one face of a solid lens changes nothing: it is for a mirror, a mirror-coated face, or a face with another stacked on it.'; if (v >= ownC) return 'The hole reaches the edge: less than ' + wsFmt(ownC, 4) + ' mm.'; setV(PP, { q: 'h', i }, v); }), 'Hole radius of surface ' + (i + 1), '3.6rem', P, D));
       // where the stack cuts it to less than its own, the ring it is met over
       if (s.own && (Math.abs(s.semi - ownC) > 1e-9 || Math.abs((s.obs || 0) - ownH) > 1e-9)) ctd.title = 'Met from ' + wsFmt(s.obs || 0, 4) + ' to ' + wsFmt(s.semi, 4) + ' mm: the rest of it is under another surface stacked on the face';
     } else if (sp.kind === 'lens') ctd.append(wsNumInput(s.semi, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) }));
     else if (sp.kind === 'mirror' && s.from && !s.sec) {
       // a mirror: half its width, and a hole through it (a Cassegrain's primary); a secondary's width is its shadow's too
-      ctd.append(wsNumInput(s.semi, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= (PP.surfaces[i].hole || 0)) return 'The clear radius reaches past the hole: more than ' + wsFmt(PP.surfaces[i].hole, 4) + ' mm.'; PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) }));
+      const cb = wsNumInput(s.semi, v => edit((PP, A) => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= (PP.surfaces[i].hole || 0)) return 'The clear radius reaches past the hole: more than ' + wsFmt(PP.surfaces[i].hole, 4) + ' mm.'; typedClear(A, PP, i); PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) });
+      if (followsBeam(D, P, i)) cb.classList.add('auto');
+      ctd.append(cb, ...(mayFollow(P, i) ? [followBtn(P, D, i)] : []));
       // its half-height out of the plane of the fields, where it is elliptical (the same as its clear radius: round)
-      { const hi = wsNumInput(s.semiX > 0 ? s.semiX : s.semi, v => edit(PP => { if (!(v > 0)) return 'A half-height is more than 0.'; if (Math.abs(v - PP.surfaces[i].semi) < 1e-9) delete PP.surfaces[i].semiX; else PP.surfaces[i].semiX = v; }), { label: 'Half-height of surface ' + (i + 1) });
+      { const hi = wsNumInput(s.semiX > 0 ? s.semiX : s.semi, v => edit((PP, A) => { if (!(v > 0)) return 'A half-height is more than 0.'; typedClear(A, PP, i); if (Math.abs(v - PP.surfaces[i].semi) < 1e-9) delete PP.surfaces[i].semiX; else PP.surfaces[i].semiX = v; }), { label: 'Half-height of surface ' + (i + 1) });
         hi.title = 'Its half-height out of the plane of the fields. The same as the clear radius: a round mirror; another: an ellipse (a Newtonian\u2019s diagonal is \u221a2 times as wide as it is high)';
         ctd.append(h('span', { class: 'rt-lsub', style: 'margin:0 0.2rem' }, '\u00d7'), hi); ctd.style.whiteSpace = 'nowrap'; }
       htd.title = COL_TIPS['Hole (mm)'];
@@ -941,37 +948,57 @@ function dataCard(asm, P) {
     // a surface of a chosen kind after the one selected (inside a lens it splits the glass, as a cemented doublet;
     // after its back it adds glass behind), the same kind as the one selected, or a whole element of a chosen kind
     dropUp('Insert a surface', 'A surface of the kind chosen, after the one selected: inside a lens it splits the glass (a cemented doublet); after its back, it adds glass behind',
-      SURFACE_KINDS.filter(k => k[0] !== 'same'), kind => {
-        if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
-        checkpoint(); const n0 = designPrescription(asm), last = sel >= 0 && (sp => sp && sp.kind === 'lens' && sp.j === sp.n - 1)(surfaceParts(n0)[sel]), r = insertSurface(asm, n0, sel, kind); if (r !== true) { toast(r, true); return; } WS.sel = sel + 1; changed(true); renderWs();
-        const P1 = designPrescription(asm), g = P1.materials[sel], t1 = P1.gaps[sel];
-        if (g) toast(last ? 'The new surface is a further face of the lens: ' + wsFmt(t1, 4) + ' mm of ' + (g.glass || 'glass') + ' added behind it.' : 'The new surface splits the glass, ' + wsFmt(t1, 4) + ' mm in.');
-      }),
-    h('button', { class: 'rt-btn', type: 'button', title: SURFACE_KINDS.find(k => k[0] === 'same')[2] + ', after it', onclick: () => {
-      if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
-      checkpoint(); const r = insertSurface(asm, designPrescription(asm), sel, 'same'); if (r !== true) { toast(r, true); return; } WS.sel = sel + 1; changed(true); renderWs();
-    } }, 'Duplicate surface type'),
-    h('button', { class: 'rt-btn', type: 'button', title: 'A flat, bare surface stacked on the one selected, at the same vertex: it takes the centre of the face, the one selected holed to where it reaches. Each applies between its hole and its clear radius', onclick: () => {
-      if (sel < 0) { toast('Select a surface of a lens first: the new one shares its vertex.', true); return; }
-      checkpoint(); const r = stackSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
-      toast('A flat surface now stands in the middle of the face selected, which is holed to where it reaches.');
-    } }, 'Stack a surface'),
+      SURFACE_KINDS.filter(k => k[0] !== 'same'), kind => putSurface(asm, sel, kind)),
+    h('button', { class: 'rt-btn', type: 'button', title: SURFACE_KINDS.find(k => k[0] === 'same')[2] + ', after it', onclick: () => putSurface(asm, sel, 'same') }, 'Duplicate surface type'),
+    h('button', { class: 'rt-btn', type: 'button', title: 'A flat, bare surface stacked on the one selected, at the same vertex: it takes the centre of the face, the one selected holed to where it reaches. Each applies between its hole and its clear radius', onclick: () => putStacked(asm, sel) }, 'Stack a surface'),
     dropUp('Insert an element', 'An element of the kind chosen, after the part selected (in front of the first surface with the object selected; at the end with nothing selected)',
-      ELEMENT_KINDS, kind => {
-        checkpoint(); const r = insertSinglet(asm, designPrescription(asm), WS.sel === -2 ? 'front' : sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidPut(r);
-      }),
+      ELEMENT_KINDS, kind => putElement(asm, WS.sel === -2 ? 'front' : sel, kind)),
     dropUp('Insert a mirror', 'A mirror after the part selected (at the end with nothing selected): the axis folds at it',
-      MIRROR_KINDS_NEW, kind => {
-        checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidPut(r);
-      }),
-    h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => {
-      checkpoint(); const was = placesOf(designPrescription(asm)), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel, was);
-    } }, 'Remove'),
+      MIRROR_KINDS_NEW, kind => putMirror(asm, sel, kind)),
+    h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => takeOut(asm, sel) }, 'Remove'),
     h('button', { class: 'rt-btn', type: 'button', 'aria-pressed': String(moved), disabled: P.surfaces.some(x => x.mirror || x.tilt || x.dec) ? '' : null,
       title: P.surfaces.some(x => x.mirror) ? 'A design with a mirror shows each part’s tilt already. A mirror is turned, not decentred: the axis is taken through its middle' : 'Each part’s tilt (degrees) and decentre (mm) about its first vertex: in the plane of the fields (across the bench) and out of it (up and down): to type, or to vary', onclick: () => { WS.poseOn = !WS.poseOn; renderWs(); } }, 'Tilts and decentres'),
-    h('span', { class: 'rt-lkey' }, h('b', null, 'V'), ' a variable for the optimiser (' + D.vars.length + ' now) · ', h('b', null, 'S'), ' a solve · ', h('b', null, 'P'), ' a pickup'));
+    h('span', { class: 'rt-lkey' }, h('b', null, 'V'), ' a variable for the optimiser (' + D.vars.length + ' now)', proMark(h('span', { class: 'rt-lneed' }, ', which needs '), 'optimise a design'), ' · ', h('b', null, 'S'), ' a solve · ', h('b', null, 'P'), ' a pickup · ', h('b', null, 'A'), ' a clear radius that follows the beam'));
   card.append(bar);
   return card;
+}
+/* what the buttons under the table, and a row's right-click menu, do to the row given (sel, or -1 for none) */
+function putSurface(asm, sel, kind) {
+  if (sel < 0) { toast('Select a surface of a lens first: the new one goes after it.', true); return; }
+  checkpoint(); const n0 = designPrescription(asm), last = (sp => sp && sp.kind === 'lens' && sp.j === sp.n - 1)(surfaceParts(n0)[sel]), r = insertSurface(asm, n0, sel, kind); if (r !== true) { toast(r, true); return; }
+  newFollows(asm, sel); WS.sel = sel + 1; changed(true); renderWs();
+  if (kind === 'same') return;
+  const P1 = designPrescription(asm), g = P1.materials[sel], t1 = P1.gaps[sel];
+  if (g) toast(last ? 'The new surface is a further face of the lens: ' + wsFmt(t1, 4) + ' mm of ' + (g.glass || 'glass') + ' added behind it.' : 'The new surface splits the glass, ' + wsFmt(t1, 4) + ' mm in.');
+}
+function putStacked(asm, sel) {
+  if (sel < 0) { toast('Select a surface of a lens first: the new one shares its vertex.', true); return; }
+  checkpoint(); const r = stackSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
+  toast('A flat surface now stands in the middle of the face selected, which is holed to where it reaches.');
+}
+function putElement(asm, at, kind) {
+  checkpoint(); const r = insertSinglet(asm, designPrescription(asm), at, kind); if (typeof r === 'string') { toast(r, true); return; } followNew(asm, r.id); WS.sel = -1; changed(true); renderWs(); saidPut(r);
+}
+function putMirror(asm, at, kind) {
+  checkpoint(); const r = insertMirror(asm, designPrescription(asm), at, kind); if (typeof r === 'string') { toast(r, true); return; } followNew(asm, r.id); WS.sel = -1; changed(true); renderWs(); saidPut(r);
+}
+function takeOut(asm, sel) {
+  checkpoint(); const was = placesOf(designPrescription(asm)), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel, was);
+}
+/* a row's right-click menu: only what that row can take */
+function rowMenu(x, y, i) {
+  const asm = WS.asm, P = designPrescription(asm), D = designOf(asm), sp = surfaceParts(P)[i], lens = sp.kind === 'lens', name = surfaceName(P, surfaceParts(P), i);
+  const vary = (q, k, what) => { if (k < 0 || !editable(P, q, k)) return []; const key = keyAt(P, q, k); if (D.solves[key] || D.pickups[key]) return []; const on = D.vars.includes(key);
+    return [{ label: (on ? 'Fix its ' : 'Vary its ') + what, fn: () => { checkpoint(); D.vars = on ? D.vars.filter(v => v !== key) : D.vars.concat([key]); changed(false); renderWs(); } }]; };
+  const plain = !P.surfaces[i].faceOwn, vs = [...vary('R', i, 'radius'), ...(plain ? vary('t', i, 'thickness') : [])];
+  const fol = mayFollow(P, i) ? [{ label: followsBeam(D, P, i) ? 'Hold its clear radius' : 'Clear radius follows the beam', fn: () => edit((PP, A) => { setFollow(designOf(A), [keyAt(PP, 'c', i)], !followsBeam(designOf(A), PP, i)); }) }] : [];
+  showCtxMenu(x, y, [
+    ...(lens ? [{ label: 'Insert a flat surface after it', fn: () => putSurface(asm, i, 'flat') }, { label: 'Duplicate surface type', fn: () => putSurface(asm, i, 'same') }] : []),
+    { label: 'Insert a singlet after ' + (getEl(sp.id) || { name: 'it' }).name, fn: () => putElement(asm, i, 'singlet') },
+    { label: 'Insert a fold mirror after it', fn: () => putMirror(asm, i, 'fold') },
+    ...(vs.length || fol.length ? ['-', ...vs, ...fol] : []),
+    ...(lens || sp.kind === 'window' ? ['-', { label: 'Remove ' + name, fn: () => takeOut(asm, i) }] : []),
+  ]);
 }
 const POSE_QS = ['T', 'D', 'U', 'X'];
 const COL_TIPS = {
@@ -983,12 +1010,27 @@ const POSE_HEADS = [['Tilt (°)', 'In the plane of the fields: turned across the
   ['Tilt up (°)', 'Out of the plane of the fields: tipped up, about its first vertex'], ['Decentre up (mm)', 'Out of the plane of the fields: raised']];
 /* a lens surface's own clear radius or hole: typed, and its V (no solves; the optimiser varies it for the light it lets through,
    the merit's "Light reaching the image" term) */
+/* a surface put into a lens after row i follows the beam where that lens's other faces do */
+function newFollows(asm, i) {
+  const P = designPrescription(asm), s = P.surfaces[i + 1], D = designOf(asm);
+  if (s && s.from && P.surfaces.some((t, k) => t.from && t.from.id === s.from.id && followsBeam(D, P, k))) followNew(asm, s.from.id, i + 1, i + 1);
+}
+/* the A beside a clear radius: pressed, the radius is the beam's there and a twentieth over; typing one lets go of it */
+function followBtn(P, D, i) {
+  const on = followsBeam(D, P, i), key = keyAt(P, 'c', i);
+  return h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(on), 'aria-label': (on ? 'Hold ' : 'Follow the beam with ') + 'clear radius of surface ' + (i + 1),
+    title: on ? 'Follows the beam: as wide as the light needs here, and 5% over. Click, or type a value, to hold it' : 'Held at this value. Click to let it follow the beam: as wide as the light needs here, and 5% over',
+    onclick: () => edit((PP, A) => { setFollow(designOf(A), [key], !on); }) }, 'A');
+}
+const typedClear = (A, P, i) => setFollow(designOf(A), [keyAt(P, 'c', i)], false);
 function ownCell(q, i, v, set, label, width, P, D) {
   const key = keyAt(P, q, i), isVar = D.vars.includes(key), lk = P.surfaces[i] && P.surfaces[i].link;
   const vb = h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(isVar), 'aria-label': (isVar ? 'Fix ' : 'Vary ') + label.toLowerCase(), disabled: lk ? '' : null,
     title: isVar ? 'A variable: the optimiser may change it. Click to fix it.' : 'Click to let the optimiser change it: it changes how much light gets through, so give the merit a "Light reaching the image" term',
-    onclick: () => { checkpoint(); D.vars = isVar ? D.vars.filter(k => k !== key) : D.vars.concat([key]); changed(false); renderWs(); } }, 'V');
-  return h('div', { class: 'rt-lcell' }, wsNumInput(v, set, { label, width }), vb);
+    onclick: () => { checkpoint(); if (!isVar) setFollow(D, [key], false); D.vars = isVar ? D.vars.filter(k => k !== key) : D.vars.concat([key]); changed(false); renderWs(); } }, 'V');
+  const box = wsNumInput(v, set, { label, width }), fol = q === 'c' && mayFollow(P, i) ? followBtn(P, D, i) : null;
+  if (fol && followsBeam(D, P, i)) box.classList.add('auto');
+  return h('div', { class: 'rt-lcell' }, box, vb, fol);
 }
 /* a radius, thickness or conic: its value (fixed by a solve or pickup, or typed), its V and its S/P */
 // a radius given as flat
@@ -1003,11 +1045,11 @@ function valueCell(P, D, q, i) {
     return td; }
   const key = keyAt(P, q, i), at = posOf(P, key), v0 = getV(P, at), v = 'TDUX'.includes(q) && Math.abs(v0) < 1e-9 ? 0 : v0, sv = D.solves[key], pk = D.pickups[key], fixed = !!(sv || pk);
   // the image distance at the paraxial focus can still be typed: a distance typed places the image plane there instead
-  const typable = !!(at.image && sv && (sv.kind === 'focus' || sv.kind === 'hold') && !pk);
+  const typable = !!(at.image && sv && (sv.kind === 'focus' || sv.kind === 'spot' || sv.kind === 'hold') && !pk);
   const label = (q === 'R' ? 'Radius' : q === 't' ? (at.image ? 'Image distance' : 'Thickness') : q[0] === 'a' ? 'A' + q.slice(1) : q[0] === 'f' ? 'Freeform ' + ffLabel(q.slice(1)) : q[0] === 'p' ? 'Phase ' + dpLabel(+q[1] / 2 - 1) : q[0] === 'n' ? 'Gradient ' + grLabel(+q[1] / 2 - 1) : q === 'T' ? 'Tilt' : q === 'D' ? 'Decentre' : q === 'U' ? 'Tilt out of the plane' : q === 'X' ? 'Decentre out of the plane' : 'Conic') + (q[0] === 'n' ? ' after surface ' : ' of surface ') + (i + 1);
   const asp = q[0] === 'a' || q[0] === 'f' || q[0] === 'p' || q[0] === 'n', expo = x => !x ? '0' : Math.abs(x) >= 1e-3 && Math.abs(x) < 1e5 ? wsFmt(x, 6) : x.toExponential(5).replace(/\.?0+e/, 'e'), MC = mcOf(D), inMc = !!(MC && MC.keys.includes(key));
   const inp = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum' + (asp ? ' wide' : '') + (fixed ? ' fixed' : '') + (inMc ? ' mc' : ''), value: q === 'R' ? fmtR(v) : asp ? expo(v) : wsFmt(v, 7), 'aria-label': label, spellcheck: 'false', readonly: fixed && !typable ? '' : null,
-    title: (q === 'R' && P.surfaces[at.i] && P.surfaces[at.i].mirror ? 'A mirror: negative is concave (it brings light to a focus), positive convex. ' : '') + (typable && sv.kind === 'hold' ? 'The image plane held still. Type a distance to move it, and hold it there.' : typable ? 'Solved: the image at the paraxial focus. Type a distance to place the image plane there instead.' : fixed ? (sv ? 'Solved: ' + solveText(sv) : 'Picked up: ' + pickText(pk)) + '. Clear it with the button beside.' : '') + (inMc ? (fixed ? ' ' : '') + 'Its own in each configuration: this is ' + MC.configs[MC.active].name + '’s.' : '') });
+    title: (q === 'R' && P.surfaces[at.i] && P.surfaces[at.i].mirror ? 'A mirror: negative is concave (it brings light to a focus), positive convex. ' : '') + (typable && sv.kind === 'hold' ? 'The image plane held still. Type a distance to move it, and hold it there.' : typable ? 'Solved: ' + solveText(sv) + '. Type a distance to place the image plane there instead.' : fixed ? (sv ? 'Solved: ' + solveText(sv) : 'Picked up: ' + pickText(pk)) + '. Clear it with the button beside.' : '') + (inMc ? (fixed ? ' ' : '') + 'Its own in each configuration: this is ' + MC.configs[MC.active].name + '’s.' : '') });
   inp.addEventListener('change', fromField(inp, () => {
     const t = inp.value.trim().toLowerCase();
     let val = q === 'R' && FLAT_SAID.test(t) ? null : parseNum(t);
@@ -1018,11 +1060,11 @@ function valueCell(P, D, q, i) {
   const vb = h('button', { type: 'button', class: 'rt-lv', 'aria-pressed': String(isVar), 'aria-label': (isVar ? 'Fix ' : 'Vary ') + label.toLowerCase(), title: isVar ? 'A variable: the optimiser may change it. Click to fix it.' : 'Click to let the optimiser change it', disabled: fixed ? '' : null,
     onclick: () => { checkpoint(); D.vars = isVar ? D.vars.filter(k => k !== key) : D.vars.concat([key]); changed(false); renderWs(); } }, 'V');
   const sb = h('button', { type: 'button', class: 'rt-ls' + (fixed ? ' on' : ''), 'aria-label': 'Solve or pickup for ' + label.toLowerCase(), title: sv ? 'Solved: ' + solveText(sv) : pk ? 'Picked up: ' + pickText(pk) : 'A solve or a pickup for this value', onclick: e => openPop(e.currentTarget, P, D, key, q, i) },
-    sv ? 'S ' + (sv.kind === 'focus' ? 'focus' : sv.kind === 'hold' ? 'held' : sv.kind === 'fno' ? 'f/' + wsFmt(sv.v, 4) : 'edge') : pk ? 'P' : '…');
+    sv ? 'S ' + (sv.kind === 'focus' ? 'focus' : sv.kind === 'spot' ? 'spot' : sv.kind === 'hold' ? 'held' : sv.kind === 'fno' ? 'f/' + wsFmt(sv.v, 4) : 'edge') : pk ? 'P' : '…');
   td.append(h('div', { class: 'rt-lcell' }, inp, vb, sb));
   return td;
 }
-const solveText = s => s.kind === 'focus' ? 'the image at the paraxial focus' : s.kind === 'hold' ? 'the image plane held still, ' + wsFmt(s.v, 6) + ' mm from the first surface' : s.kind === 'fno' ? 'for an F-number of ' + wsFmt(s.v, 4) : 'for an edge thickness of ' + wsFmt(s.v, 4) + ' mm';
+const solveText = s => s.kind === 'focus' ? 'the image at the paraxial focus' : s.kind === 'spot' ? 'the image where the spots are smallest' : s.kind === 'hold' ? 'the image plane held still, ' + wsFmt(s.v, 6) + ' mm from the first surface' : s.kind === 'fno' ? 'for an F-number of ' + wsFmt(s.v, 4) : 'for an edge thickness of ' + wsFmt(s.v, 4) + ' mm';
 const pickText = p => p.scale + ' × ' + p.from.replace(/^R:/, 'radius ').replace(/^t:/, 'thickness ').replace(/^T:/, 'tilt ').replace(/^D:/, 'decentre ').replace(/^U:/, 'tilt out of the plane ').replace(/^X:/, 'decentre out of the plane ').replace(/^k:/, 'conic ').replace(/^a(\d+):/, 'A$1 ').replace(/^f(\d\d):/, (m, k) => 'freeform ' + ffLabel(k) + ' ').replace(/^p(\d):/, (m, k) => 'phase ' + dpLabel(+k / 2 - 1) + ' ').replace(/^n(\d):/, (m, k) => 'gradient ' + grLabel(+k / 2 - 1) + ' after ') + (p.off ? ' + ' + p.off : '');
 /* a surface's aspheric terms, a row under it: A4, A6 … each typed, varied, solved or picked up; one more, or the last taken off */
 /* a freeform's XY terms, a row under its surface: each typed, varied, solved or picked up, and taken off with its ×; another added from the list */
@@ -1196,7 +1238,8 @@ function configsCard(asm, P) {
   // what each one gives
   const ro = (label, fn) => row(label, figs.map(F => h('td', { class: 'mono ro' }, F ? fn(F) : '—')), { class: 'ro' });
   ro('Focal length (mm)', F => isFinite(F.efl) ? wsFmt(F.efl, 6) : 'afocal');
-  ro('Working F-number', F => isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—');
+  ro('F-number', F => isFinite(F.fno) ? 'f/' + wsFmt(Math.abs(F.fno), 4) : '—');
+  ro('Working F-number', F => isFinite(F.wfno) ? 'f/' + wsFmt(F.wfno, 4) : '—');
   if (fin) ro('Magnification', F => wsFmt(F.mag, 5));
   ro('Image height (mm)', F => wsFmt(Math.abs(F.imgH), 5));
   ro('Total track (mm)', F => wsFmt(F.track, 6));
@@ -1218,9 +1261,9 @@ function configsCard(asm, P) {
   return card;
 }
 
-const OP_LABEL = { EFL: 'Focal length (mm)', FNO: 'Working F-number', TTL: 'Total track (mm)', DIST: 'Distortion at the largest field (%)',
+const OP_LABEL = { EFL: 'Focal length (mm)', FNO: 'F-number (paraxial)', TTL: 'Total track (mm)', DIST: 'Distortion at the largest field (%)',
   SI: 'Spherical, SI (mm)', SII: 'Coma, SII (mm)', SIII: 'Astigmatism, SIII (mm)', SIV: 'Petzval, SIV (mm)', SV: 'Distortion, SV (mm)', CL: 'Axial colour, Seidel CL (mm)', CT: 'Lateral colour, CT (mm)',
-  BFL: 'Back focal length (mm)', IMD: 'Image distance, paraxial (mm)', MAG: 'Magnification, paraxial', NA: 'NA in image space', XPD: 'Exit pupil before the image (mm)',
+  BFL: 'Back focal length (mm)', IMD: 'Image distance, paraxial (mm)', MAG: 'Magnification, paraxial', NA: 'NA in image space (paraxial)', XPD: 'Exit pupil before the image (mm)',
   IMH: 'Chief ray’s height on the image (mm)', CRA: 'Chief ray’s angle at the image (°)', RAYY: 'A ray’s height on the image (mm)',
   MTFT: 'MTF, tangential', MTFS: 'MTF, sagittal', MTFA: 'MTF, mean of the two', THRU: 'Light reaching the image (share of the pupil)' };
 const CRIT = [['spot', 'RMS spot about the centroid'], ['chief', 'RMS spot about the chief ray'], ['wfe', 'RMS wavefront error']];
@@ -1234,9 +1277,11 @@ function meritEdit(fn) {
   renderWs();
 }
 export const shareBar = v => h('div', { class: 'rt-lshare' }, h('div', { class: 'bar' }, h('span', { style: 'width:' + Math.min(100, 100 * v).toFixed(1) + '%' })), h('span', { class: 'mono' }, (100 * v).toFixed(v < 0.001 ? 2 : 1) + '%'));
+/* before the work of setting a run up: that running it needs JEKrayPro, while it does */
+const optNeed = () => proMark(h('div', { class: 'rt-lnote rt-lneed' }, 'You can set the variables and the merit here. Running the optimiser on them needs '), 'optimise a design');
 function meritCard(asm, P) {
   const D = designOf(asm), M = D.merit, R = meritReport(optProblem(asm, P)), wf = M.crit === 'wfe';
-  const card = h('div', { class: 'rt-lcard', role: 'tabpanel' });
+  const card = h('div', { class: 'rt-lcard', role: 'tabpanel' }, optNeed());
   const sel = (label, opts, v, set) => { const x = h('select', { 'aria-label': label }, ...opts.map(([k, t]) => h('option', { value: String(k) }, t))); x.value = String(v); x.addEventListener('change', fromField(x, () => set(x.value))); return x; };
   card.append(h('div', { class: 'rt-lmerit' }, h('span', null, 'Merit'), h('b', { class: 'mono' }, wsFmt(R.merit, 5)), h('span', { class: 'rt-lsub' }, wf ? 'waves' : 'mm')));
   card.append(h('div', { class: 'rt-lrow rt-lmrow' }, h('span', null, 'Image:'),
@@ -1335,6 +1380,10 @@ function optBatch() {
     // the global search's designs, kept with the design: the best distinct ones it has reached
     if (out.found && out.found.length) { const dd = designOf(asm), L = dd.found || (dd.found = []), t = Date.now(); for (const f of out.found) keepFound(L, { vars: out.vars, x: f.x, merit: f.merit, t, glasses: foundGlasses(prob.P, out.vars) }); changed(false); }
     if (O.mode === 'dls' && out.done) { O.running = false; O.note = 'Done: no step makes it better.'; }
+    else if (O.mode === 'dls') {
+      (O.trail || (O.trail = [[0, O.start]])).push([O.cycles, O.now]);
+      if (optStalled(O.trail)) { O.running = false; O.note = 'Stopped: the last ' + STALL_CYCLES + ' cycles took less than 0.1% off the merit. Optimise again to carry on; a global search, or more variables, may do better.'; }
+    }
     if (O.mode === 'global' && O.trials >= O.maxTrials) { O.running = false; O.note = 'Done: ' + O.trials + ' trials.'; }
     // while it runs, redrawn a few times a second (so its Stop button stays put), and at once when it ends
     if (O.running) liveRender(); else renderWs();
@@ -1448,6 +1497,7 @@ function optCard(asm, P) {
   const prob = optProblem(asm, P), V = optVars(prob), O = OPT && OPT.id === asm.id ? OPT : null, running = !!(O && O.running);
   const card = h('div', { class: 'rt-lcard rt-lopt', role: 'tabpanel' });
   const count = q => V.filter(v => v.at.q === q && v.part !== 'vd').length;
+  card.append(optNeed());
   card.append(h('p', null, 'Variables: ', h('b', null, String(V.length)), V.length ? ' (radii ' + count('R') + ', thicknesses ' + count('t') + ', conics ' + count('k') + (count('g') ? ', model glasses ' + count('g') + ', each its nd and Vd' : '') + ')' : ' — mark values V in the element data.', substIndices(prob).length ? ' ' + substIndices(prob).length + (substIndices(prob).length === 1 ? ' glass' : ' glasses') + ' marked V to substitute.' : ''));
   if (V.length) card.append(limitsCard(asm, prob, V, running));
   WS.method = WS.method || 'dls';
@@ -1540,8 +1590,8 @@ function openPop(btn, P, D, key, q, i) {
       body.append(h('label', null, 'From', srcs), h('label', null, 'Times', sc), h('label', null, 'Plus', off));
       ok.onclick = () => { const s = parseNum(sc.value), o = parseNum(off.value); if (s === null || o === null) return; apply(dd => { delete dd.solves[key]; dd.pickups[key] = { from: srcs.value, scale: s, off: o }; dd.vars = dd.vars.filter(z => z !== key); }); };
     } else {
-      body.append(h('p', null, k === 'focus' ? 'The image plane at the paraxial focus of the primary wavelength.' : 'The value as typed.'));
-      ok.onclick = () => apply(dd => { delete dd.pickups[key]; delete dd.solves[key]; if (k === 'focus') dd.solves[key] = { kind: 'focus' }; });
+      body.append(h('p', null, k === 'focus' ? 'The image plane at the paraxial focus of the primary wavelength.' : k === 'spot' ? 'The image plane where the RMS spot is smallest, over every field and wavelength at the weights set in the conditions. It is found again after every change.' : 'The value as typed.'));
+      ok.onclick = () => apply(dd => { delete dd.pickups[key]; delete dd.solves[key]; if (k === 'focus' || k === 'spot') { dd.solves[key] = { kind: k }; dd.vars = dd.vars.filter(z => z !== key); } });
     }
   };
   const apply = fn => { closePop(); edit((PP, asm) => { const dd = designOf(asm); fn(dd); }); };

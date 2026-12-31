@@ -94,7 +94,7 @@ export function rpKey(g, x, y, items) {
 }
 
 /* the layout, on white: the same picture the workspace draws */
-function rpLayout(g, asm, P, F, x, y, w, h) {
+export function rpLayout(g, asm, P, F, x, y, w, h) {
   const L = layoutData(asm, P, F), z0 = -L.lead;
   const rays = L.rays.map(r => { const p = r.pts.slice(), [ya, za] = p[0], [yb, zb] = p[1], t = (z0 - za) / (zb - za); p[0] = [ya + t * (yb - ya), z0]; return Object.assign({}, r, { pts: p }); });
   let hi = 1;
@@ -105,6 +105,7 @@ function rpLayout(g, asm, P, F, x, y, w, h) {
   const take = ([yy, zz]) => { if (!isFinite(yy) || !isFinite(zz)) return; ya = Math.min(ya, yy); yb = Math.max(yb, yy); za = Math.min(za, zz); zb = Math.max(zb, zz); };
   L.lenses.forEach(pr => pr.forEach(take)); L.mirrors.forEach(m => { m.face.forEach(take); m.back.forEach(take); }); L.stops.forEach(s => s.forEach(seg => seg.forEach(take))); img.forEach(take); L.axis.forEach(take); if (L.object) L.object.forEach(take);
   for (const r of rays) r.pts.forEach(take);
+  if (!g) return (yb - ya) / (zb - za);
   const k = Math.min(w / (zb - za), h / (yb - ya)) * 0.96, X = zz => x + w / 2 + (zz - (za + zb) / 2) * k, Y = yy => y + h / 2 - (yy - (ya + yb) / 2) * k;
   const path = pts => { g.beginPath(); pts.forEach(([yy, zz], q) => q ? g.lineTo(X(zz), Y(yy)) : g.moveTo(X(zz), Y(yy))); };
   g.strokeStyle = RP_RULE; g.lineWidth = 0.5; g.setLineDash([4, 3]); path(L.axis); g.stroke(); g.setLineDash([]);
@@ -117,6 +118,9 @@ function rpLayout(g, asm, P, F, x, y, w, h) {
   if (L.object) { g.strokeStyle = '#b8860b'; g.lineWidth = 1.6; path(L.object); g.stroke(); }
   g.strokeStyle = RP_RULE; g.lineWidth = 0.5; g.strokeRect(x, y, w, h);
 }
+
+/* how tall it is for its width */
+export const layoutAspect = (asm, P, F) => rpLayout(null, asm, P, F, 0, 0, 1, 1);
 
 /* the pages of the report, as records */
 export function reportRecs(asm) {
@@ -131,12 +135,14 @@ export function reportRecs(asm) {
   rpText(g, asm.name, RP_M, pg.y + 8, { size: 22, bold: true }); pg.y += 26;
   rpText(g, 'Optical design report · ' + benchName(asm.bench) + ' in ' + (project.name || 'Untitled bench'), RP_M, pg.y, { size: 9.5, ink: RP_SOFT }); pg.y += 22;
   rpHead(pg, 'Design conditions');
-  const ap = c.aperture.kind === 'epd' ? 'Entrance pupil diameter ' + rf(c.aperture.v) + ' mm' : c.aperture.kind === 'fno' ? 'Working F-number ' + rf(c.aperture.v) : 'Object-space NA ' + rf(c.aperture.v);
+  const ap = c.aperture.kind === 'epd' ? 'Entrance pupil diameter ' + rf(c.aperture.v) + ' mm' : c.aperture.kind === 'fno' ? 'F-number ' + rf(c.aperture.v) : 'Object-space NA ' + rf(c.aperture.v);
   rpPara(pg, (fin ? 'An object ' + rf(F.object, 6) + ' mm before the first surface. ' : 'Light from infinity. ') + 'Aperture: ' + ap + '. Fields' + (fin ? ' (object heights)' : '') + ': ' + c.fields.map(f => rf(f.deg, 4) + FU + (f.w !== 1 ? ' (weight ' + rf(f.w, 3) + ')' : '')).join(', ') + '. Wavelengths: ' +
     c.waves.map((w, i) => rf(w.nm, 6) + ' nm' + (i === c.primary ? ' (primary)' : '') + (w.w !== 1 ? ' weight ' + rf(w.w, 3) : '')).join(', ') + '.');
   rpHead(pg, 'First order, at ' + rf(primaryNm(c), 6) + ' nm');
   rpTable(pg, [{ label: 'Effective focal length', w: 125 }, { label: 'Back focal length', w: 105 }, { label: 'Working F-number', w: 100 }, { label: 'Image-space NA', w: 85 }, { label: 'Image height', w: 84 }],
-    [[rf(F.efl) + ' mm', rf(F.bfl) + ' mm', isFinite(F.fno) ? 'f/' + rf(Math.abs(A.fw), 4) : '—', rf(A.na, 4), rf(Math.abs(F.imgH), 5) + ' mm']]);
+    [[rf(F.efl) + ' mm', rf(F.bfl) + ' mm', isFinite(F.wfno) ? 'f/' + rf(F.wfno, 4) : '—', rf(A.na, 4), rf(Math.abs(F.imgH), 5) + ' mm']]);
+  if (F.scope) rpTable(pg, [{ label: 'Angular magnification', w: 125 }, { label: 'Exit pupil', w: 125 }, { label: 'Exit pupil after the last surface', w: 249 }],
+    [[rf(F.scope.mag, 4) + '×', rf(F.scope.xpd, 4) + ' mm', isFinite(F.scope.xpz) ? rf(F.scope.xpz, 5) + ' mm' : 'at infinity']]);
   if (fin) rpTable(pg, [{ label: 'Object distance', w: 125 }, { label: 'Image distance', w: 125 }, { label: 'Magnification', w: 100 }, { label: 'NA at the object', w: 149 }],
     [[rf(F.object) + ' mm', rf(F.imgDist) + ' mm from the last surface', rf(F.mag, 5), rf(F.na, 4)]]);
   rpTable(pg, [{ label: 'Entrance pupil', w: 230 }, { label: 'Exit pupil', w: 185 }, { label: 'Total track', w: 84 }],
@@ -164,7 +170,7 @@ export function reportRecs(asm) {
   rows.push(['IMA', 'Image', 'Flat', '', '', rf(Math.abs(F.imgH), 5), '']);
   if (moved) rows.forEach(r => { while (r.length < cols.length) r.push(''); });
   rpTable(pg, cols, rows, { size: 7.5 });
-  rpPara(pg, 'Lengths in mm. Light from the left; a radius is positive with its centre to the right. The thickness after the last surface is the image distance' + (D.solves['t:image'] ? (D.solves['t:image'].kind === 'hold' ? ', solved to hold the image plane ' + D.solves['t:image'].v + ' mm from the first surface.' : ', solved for the paraxial focus.') : '.') + (moved ? ' A tilt (degrees, in the plane of the fields) and a decentre (across the axis) are each part’s, about its first vertex; a mirror’s tilt folds the axis.' : ''), { ink: RP_SOFT });
+  rpPara(pg, 'Lengths in mm. Light from the left; a radius is positive with its centre to the right. The thickness after the last surface is the image distance' + (D.solves['t:image'] ? (D.solves['t:image'].kind === 'hold' ? ', solved to hold the image plane ' + D.solves['t:image'].v + ' mm from the first surface.' : D.solves['t:image'].kind === 'spot' ? ', solved for the smallest RMS spot over the fields and wavelengths.' : ', solved for the paraxial focus.') : '.') + (moved ? ' A tilt (degrees, in the plane of the fields) and a decentre (across the axis) are each part’s, about its first vertex; a mirror’s tilt folds the axis.' : ''), { ink: RP_SOFT });
   const asph = P.surfaces.map((s, i) => [i, s]).filter(([, s]) => s.a2 || (s.A || []).some(a => a) || (s.odd && s.odd.some(a => a)));
   if (asph.length) {
     rpHead(pg, 'Aspheric terms');
@@ -180,7 +186,7 @@ export function reportRecs(asm) {
     const crow = [['Weight', ...shown.map(cf => rf(cf.w, 4))]];
     if (fin) crow.push(['Object distance', ...shown.map((cf, ci) => rf(ci === MC.active ? F.object : cf.obj || F.object, 6))]);
     for (const k of MC.keys) crow.push([keyName(k), ...shown.map((cf, ci) => { const v = mcValue(asm, P, ci, k); return v === null ? 'Flat' : rf(v, 7); })]);
-    crow.push(['Focal length', ...figs.map(f => rf(f.efl, 6))], ['Working F-number', ...figs.map(f => isFinite(f.fno) ? 'f/' + rf(Math.abs(f.fno), 4) : '—')], ['Total track', ...figs.map(f => rf(f.track, 6))]);
+    crow.push(['Focal length', ...figs.map(f => rf(f.efl, 6))], ['Working F-number', ...figs.map(f => isFinite(f.wfno) ? 'f/' + rf(f.wfno, 4) : '—')], ['Total track', ...figs.map(f => rf(f.track, 6))]);
     rpTable(pg, [{ label: '', w: 160 }].concat(shown.map(cf => ({ label: cf.name, w: cw, mono: true, align: 'right' }))), crow, { size: 7.5 });
     if (MC.configs.length > shown.length) rpPara(pg, 'And ' + (MC.configs.length - shown.length) + ' more configurations, not shown.', { ink: RP_SOFT });
   }

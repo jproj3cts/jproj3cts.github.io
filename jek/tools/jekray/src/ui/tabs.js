@@ -53,12 +53,16 @@ export function selectEl(el) {
 
 export function addBench() {
   checkpoint();
+  freshBench();
+  changed(true);
+}
+/* an empty tab, gone to: called name, or the next Bench n */
+export function freshBench(name) {
   let n = project.benches.length + 1;
   while (project.benches.some(b => b.name === 'Bench ' + n)) n++;
   let k = n; while (project.benches.some(b => b.id === 'b' + k)) k++;
-  project.benches.push({ id: 'b' + k, name: 'Bench ' + n, view: { cx: 0, cy: 0, scale: 4 } });
+  project.benches.push({ id: 'b' + k, name: name ? name.slice(0, 40) : 'Bench ' + n, view: { cx: 0, cy: 0, scale: 4 } });
   switchTab('b' + k);
-  changed(true);
 }
 
 /* a tab with parts on it is asked about first (the page's own question: the browser's box holds everything, the sweeps

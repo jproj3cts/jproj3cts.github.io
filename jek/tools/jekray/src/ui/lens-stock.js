@@ -1,5 +1,5 @@
 import { getEl } from '../state/elements.js';
-import { surfaceParts } from '../engines/lens-design.js';
+import { designOf, setFollow, sidOf, surfaceParts } from '../engines/lens-design.js';
 import { optProblem } from '../engines/lens-opt.js';
 import { designLenses, stockBaseline, stockCandidates, stockNominal, stockOf, stockTry } from '../engines/lens-stock.js';
 import { parseZmx, readZmxFile } from '../io/zmx-import.js';
@@ -107,8 +107,10 @@ export function stockCard({ asm, P, redraw, edit, toast }) {
   // the chosen stock lens into the design: its shape, thicknesses, glasses and diameter, and the air as optimised
   function use(run, r) {
     const q = r.prob.P, el = getEl(run.id), s = r.c.s;
-    edit(Pd => {
+    edit((Pd, A) => {
       const d = run.d;
+      // (a stock lens is as wide as it is sold)
+      setFollow(designOf(A), Pd.surfaces.slice(d.i0, d.i0 + d.n).map(t => 'c:' + sidOf(t)), false);
       for (let j = 0; j < d.n; j++) Object.assign(Pd.surfaces[d.i0 + j], { R: q.surfaces[d.i0 + j].R, k: q.surfaces[d.i0 + j].k, a2: q.surfaces[d.i0 + j].a2, A: q.surfaces[d.i0 + j].A.slice(), odd: q.surfaces[d.i0 + j].odd, semi: s.dia / 2 });
       for (let j = 0; j < d.n - 1; j++) { Pd.gaps[d.i0 + j] = q.gaps[d.i0 + j]; Pd.materials[d.i0 + j] = Object.assign({}, q.materials[d.i0 + j]); }
       if (d.i0 > 0) Pd.gaps[d.i0 - 1] = q.gaps[d.i0 - 1];

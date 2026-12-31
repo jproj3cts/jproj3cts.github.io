@@ -125,6 +125,8 @@ export const ASPH_ORDERS = [4, 6, 8, 10, 12, 14, 16];
 const okKey = k => typeof k === 'string' && (k === 't:image' || DESIGN_KEY.test(k));
 export const SOLVE_KINDS = {
   focus: { on: k => k === 't:image', label: 'Paraxial focus' },
+  // the image plane where the rays' spots are smallest over the fields and wavelengths, as weighted
+  spot: { on: k => k === 't:image', label: 'Smallest spot' },
   // the image plane held still: v mm from the first surface along the axis (the total track), whatever the gaps before it do
   hold: { on: k => k === 't:image', label: 'Image plane held still', v: 100 },
   fno: { on: k => k[0] === 'R', label: 'F-number', v: 4 },
@@ -139,7 +141,7 @@ export function normDesign(d) {
   for (const k of Object.keys(sv).slice(0, 500)) {
     const s = sv[k], K = s && SOLVE_KINDS[s.kind];
     if (!okKey(k) || !K || !K.on(k)) continue;
-    if (s.kind === 'focus') { solves[k] = { kind: 'focus' }; continue; }
+    if (s.kind === 'focus' || s.kind === 'spot') { solves[k] = { kind: s.kind }; continue; }
     if (s.kind === 'hold') { solves[k] = { kind: 'hold', v: clamp(num(s.v, K.v), -1e6, 1e6) }; continue; }
     let v = clamp(num(s.v, K.v), -1e3, 1e3);
     if (s.kind === 'fno' && Math.abs(v) < 0.2) v = v < 0 ? -0.2 : 0.2;
@@ -152,9 +154,11 @@ export function normDesign(d) {
     if (!okKey(k) || !p || !okKey(p.from) || p.from === k || p.from[0] !== k[0] || solves[k]) continue;
     pickups[k] = { from: p.from, scale: clamp(num(p.scale, 1), -1e3, 1e3), off: clamp(num(p.off, 0), -1e5, 1e5) };
   }
+  // the surfaces whose clear radius follows the beam (a design from before there was the choice has none)
+  const follow = Array.isArray(d.follow) ? [...new Set(d.follow.filter(k => okKey(k) && k[0] === 'c'))].slice(0, 500) : [];
   const mc = normMc(d.mc);
   const found = normFound(d.found), lims = normLims(d.lims);
-  return { image: clamp(num(d.image, 50), -1e5, 1e5), vars, solves, pickups, merit: normMerit(d.merit), tol: normTol(d.tol), ...(mc ? { mc } : {}), ...(found.length ? { found } : {}), ...(lims ? { lims } : {}) };
+  return { image: clamp(num(d.image, 50), -1e5, 1e5), vars, solves, pickups, merit: normMerit(d.merit), tol: normTol(d.tol), ...(follow.length ? { follow } : {}), ...(mc ? { mc } : {}), ...(found.length ? { found } : {}), ...(lims ? { lims } : {}) };
 }
 /* limits on values marked V: by key (and /nd or /vd for a model glass's), a least and a greatest, either or both */
 export function normLims(L) {
@@ -408,7 +412,8 @@ function asmWalkAs(els, opts, seq, other) {
   if (bad) return { ok: false, why: name(bad) + ' can’t be in an assembly: only lenses, mirrors, stops and windows on one axis can (leave out sources, screens and the rest).' };
   if (els.some(e => e.bench !== els[0].bench)) return { ok: false, why: 'The parts are on different tabs.' };
   const lenses = els.filter(e => asmKind(e) !== 'stop');
-  if (!lenses.length) return { ok: false, why: 'An assembly needs at least one lens, mirror or window.' };
+  // (a design begun empty is its stop alone, which is then its reference)
+  if (!lenses.length && !(opts.ref && els.some(e => e.id === opts.ref))) return { ok: false, why: 'An assembly needs at least one lens, mirror or window.' };
   // a cylindrical lens: its power in the bench's plane or out of it, as its shape says (not rolled about its axis)
   const cyl = els.find(e => e.type === 'lens' && e.cyl && e.roll);
   if (cyl) return { ok: false, why: name(cyl) + ' is a cylindrical lens rolled about its axis: in an assembly a cylinder’s power is in the bench’s plane or out of it, as its Shape sets.' };
@@ -433,7 +438,7 @@ function asmWalkAs(els, opts, seq, other) {
     for (const m of lenses.slice().sort((a, b) => (a.R ? 0 : 1) - (b.R ? 0 : 1))) { const r = asmCheck(els, Object.assign({}, opts, { ref: m.id })); if (r.ok) return r; first = first || r; }
     return first;
   }
-  const ref = opts.ref ? els.find(e => e.id === opts.ref) || refl[0] || lenses[0] : refl[0] || lenses[0];
+  const ref = (opts.ref && els.find(e => e.id === opts.ref)) || refl[0] || lenses[0];
   // which way the light runs along the reference's axis: away from a source on it, else the way most lenses face
   const a0 = ref.angle, own = ref.id === opts.ref, d0 = v2(a0 + (asmKind(ref) === 'mirror' ? 180 : 0) + (own && isFinite(opts.turn) ? opts.turn : 0));
   const o0 = own && isFinite(opts.off) ? +opts.off : 0, at0 = [ref.x + lperp(d0)[0] * o0, ref.y + lperp(d0)[1] * o0];

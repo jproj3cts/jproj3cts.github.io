@@ -86,8 +86,41 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
 {
   // clear radii made smaller leave the glass as wide as it was: still said to cross at its rim
   const p = await page(), put = async (l, n, v) => { const i = p.locator(`#lensWs input[aria-label*="${l}"]`).nth(n); await i.click(); await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.keyboard.press('Enter'); await p.waitForTimeout(400); }, bad = () => p.locator('#lensWs .rt-lnote.bad').allTextContents();
-  await put('Radius', 0, '20'); const a = await bad(); await put('Clear radius', 0, '6'); await put('Clear radius', 1, '6'); const c = await bad();
+  await put('Clear radius', 0, '12.7'); await put('Clear radius', 1, '12.7'); await put('Radius', 0, '20'); const a = await bad(); await put('Clear radius', 0, '6'); await put('Clear radius', 1, '6'); const c = await bad();
   say('7 a lens too wide for its faces is said, whatever its clear radii', a.some(t => /cross before its rim/.test(t)) && c.some(t => /diameter is 25.4 mm, wider/.test(t)), [a, c]);
+}
+{
+  // clear radii that follow the beam until one is typed, then the A that lets it follow again
+  const p = await page(), val = l => p.locator(`#lensWs input[aria-label^="${l}"]`).inputValue().then(Number), put = async (l, v) => { await p.locator(`#lensWs input[aria-label^="${l}"]`).click(); await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.keyboard.press('Enter'); await p.waitForTimeout(500); };
+  const epd = async v => { const i = p.locator('#lensWs .rt-lcond input').first(); await i.click(); await p.keyboard.press('Control+A'); await p.keyboard.type(v); await p.keyboard.press('Enter'); await p.waitForTimeout(500); };
+  const both = async () => [await val('Clear radius of surface 2'), await val('Clear radius of surface 3')], a = await both(); await epd('20'); const b1 = await both(); await put('Clear radius of surface 2', '14'); await epd('10'); const c = await both();
+  await p.getByRole('button', { name: 'Follow the beam with clear radius of surface 2' }).click(); await p.waitForTimeout(500); const d = await both();
+  say('12 clear radii follow the beam until typed, and again when asked', a[0] < 7 && b1[0] > 10 && b1[0] < 12 && c[0] === 14 && c[1] === a[1] && d[0] === a[0], [a, b1, c, d]);
+}
+{
+  // the table scrolled sideways keeps its names in view and over the rest, and a row's right-click menu is on top and works
+  const p = await page(); await p.setViewportSize({ width: 900, height: 900 }); await p.getByRole('button', { name: 'Tilts and decentres' }).click(); await p.waitForTimeout(300);
+  const seen = await p.locator('.rt-ltwrap').first().evaluate(w => { w.scrollIntoView({ block: 'center' }); w.scrollLeft = 400; return w.scrollLeft > 200 && [...w.querySelectorAll('tbody tr')].every(r => { const a = r.children[1].getBoundingClientRect(), b = w.getBoundingClientRect(); return a.left - b.left < 60 && document.elementFromPoint(a.left + 10, a.top + 8).closest('td') === r.children[1]; }); });
+  const rows = () => p.locator('.rt-ltable.stick tbody tr').count(), menu = async (n, item) => { await p.locator('.rt-ltable.stick tbody tr').nth(n).locator('td.nm').click({ button: 'right' }); await p.waitForTimeout(200); await p.getByRole('menuitem', { name: item }).click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(500); };
+  await menu(2, 'Vary its radius'); const v = await p.locator('button[aria-label="Fix radius of surface 2"]').count(), n0 = await rows(); await menu(3, 'Insert a singlet after'); const n1 = await rows(); await menu(5, 'Remove'); const n2 = await rows();
+  say('13 the names stay as the table is scrolled, and a row has a right-click menu', seen && v === 1 && n1 === n0 + 2 && n2 === n0, [seen, v, n0, n1, n2]);
+}
+{
+  // Use on a bench: its own empty tab beside what the bench has, and its image screen going with it as the design changes
+  const c = await b.newContext({ viewport: { width: 1600, height: 950 } }), at = `http://localhost:${srv.address().port}/jek/tools/jekray.html`, p = await c.newPage();
+  const bench = await c.newPage(); await bench.goto(at); await bench.waitForTimeout(2500);
+  await bench.evaluate(() => { JEKray.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'Z', name: 'Laser', x: -60, y: 0, angle: 0 }, { type: 'lens', id: 'Y', name: 'Mine', x: 0, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 80 }, { R: -80 }], gaps: [5], materials: [{ glass: 'N-BK7' }] }] }); window.name = 'jekray'; });
+  await p.goto(at + '?optic'); await p.waitForTimeout(2500); await p.locator('.rt-lname').click(); await p.keyboard.press('Control+A'); await p.keyboard.type('My singlet'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  const opened = c.waitForEvent('page', { timeout: 4000 }).catch(() => bench); await p.locator('#lensWs').getByRole('button', { name: 'Use on a bench' }).or(p.getByRole('button', { name: 'Use on a bench' })).first().click(); const t = await opened; await t.waitForTimeout(3500);
+  const see = () => t.evaluate(() => { const s = JEKray.serialize(), on = s.elements.filter(e => e.bench === s.tab), scr = on.find(e => /^Image of/.test(e.name)); return { tabs: s.benches.map(x => x.name), mine: on.some(e => e.name === 'Laser' || e.name === 'Mine'), lens: on.some(e => e.type === 'lens'), x: scr && scr.x, n: s.elements.length, bfl: (JEKray.lensFigures('My singlet') || {}).image }; });
+  const a = await see(); const i = p.locator('#lensWs input[aria-label^="Radius of surface 2"]').first(); await i.click(); await p.keyboard.press('Control+A'); await p.keyboard.type('80'); await p.keyboard.press('Enter'); await p.waitForTimeout(1800);
+  const d = await see();
+  say('14 Use on a bench is a tab of its own, and its image screen follows the design', a.tabs.length > 1 && a.tabs.includes('My singlet') && !a.mine && a.lens && Math.abs((d.x - a.x) - (d.bfl - a.bfl)) < 1 && d.bfl - a.bfl > 5, [a, d]);
+}
+{
+  // what running the optimiser needs is said before the setting up: beside V in the table, and over the merit
+  const p = await page(), key = await p.locator('.rt-lkey .rt-lneed').isVisible().catch(() => false); await p.getByRole('tab', { name: 'Merit' }).click(); await p.waitForTimeout(400);
+  say('15 the optimiser says it needs JEKrayPro before the work of setting it up', key && await p.locator('.rt-lnote.rt-lneed').isVisible().catch(() => false), [key]); await p.screenshot({ path: process.env.SHOT || '/dev/null', type: 'png' }).catch(() => {});
 }
 {
   // the keyboard alone: Return keeps the box, the shortcuts work after one another, Escape gives an entry up, the arrows go along the tabs
@@ -138,6 +171,34 @@ const click = async (p, l) => { await p.mouse.move(...await centre(l), { steps: 
     await p.getByRole('button', { name: 'Tilts and decentres' }).click(); await p.waitForTimeout(300); await put(p, p.locator('.rt-ldata input[aria-label*="ilt"]').first(), '6'); out.said = !before && await said();
   }
   say('9 an analysis already seen follows every change', Object.values(out).every(Boolean), out);
+}
+{
+  // Ctrl+O is the page's own Open, from a box of the table, with nothing in focus, and on the bench (the browser's own puts the file's text in the page's place)
+  const p = await page(), out = [], asks = async () => { const w = p.waitForEvent('filechooser', { timeout: 3000 }).then(() => true, () => false); await p.keyboard.press('Control+o'); return w; };
+  await p.locator('.rt-ldata input[aria-label*="adius"]').first().focus(); out.push(await asks());
+  await p.evaluate(() => document.activeElement.blur()); out.push(await asks());
+  out.push(await p.evaluate(() => { const e = new KeyboardEvent('keydown', { key: 'o', ctrlKey: true, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; }));
+  await p.goto(`http://localhost:${srv.address().port}/jek/tools/jekray.html`); await p.locator('#bench').waitFor(); await p.waitForTimeout(1500);
+  await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close())); out.push(await asks());
+  say('10 Ctrl+O is the page\u2019s own Open', out.every(Boolean), out);
+}
+{
+  // lens files from the designer's own File menu: a doublet with its stop and conditions read in as the design, by Import, by Open and let go on
+  // the page; saved again as a .zmx; the layout as PNG, SVG and PDF; and nothing of the bench behind it on offer
+  const zmx = ['VERS 140124 258 36214', 'MODE SEQ', 'NAME QA triplet', 'UNIT MM X W X CM MR CPMM', 'ENPD 12', 'FTYP 0 0 2 1 0 0 0', 'YFLN 0 5', 'WAVM 1 0.55 1', 'PWAV 1', 'SURF 0', '  TYPE STANDARD', '  CURV 0', '  DISZ INFINITY', 'SURF 1', '  STOP', '  TYPE STANDARD', '  CURV 0', '  DISZ 3', '  DIAM 6 1 0 0 1 ""',
+    'SURF 2', '  TYPE STANDARD', '  CURV 0.02', '  DISZ 4', '  GLAS N-BK7 0 0 1.5168 64.17', '  DIAM 10 1 0 0 1 ""', 'SURF 3', '  TYPE STANDARD', '  CURV -0.02', '  DISZ 6', '  DIAM 10 1 0 0 1 ""',
+    'SURF 4', '  TYPE STANDARD', '  CURV 0.01', '  DISZ 3', '  GLAS N-BK7 0 0 1.5168 64.17', '  DIAM 10 1 0 0 1 ""', 'SURF 5', '  TYPE STANDARD', '  CURV -0.01', '  DISZ 25', '  DIAM 10 1 0 0 1 ""', 'SURF 6', '  TYPE STANDARD', '  CURV 0', '  DISZ 0'].join('\n');
+  const p = await page(), out = {}, file = { name: 'doublet.zmx', mimeType: 'text/plain', buffer: Buffer.from(zmx) }, item = async (sub, id) => { await p.locator('#btnFile').click(); if (sub) await p.locator(sub).hover(); await p.waitForTimeout(400); return p.locator(id); };
+  const shown = () => p.evaluate(() => { const d = window.JEKray.serialize(); return [d.elements.map(e => e.type).sort().join(), d.assemblies.length, d.assemblies[0].cond.aperture.v, d.assemblies[0].cond.fields.map(f => f.deg).join(), !document.getElementById('lensWs').hidden, document.querySelector('.rt-lname').value].join('|'); });
+  const is = s => /^lens,lens,stop\|1\|12\|0,5\|true\|/.test(s);
+  await p.setViewportSize({ width: 1500, height: 900 });
+  { const c = p.waitForEvent('filechooser'); await (await item('#importSub', '#btnImport')).click(); await (await c).setFiles(file); await p.waitForTimeout(1200); out.import = await shown(); }
+  { const c = p.waitForEvent('download'); await (await item('#exportSub', '#btnExportZmx')).click(); const d = await c; const t = await (await import('node:fs/promises')).readFile(await d.path(), 'utf8'); out.zmx = /\.zmx$/.test(d.suggestedFilename()) && (t.match(/GLAS/g) || []).length === 2 ? '' : t.slice(0, 200); }
+  for (const [k, head] of [['png', '\x89PNG'], ['svg', '<?xml'], ['pdf', '%PDF']]) { const c = p.waitForEvent('download'); await (await item('#exportSub', '#btnLayout_' + k)).click(); const d = await c, f = await (await import('node:fs/promises')).readFile(await d.path()); out[k] = d.suggestedFilename().endsWith('layout.' + k) && f.subarray(0, 4).toString('latin1') === head.slice(0, 4) && f.length > 2000 ? '' : f.length; if (process.env.KEEP) await d.saveAs(process.env.KEEP + '/layout.' + k); }
+  await p.locator('#btnFile').click(); out.menu = (await p.evaluate(() => [...document.querySelectorAll('#fileMenu button')].filter(b => !b.closest('[hidden]:not(.rt-menu)') && /Picture of the bench|Video|An object/.test(b.textContent)).map(b => b.textContent))).join(); await p.keyboard.press('Escape');
+  const q = await page(); { const c = q.waitForEvent('filechooser'); await q.keyboard.press('Control+o'); await (await c).setFiles(file); await q.waitForTimeout(1200); out.open = await q.evaluate(() => window.JEKray.serialize().elements.length); }
+  const r = await page(); out.drop = await r.evaluate(async t => { const d = new DataTransfer(); d.items.add(new File([t], 'doublet.zmx')); const e = new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true }); document.getElementById('lensWs').dispatchEvent(e); await new Promise(f => setTimeout(f, 1200)); return [e.defaultPrevented, window.JEKray.serialize().elements.length].join(); }, zmx);
+  say('11 lens files and the layout from the File menu', is(out.import) && !out.zmx && !out.png && !out.svg && !out.pdf && !out.menu && out.open === 3 && out.drop === 'true,3', out);
 }
 await b.close(); srv.close();
 process.exit(failed ? 1 : 0);

@@ -25825,6 +25825,22 @@ const TESTS = [
     }),
   },
   {
+    name: 'A page reloaded in 3D is in 3D again, seen from where it was; reloaded in 2D it is in 2D',
+    why: 'the page as a reader has it: the bench turned to in 3D, the page reloaded: 3D, from the same camera (visits A59D and A59S: it came back in 2D); gone back to 2D and reloaded: 2D. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ W, wait, until }) => {
+      const J = () => W.JEKray, in3d = () => !!W.document.querySelector('.rt-stage.v3d'), out = [];
+      const again = async () => { W.__old = true; W.location.reload(); await until(() => !W.__old && J() && J().load && J().settled); await wait(400); };
+      const cam = () => { const c = J().view3d.camera(); return c ? [...c.p, ...c.t].map(v => v.toFixed(1)).join() : ''; };
+      J().load({ format: 'jekray', version: 1, light: LM.rays, elements: [bk7Lens({ name: 'Lens', x: 0 })] });
+      await J().view3d.set(true); await until(in3d); J().view3d.view('front'); await wait(1200); const was = cam();
+      await again(); await until(in3d, 300); await wait(300); out.push(in3d(), cam() === was);
+      await J().view3d.set(false); await wait(500); await again(); await wait(1500); out.push(!in3d());
+      if (!out.every(Boolean)) console.log('3D after a reload', JSON.stringify(out), was, cam());
+      return out.every(Boolean) ? 1 : 0;
+    }),
+  },
+  {
     name: 'New bench asks for the bench to be saved only while it has changes not saved',
     why: 'the page as a reader has it: a lens nudged by the keyboard: “save it first”; saved as a file with nothing changed since: the window says it has not changed, and asks for nothing (visit H1S took it that the save had not counted). 1 when all hold',
     want: 1, tol: 0, unit: '',
@@ -26659,6 +26675,7 @@ async function asReader(fn, { width = 1200, height = 700 } = {}) {
   const f = document.createElement('iframe'), wait = ms => new Promise(r => setTimeout(r, ms));
   const until = async (is, n = 600) => { for (let i = 0; i < n; i++) { if (is()) return true; await wait(50); } return false; };
   f.style.cssText = `position:absolute;left:-5000px;top:0;width:${width}px;height:${height}px;border:0`;
+  try { sessionStorage.removeItem('jek-3d-open'); } catch (err) { /* none */ }      // (a frame before this one, shut in 3D: the tab’s own store is every frame’s)
   f.src = '/jek/tools/' + (/[?&]dev=1/.test(location.search) ? 'jekray-dev.html' : 'jekray.html') + '?said';
   document.body.append(f);
   try {

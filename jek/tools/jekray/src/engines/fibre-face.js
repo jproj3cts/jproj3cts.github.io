@@ -1444,6 +1444,7 @@ function pairReading(el) {
   return { mw: P, mA: I, V: Math.max(-el.vmax, Math.min(el.vmax, V)), sat, noiseV: noiseI * el.gain, noiseI, pending, field: a.field, pair: [a, b], snr: I && !sat ? 20 * Math.log10(Math.abs(I) * 1e-3 / noiseI) : null };
 }
 /* What a photodiode sees, and what its amplifier makes of it */
+const NO_LIGHT = 1e-20;
 export function detectorReading(el) {
   return deviceMemo(el, () => {
     if (isPair(el)) return pairReading(el);
@@ -1550,6 +1551,8 @@ export function detectorReading(el) {
       P += mw; I += mw * R;
       if (qpd) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, t.y, t.z || 0, mw, g); for (let n = 0; n < 4; n++) { Q4[n] += q4[n]; QI[n] += q4[n] * R; } }
     }
+    // (behind crossed polarisers what is left is the rounding of the sums, some 1e-30 of the laser: no light)
+    if (P < NO_LIGHT * Math.max(0, ...Object.values(lastTrace.srcMw || {}))) { P = I = 0; if (qpd) { Q4.fill(0); QI.fill(0); } }
     // noise: shot noise on the photocurrent and dark current, the feedback resistor's
     // Johnson noise, and the amplifier's own input current noise, all over the noise bandwidth: the
     // bandwidth is a single pole's 3 dB corner (as elec.js filters it), so white noise through it counts (pi/2) B

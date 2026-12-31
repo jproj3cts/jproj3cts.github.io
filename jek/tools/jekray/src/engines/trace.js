@@ -57,7 +57,7 @@ import { jonesOf, jonesRoll, rollJones } from './polarisation.js';
 import { diffCache } from './diffraction.js';
 import { faceFieldGen, statsCache } from './pd-cavity.js';
 import { binCache } from './screen-stats.js';
-import { tileGrad, tileSag, tileSteep } from '../core/lenslets.js';
+import { lensletAt, tileGrad, tileSag, tileSteep } from '../core/lenslets.js';
 import { cabs2, cmul } from '../../../shared/core/numeric.js';
 import { coatOpaque, mirrorCoatAmps, mirrorCoated } from '../core/mirror-coat.js';
 import {
@@ -3104,7 +3104,7 @@ function traceSceneAsPosed() {
             if (pls) pulses[s.el.id].push({ y: ly, sr, si, pr, pi, opl, nm, src: id.slice(0, id.indexOf('::pulse')), j: +id.slice(id.indexOf('::pulse') + 7).split(':')[0], pol: +id.split(':').pop(), path, dly: ldy, n: nCur });
             // (scattered light is kept apart from the rays a face records: it is read as a field, with the cone it came in: engines/fibre-face.js)
             else if (src.vRays) (scHits[s.el.id] || (scHits[s.el.id] = [])).push({ k: vK, sid: src.id, x: px, y: py, z: zh, d: [dx, dy, uz || 0], J: [sr, si, pr, pi], opl, par, path });
-            else if (!probe && !fan) screens[s.el.id].push({ y: ly, ...(anyZ ? { z: zh - zOf(s.el), dz: uz / Math.max(1e-12, Math.hypot(dx, dy)) } : {}), w, sr, si, pr, pi, opl, gpl, nm, id, sid: src.id, fam, k, path, dly: ldy, n: nCur, chief, qr, qi, back: best });
+            else if (!probe && !fan) screens[s.el.id].push({ y: ly, ...(anyZ ? { z: zh - zOf(s.el), dz: uz / Math.max(1e-12, Math.hypot(dx, dy)) } : {}), w, sr, si, pr, pi, opl, gpl, nm, id, sid: src.id, fam, k, path, dly: ldy, n: nCur, chief, qr, qi, back: best, ...(chief ? { mw: w * qShare * lmw } : {}) });
             if (s.el.absorb && !probe) { ended(s.el, w); break; }     // probe rays are not light; they measure the system
           } else if (s.el.type === 'screen' && s.el.absorb && !probe) { ended(s.el, w); break; }
           if (probe && s.el.absorb) { const at = [src.id, rayK, probeH].join('|'); probeScr.set(at, [...(probeScr.get(at) || []), { el: s.el.id, p: { src: src.id, k: rayK, h: probeH, x: px, y: py, dx, dy, last: probeLast, par } }]); }
@@ -3116,7 +3116,7 @@ function traceSceneAsPosed() {
         // a mirror notes the light arriving at its reflecting face, as a screen does, for its readouts
         if (s.kind === 'mirror' && cosd < 0 && screens[s.el.id]) {
           if (pls) pulses[s.el.id].push({ y: ly, sr, si, pr, pi, opl, nm, src: id.slice(0, id.indexOf('::pulse')), j: +id.slice(id.indexOf('::pulse') + 7).split(':')[0], pol: +id.split(':').pop(), path, dly: ldy, n: nCur });
-          else if (!probe && !fan && !src.vRays) screens[s.el.id].push({ y: ly, ...(anyZ ? { z: zh - zOf(s.el), dz: uz / Math.max(1e-12, Math.hypot(dx, dy)) } : {}), w, sr, si, pr, pi, opl, gpl, nm, id, sid: src.id, fam, k, path, dly: ldy, n: nCur, chief, qr, qi, back: best });
+          else if (!probe && !fan && !src.vRays) screens[s.el.id].push({ y: ly, ...(anyZ ? { z: zh - zOf(s.el), dz: uz / Math.max(1e-12, Math.hypot(dx, dy)) } : {}), w, sr, si, pr, pi, opl, gpl, nm, id, sid: src.id, fam, k, path, dly: ldy, n: nCur, chief, qr, qi, back: best, ...(chief ? { mw: w * qShare * lmw } : {}) });
         }
         // Off the plane, a surface's plane of incidence is tilted from the ray's frame (see
         // polFrame): the amplitudes are turned into its s and p for what follows, and each ray
@@ -3559,7 +3559,13 @@ function skewPower(el, dx, dy) {
    opening of it that it went through: the surface, the place, across the probe there and, for the middle probe, openAcross */
 function metBy(p, s, X, Y, Z, dx, dy, uz, anyZ, h, el) {
   const face = s && s.open && s.el.type === 'stop' ? Object.assign(Object.create(s), { maskMargin: s.el.wall ? bxWallMargin(s.el) : stopMargin(s.el) }) : s;
-  return { ...p, way: [...(p && p.way || []), { of: s ? cutBy(s) : el, at: [X, Y], L: [-dy, dx], open: h || !s || s.mesh ? null : openAcross(face, X, Y, Z, dx, dy, uz, anyZ) }] };
+  let open = h || !s || s.mesh ? null : openAcross(face, X, Y, Z, dx, dy, uz, anyZ);
+  // (a face of lenslets: the light one lens of it takes is that of its own cell)
+  if (open && s.tile) {
+    const T = s.tile, y = toLocal(s.f, X, Y)[1], u = y - T.p * lensletAt(T, y), k = toLocalDir(s.f, -dy, dx)[1], [a, b] = [(-T.p / 2 - u) / k, (T.p / 2 - u) / k];
+    open = [Math.max(open[0], Math.min(a, b)), Math.min(open[1], Math.max(a, b))];
+  }
+  return { ...p, way: [...(p && p.way || []), { of: s ? cutBy(s) : el, at: [X, Y], L: [-dy, dx], open }] };
 }
 /* how far a surface lets light through on either side of a ray that meets it, across the ray in the bench plane: [to its
    right, to its left] in mm, null where it lets none of it through there */

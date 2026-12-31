@@ -42,6 +42,7 @@ export function beamAberration(i) {
   for (let c = 0; c < chain.length; c++) {
     const b = B[chain[c]], ev = c ? b.ev : null;
     if (ev) {
+      if (ev.mfit && ev.surf && ev.surf.tile) return null;             // (a beam over many lenslets: it takes their mean, and what each does to its own piece is no error of a lens)
       const m = cavEventABCD(ev, lam0);
       const ox = m && qThrough(m.x, qx), oy = m && qThrough(m.y, qy);
       if (!ox || !oy || !(ox[1] > 0) || !(oy[1] > 0)) return null;
@@ -87,12 +88,18 @@ export function beamAberration(i) {
   return { ratio: spreadOf(rays, p => p[0]) / spreadOf(free, p => p[0]), el, focus: at === null ? null : { at, w: 2 * unit * spreadOf(rays, p => x(p) + on * u(p)) } };
 }
 
-/* the same for the beam a screen's own figures are of, the first to arrive: kept for the trace */
+/* the same for the beam a screen's own figures are of, the strongest to arrive: kept for the trace */
 let abKept = new Map(), abOf = null;
 export function aberrationAt(el) {
   if (abOf !== lastTrace) { abOf = lastTrace; abKept = new Map(); }
-  if (!abKept.has(el.id)) { const i = (lastTrace.beams || []).findIndex(b => b.endEl === el.id && !b.fan); abKept.set(el.id, i < 0 ? null : beamAberration(i)); }
+  if (!abKept.has(el.id)) { let i = -1; (lastTrace.beams || []).forEach((b, k, B) => { if (b.endEl === el.id && !b.fan && (i < 0 || b.w * b.lmw > B[i].w * B[i].lmw * (1 + 1e-9))) i = k; }); abKept.set(el.id, i < 0 ? null : beamAberration(i)); }
   return abKept.get(el.id);
+}
+/* the microlens array whose spots a Gaussian beam's figures at a part leave out: the beam came over many of its lenslets as one */
+export function lostSpots(el) {
+  const B = lastTrace.beams || [];
+  for (const b of B) if (b.endEl === el.id && !b.fan) for (let q = b, n = 0; q && n < LONG; q = B[q.parent], n++) if (q.ev && q.ev.mfit && q.ev.surf && q.ev.surf.tile) return q.ev.surf.el.name;
+  return '';
 }
 /* the part whose aberration a Gaussian beam's figures at a screen leave out, how many times as wide the beam is with it, and
    where it is narrowest, where that changes them by a tenth or more */

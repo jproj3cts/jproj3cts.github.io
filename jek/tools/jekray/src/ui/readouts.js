@@ -29,7 +29,7 @@ import { partNms } from '../engines/part-light.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
 import { diffractionLater } from '../engines/pd-cavity.js';
-import { lostAberration } from '../engines/aberration.js';
+import { lostAberration, lostSpots } from '../engines/aberration.js';
 import { beamWasCut, detectorReading, facePending, facesTwisted, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
 import { glassTakes, netOnShow, tipReading } from '../engines/steady.js';
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
@@ -361,9 +361,11 @@ function fillReadout(box, el) {
       }
     }
     if (st && st.beam) {
-      const B = st.beam;
+      const B = st.beam, of = B.strongest ? ', the strongest beam' : '';
       lost = lostAberration(el);
-      rows.push(B.wy ? ['Beam radius w (in, out of plane)', fmtLen(B.w) + ', ' + fmtLen(B.wy)] : ['Beam radius w', fmtLen(B.w)],
+      const spots = lostSpots(el);
+      if (spots) rows.push(['Spots of ' + spots, 'only in Rays and the diffracted field']);
+      rows.push(B.wy ? ['Beam radius w' + of + ' (in, out of plane)', fmtLen(B.w) + ', ' + fmtLen(B.wy)] : ['Beam radius w' + of, fmtLen(B.w)],
         ['Wavefront radius', fmtLen(B.R)],
         ['Waist', fmtLen(B.w0)], ['Waist at', Math.abs(B.waistDist) < 1e-6 ? 'here' : fmtLen(Math.abs(B.waistDist)) + (B.waistDist > 0 ? ' further on' : ' before it')], ['Rayleigh range', fmtLen(B.zR)]);
       if (lost) rows.splice(rows.findIndex(r => /^Beam radius w/.test(r[0])) + 1, 0, ['w with ' + lost.name + '\u2019s aberration', 'about ' + fmtLen(+(B.w * lost.ratio).toPrecision(2))]);

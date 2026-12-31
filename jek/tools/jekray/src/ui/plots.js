@@ -469,6 +469,7 @@ export function diffractionSection(el, more) {
     if (D.lasers > 1 && D.laser) notes.push('Light from ' + D.lasers + ' lasers arrives here, each weighed by its power: the map and figures are per unit power of ' + D.laser.name + ' (' + (+D.laser.mW.toPrecision(4)) + ' mW), the strongest here, the others in proportion to theirs.');
     if (D.unpol) notes.push(D.unpol + ' is unpolarised: its light arrives as two halves, s and p, of half its power each, which do not interfere. The map, the peak irradiance and the power arriving count both; the profiles, widths, Strehl ratio and MTF are read from one of them.');
     if (D.moments > 1) notes.push('Drives move the light here: it is followed at ' + D.moments + ' moments through their cycle, and the map, the peak irradiance and the power arriving are their mean, added as powers. The profiles, widths, Strehl ratio and MTF are for the strongest.');
+    if (D.unpol && D.arrivals > 2) notes.push('More than one beam arrives here. The map, the peak irradiance and the power arriving count them all; the profiles, widths, Strehl ratio and MTF are for the strongest.');
     if (!D.unpol && D.arrivals > 1) notes.push(D.arrivals + ' beams arrive here. ' + (D.coherent
       ? 'Those from the same launch add as fields, with their phases, so the map shows their interference' + (D.launches > 1 ? '; separate launches (another source, wavelength or an unpolarised beam\u2019s other half) add as intensities' : '') + '. The peak irradiance counts them all; the profiles, Strehl ratio and MTF are for the strongest beam alone.'
       : 'They come from separate launches, so the map adds their intensities. The peak irradiance and the power arriving count them all; the profiles, widths, Strehl ratio and MTF are for the strongest.'));
@@ -478,7 +479,7 @@ export function diffractionSection(el, more) {
     else if (D.curved) notes.push('The screen\u2019s curvature is not included in the field.');
     if (D.cut) notes.push('This field leaves out ' + leftOutWords(D.cut) + ', the weakest that comes here, by more beam segments than a source\u2019s field follows.');
     if (D.coarse.length) notes.push(D.coarse.map(id => (getEl(id) || {}).name).join(', ') + ' has detail finer than three grid samples, so its diffraction here is only roughly right: ' + finerHint(gaussSrcs(), 'raise the source\u2019s grid points') + '.');
-    if (D.full && D.full.length) notes.push('After ' + D.full.map(id => (getEl(id) || {}).name).join(', ') + ' the light fills its grid, so the field here can be a few percent out: ' + finerHint(gaussSrcs(), 'raise the source\u2019s grid points') + '.');
+    if (D.full && D.full.length) notes.push('After ' + D.full.map(id => (getEl(id) || {}).name).join(', ') + ' the light fills its grid, and what goes past its edge is missing from the field here: ' + finerHint(gaussSrcs(), 'raise the source\u2019s grid points') + '.');
     // (beside the figures it is about, not under them)
     const steep = D.steep.length ? D.steep.map(id => (getEl(id) || {}).name).join(', ') + ': the wavefront after it turns faster than the grid can follow, so ' + (D.engine === 'round' ? 'these figures leave its aberration out and the spot reads smaller and brighter than it is. '
         : 'the light from its steepest part lands in the wrong place and these figures are only roughly right. ')
@@ -503,7 +504,7 @@ function curveWords(D, view) {
   if (['map', 'phase', 'pol'].includes(view)) return '';
   const out = [], bands = (D.map.bands || []).length;
   if (!D.symmetric && view !== 'ee') out.push('Solid: in the bench plane. Dashed: out of it.');
-  if (D.laser && (D.lasers > 1 || bands > 1 || D.moments > 1 || D.arrivals > 1 && !D.unpol)) {
+  if (D.laser && (D.lasers > 1 || bands > 1 || D.moments > 1 || D.arrivals > (D.unpol ? 2 : 1))) {
     out.push('The strongest spot here alone: ' + D.laser.name + (D.nm > 0 ? ', ' + fmtWl(+D.nm.toFixed(2)) : '') + (view === 'mtf' ? '.' : '; 0 is ' + (D.symmetric || view === 'ee' ? 'its middle.' : 'its brightest point.')));
   }
   return out.join(' ');
@@ -721,7 +722,7 @@ function drawDiff(cv, D, el, late) {
     c.beginPath(); c.moveTo(xr - wt - 24, ly); c.lineTo(xr - wt - 5, ly); c.stroke(); ly += 12;
   }
   c.setLineDash([]);
-  if (marker > xa && marker < xb) {
+  if (marker !== null && marker > xa && marker < xb) {
     const t = 'Airy radius ' + fmtLen(marker), x = X(marker), left = x + 5 + c.measureText(t).width > A.l + A.w;
     c.textAlign = left ? 'right' : 'left'; c.fillText(t, x + (left ? -5 : 5), view === 'ee' ? A.t + A.h - 8 : ly);
     cv._mark = t;

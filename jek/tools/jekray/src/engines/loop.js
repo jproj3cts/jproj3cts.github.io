@@ -284,6 +284,10 @@ function featureWidth(a) {
   if (port === 'mod' && (el.type === 'eom' || el.kind === 'eom') || el.kind === 'ps') W0.push(Math.max(1e-6, num(el.vpi, 5)) / 2);
   return W0.length ? Math.min(...W0) : Infinity;
 }
+/* the bench as its photodiodes read it at each level of its drives so far, for one bench at rest (its key has every part of it
+   but the circuit blocks): a servo's gain changed, or a run again in finer steps, asks for most of the same levels again */
+const LEVELS = { key: '', kept: new Map() }, LEVELS_MOST = 2000;
+function lightLevels() { const k = ELEC_IN.restKey(); if (LEVELS.key !== k) { LEVELS.key = k; LEVELS.kept = new Map(); } return LEVELS.kept; }
 /* others: the bench's other drives, [{ el, port, v (its level), F (its quick part, as sidebands) }]; move(L): those the loop
    follows, each a coordinate more after the loop's own drives (x given without them: each at its v) */
 function makeMap(Sys, others, quick) {
@@ -291,7 +295,14 @@ function makeMap(Sys, others, quick) {
   let evals = 0, over = false, cell = null, settled = null, finer = false;
   // (a photodiode the bench's light model does not read, or whose output is not worked out, refuses the loop: it is
   // never closed on a reading of nothing)
-  const exact = xv => ELEC_IN.withOptics(() => {
+  const levels = lightLevels(), at = (o, v) => [(o.all || [o]).map(b => [b.el.id, b.port]), v, o.F || 0];
+  const exact = xv => {
+    const k = JSON.stringify([Sys.dets.map(D => [D.el.id, D.ch || 0]), others.filter(o => !moved.includes(o)).map(o => at(o, o.v)), A.map((a, i) => at(a, xv[i]))]);
+    let v = levels.get(k);
+    if (!v) { v = traced(xv); if (!v.refused) { if (levels.size >= LEVELS_MOST) levels.clear(); levels.set(k, v); } }
+    return v;
+  };
+  const traced = xv => ELEC_IN.withOptics(() => {
     for (const o of others) if (!moved.includes(o)) for (const b of o.all) ELEC_IN.applyDrive(b.el, o.v, b.port, o.F);
     A.forEach((a, k) => { for (const b of a.all || [a]) ELEC_IN.applyDrive(b.el, xv[k], b.port, a.F); });
   }, () => {
@@ -416,16 +427,18 @@ function makeMap(Sys, others, quick) {
     settle(x, ex) {
       const R = M.read(x);
       if (!R || !ex || over) return false;
-      let far = false;
-      const off = R.map((d, j) => {
-        const T = d.T.map(t => ({ f: t.f, re: -t.re, im: -t.im }));
+      const less = (R, j) => {
+        const d = R[j], T = d.T.map(t => ({ f: t.f, re: -t.re, im: -t.im }));
         for (const t of ex[j].T) addT(T, t.f, t.re, t.im);
-        const q = { dc: ex[j].dc - d.dc, mw: ex[j].mw - d.mw, T }, scale = mostIn(ex[j].T, t => Math.hypot(t.re, t.im), Math.abs(ex[j].dc));
-        far = far || mostIn(T, t => Math.hypot(t.re, t.im), Math.abs(q.dc)) > LOOP_NEAR * scale;
-        return q;
-      });
-      if (far) settled = { ex, x: whole(x).slice(), h: cell.h.map(h => h / 2), off };
-      return far;
+        return { dc: ex[j].dc - d.dc, mw: ex[j].mw - d.mw, T };
+      };
+      const far = R.some((_, j) => { const q = less(R, j), size = t => Math.hypot(t.re, t.im); return mostIn(q.T, size, Math.abs(q.dc)) > LOOP_NEAR * mostIn(ex[j].T, size, Math.abs(ex[j].dc)); });
+      if (!far) return false;
+      // (what is put right is what the straight lines alone are off, without what was put right before)
+      settled = null;
+      const bare = M.read(x), off = bare.map((_, j) => less(bare, j));
+      settled = { ex, x: whole(x).slice(), h: cell.h.map(h => h / 2), off };
+      return true;
     },
   };
   return M;
@@ -821,8 +834,9 @@ function loopRun0(finer, had = 0) {
   if (ran()) end = Map0.exact(run.xEnd);
   // (the straight lines between traces are a little off the light, and the loop settles that far off its set point: run
   // again with the light as traced where it settled, so its error is nothing on the bench too)
-  if (ran() && !run.osc.some(Boolean) && !run.rings.some(Boolean) && !run.moving.some(Boolean) && Map0.settle(run.xEnd, end)) {
-    Map0.stage = { again: 'second' };
+  // (and again, up to three times: a run so put right settles a little way from where the last did, on straight lines still)
+  for (let i = 0; i < 3 && ran() && !run.osc.some(Boolean) && !run.rings.some(Boolean) && !run.moving.some(Boolean) && Map0.settle(run.xEnd, end); i++) {
+    Map0.stage = { again: ['second', 'third', 'fourth'][i] };
     run = timeRun(Sys, R0, Map0, how);
     if (ran()) end = Map0.exact(run.xEnd);
   }

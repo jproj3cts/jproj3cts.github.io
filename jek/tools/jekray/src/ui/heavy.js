@@ -506,7 +506,7 @@ export function popNote(el, run) {
   const co = named(R.notes.coarse);
   if (co.length) t += ' ' + co.join(', ') + (co.length > 1 ? ' have' : ' has') + ' detail finer than three grid samples, so its diffraction is only roughly right: ' + finerHint([el], 'use more points') + '.';
   const fu = named(R.notes.full);
-  if (fu.length) t += ' After ' + fu.join(', ') + ' the light fills its grid, so the field from there on can be a few percent out: ' + finerHint([el], 'use more points') + '.';
+  if (fu.length) t += ' After ' + fu.join(', ') + ' the light fills its grid, and what goes past its edge is missing from the field after it: ' + finerHint([el], 'use more points') + '.';
   const out = R.notes.cut && R.notes.cut.get(el.id);
   if (out !== undefined) t += ' Stopped after ' + (two ? POP_MAX_SEGS_2D : POP_MAX_SEGS) + ' segments; the weakest branches, ' + pctOut(Math.min(1, out)) + ' of its light, are not followed to their end.';
   return t;

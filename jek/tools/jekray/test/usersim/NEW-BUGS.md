@@ -16,3 +16,10 @@ someone who did not make the visit. Each says what happens, how to see it, and w
 | NB-9 | wording | A plate beam splitter's panel was headed "Lens", and the list called it "Flat plate" | E52S | fixed, `plate-parts.test.mjs` |
 | NB-10 | hidden | A waveplate (and any driven part) says nothing of "Set by a signal" until the bench has electronics on it | A57P, E52S | for the owner |
 | NB-11 | unsaid | A new laser (2 mm radius) overfills a new photodetector (2.4 × 2.8 mm): a third of the light misses and nothing says so | A52P, A57P | for the owner |
+| NB-12 | wrong | Gaussian beams lost most of their power past a microlens array (0.122 for 0.393 mW): spread out of the plane as by one lenslet; the screen's headline spoke of 47 to 160 mm "with its aberration" | A54S, A54E | fixed, `physics-qa4.test.mjs` |
+| NB-13 | wrong | The Bench panel's working f/number took the whole beam for one lenslet's (f/3.8 for f/51) | A54S, A54E | fixed, same file |
+| NB-14 | wrong | A screen's beam radius, waist and Rayleigh range were the first beam's to arrive, a ghost's, not the strongest's | A53P | fixed, same file |
+| NB-15 | wrong | Behind crossed polarisers a photodetector read 1e-24 pW and -551 dB, the rounding of the sums | A57P, A57E | fixed, same file |
+| NB-16 | wrong | A servo's error was not the bench's: "200 nV" with the detector 72 µV off its setpoint | B52P | fixed, same file |
+| NB-17 | slow | A servo's gain changed traced the whole bench again (25 to 45 s in the laser lock) | D52P | better by a third: the light is kept (`servo-says.test.mjs`). What is left is the photodiode's 23 levels and the run in time |
+| NB-18 | unsaid | "Airy radius 0 mm" on 2D profiles; a second beam of an unpolarised laser left out of the profiles unsaid; "a few percent out" where a fifth of the light was missing | A54S, B54P | fixed |

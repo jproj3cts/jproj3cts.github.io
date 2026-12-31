@@ -262,6 +262,7 @@ test('the bar never says more than the whole: a second run, a cycle after the ru
   told.forEach((q, i) => { if (i && q.t < told[i - 1].t) assert.notEqual(parts[i], parts[i - 1], JSON.stringify([told[i - 1], q])); });
   assert.ok(run.length && told.some(q => q.part === 'cycle') && told.at(-1).part === 'ends' && told.some(q => q.again === 'second'), [...new Set(parts)].join(' | '));
   assert.equal(loopSaid({ traces: 9, t: 0.004, of: 0.02, again: 'second' }).text, 'the bench traced 9 times, second run from the light where the first settled, 4 ms of 20 ms');
+  assert.match(loopSaid({ traces: 9, t: 0.004, of: 0.02, again: 'third' }).text, /third run from the light where the second settled/);
   assert.equal(loopSaid({ traces: 9, t: 0.001, of: 0.002, part: 'cycle', round: 2 }).text, 'the bench traced 9 times, round 2 of the bench’s other signals after the run, 1 ms of 2 ms');
   assert.equal(loopSaid({ traces: 9, t: 0.02, of: 0.02, part: 'ends' }).text, 'the bench traced 9 times, now for its loop gain where it ends');
 });
@@ -344,4 +345,17 @@ test('a servo\u2019s readout says once that its loop is being worked out, and it
     const steps = rows().filter(r => r[0] === 'Note' && /loop\u2019s steps/.test(r[1]));
     assert.ok(steps.length && steps.every(r => /steps \(2\.5 \u00b5s\) can follow/.test(r[1])), JSON.stringify(rows()));
   });
+});
+
+test('a servo’s gain changed asks the bench for little light it has not had before, and ends where it would have from nothing', () => {
+  const at = ki => michelson({ y: 25.00003, servo: { tsim: 0.05, ki } });
+  // (how often a mirror is looked at: with every trace of the bench, and not between them)
+  const run = () => { const m = getEl('m2'); let n = 0, y = m.y; Object.defineProperty(m, 'y', { get: () => (n++, y), set: v => { y = v; }, enumerable: true, configurable: true }); return { R: loopRun(), n }; };
+  const fresh = B => { loadProject(B); TRACE.setLastTraceKey(null); return run(); };
+  // (another bench between, so that nothing of the first is kept)
+  const other = at(100); other.elements.find(e => e.id === 'm2').y += 1e-5;
+  const want = fresh(at(130)); fresh(other); fresh(at(100)); getEl('servo').ki = 130;
+  const got = run();
+  assert.equal(got.R.servos.servo.u, want.R.servos.servo.u); assert.deepEqual([...got.R.ports], [...want.R.ports]);
+  assert.ok(got.n < 0.5 * want.n, got.n + ' looks against ' + want.n);
 });

@@ -1314,7 +1314,7 @@ function renderPanelBody(el) {
   }
   // with more than one tab: which one it is on (moving it takes it there, the view with it)
   if (project.benches.length > 1) rows.append(selectField('On tab', project.benches.map(b => [b.id, b.name]), () => el.bench,
-    v => { el.bench = v; if (panel === mainPanel) switchTab(v); }, { wide: true }));
+    v => { const H = holderAll(el); el.bench = v; if (H && H.optic === el) for (const b of H.bodies) b.bench = v; if (panel === mainPanel) switchTab(v); }, { wide: true }));
   if (!onSub && rows.children.length) panel.append(rows);
 
   const horn = el.mmw && !el.mmw.part, U = PART_UI[el.type], from = panel.children.length;

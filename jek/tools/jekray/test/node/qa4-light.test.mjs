@@ -6,7 +6,7 @@ import { openBench, engine } from '../../headless.mjs';
 const E = await engine();
 const { drawnRays, rayTops } = await import('../../src/ui/render.js');
 const { trialsWorst, optimiseMany } = await import('../../src/ui/optimise.js');
-const { faceDoubt } = await import('../../src/ui/heavy.js');
+const { faceDoubt, faceFull } = await import('../../src/ui/heavy.js');
 const { popRun, popSources, runSaid } = await import('../../src/engines/beam-tree.js');
 
 test('an unpolarised ray is drawn once where its halves run together, and never brighter for having lost light', async () => {
@@ -23,6 +23,15 @@ test('an unpolarised ray is drawn once where its halves run together, and never 
   // (a polarised source's rays are as they were)
   E.EL.getEl('S').pol = 's'; E.TRACE.setLastTraceKey(null); E.TRACE.traceScene();
   assert.equal(drawnRays(E.TRACE.lastTrace.rays), E.TRACE.lastTrace.rays);
+});
+test('and past a pellicle too, whose film leaves pieces of no length on its face', async () => {
+  const B = await openBench({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [
+    { id: 'S', type: 'source', name: 'S', x: -60, y: 0, angle: 0, wavelength: 633, power: 1, width: 4, rays: 1, pol: 'unpolarised' },
+    { id: 'P', type: 'mirror', name: 'P', x: 0, y: 0, angle: 135, length: 25.4, film: { um: 2, n: 1.5 } }] });
+  B.trace();
+  const on = drawnRays(E.TRACE.lastTrace.rays).filter(r => Math.hypot(r.pts[2] - r.pts[0], r.pts[3] - r.pts[1]) > 1), past = on.filter(r => r.pts[0] > -1 && r.pts[2] > 1);
+  assert.equal(on.length, 3, 'in, on and off the film: one line each'); assert.equal(past.length, 1);
+  assert.ok(past[0].w < 0.9 && past[0].w > 0.8, 'fainter than what went in: ' + past[0].w);
 });
 test('a tolerance study\u2019s 90% and worst trial are on the side that is bad for the reading', () => {
   const up = Array.from({ length: 100 }, (_, i) => i + 1);
@@ -53,7 +62,10 @@ test('a reading of a field too coarse to follow the light says so, and names the
     { id: 'W', type: 'ccd', name: 'W', x: 0, y: 0, angle: 180, noise: false, arr: {} }] });
   const said = async p => { const B = await openBench(bench(p)); B.trace(); return faceDoubt(E.EL.getEl('W'), runSaid(popRun(E.TRACE.lastTrace.beams, popSources()))); };
   assert.equal(await said(0), '');
-  assert.match(await said(0.3), /too coarse for the light after Array, so this reading is not to be trusted/);
+  assert.match(await said(0.3), /too coarse for the light after Array, so this reading may be off/);
+  // (light past the edge of its grid is no coarse grid: said apart, and more points are not asked for)
+  const run = k => ({ notes: { [k]: new Set(['M']) } }), W = E.EL.getEl('W');
+  assert.equal(faceDoubt(W, run('full')), ''); assert.match(faceFull(W, run('full')), /^After Array the faint edge .* narrower beam/); assert.equal(faceFull(W, run('steep')), '');
 });
 test('a sampler\u2019s wedge is what its glass allows, a sensor\u2019s plate as thick as its lenslets, and a lenslet\u2019s radius held to the true least', async () => {
   const { setParam } = await import('../../src/state/params.js'), { wedgeHeld } = await import('../../src/parts/prism.js'), { polyVerts } = await import('../../src/core/geometry.js');

@@ -32,7 +32,7 @@ import { savesToCloud } from '../io/cloud.js';
 import { downloaded } from '../../../shared/io/cloud-save.js';
 import { hooks } from '../core/hooks.js';
 import { autosaveNow, saveTimer, scheduleSave } from '../io/autosave.js';
-import { benchToSave, playing, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
+import { benchToSave, playing, restParts, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 import { deg, num } from '../core/maths.js';
 import { ZOOM_MAX, clamp } from '../../../shared/core/limits.js';
@@ -239,7 +239,7 @@ export function linksLeft(list) {
 export function duplicate(el) {
   const left = linksLeft([el]);
   checkpoint();
-  const c = normElement(JSON.parse(JSON.stringify(el)));
+  const c = normElement(JSON.parse(JSON.stringify(restParts([el])[0])));
   c.id = uid(); c.name = nextName(el.name.replace(/\s+\d+$/, '')); delete c.group;
   c.x += 5; c.y -= 5;
   project.elements.push(c);
@@ -333,7 +333,9 @@ export function alignEls(list, how) {
    here too for the menu's Paste. A paste gets new names where the old ones are taken, and
    a split source keeps pointing at its laser if that came along. */
 let clipMem = null;
+/* (a part being swept is copied from where it stood before its sweep began, as it is saved, not from where the sweep has it now) */
 export function clipOf(list) {
+  list = restParts(list);
   const ids = new Set(list.map(e => e.id));
   const asms = (project.assemblies || []).filter(a => list.some(e => e.group === a.id) && project.elements.filter(e => e.group === a.id).every(e => ids.has(e.id)));
   const mates = liveMates().filter(m => ids.has(m.a.el) && ids.has(m.b.el));

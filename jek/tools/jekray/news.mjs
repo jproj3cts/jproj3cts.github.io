@@ -7,10 +7,12 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'Moving a part to another tab with <b>On tab</b> takes its mount and post with it, and a part <b>duplicated while its sweep plays</b> is copied from where the sweep began.',
+    'A <b>wavefront sensor</b> says apart when only the faint edge of the light runs past the field’s grid: its reading stands, and more points are not asked for.',
     'Pick a <b>camera or a wavefront sensor</b> while a sweep plays in the diffracted field, and what it reads at every step is worked out in turn, with a count and the time left.',
     'The <b>optimiser</b> says it has settled only when a fresh start from its best gains nothing. It could stop part way along a slow slope.',
     'A <b>tolerance study</b> gives its 90% figure and its worst trial on the side that is bad for the reading: the lowest power, the largest spot, or the furthest from nominal either way.',
-    'Fixed: <b>unpolarised rays</b> were drawn brighter after a coated plate than before it.',
+    'Fixed: <b>unpolarised rays</b> were drawn brighter after a coated plate or a pellicle than before it.',
     'A wavefront sensor’s reading says when the diffracted field’s grid is <b>too coarse</b> to trust it.',
     'The <b>wavefront sensor</b> reads a flat beam as flat to the edge, holds its tilt steady in noise, and says when Gaussian beams leave a lens’s aberration out of its reading.',
     'A setting typed <b>past what a part can be</b> is held to its limit at once, with a word beside it.',

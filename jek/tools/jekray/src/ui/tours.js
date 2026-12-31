@@ -608,8 +608,8 @@ export function wireTours() {
       }
       sens.replaceChildren(table);
       const [base, all, rss] = metricTexts(key, [S.base, S.rows.reduce((a, r) => a + r.worst, 0), S.rss]);
-      result.textContent = 'Nominal ' + base + '. Worst case if every tolerance went the wrong way at once: ' + all + ' of change; ' + rss +
-        ' added in quadrature, which is the realistic figure.' + (S.rows.some(r => r.meetLo || r.meetHi) ? ' An end where the parts meet cannot be built, and is left out.' : '') + readSaid(S);
+      result.textContent = 'Nominal ' + base + '. The worst swings added up: ' + all + '; in quadrature, which is the realistic figure: ' + rss +
+        '.' + (S.rows.length > 1 ? ' Each was changed alone: two settings that act on the same thing can do more together, as the Monte Carlo trials show.' : '') + (S.rows.some(r => r.meetLo || r.meetHi) ? ' An end where the parts meet cannot be built, and is left out.' : '') + readSaid(S);
     };
     const showTrials = () => {
       const { samples, nominal, key } = STUDIES.tolerance, S = STUDIES.tolerance;

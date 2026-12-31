@@ -24435,6 +24435,26 @@ const TESTS = [
     }),
   },
   {
+    name: 'A lens duplicated as its sweep plays is copied from where the sweep began, and one moved to another tab takes its holder',
+    why: 'the copy stood 45 mm from wherever the moving lens was at that instant, at Y 122.308694 for a lens at Y 80; and the On tab setting left a lens’s post and mount behind on the old tab. The copy’s place across the sweep is a whole number of millimetres from the resting one; then every piece of its holder is on the tab it went to. 1 when both hold.',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, W, D, wait, until }) => {
+      J.load(bench('held', [src({ name: 'Laser', x: -100 }), { id: 'H', type: 'lens', name: 'Held', x: 0, y: 0, angle: 0, diameter: 25.4 }])); J.addTab('Two'); const from = J.byName('Held').bench; J.showTab(from); J.select('Held'); await wait(300);
+      const set = (q, v) => { q.value = v; q.dispatchEvent(new W.Event('change', { bubbles: true })); };
+      const holder = [...D.querySelectorAll('#panel .rt-pt-row')].find(x => /^Stock holder/.test(x.textContent)); if (holder) set(holder.querySelector('select'), 'fixed'); await wait(400);
+      const mine = () => J.project().elements.filter(e => e.id === 'H' || e.type === 'stl'), held = mine().length, tab = [...D.querySelectorAll('#panel select')].find(q => q.options.length === 2 && q.value === from);
+      if (tab) set(tab, [...tab.options].find(o => o.value !== from).value); await wait(200);
+      const moved = !!tab && held === 5 && mine().length === 5 && mine().every(e => e.bench !== from);
+      const b = bench('dup', [src({ name: 'Laser', x: -100 }), { id: 'L', type: 'lens', name: 'Lens', x: 0, y: 80, angle: 0, diameter: 25.4, surfaces: [{ R: 50 }, { R: -50 }], gaps: [4], materials: [{ glass: 'N-BK7' }], sweeps: { y: { min: 70, max: 90, freq: 0.31, phase: 0.1, wave: 'sine' } } }]);
+      J.load(b); await J.settled(20000); J.select('Lens'); J.sweepPlay('Lens', 'y'); await until(() => Math.abs(J.getParam('Lens', 'y') - 80) > 1.3, 200);
+      const E = () => J.project().elements, n = E().filter(e => e.type === 'lens').length;
+      const item = [...D.querySelectorAll('button, [role=menuitem]')].find(q => /^Duplicate/.test(q.textContent.trim())); item.click(); await wait(200); J.sweepPause();
+      const two = E().filter(e => e.type === 'lens'), c = two[two.length - 1], copied = two.length === n + 1 && Math.abs(c.y - Math.round(c.y)) < 1e-9;
+      const ok = copied && moved; if (!ok) console.log('dup: ' + JSON.stringify({ moved, held, tab: !!tab, at: mine().map(e => e.bench), n, m: two.length, y: c && c.y }));
+      return ok ? 1 : 0;
+    }),
+  },
+  {
     name: 'A sensor picked as a cycle plays: what it reads at every step is worked out in turn, counted on the bar, and each is a fresh bench’s reading',
     why: 'a wavefront sensor’s readings were asked for one at a time, of whatever step was on show, so a cycle of 49 steps still had some missing a minute on, and nothing said how many. A lens swept in 8 steps, played in the diffracted field; the sensor picked: the bar counts its steps, all 8 are kept, no more work is begun, and the wavefront at the step it is paused at is the one of the same bench opened with the lens there. 1 when all hold.',
     want: 1, tol: 0, unit: '',

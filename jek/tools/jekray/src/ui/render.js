@@ -1068,12 +1068,14 @@ export function drawnRays(rays) {
   out = []; let rid = null, any = false; const at = new Map();
   for (const r of rays) {
     if (r.rid !== rid) { at.clear(); rid = r.rid; }                       // (a ray's two halves come one after the other)
-    const i = at.get(r.ev), q = i === undefined ? null : out[i];
-    if (q && !q.of && q.fam !== r.fam && q.src === r.src && q.colour === r.colour && q.bench === r.bench && q.sc === r.sc && oneLine(q.pts, r.pts) && oneLine(q.zs || [], r.zs || [])) {
+    // (a film has pieces of no length on its face, by the same name as the ray that goes on)
+    const L = at.get(r.ev) || [], i = L.find(j => { const q = out[j]; return !q.of && q.fam !== r.fam && q.src === r.src && q.colour === r.colour && q.bench === r.bench && q.sc === r.sc && oneLine(q.pts, r.pts) && oneLine(q.zs || [], r.zs || []); }), q = out[i];
+    if (q) {
       const of = q.w >= r.w ? q : r;
       out[i] = { ...of, w: q.w + r.w, of }; any = true; continue;
     }
-    at.set(r.ev, out.length); out.push(r);
+    if (!L.length) at.set(r.ev, L);
+    L.push(out.length); out.push(r);
   }
   if (!any) out = rays; else if (rays.base) out.base = drawnRays(rays.base);
   raysDrawn.set(rays, out);

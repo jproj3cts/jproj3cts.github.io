@@ -29,7 +29,7 @@ import { opticOffers, opticShow, placeDesignFile } from './designs.js';
 import { openLensFile } from './optic-files.js';
 import { modsOffer } from './mods.js';
 import { noteRecent } from './recent.js';
-import { workLeft } from './nudges.js';
+import { workLeft, workNoteGone } from './nudges.js';
 import { welcomeGone } from '../ui/welcome.js';
 
 /* ---------- Opening a project someone (or something) else wrote ----------
@@ -253,7 +253,7 @@ export function openProjectData(data, label, step) {
   // a link (or an example) may say which panels to show and how
   if (raw.ui) applyUi(raw.ui);
   markUnsaved(false);
-  if (dropped) workLeft(prev.elements.length);
+  workNoteGone(); if (dropped) workLeft(prev.elements.length);
   if (DESIGNER) opticShow(); else setTimeout(opticOffers, 0);
   return notes;
 }

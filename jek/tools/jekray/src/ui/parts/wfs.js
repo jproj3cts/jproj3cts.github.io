@@ -9,7 +9,7 @@ import { bindSync, helpLine, panel, propTable } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { plotCsv, plotSaveRow } from '../plots.js';
 import { setProp } from '../say.js';
-import { faceDoubt } from '../heavy.js';
+import { faceDoubt, faceFull } from '../heavy.js';
 import { changed } from '../actions.js';
 import { checkpoint } from '../tabs.js';
 
@@ -122,7 +122,7 @@ export function wfsSection(el, picture) {
     }
     if (C.mW > 0) r.push(['Exposure', C.exposure < 1e-3 ? fig(C.exposure * 1e6) + ' ns' : C.exposure < 1 ? fig(C.exposure * 1e3) + ' \u00b5s' : fig(C.exposure) + ' ms']);
     if (C.mW > 0) r.push(['Read from', { rays: 'the rays', gauss: 'the Gaussian beams', field: 'the diffracted field' }[lightMode()]]);
-    const lost = F && !F.line ? wfsLost(el) || doubt : ''; if (lost) r.push(['', lost]);
+    const lost = F && !F.line ? wfsLost(el) || doubt || faceFull(el) : ''; if (lost) r.push(['', lost]);
     if (C.full || C.top) r.push(['', 'Saturated: ' + (A.auto ? 'too bright for the shortest exposure, so dim the light.' : 'shorten the exposure or dim the light.')]);
     const s2 = JSON.stringify([r, F && F.coef]);
     if (s2 !== sig) {

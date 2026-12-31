@@ -1168,13 +1168,14 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   const arrays = () => { re = new Float64Array(N * N); im = new Float64Array(N * N); re2 = vec ? new Float64Array(N * N) : null; im2 = vec ? new Float64Array(N * N) : null; };
   if (!card) arrays();
   const pix = Math.max(ax.d / aAx, ay.d / aAy);
-  const g = Math.sqrt(1 / (aAx * aAy));
+  // (by the area of the whole map where the face shears the beam as well, as one tipped and turned does)
+  const g = Math.sqrt(Ai ? Math.abs(Ai[0] * Ai[3] - Ai[1] * Ai[2]) : 1 / (aAx * aAy));
   // Polarisation, sample by sample: the beam's frame either side (p along its in-plane
   // normal, with the parity sign), the surface's coefficients, or an element's Jones matrix
   let coef = null, jonesM = null, eIn = null, eOut = null;
   const pmS = new Float64Array(8);
   if (vec) {
-    const dI = ev.dIn, dO = ev.dOut || ev.dIn, si = pol && pol.parIn ? -1 : 1, so = pol && pol.parOut ? -1 : 1;
+    const dI = ev.dIn, dO = ev.dOut || ev.dIn, si = pol && pol.parIn ? 1 : -1, so = pol && pol.parOut ? 1 : -1;
     eIn = { sg: si, v: [-dI[1] * si, dI[0] * si, 0] }; eOut = { sg: so, v: [-dO[1] * so, dO[0] * so, 0] };
     // out of the plane: the beam's own axes either side (see beamAxes), p across it, s up it
     const ax3 = (d, sg) => { const l = Math.hypot(d[0], d[1], d[2]), u = [d[0] / l, d[1] / l, d[2] / l], [x, y] = beamAxes(u); return { sg, v: x.map(c => c * sg), u: y, d: u }; };
@@ -1626,8 +1627,17 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       pp = [cm(Jm[0][0], [J[2], J[3]])[0] + cm(Jm[0][1], [J[0], J[1]])[0], cm(Jm[0][0], [J[2], J[3]])[1] + cm(Jm[0][1], [J[0], J[1]])[1]];
       ps = [cm(Jm[1][0], [J[2], J[3]])[0] + cm(Jm[1][1], [J[0], J[1]])[0], cm(Jm[1][0], [J[2], J[3]])[1] + cm(Jm[1][1], [J[0], J[1]])[1]];
     } else if (coef) {
-      const c = coef(ev.cth);
-      ps = cm([c[0], c[1]], [J[0], J[1]]); pp = cm([c[2], c[3]], [J[2], J[3]]);
+      // (a face met out of the bench's plane, tipped or by a beam that rises: its plane of incidence is turned from the
+      // beam's own axes, so s and p mix there as at every sample, by the ray down the beam's middle)
+      const r = tr && ev.surf && ev.surf.kind !== 'grating' ? tr(0, 0) : null;
+      if (r && r[4] && Math.hypot(r[9] * r[13] - r[10] * r[12], r[10] * r[11] - r[8] * r[13]) > 1e-9) {
+        const M = new Float64Array(8), at = (a, b) => [M[a] * J[0] + M[a + 1] * J[1] + M[b] * J[2] + M[b + 1] * J[3], M[a] * J[1] - M[a + 1] * J[0] + M[b] * J[3] - M[b + 1] * J[2]];
+        polMatrixTo(M, coef, r[8], r[9], r[10], r[11], r[12], r[13], r[14], r[15], r[16], eIn, eOut, cIn0, cIn1, cIn2, r[6], r[7]);
+        ps = at(0, 2); pp = at(4, 6);
+      } else {
+        const c = coef(ev.cth);
+        ps = cm([c[0], c[1]], [J[0], J[1]]); pp = cm([c[2], c[3]], [J[2], J[3]]);
+      }
     } else { ps = [J[0], J[1]]; pp = [J[2], J[3]]; }
     const nP = Math.hypot(ps[0], ps[1], pp[0], pp[1]), Jo = pol.Jout, nO = Math.hypot(...Jo), nI = Math.hypot(...J);
     // only where the centre carries light: where both are nothing (p light at a polariser set

@@ -144,6 +144,14 @@ test('a cone out of the bench plane: its power and its field', async () => {
   assert.ok(TR.lastTrace.rays.some(r => r.sc && r.zs && r.zs[r.zs.length - 1] > 80));
 });
 
+test('the light on a particle is polarised as the laser is set: an angle across the bench on the side the rays have it', async () => {
+  // (p is along d × s, the beam's right: along +y for light along +x is its left)
+  for (const a of [30, -30]) {
+    await open([laser({ pol: 'linear', polAngle: a }), particle(), det({ id: 'side', x: 0.001, y: -20, angle: 90 })]);
+    const e = S_of('p').far.refs[0].E, up = Math.hypot(e[4], e[5]), left = (e[2] * e[4] + e[3] * e[5]) / up;
+    near(left / up, -1 / Math.tan(a * Math.PI / 180), 0.01, 'its field to the left against up, set to ' + a);
+  }
+});
 test('scattered light is light of the driving laser: it interferes with a local oscillator split from it, and not with another laser', async () => {
   const f = 10, bench = (lo, ph) => [laser({ pol: 's' }), particle(), ideal('lens', 0.001, f, 90, f, 6.3),
     { id: 'bs', type: 'cube', name: 'Splitter', x: 0.001, y: 25, angle: 0, size: 12.7, reflect: 50 },

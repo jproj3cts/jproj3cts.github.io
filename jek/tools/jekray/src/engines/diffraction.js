@@ -251,7 +251,8 @@ export function trapLegAt(L, px, py, pz) {
     }
     // the fast phase off at each cut, the envelope interpolated, then back on exactly
     const ph = k * tj, c = Math.cos(ph), sn = Math.sin(ph);
-    acc[0] += l * (p[0] * c - p[1] * sn); acc[1] += l * (p[0] * sn + p[1] * c);
+    // (across is to the beam's left, and p, d × s, to its right)
+    acc[0] -= l * (p[0] * c - p[1] * sn); acc[1] -= l * (p[0] * sn + p[1] * c);
     acc[2] += l * (s[0] * c - s[1] * sn); acc[3] += l * (s[0] * sn + s[1] * c);
   }
   const ph = -L.k * pz, c = Math.cos(ph), sn = Math.sin(ph);

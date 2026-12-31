@@ -6225,6 +6225,22 @@ const TESTS = [
     },
   },
   {
+    name: 'A prism\u2019s Silvered faces says why it does not take a word or a face there is not, and leaves no step to undo',
+    why: 'banana typed: the box says it is not a face\u2019s number and the faces are as they were; 7 on a prism of three faces is said too; neither, nor the same faces typed again, is a step of Undo; 1 is taken, and Undo takes it back (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      J.load(bench('silver', [src({ id: 'L', name: 'L', x: -60, y: 0 })])); const n = J.add('prism'); J.select(n, 'params'); await wait();
+      const undo = () => D.getElementById('btnUndo') || [...D.querySelectorAll('button')].find(b => /^Undo/.test(b.title || b.getAttribute('aria-label') || ''));
+      const type = async v => { const i = D.querySelector('#panel input[aria-label="Silvered faces"]'); i.value = v; i.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); await wait(); const t = D.querySelector('.rt-boxnote'); return [t && !t.hidden ? t.textContent : '', D.querySelector('#panel input[aria-label="Silvered faces"]').value, JSON.stringify(J.byName(n).mirrored || [])]; };
+      const word = await type('banana'), past = await type('7'), took = await type('1'), same = await type(' 1 ');
+      undo().click(); await wait(); const back = JSON.stringify((J.byName(n) || {}).mirrored || []);
+      const ok = /banana.*not a face/.test(word[0]) && word[1] === '' && word[2] === '[]' && /0 to 2/.test(past[0]) && past[2] === '[]' && took[2] === '[1]' && same[2] === '[1]' && back === '[]';
+      if (!ok) console.log('silvered', JSON.stringify({ word, past, took, same, back }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A wavefront sensor and a microlens array are added from their groups, and the sensor reads a tilt',
     why: 'Add › Microlens array makes a window with Lenslets rows; Add › Wavefront sensor one whose Readout draws the wavefront and says its tilt, 2 mrad for a beam turned by 2 mrad, whose Spots view draws the frame and Counts view a square sensor square, and whose Setup has Lenslets and Reading (1 when all hold)',
     want: 1, tol: 0, unit: '',

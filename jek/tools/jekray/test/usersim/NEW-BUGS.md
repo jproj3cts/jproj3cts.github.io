@@ -24,3 +24,9 @@ someone who did not make the visit. Each says what happens, how to see it, and w
 | NB-17 | slow | A servo's gain changed traced the whole bench again (25 to 45 s in the laser lock) | D52P | better by a third: the light is kept (`servo-says.test.mjs`). What is left is the photodiode's 23 levels and the run in time |
 | NB-18 | unsaid | "Airy radius 0 mm" on 2D profiles; a second beam of an unpolarised laser left out of the profiles unsaid; "a few percent out" where a fifth of the light was missing | A54S, B54P | fixed |
 | NB-19 | wrong | Grouping parts that stand in holders loses the holders: a group is one level deep, so a mounted optic in a group with others is no longer one part (24 names and height notes over each other for 3 parts), and Ungroup takes every holder to pieces | F9E | for the owner: a second level of group, so holders stay whole |
+| NB-20 | wrong | The Bench panel's working f/number of a laser with a small waist was its waist over the focal length (f/20063); it is now the beam's own cone past the last part | B53P | fixed, `physics-qa4.test.mjs` |
+| NB-21 | wrong | A telescope a hair off afocal, its radii typed to a few figures, had an EFL of 231358000 mm and its image plane 29 km away | C54E | fixed, `lens-design.test.mjs` |
+| NB-22 | unsaid | A waveplate's phase delay left out what its signal adds; Electronics now says it with its signal | A57E | fixed, `physics-qa4.test.mjs` |
+| NB-23 | missing | A design lit by a laser showed whether the light is within its conditions in Rays alone | C53S | fixed, browser check |
+| NB-24 | wrong | "Parts overlapping: Field 0° and Field 5°" for the sources Use on a bench places | C53S | fixed, `physics-qa4.test.mjs` |
+| NB-25 | small | 0 mA and 0 V while the field is worked out; the last optimiser run's curve left up in a new one; the scan's line of values under its buttons; the search's "edge" finding the wedged sampler first | A53E, B55E, B51Q, E52N | fixed |

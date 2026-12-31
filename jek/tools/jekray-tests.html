@@ -16593,6 +16593,23 @@ const TESTS = [
     },
   },
   {
+    name: 'A laser’s light is held against a design’s conditions in every light model',
+    why: 'a design of 10 mm, fields 0 and 5°, 486 to 656 nm, lit on its axis by a laser of 633 nm and 4 mm: within its conditions in Rays, Gaussian beams and the diffracted field; at 1064 nm outside them in each (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const lens = (id, x, R) => bk7Lens({ id, name: id, x, surfaces: [{ R }, { R: -R }], gaps: [4], group: 'g1' });
+      const bench = (light, nm) => ({ format: 'jekray', version: 1, light, elements: [{ id: 'S', type: 'source', name: 'S', x: -60, y: 0, angle: 0, wavelength: nm, gauss: true, w0: 2, width: 4 }, lens('A', 0, 50), lens('B', 6, 80), { id: 'T', type: 'screen', name: 'T', x: 40, y: 0, angle: 180, length: 25 }],
+        assemblies: [{ id: 'g1', name: 'D', ref: 'A', cond: { aperture: { kind: 'epd', v: 10 }, fields: [{ deg: 0 }, { deg: 5 }], waves: [486, 588, 656].map(nm => ({ nm, w: 1 })) } }] });
+      const got = [];
+      for (const [light, nm] of [LM.rays, LM.gauss, LM.field].flatMap(l => [[l, 633], [l, 1064]])) {
+        J.load(bench(light, nm)); await J.settled(20000); J.trace(); J.selectAssembly('D');
+        got.push(((rigDoc().querySelector('#panel .rt-asmnote') || {}).textContent || 'none').split(' ')[0]);
+      }
+      if (got.join() !== 'Within,Used,Within,Used,Within,Used') console.log('design conditions', got.join());
+      return got.join() === 'Within,Used,Within,Used,Within,Used' ? 1 : 0;
+    },
+  },
+  {
     name: 'An assembly says when the bench uses it outside its design conditions, and takes the bench’s',
     why: 'the triplet assembly lit as made is within its conditions; its source turned 6° and moved to 1064 nm, its panel says it is used outside them; Take conditions from the bench in its workspace gives fields 0 and 6°, 1064 nm and the 9 mm beam, and it is within them again; a new design placed on a bench gets a source for each field and a screen at its image (1 when all hold)',
     want: 1, tol: 0, unit: '',

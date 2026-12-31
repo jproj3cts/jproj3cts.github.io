@@ -1672,7 +1672,8 @@
 #lessonBar button{padding:6px 10px;font-size:15px}
 #lessonBar .instruction{flex:1;text-align:center;max-height:5rem;overflow:auto}
 #lessonBar .problem{color:#c66921}
-@media(max-width:1240px){.rt-app #btnGuidedLabs span{display:none}.rt-app #btnGuidedLabs:after{content:"Labs"}}
+/* Keep the bench name and save status readable on laptops. File > Guided Labs stays available. */
+@media (max-width: 1500px) { .rt-bar #btnGuidedLabs { display: none; } }
 @media(max-width:760px),(max-height:520px){
  #labDialog .slide,#labDialog .cards,#labDialog .editing{display:block}
  #labDialog header,#labDialog .glfoot{padding:10px 12px;min-height:52px;gap:6px;flex-wrap:wrap}

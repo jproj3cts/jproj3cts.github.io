@@ -523,7 +523,7 @@ async function phone(visit) {
     ok('On a phone everything to press is 40 px high', !low.length, low);
     await p.setViewportSize(at412); await p.evaluate(() => { localStorage.setItem('jek-home-view', '{"rows":true}'); history.replaceState(null, '', location.pathname + '#files'); }); await p.reload(); await p.waitForSelector('.rt-hcard[data-bench=t1]');
     const said = await p.evaluate(() => ['t1', 't2'].map(id => { const c = document.querySelector('.rt-hcard[data-bench=' + id + '] .rt-hinfo'), n = c.querySelector('.rt-hname'), s = c.querySelector('small'); return { name: n.textContent, cut: n.scrollHeight > n.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1, more: s.innerText }; }));
-    ok('SU-91, 102: in a phone’s list a long name is whole, and two of one name are told apart by date and size', said[0].name === said[1].name && !said.some(x => x.cut) && said[0].more !== said[1].more && said.every(x => /\d \w+ \d\d:\d\d.* KB/.test(x.more)), said);
+    ok('SU-91, 102: in a phone’s list a long name is whole, and two of one name are told apart by date and size', said[0].name === said[1].name && !said.some(x => x.cut) && said[0].more !== said[1].more && said.every(x => /\d \w+ (\d{4} )?\d\d:\d\d.* KB/.test(x.more)), said);
     const ticks = () => p.evaluate(() => [...document.querySelectorAll('.rt-hpick')].filter(x => x.checkVisibility({ visibilityProperty: true })).length), none = await ticks();
     await t.menu('.rt-hcard[data-bench=t1]', 'Select'); const all = await ticks(); await p.click('.rt-hcard[data-bench=t2]', { position: { x: 200, y: 20 } });
     const n = await p.evaluate(() => document.querySelectorAll('.rt-hcard.picked').length), opened = await p.evaluate(() => window.__opened.length);

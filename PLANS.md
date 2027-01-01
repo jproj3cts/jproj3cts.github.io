@@ -15,9 +15,6 @@ How to keep it:
 
 ## In progress
 
-- **JEKray's fourth QA campaign: the new parts, smoothness and use** (owner, 31 Dec 2026; the owner's QA session, branch `claude/intelligent-brahmagupta-h1s4f4`; restore point
-  `pre-qa-campaign-4`: never push to it, merge into it or delete it). Agreed in `jek/tools/jekray/test/usersim/SYLLABUS-4.md`; findings in `NEW-BUGS.md` beside it.
-  Visits, fixes and timings done; the report and the decisions put to the owner are in `REPORT-4.md` beside it. Main is asked for each time.
 - **The Optics designer after its QA campaign, what is left** (owner's session, branch `claude/cool-faraday-2ux2r8`; restore point `pre-qa-optics`, `4ec5558`: never push to it, merge into it or
   delete it). The fixes and the ten changes the owner agreed on 30 Dec 2026 are on main. Open: the smaller questions in `jek/tools/jekray/test/usersim/OPTIC-BUGS.md`, with OD-70 and OD-71. Decided:
   the aperture, the F-number solve and the merit's FNO and NA terms stay paraxial (old files are unchanged); on the bench the image screen follows its design, the sources do not.
@@ -95,6 +92,11 @@ How to keep it:
 - **Noise budget** (owner, 30 Dec 2026; wanted). For a detector or a locked cavity, the shot, electronic, laser and
   vibration noise against frequency on one plot, and which of them sets the limit. Its plan to be agreed first.
 
+- **What JEKray's fourth QA campaign, the new parts, smoothness and use, left** (landed 1 Jan 2027, `a87bb0d3`; restore point
+  `pre-qa-campaign-4`: never push to it, merge into it or delete it). Report and decisions `jek/tools/jekray/test/usersim/REPORT-4.md`.
+  For the Optics designer's own session (its decision 14): a lens added by focal length, an aperture set by a lens's edge, and the
+  Conic column on a small screen. Small: the Share window's list has every app's links and does not say whose, so **Embed code** on a
+  link made in another app opens JEKray; `GET /v1/me/links` would have to say the app. The last batch has not been timed on the laptop.
 - **What JEKray's third QA campaign, modulation and time, left** (landed 28 Dec 2026; reset point `pre-qa-campaign-3`, main at `c0ddb16b`: never push to it,
   merge into it or delete it). Report and decisions `jek/tools/jekray/test/usersim/REPORT-3.md`, each fault in `TIME-BUGS.md` beside it. The owner said yes
   to its decisions 1 to 16, landed on 28 Dec 2026 too (main was at `b8937b25` before them); what they leave is under "What came of them" in the report. 17 (fewer steps offered on a slow sweep) not now; 18 (the Pound-Drever-Hall loop solved twice as fast) later, a piece

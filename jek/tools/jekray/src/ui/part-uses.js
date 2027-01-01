@@ -246,8 +246,8 @@ export const partTip = p => p.long + (PART_DOES[p.key] ? '\n' + PART_DOES[p.key]
 // the words a part is found by: its names, its palette and what it is for
 /* what a part is called at the bench where its own name is another: typed, it finds that part first (three letters or more,
    as "la" may be a lamp) */
-const PART_CALLED = { source: 'laser' };
-export const partCalled = (key, q) => q.length > 2 && (PART_CALLED[key] || '').startsWith(q.toLowerCase());
+const PART_CALLED = { source: ['laser', 'source'] };
+export const partCalled = (key, q) => q.length > 2 && (PART_CALLED[key] || []).some(w => w.startsWith(q.toLowerCase()));
 /* whether each of the words typed begins a word of a text, and is not only somewhere in one */
 export const beginsWord = (text, words) => { const T = ' ' + text.replace(/[^\p{L}\p{N}.]+/gu, ' '); return words.every(w => T.includes(' ' + w)); };
 export const partWords = (p, palName) => (p.short + ' ' + p.long + ' ' + (palName || '') + ' ' + (PART_USES[p.key] || '')).toLowerCase();

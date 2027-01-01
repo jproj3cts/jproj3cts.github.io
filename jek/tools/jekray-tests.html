@@ -9745,8 +9745,8 @@ const TESTS = [
   { group: 'Guided Labs' },
   {
     name: 'The double-slit lesson, followed by its buttons, measures λL/d at three distances and gives the bench back',
-    why: 'File › Guided Labs, Start, each part put on its place, a reading at 500, 750 and 1000 mm: the spacing on the screen within 2% of 633 nm × L / 0.5 mm each time, and afterwards the bench there was ; the name and student number typed at the start are kept with the work, and the name is shown (the count of readings, one for the name and one for the bench)',
-    want: 5, tol: 0, unit: '',
+    why: 'File › Guided Labs, Start, each part put on its place, a reading at 500, 750 and 1000 mm: the spacing on the screen within 2% of 633 nm × L / 0.5 mm each time, and afterwards the bench there was (the count of readings, and one for the bench)',
+    want: 4, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), E = W.Event;
       J.load({ format: 'jekray', version: 1, name: 'Mine', elements: [{ type: 'mirror', id: 'mine', name: 'Mine', x: 7, y: 0, angle: 180 }] });
@@ -9754,7 +9754,6 @@ const TESTS = [
       const until = async (f, ms = 8000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await wait(40); return f(); };
       let n = 0; const seen = [];
       D.getElementById('openGuidedLabs').click(); await wait(60); press('Start');
-      D.querySelector('[data-who=name]').value = 'Ada'; D.querySelector('[data-who=number]').value = '0042'; press('Start the lab');
       try {
         for (let i = 0; i < 7; i++) { press('Next'); await wait(20); }
         press('Open bench'); await until(() => D.querySelector('#labLeft [data-part]'));
@@ -9765,11 +9764,11 @@ const TESTS = [
           const box = [...D.querySelectorAll('#labLeft [data-control]')].find(r => r.dataset.control === '2.x').querySelector('input[type=number]');
           box.value = L; box.dispatchEvent(new E('change')); await wait(300); press('Record reading'); await wait(80);
         }
-        const { rows, who } = JSON.parse(W.localStorage.getItem('gl15-slits15')); if (who.name === 'Ada' && who.number === '0042' && D.querySelector('#labDialog header').textContent.includes('Ada')) n++;
+        const { rows } = JSON.parse(W.localStorage.getItem('gl15-slits15'));
         for (const r of rows) { seen.push([r.L, r.y]); if (Math.abs(r.y / (633e-6 * r.L / 0.5) - 1) < 0.02) n++; }
       } finally { const x = D.querySelector('#labDialog[open] .close'); if (x) x.click(); W.localStorage.removeItem('gl15-slits15'); await wait(60); }
       const back = J.serialize().elements; if (back.length === 1 && back[0].name === 'Mine' && back[0].x === 7) n++;
-      if (n !== 5) console.log('double-slit lesson', seen, back.map(e => e.name));
+      if (n !== 4) console.log('double-slit lesson', seen, back.map(e => e.name));
       return n;
     },
   },
@@ -9785,7 +9784,7 @@ const TESTS = [
       const press = t => { const b = [...D.querySelectorAll('#labDialog[open] button')].find(q => q.textContent.startsWith(t)); if (b) b.click(); return !!b; };
       let ok = false, words = '';
       try {
-        given = await rigLab(file); press('Start the lab'); await wait(30);
+        given = await rigLab(file);
         const opened = press('Open bench'); await wait(400);
         words = (D.querySelector('#labLeft') || {}).textContent || '';
         ok = given && opened && words.includes('onerror') && !W.labScriptRan && !D.querySelector('#labLeft img, #labRight img, #labSurface img, #lessonBar img');
@@ -9795,8 +9794,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A lab opened from its link starts with whose work it is, keeps the results when it is changed, and says when it is closed',
-    why: '#lab= and an id, the answers of the API stood in for: straight to the name; opened again after its teacher changed it, Ada\'s work is offered; closed, it says so (3 when each holds)',
+    name: 'A lab opened from its link starts on its first slide, keeps the results when it is changed, and says when it is closed',
+    why: '#lab= and an id, the answers of the API stood in for: straight to its first slide; opened again after its teacher changed it, the work is offered with the time it began; closed, it says so (3 when each holds)',
     want: 3, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), id = 'ABCDEFGHI2';
@@ -9809,9 +9808,9 @@ const TESTS = [
       const go = async () => { W.location.hash = ''; await wait(30); W.location.hash = '#lab=' + id; await wait(250); };
       const seen = [];
       try {
-        await go(); seen.push(text()); if (D.querySelector('[data-who=name]')) { n++; D.querySelector('[data-who=name]').value = 'Ada'; }
-        press('Start the lab'); await wait(60); press('Next'); await wait(60); await shut();
-        version = 2; await go(); seen.push(text()); if (/Carry on with Ada/.test(text()) && press('Carry on')) { await wait(80); if (/First\./.test(text()) && /Ada/.test(text())) n++; }
+        await go(); seen.push(text()); if (/First\./.test(text())) n++;
+        press('Next'); await wait(60); await shut();
+        version = 2; await go(); seen.push(text()); if (/Carry on with the lab started here at \d/.test(text()) && press('Carry on')) { await wait(80); if (/First\./.test(text())) n++; }
         await shut(); closed = true; await go(); seen.push(text()); if (/This lab is closed\./.test(text())) n++;
       } finally { await shut(); W.fetch = real; W.localStorage.removeItem('gl15-link-' + id); W.history.replaceState(null, '', at); }
       if (n !== 3) console.log('lab link', seen);
@@ -9831,7 +9830,7 @@ const TESTS = [
       const type = (n, k, v) => { const i = D.querySelector(`[data-pose="${n}"] [data-at=${k}]`); i.value = v; i.dispatchEvent(new W.Event('change')); };
       let refused = false, passed = false, marks = -1, said = '';
       try {
-        await rigLab(file); press('Start the lab'); await wait(30); press('Open bench'); await wait(300);
+        await rigLab(file); press('Open bench'); await wait(300);
         const r = D.getElementById('labSurface').getBoundingClientRect(); marks = D.querySelectorAll('#labSurface [data-slot]').length;
         for (const [n, fx, fy] of [[0, 0.25, 0.7], [1, 0.6, 0.7], [2, 0.6, 0.3]]) { D.querySelector(`#labLeft [data-part="${n}"]`).click(); D.getElementById('labSurface').dispatchEvent(new W.MouseEvent('click', { bubbles: true, clientX: r.x + r.width * fx, clientY: r.y + r.height * fy })); await wait(40); }
         press('Check layout'); await wait(100); said = D.querySelector('#lessonBar .instruction').textContent; refused = /Too little light reaches Screen/.test(said);
@@ -9845,7 +9844,7 @@ const TESTS = [
   },
   {
     name: 'A student sweeps a setting, notes a reading and takes it all away in one zip, with no account',
-    why: 'a mirror turned from 130° to 140° in 5 steps, the light on the screen read at each: the greatest at 135°, the mirror put back where it was; then the zip holds the sweep, the noted reading with the name and number, the graphs and the setup (1 when all so)',
+    why: 'a mirror turned from 130° to 140° in 5 steps, the light on the screen read at each: the greatest at 135°, the mirror put back where it was; then the zip holds the sweep, the noted reading, the graphs and the setup (1 when all so)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -9860,7 +9859,7 @@ const TESTS = [
       let best = null, back = null, text = '', name = '';
       try {
         await rigLab(file);
-        D.querySelector('[data-who=name]').value = 'Ada'; D.querySelector('[data-who=number]').value = '0042'; press('Start the lab'); await wait(30); press('Open bench'); await wait(300);
+        press('Open bench'); await wait(300);
         for (let k = 0; k < 3; k++) { D.querySelectorAll('#labLeft [data-part]')[k].click(); const s = D.querySelectorAll('#labSurface [data-slot]')[k], r = s.getBoundingClientRect(); s.dispatchEvent(new W.MouseEvent('click', { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 })); await wait(40); }
         press('Check layout'); await wait(100); press('Open bench'); await wait(200); press('Note reading');
         for (const [k, v] of [['from', 130], ['to', 140], ['count', 5]]) D.querySelector(`[data-sweep=${k}]`).value = v;
@@ -9875,7 +9874,7 @@ const TESTS = [
         if (D.getElementById('labDialog').open) D.getElementById('labDialog').close(); for (const k of Object.keys(W.localStorage)) if (k.startsWith('gl15-')) W.localStorage.removeItem(k);
       }
       const has = ['Noted readings.csv', 'Sweep 1 Mirror Rotation θ.csv', 'Setup.png', 'Setup.csv'].map(f => text.includes([...new TextEncoder().encode(f)].map(b => String.fromCharCode(b)).join('')) || text.includes(f.replace('θ', '\u00ce\u00b8')));
-      const ok = best === 135 && back === 135 && name === 'Turn - Ada.zip' && has.every(Boolean);
+      const ok = best === 135 && back === 135 && name === 'Turn.zip' && has.every(Boolean);
       if (!ok) console.log('sweep and take away', { best, back, name, has });
       return ok ? 1 : 0;
     },
@@ -26963,9 +26962,9 @@ async function rigLab(lab) {
   const W = rigWin(), id = 'LABTESTS22', real = W.fetch, at = W.location.pathname + W.location.search + W.location.hash;
   W.fetch = (u, o) => (String(u).endsWith('/v1/labs/' + id) ? Promise.resolve(new W.Response(JSON.stringify({ id, version: 1, lab }), { status: 200, headers: { 'Content-Type': 'application/json' } })) : real.call(W, u, o));
   W.localStorage.removeItem('gl15-link-' + id);          // (a check before this one may have left its work)
-  try { W.location.hash = '#lab=' + id; for (let i = 0; i < 60 && !rigDoc().querySelector('#labDialog[open] [data-who=name]'); i++) await new Promise(r => setTimeout(r, 50)); }
+  try { W.location.hash = '#lab=' + id; for (let i = 0; i < 60 && !rigDoc().querySelector('#labDialog.deck[open]'); i++) await new Promise(r => setTimeout(r, 50)); }
   finally { W.fetch = real; W.history.replaceState(null, '', at); }
-  return !!rigDoc().querySelector('#labDialog[open] [data-who=name]');
+  return !!rigDoc().querySelector('#labDialog.deck[open]');
 }
 function benchKey(key, { target = rigDoc().getElementById('bench'), type = 'keydown', repeat = false } = {}) {
   target.dispatchEvent(new target.ownerDocument.defaultView.KeyboardEvent(type, { key, repeat, bubbles: true, cancelable: true }));

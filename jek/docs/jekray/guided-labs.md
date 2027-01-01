@@ -11,8 +11,7 @@ open and comes back when you leave it.
 
 Open **File › Guided Labs…**. A bench from the cloud has to be closed first (**File › New bench**).
 
-A lab begins by asking whose work it is. The name, student number and class or group are optional and need no account. The name is
-shown at the top of each slide, where it can be changed, and is on every row of the readings.
+Students need no account, and a lab asks nothing about them.
 
 ## The two built-in labs
 
@@ -62,7 +61,7 @@ Guided Labs lists the labs in your account under **My labs**, with how often stu
 - **Stop sharing** stops students opening the lab. They cannot get back to results they have not downloaded until you share it again.
 - **Make a copy** starts a new lab from one you have. To adapt a colleague's lab, open its link while signed in to your teacher account and choose **Make a copy to edit**.
 
-The student's name and results stay in their own browser. We count how often a lab is opened, and not by whom.
+A student's results stay in their own browser. We count how often a lab is opened, and not by whom.
 
 A lab from a link can only fill in a lesson's own words and settings, so one from someone else is safe to open.
 
@@ -80,12 +79,12 @@ Nothing is handed in through JEKray. Students download their own results and wri
 | The setup | A labelled picture, and a CSV of every part's settings |
 
 **Download all (.zip)** has everything in one file. Graphs are black on white for a report, whichever theme the page is in.
-Readings and sweeps carry the student's name, number and group, the lab and the time.
+Readings and sweeps carry the lab's name and the time.
 
 To run a sweep, choose a setting under **Sweep**, its range and the number of points. The bench is traced at each step, and
 the setting goes back to where it was. In the diffracted field, each step can take half a second or more.
 
-Results are kept in the browser until the student finishes the lab. JEKray asks first if they have not been downloaded.
+Results are kept in the browser until the student finishes the lab. Opening the link again offers to carry on, and says when the lab was started, for a computer several students use. JEKray asks first if they have not been downloaded.
 
 ## Assumptions
 

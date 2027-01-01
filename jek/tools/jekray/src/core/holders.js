@@ -1,3 +1,4 @@
+import { LED_BACK, LED_FACE, isLedChip, ledHalf } from './led-chip.js';
 import { elementSurfaces, meshEncode } from './stl.js';
 import { boxTris, discTris, mirrorSolid, mirrorThick, partSolids } from './part-solids.js';
 import { detBox, detHoused, diodeBarrel } from './det-housing.js';
@@ -139,7 +140,7 @@ export function partHousing(el) {
 }
 /* the optic's own body (the one the 3D view shows), as lists of triangles in its frame: x the way it faces, y across
    the bench, z up from its middle */
-const lampOut = el => { const r = el.lampFlat ? 2 : Math.max(0.05, el.lampD / 2), up = el.lampShape === 'cylinder' && !el.lampFlat ? Math.hypot(r, Math.max(0.05, el.lampL) / 2) : r; return el.lampCone > 0 ? up + 1.5 : up; };
+const lampOut = el => { if (isLedChip(el)) return ledHalf(el); const r = el.lampFlat ? 2 : Math.max(0.05, el.lampD / 2), up = el.lampShape === 'cylinder' && !el.lampFlat ? Math.hypot(r, Math.max(0.05, el.lampL) / 2) : r; return el.lampCone > 0 ? up + 1.5 : up; };
 function hOpticTris(el) {
   if (el.type === 'mirror') {
     const [s] = elementSurfaces(el); if (!s) return null;
@@ -152,6 +153,7 @@ function hOpticTris(el) {
   // a chopper: its wheel across the beam, its middle to one side, and the motor behind it (as the 3D view has it)
   if (el.type === 'chopper') { const L = (el.length || 10) / 2, yc = -(L + 5); return [hShift(discTris(1.5, 2 * L + 5, 0), 0, yc, 0), hShift(discTris(10, 6, -4.5), 0, yc, 0)]; }
   // a lamp: what gives the light, as big as it is (in its can, the can)
+  if (isLedChip(el)) { const r = ledHalf(el); return [boxTris(LED_BACK, LED_FACE, -r, r, -r, r)]; }
   if (el.type === 'source' && el.lamp) { const r = lampOut(el); return [boxTris(-r, r, -r, r, -r, r)]; }
   // a modulator's crystal is in a housing, and a camera's chip in the front of its body: what the holder holds
   const box = partHousing(el); if (box) return [boxTris(...box)];
@@ -450,6 +452,11 @@ export function holderPieces(el, zc, style, opts) {
     const mr = Math.max(4, 0.8 * r), ml = 3 * mr, xm = (x0 + x1) / 2;
     out.push({ piece: 'mount', name: 'bracket', colour: BLACK, T: hJoin([hStandTris(xm, 0, mr, z0 - ml, z0, 32), hBox(xm - mr - 4, xm + mr + 4, -mr - 4, mr + 4, z0 - ml, z0 - 0.4 * ml)]) });
     px = xm; under = z0 - ml;
+  } else if (isLedChip(el)) {
+    // an LED: a plate behind its package, nothing of it in front of the chip, the post under the plate
+    const r = ledHalf(el), w = Math.max(5, r + 2);
+    out.push({ piece: 'mount', name: 'LED plate', colour: BLACK, T: hBox(LED_BACK - 4, LED_BACK, -w, w, z0 - w - 8, z0 + w) });
+    px = LED_BACK - 6; under = z0 - w - 8;
   } else if (el.type === 'source') {
     // a lamp: its socket under it on a thin stem, so little of its light is in the way
     const r = Math.max(5, Math.min(12, lampOut(el))), zs = z0 - 6;

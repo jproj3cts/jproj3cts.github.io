@@ -13,6 +13,8 @@ const IC_PAIR = icP('M11 4a5 5 0 0 1 0 10zM11 18a5 5 0 0 1 0 10zM16 9h5v4M16 23h
 export const PART_ICONS = {
   /* free space */
   'source': icP('M3 11h15v10H3zM18 13.5h2.5v5H18') + icA('M23 16h7'),
+  'pulsed': icP('M2 11h13v10H2zM15 13.5h2.5v5H15') + icA('M19 20h2c1.8 0 1.700-11 3-11s1.200 11 3 11h3'),
+  'ledchip': icP('M6 8h5v16H6zM2 12h4M2 20h4') + icG('M11 12h2.5v8H11z') + icA('M17 16h13M16.500 11.500L25 5.500M16.500 20.500L25 26.500'),
   'lamp': icG('M13.5 19.5a6.5 6.5 0 1 1 5 0z') + icP('M13.5 19.5v5h5v-5M14.5 27.5h3') + icA('M16 4V1.5M7.8 6.8L6 5M24.2 6.8L26 5M6 14H3M26 14h3'),
   'screen': icP('M18 8l8-4v20l-8 4z') + icA('M3 16h13') + '<ellipse class="dot" cx="22" cy="16" rx="1.5" ry="2.8"/>',
   'phosphor': icP('M9 4h14v17H9zM14 21v7h4v-7') + icO(16, 12.5, 1.8, 'dot') + icA('M16 7.2v2M16 15.8v2M10.7 12.5h2M19.3 12.5h2M12.3 8.8l1.4 1.4M18.3 14.8l1.4 1.4M19.7 8.8l-1.4 1.4M13.7 14.8l-1.4 1.4'),

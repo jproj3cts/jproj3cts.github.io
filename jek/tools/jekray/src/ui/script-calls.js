@@ -2,7 +2,7 @@ import { takeTyped } from './typed.js';
 import { allParts, project, setSuppressed, typeLabel } from '../state/project.js';
 import { accuracy, setAccuracy } from '../state/accuracy.js';
 import { normElement, normFibres, serialize } from '../state/elements.js';
-import { lastTrace, paraxial, setLastTraceKey, sourceLines, subFrame, traceScene } from '../engines/trace.js';
+import { lastTrace, paraxial, setLastTraceKey, launchLines, subFrame, traceScene } from '../engines/trace.js';
 import { elementSurfaces } from '../core/stl.js';
 import { sagFn, faceMadeTight, reachRefused } from '../core/geometry.js';
 import { bendDbPerTurn } from '../core/bend.js';
@@ -70,7 +70,7 @@ export function labelledRays() {
     out.push({ rid: r.rid, fam: r.fam, src: r.src, bench: r.bench, colour: r.colour, w0: r.w, w: r.w, J: r.J, ev: r.ev, pts: Array.from(r.pts) });
   }
   return out.map((r, i) => {
-    const src = byId.get(r.src), parts = String(r.rid || '').split(':'), wi = +parts[parts.length - 2], lines = src ? sourceLines(src) : [];
+    const src = byId.get(r.src), parts = String(r.rid || '').split(':'), wi = +parts[parts.length - 2], lines = src ? launchLines(src).map(l => l.nm) : [];
     const pts = [];
     for (let k = 0; k < r.pts.length; k += 2) pts.push([r.pts[k], r.pts[k + 1]]);
     const met = [];

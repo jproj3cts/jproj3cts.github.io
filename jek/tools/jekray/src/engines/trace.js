@@ -4,6 +4,7 @@ import { beamAxes } from './phase-screen.js';
 import { bxDue, bxHoles, bxLightKey, bxWallMargin, bxWallParts, setBxDue } from '../core/boxes.js';
 import { cameraHousingParts, detHoused, detHousingParts } from '../core/det-housing.js';
 import { laserHoused } from '../core/laser-housing.js';
+import { LED_LINES, isLedChip, ledLines } from '../core/led-chip.js';
 import { beamBlockParts, isHoused, laserHousingParts, rotatorHousingParts } from '../core/rotator-housing.js';
 import { BEAM_Z, EPS, FAR, TRACE_BUDGET, Z_MAX } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
@@ -777,6 +778,9 @@ export function sourceLines(src) {
   for (const v of src.lines || []) if (!out.includes(v)) out.push(v);
   return out;
 }
+/* the wavelengths a source is launched at, each { nm, p }: its lines, or an LED's band (core/led-chip.js); p, the share of its
+   power each carries against an equal one */
+export const launchLines = src => (isLedChip(src) ? ledLines(src) : sourceLines(src).map(nm => ({ nm, p: 1 })));
 /* The mW its laser puts into each of a source's lines: its power shared equally among them, as
    its rays share it (a fibre tip's or a harmonic's light is one line, with what it came with).
    Each beam launched carries it as lmw, so every power read from a beam is that line's own */
@@ -785,7 +789,7 @@ export function sourceLines(src) {
 export const sourceMw = src => { const p = lastTrace && lastTrace.srcPw && !src.virtual ? lastTrace.srcPw[src.id] : undefined; return p === undefined ? src.power : p; };
 export function lineMw(src) {
   if (src.virtual) return src.vLp !== undefined ? src.vLp : src.vRoot.power;
-  return splitRoot(src).power / sourceLines(src).length;
+  return splitRoot(src).power / (isLedChip(src) ? LED_LINES : sourceLines(src).length);
 }
 
 /* ---------- Tracing, and when to do it again ----------
@@ -1185,7 +1189,7 @@ export function roundWeights(n) {
 export const raysLaunched = src => Math.max(1, !raysOn(src) ? 0 : lampEmits(src) ? lampRaysOf(src).length : rayPattern(src, src.rays).length);
 /* the same for one pass over the rays that land somewhere, each source's share (one over its rays and its wavelengths) worked out once: a
    pattern of tens of thousands of rays was made again for each of them, and a detector in a wide bundle took seconds to read */
-export function rayShares() { const per = new Map(); return src => { let v = per.get(src); if (v === undefined) per.set(src, v = 1 / (raysLaunched(src) * sourceLines(src).length)); return v; }; }
+export function rayShares() { const per = new Map(); return src => { let v = per.get(src); if (v === undefined) per.set(src, v = 1 / (raysLaunched(src) * (isLedChip(src) ? LED_LINES : sourceLines(src).length))); return v; }; }
 export function rayPattern(src, n) {
   const pat = src.pattern || 'line', out = [], at = i => n === 1 ? 0 : i / (n - 1) - 0.5;
   if (pat === 'line' || n <= 1) { for (let i = n - 1; i >= 0; i--) out.push([at(i), 0, i]); return out; }
@@ -1833,7 +1837,7 @@ function outlineShare(s, [u0, v0], w, wv = w) {
 }
 /* the parts on a bench that can be met so: a lens (its rim ground), a lamp's body, a part whose one face is curved */
 function edgeBodies(el, ss) {
-  if (el.type === 'source') return el.lamp && el.lampD > 0 ? { el, semi: 0, r: el.lampShape === 'cylinder' ? Math.hypot(el.lampD, el.lampL) / 2 : el.lampD / 2 } : null;
+  if (el.type === 'source') return el.lamp && el.lampD > 0 && !isLedChip(el) ? { el, semi: 0, r: el.lampShape === 'cylinder' ? Math.hypot(el.lampD, el.lampL) / 2 : el.lampD / 2 } : null;
   if (el.tip || el.roll || !ss.length || !(el.type === 'lens' || (ss.length === 1 && !ss[0].flat && ss[0].c && splittable(ss[0]) && !ss[0].lf && !ss[0].mesh))) return null;
   const semi = Math.max(...ss.map(s => s.semi)), z = Math.max(...ss.map(s => Math.max(Math.abs(s.z), Math.abs(s.z + sagFn(s, s.semi)))).filter(isFinite), 0);
   return { el, semi, r: Math.hypot(semi, z, zSquare(el) || ss.some(s => s.cyl) ? zHalf(el, semi) : 0) };
@@ -1891,7 +1895,7 @@ function benchSurfs() {
     if (el.type === 'link') linkSurf.set(el.id, ss[0]);
     if (el.type === 'lens' && !el.tip && !el.roll) for (const sg of lensEdges(el, ss)) segs.push({ f, sg, el: el.id });
     // a Lamp with a size: its body takes the light that comes back to it (a reflector's, another lamp's)
-    if (el.type === 'source' && el.lamp && el.lampD > 0) { const B = lampBody(el); B.forEach((p, i) => { const q = B[(i + 1) % B.length]; segs.push({ f, sg: [p[0], p[1], q[0], q[1]], el: el.id, lamp: true }); }); }
+    if (el.type === 'source' && el.lamp && el.lampD > 0 && !isLedChip(el)) { const B = lampBody(el); B.forEach((p, i) => { const q = B[(i + 1) % B.length]; segs.push({ f, sg: [p[0], p[1], q[0], q[1]], el: el.id, lamp: true }); }); }
     const plates = facetBody(el, ss, zOf(el));
     if (plates) facetsBy.get(el.bench).push(plates);
     const body = edgeBodies(el, ss);
@@ -1998,9 +2002,9 @@ function traceSceneAsPosed() {
     // (a fibre tip's light is what the fibre carries to it, src.power, not its laser's whole launch: a tip fed 2% of
     // the laser is drawn as 2% of it)
     srcMw[src.id] = Math.max(srcMw[src.id] || 0, src.virtual && !src.vRays && src.vLp !== undefined && src.power >= 0 ? Math.min(lmw, src.power) : lmw);
-    const waves = sourceLines(src).map((nm, wi) => [wi, nm, -1]);
+    const waves = launchLines(src).map(({ nm, p }, wi) => [wi, nm, -1, p]);
     if (PG) for (const q of PG.samples) waves.push(['P' + q.j, q.nm, q.j]);
-    for (const [wi, nm, pj] of waves) {
+    for (const [wi, nm, pj, pw] of waves) {
     const colour = src.colourAuto ? wavelengthColour(nm) : src.colour;
     const idx = new Map();
     const nOf = (m, tag, th) => {
@@ -2058,7 +2062,7 @@ function traceSceneAsPosed() {
     emittedBy[src.id] = (emittedBy[src.id] || 0) + nRays * sAmp * sAmp; rayN[src.id] = (rayN[src.id] || 0) + nRays;
     raySc[src.id] = lmw / Math.max(1, nRays);     // mW a ray of w 1 carries, so rays can be drawn by power across sources
     // (a housed lamp's rays carry only the share of its light the opening lets out: an amplitude)
-    const gL = LR && LR.share !== undefined ? Math.sqrt(LR.share) : 1;
+    const gL = (LR && LR.share !== undefined ? Math.sqrt(LR.share) : 1) * (LR ? Math.sqrt(pw) : 1);
     if (LR) LR.forEach(([wx, wy, wz, az, ev], i) => {
       const ce = Math.cos(ev), z0 = zOf(src);
       for (const st of states) {

@@ -1,3 +1,4 @@
+import { isLedChip } from '../core/led-chip.js';
 import { settleLeft } from './motion.js';
 import { hooks } from '../core/hooks.js';
 import { BEAM_Z } from '../core/constants.js';
@@ -922,7 +923,7 @@ function drawRays() {
     if (cv.width !== canvas.width * ss || cv.height !== canvas.height * ss) { cv.width = canvas.width * ss; cv.height = canvas.height * ss; }
     const c = cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
-    rayLayer.shared = lightLayer ? whiteRuns(rays) : null;    // over all the rays, though they are drawn a chunk at a time
+    rayLayer.shared = whiteRuns(rays, 0, !lightLayer);    // over all the rays, though they are drawn a chunk at a time
     rayLayer.rays = rays; rayLayer.key = key; rayLayer.frame = frameKey; rayLayer.view = { cx: V().cx, cy: V().cy, scale: V().scale };
     rayLayer.settled = false; rayLayer.done = 0;
   }
@@ -948,11 +949,13 @@ function drawRays() {
    as white light is drawn in a book (tinted where they no longer come in their source's shares: runColour), and each
    colour shows only from where it visibly parts from the others (inside a prism they are still a fraction of a pixel
    apart: grey there too). Gives, for each such ray, its runs: { pts, colour, at }, the shared ones kept by one ray of the
-   launch only; at is the point of the ray's own line a run begins at. For 3D (ui/view3d.js light), tol3 is a pixel and a
+   launch only (an LED's band, core/led-chip.js, in the LED's colour, on the dark bench too, where its wavelengths laid on
+   one another would glow another colour: bands, those alone; parted, each of them is drawn fainter, k, for the same reason); at is the point of the ray's own line a run begins at. For 3D (ui/view3d.js light), tol3 is a pixel and a
    bit there, in mm, and colours that part in height alone have parted too */
-export function whiteRuns(rays, tol3 = 0) {
-  const cols = new Map();
-  for (const r of rays) if (r.bench === project.tab) { let c = cols.get(r.src); if (!c) cols.set(r.src, c = new Set()); c.add(r.colour); }
+export function whiteRuns(rays, tol3 = 0, bands = false) {
+  const cols = new Map(), band = new Map(project.elements.filter(isLedChip).map(e => [e.id, e.colour]));
+  if (bands && !band.size) return null;
+  for (const r of rays) if (r.bench === project.tab && (!bands || band.has(r.src))) { let c = cols.get(r.src); if (!c) cols.set(r.src, c = new Set()); c.add(r.colour); }
   const multi = new Set([...cols].filter(([, c]) => c.size > 1).map(([s]) => s));
   if (!multi.size) return null;
   // a launch: the lines of one source leaving from one point along one leg, one for each colour. A colour's line may
@@ -992,11 +995,13 @@ export function whiteRuns(rays, tol3 = 0) {
     }
     pieces = next;
   }
-  for (const L of group().values()) L.forEach((q, qi) => {
+  // (a band's run is its source's own colour, and as strong as the strongest in it)
+  const col = L => band.get(L[0].r.src) || runColour(L, tops);
+  for (const L of group().values()) (band.has(L[0].r.src) ? L.sort((a, b) => b.r.w - a.r.w) : L).forEach((q, qi) => {
     const p = q.p, runs = out.get(q.r);
-    if (L.together && qi === 0) runs.push({ pts: p.slice(0, L.together + 2), colour: runColour(L, tops), at: q.at });
+    if (L.together && qi === 0) runs.push({ pts: p.slice(0, L.together + 2), colour: col(L), at: q.at });
     const from = L.together;                      // the colour's own line from where it parts (the point it leaves the bundle)
-    if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: q.r.colour, at: q.at + from / 2 });
+    if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: q.r.colour, at: q.at + from / 2, ...(band.has(q.r.src) ? { k: 0.2 } : {}) });
   });
   return out;
 }
@@ -1100,7 +1105,7 @@ function drawRaysOn(ctx, rays, shared) {
   const CL = cycleLight(shownLight()), at = CL && new Map(shownLight().rays.map((r, i) => [r, CL.rays[i]]).filter(q => q[1]));
   const RW = (lightOf().rayWidth || 1.2) / 1.2, GLOW = !!lightOf().glow;
   ctx.lineWidth = (dens < 1 ? 1.4 : 1.2) * RW;          // a dense fan: lines wide enough to run together into a fill (drawn at twice the resolution, see drawRays)
-  if (shared === undefined) shared = lightLayer ? whiteRuns(rays) : null;
+  if (shared === undefined) shared = whiteRuns(rays, 0, !lightLayer);
   for (const r of rays) {
     if (r.bench !== project.tab || r.sc === 2) continue;        // (sc 2: a particle's scattered ray off the cut the bench plane shows; 3D draws it)
     // a few steps: lines in one step are one stroke, and do not pile up where they cross; by power, the faintest go
@@ -1112,8 +1117,8 @@ function drawRaysOn(ctx, rays, shared) {
     if (!lvl) continue;
     const fade = r.sc ? scatFadeOf(r.src) : 1;
     for (const part of shared && shared.has(r) ? shared.get(r) : [{ pts: r.pts, colour: r.colour }]) {
-      const key = part.colour + '|' + lvl + '|' + fade;
-      if (!groups.has(key)) groups.set(key, { colour: part.colour, alpha: lvl / 12 * fade, rays: [] });
+      const dim = fade * (part.k || 1), key = part.colour + '|' + lvl + '|' + dim;
+      if (!groups.has(key)) groups.set(key, { colour: part.colour, alpha: lvl / 12 * dim, rays: [] });
       groups.get(key).rays.push(part);
     }
   }

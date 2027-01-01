@@ -9,6 +9,8 @@ element: { palette: Free space, type: source }
 
 <p class="dx-lead">A source launches light onto the bench in two ways: a fan of rays, and a Gaussian beam. It can be a laser of a single frequency, a laser with a line of its own, broadband light, a mode-locked laser of short pulses, or a launch from a fibre.</p>
 
+The parts bar has two. The **CW laser** gives a steady beam. The **Pulsed laser** gives a steady train of short pulses, and its panel has a **Pulse** section. They share everything else on this page. The [LED](/jek/docs/jekray/free-space/led/) and the [Lamp](/jek/docs/jekray/free-space/lamp/) are parts of their own.
+
 ## The model
 
 ### The ray fan
@@ -110,7 +112,7 @@ That extra path is what sets how far the laser's line washes out their fringes.
 
 ### Short pulses
 
-A source given a pulse duration $$\tau$$ (fs, the intensity FWHM at its transform limit) is a mode-locked laser. Its spectrum has the width the pulse shape's time–bandwidth product gives:
+The Pulsed laser is a mode-locked laser. A new one gives 100 fs sech² pulses at 800 nm, 80 million a second. Its **Duration** $$\tau$$ is the intensity FWHM at its transform limit: type it in fs, ps or ns (`2 ps`), and it is shown in the unit that suits it. It cannot be zero; for a steady beam, add a CW laser. In a bench file it is a source with `"tau"` above 0, in fs. Its spectrum has the width the pulse shape's time–bandwidth product gives:
 
 $$
 \Delta\nu = \frac{K}{\tau}, \qquad K = 0.3148 \;(\mathrm{sech}^2), \quad 0.4413 \;(\text{Gaussian}),
@@ -136,7 +138,7 @@ Set its size, how high the beam leaves above its base, its colour, the lettering
 
 A housing is solid: it and its posts stop light that meets them, in the plane and at other heights. The light it gives is the same as with any other body.
 
-A source's body can also be a **Chip**, a die a millimetre deep with no holder (a VCSEL, an LED, a laser diode), or **None**, only its glowing face, for a source standing inside a device modelled round it (a phone's dot projector, a torch, a scanner). A chip, None and a module in no holder stop no light but what comes straight back to where the light leaves, which ends there at any source.
+A source's body can also be a **Chip**, a die a millimetre deep with no holder (a VCSEL, a laser diode), or **None**, only its glowing face, for a source standing inside a device modelled round it (a phone's dot projector, a torch, a scanner). A chip, None and a module in no holder stop no light but what comes straight back to where the light leaves, which ends there at any source.
 
 ## Settings
 
@@ -150,7 +152,7 @@ A source's body can also be a **Chip**, a die a millimetre deep with no holder (
 - Separate sources never interfere. Two sources that should, need one to be split from the other.
 - The ray fan's rays carry equal power: a fan is a uniform pupil, not a Gaussian one.
 - A laser source is its steady output: no relaxation oscillations, no mode-locking dynamics and no semiconductor-laser model (carriers, gain compression, linewidth enhancement). Its light is classical: no squeezed light.
-- A broadband source is traced at its centre wavelength: its bandwidth sets where its fringes fade, and does not spread its light through a lens, a prism or a grating. A lens of f = 50 mm in N-BK7 focuses 613 nm about 0.13 mm short of 653 nm, and a source with 40 nm of bandwidth at 633 nm shows none of it. To see the spread, give the source several wavelengths across the band.
+- A broadband source is traced at its centre wavelength: its bandwidth sets where its fringes fade, and does not spread its light through a lens, a prism or a grating. A lens of f = 50 mm in N-BK7 focuses 613 nm about 0.13 mm short of 653 nm, and a source with 40 nm of bandwidth at 633 nm shows none of it. To see the spread, give the source several wavelengths across the band, or use an [LED](/jek/docs/jekray/free-space/led/), whose band is traced.
 </div>
 
 ## Related

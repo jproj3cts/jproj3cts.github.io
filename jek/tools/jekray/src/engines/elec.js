@@ -1,3 +1,4 @@
+import { isLedChip } from '../core/led-chip.js';
 import { diodesOf, facesOf, isPair, pairK } from '../core/det-pair.js';
 import { pdGain, pdLimit } from '../core/pd-model.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
@@ -2026,7 +2027,7 @@ const modk = el => num(el.modk, 100);
 const fmk = el => num(el.fmk, 1);
 const vsat = el => Math.max(1e-6, num(el.vsat, 1));
 const vpi = el => Math.max(1e-6, num(el.vpi, 5));
-export const isLaser = el => el.type === 'source' || (el.type === 'fcomp' && el.kind === 'laser');
+export const isLaser = el => (el.type === 'source' && !isLedChip(el)) || (el.type === 'fcomp' && el.kind === 'laser');
 /* is the light linear in this drive? a laser's power input (not its frequency), kept above zero
    over the swing, with nothing on the bench whose response depends on the power: no gain medium,
    amplifier, doubling crystal, vapour cell (they saturate) and no pulse (fibre nonlinearity) */

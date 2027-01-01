@@ -59,7 +59,7 @@ test('every palette is built the same way: its rows the parts’ own picker entr
     for (const k of keys) assert.ok(makeElement(k, 0, 0), pal + ' ' + k + ' makes a part');
   }
   // the counts as they stand, and the experimental parts in each palette
-  assert.deepEqual(Object.fromEntries(Object.keys(PALETTE_PARTS).map(p => [p, PALETTES[p].length])), { free: 54, fibre: 33, elec: 21, rf: 12, pic: 8 });
+  assert.deepEqual(Object.fromEntries(Object.keys(PALETTE_PARTS).map(p => [p, PALETTES[p].length])), { free: 56, fibre: 33, elec: 21, rf: 12, pic: 8 });
   assert.ok(PALETTES.pic.every(r => r[3] === 'pic'));
   assert.deepEqual(PALETTES.elec.filter(r => r[3]).map(r => [r[0], r[3]]), [['elec:custom', 'customDC']]);
   // one Lamp entry (the flat one is its Shines setting; its old key still makes one), the modulators a group of their
@@ -68,6 +68,9 @@ test('every palette is built the same way: its rows the parts’ own picker entr
   assert.ok(freeKeys.includes('lamp') && !freeKeys.includes('lamp2d'));
   assert.equal(makeElement('lamp2d', 0, 0).lampFlat, true);
   assert.deepEqual(['aom', 'eom', 'chopper'].map(groupOf), ['Modulators', 'Modulators', 'Modulators']);
+  assert.deepEqual(['cube', 'platesplit', 'pellicle', 'sampler'].map(groupOf), Array(4).fill('Beam splitters'));
+  assert.deepEqual(['waveplate', 'halfwave', 'polariser', 'crystal', 'faraday', 'isolator'].map(groupOf), Array(6).fill('Polarisation'));
+  assert.deepEqual(['source', 'pulsed', 'ledchip', 'lamp'].map(groupOf), Array(4).fill('Sources'));
   assert.deepEqual(['link', 'fibre', 'collimator'].map(groupOf), ['Tabs', 'Tabs', 'Tabs']);
   assert.ok(PALETTE_GROUPS.elec.some(([, ks]) => ks.includes('elec:thru')), 'the electrical feedthrough is in a group');
 });

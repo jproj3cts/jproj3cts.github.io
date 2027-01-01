@@ -7,6 +7,9 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'The laser is two parts: a <b>CW laser</b> and a <b>Pulsed laser</b>, whose pulse is set in fs, ps or ns. Old benches open as they did.',
+    'An <b>LED</b>: a flat glowing chip, its light spread over everything in front of it in a band of wavelengths that a prism or grating spreads out.',
+    'The parts bar has <b>Beam splitters</b> and <b>Polarisation</b> as two tabs.',
     '<b>Guided Labs</b>, under File: lessons that run on the bench, where a student places the parts, changes what the teacher allows, records readings and runs sweeps, then downloads the data, graphs and a picture of the setup for a report. Double-slit interference and the speed of light are built in, and you can make your own, with marked places or free placement. A teacher account keeps the labs it makes, and shares each as a link that students open without an account.',
     'JEKray’s <b>logo</b> opens its product page in a new tab, so your bench stays open.',
     '<b>New bench</b> asks you to save only when there are unsaved changes.',

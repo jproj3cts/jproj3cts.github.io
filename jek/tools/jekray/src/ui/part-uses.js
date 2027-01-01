@@ -10,7 +10,9 @@ const USE_FILTER = 'filter select wavelength colour color band pass block';
 const USE_LINK = 'link connect another tab feedthrough continue';
 export const PART_USES = {
   // free space
-  source: USE_LASER + ' laser diode led lamp gaussian collimated point',
+  source: USE_LASER + ' laser diode gaussian collimated point continuous wave steady hene helium neon fan sun',
+  pulsed: USE_LASER + ' mode locked ultrafast femtosecond picosecond short pulse train ti sapphire chirp soliton',
+  ledchip: 'light source emit illuminate light emitting diode broadband incoherent lamp torch lambertian',
   mirror: 'reflect steer fold bounce turn mirror flat plane partly reflecting partial reflector output coupler plate beam splitter pick off',
   spherical: 'reflect focus diverge curved concave convex spherical mirror cavity telescope resonator expand',
   parabolic: 'reflect focus collimate parabola paraboloid parabolic mirror telescope no spherical aberration off axis oap 90 degrees ultrafast infrared',
@@ -145,7 +147,7 @@ export const PART_USES = {
    fibre and circuit palettes whose own long name (parts/*.js picker) says it, in brackets or after a colon, has none here */
 export const PART_DOES = {
   // free space
-  'source': 'Sends out a beam of light, of the wavelength, width and power you set.',
+  'source': 'Sends out a steady beam of light, of the wavelength, width and power you set.',
   'mirror': 'Reflects light. Set to reflect less than 100%, it lets the rest through.',
   'lens': 'Brings a beam to a focus, or makes a spreading one parallel.',
   'diverging': 'Spreads a beam out: a lens of negative focal length.',

@@ -15,6 +15,9 @@ How to keep it:
 
 ## In progress
 
+- **Sources split, and an LED** (owner's session, branch `sources-split`, local, from `labs-save`; 1 Jan 2027). Built: CW laser and Pulsed laser as two parts of type `source` (told apart by `tau`; neither
+  panel offers the other, the owner's decision: nobody swaps one laser for the other), the LED (`lampShape: 'chip'`, `core/led-chip.js`), and the bar's Beam splitters and Polarisation tabs. To do: the full
+  suite, the owner's look, then main. The Stop's split is being scoped separately.
 - **Guided Labs, pinned by the owner** (1 Jan 2027; Peiyao's, with edits by the owner's session; on main and live, its API deployed). No work under way. To pick up: try a lab saved and
   shared from a real teacher account on the live site (not yet reported), then a trial with lecturers, teacher accounts given by hand (`node scripts/teachers.mjs add <email>`,
   `jek-api/README.md`). To decide: the paid plan for teachers, perhaps above JEKrayPro. Settled: no `.jeklab` file (a second and worse way to hand out a lab than its link), no toolbar
@@ -137,7 +140,7 @@ How to keep it:
   crossed linear needs coherences (the density matrix, later) and keeps today's model, the readout saying so. Cost:
   tables over the beams' intensities, worked out in the worker.
 - **Overhauls 4 and 5** (owner, noted after overhauls 1 and 2):
-  - 4: a source's kind chosen first (laser beam, ray fan, lamp or LED), its settings following.
+  - 4: a source's kind chosen first, its settings following. The CW laser, Pulsed laser, LED and Lamp are parts of their own (branch `sources-split`); what is left is the ray fan, still a CW laser's setting.
   - 5: saving and keeping routes.
   Each needs its own plan agreed with the owner before building.
 

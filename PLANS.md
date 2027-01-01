@@ -15,15 +15,11 @@ How to keep it:
 
 ## In progress
 
-- **Guided Labs** (Peiyao's, with edits by the owner's session; branch `feature/guided-labs`, its pull request open). Lessons on the bench, `src/ui/guided-labs.js`
-  and `src/core/lessons.js`. Done: lesson files read safely, a teacher's unfinished lab kept, JEKray's own look, Photon
-  (`jek/assets/img/photon-education.svg` in the lessons, `photon.svg` everywhere else), tests and docs. Settled (owner, 31 Dec 2026): no
-  toolbar button or homepage card for now, and it launches as an experiment tried with lecturers; teaching is to be a paid feature, perhaps above JEKrayPro. Students need no account and
-  put a name, student number and class on their work. The two built-in labs stay open to everyone. A teacher chooses marked places or free placement. Nothing is handed in and
-  there is no class page: students download their data, graphs, sweeps and the setup from My results, free, and write the report themselves (owner, 31 Dec 2026; built).
-  A teacher shares a lab as a link, `/l/<id>` (`jek-api/src/labs.js`, migration 0028, no new secret). To turn it on,
-  the owner: merges the page (the migration is run and the API deployed, 1 Jan 2027), then `node scripts/teachers.mjs add <email>` for each teacher
-  (`jek-api/README.md`). Teacher accounts are given by hand for the trial; a paid plan for them is still to be decided.
+- **Guided Labs, what is left** (Peiyao's, with edits by the owner's session; on main and live since 1 Jan 2027). Under way, branch `claude/happy-mayer-l3lfbs`: no
+  `.jeklab` file any more (owner, 1 Jan 2027: a second and worse way to hand out a lab than its link). Save keeps a lab in its teacher's account, closed until shared; the API is
+  deployed first, then the page, with no migration. Then a trial with lecturers, teacher accounts given by hand (`node scripts/teachers.mjs add <email>`, `jek-api/README.md`).
+  Settled (owner, 31 Dec 2026): no toolbar button or homepage card for now; students need no account, nothing is handed in and there is no class page; the two built-in labs are
+  open to everyone. To decide: the paid plan for teachers, perhaps above JEKrayPro.
 - **The Optics designer after its QA campaign, what is left** (owner's session, branch `claude/cool-faraday-2ux2r8`; restore point `pre-qa-optics`, `4ec5558`: never push to it, merge into it or
   delete it). The fixes and the ten changes the owner agreed on 30 Dec 2026 are on main. Open: the smaller questions in `jek/tools/jekray/test/usersim/OPTIC-BUGS.md`, with OD-70 and OD-71. Decided:
   the aperture, the F-number solve and the merit's FNO and NA terms stay paraxial (old files are unchanged); on the bench the image screen follows its design, the sources do not.

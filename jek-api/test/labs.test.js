@@ -53,6 +53,27 @@ describe('lab links', () => {
     expect(await keysOf(t.user.id)).toHaveLength(0);
   });
 
+  it('is kept without being shared, opened then by its maker alone, and their own openings are not counted', async () => {
+    const t = await teacher('Ivy'), other = await teacher('Jon');
+    const r = (await json(await send('/v1/labs?shared=0', 'POST', t.token, lab()))).body, at = `/v1/labs/${r.id}`;
+    expect(r.closed_at).toBeGreaterThan(0);
+    expect([(await call(at)).status, (await call(at, { token: other.token })).status]).toEqual([410, 410]);
+    expect((await json(await call(at, { token: t.token }))).body.lab).toEqual(lab());
+    expect((await json(await send(at, 'PUT', t.token, lab('Later')))).body).toMatchObject({ name: 'Later', closed_at: r.closed_at });     // saving does not share
+    expect((await json(await send(at, 'PATCH', t.token, { closed: false }))).body).toMatchObject({ closed_at: null, opens: 0 });
+    expect((await call(at, { token: other.token })).status).toBe(200);
+    expect((await json(await call('/v1/me/labs', { token: t.token }))).body.labs[0].opens).toBe(1);
+  });
+
+  it('saved from an older version is refused, and the newer one stays', async () => {
+    const t = await teacher('Kit'), id = (await json(await send('/v1/labs', 'POST', t.token, lab()))).body.id;
+    expect((await json(await send(`/v1/labs/${id}?from=1`, 'PUT', t.token, lab('Two')))).body.version).toBe(2);
+    const no = await json(await send(`/v1/labs/${id}?from=1`, 'PUT', t.token, lab('Stale')));
+    expect([no.status, no.body.error.code]).toEqual([409, 'changed']);
+    expect((await json(await call(`/v1/labs/${id}`))).body).toMatchObject({ version: 2, lab: { title: 'Two' } });
+    expect(await keysOf(t.user.id)).toHaveLength(1);
+  });
+
   it('takes a lab with an 8 MB manual, and nothing that is not a lab or is larger', async () => {
     const t = await teacher('Wes');
     const big = await json(await send('/v1/labs', 'POST', t.token, lab('With its manual', { pdf: 'JVBERi0' + 'A'.repeat(Math.ceil(8 * 1024 * 1024 / 3) * 4) })));
@@ -86,7 +107,7 @@ describe('lab links', () => {
   it('goes with its maker\'s account, and is in their export', async () => {
     const t = await teacher('Abe'), id = (await json(await send('/v1/labs', 'POST', t.token, lab()))).body.id;
     const zip = new TextDecoder('latin1').decode(new Uint8Array(await (await call('/v1/me/export', { token: t.token })).arrayBuffer()));
-    expect(zip).toContain(`Labs/Double slit (${id}).jeklab`);
+    expect(zip).toContain(`Labs/Double slit (${id}).json`);
     const { removeAll } = await import('../src/labs.js');
     await removeAll(env, t.user.id);
     expect((await call(`/v1/labs/${id}`)).status).toBe(404);

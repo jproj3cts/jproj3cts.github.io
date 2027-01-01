@@ -56,10 +56,10 @@ test('a file that is no lesson says so', () => {
   bad({ ...lesson(), pdf: 'PHNjcmlwdD4=' }, /not a PDF/); assert.equal(cleanLesson({ ...lesson(), pdf: 'JVBERi0xLjQ=' }, normElement).pdf, 'JVBERi0xLjQ=');
 });
 
-test('the page opens a lesson, and lists the ones kept, only through cleanLesson', () => {
+test('the page opens a lab, from a link or from the account, only through cleanLesson', () => {
   const src = readFileSync(new URL('../../src/ui/guided-labs.js', import.meta.url), 'utf8');
-  assert.match(src, /const l=cleanLesson\(file,normElement\);valid\(l\);/);
-  assert.match(src, /personal=labs\.result\.flatMap\(l=>\{try\{return \[cleanLesson\(l,normElement\)\]/);
+  assert.match(src, /l=cleanLesson\(r\.lab,normElement\);valid\(l\);l\.id=newId\(\)/);
+  assert.match(src, /lab:cleanLesson\(l,normElement\)/);
 });
 
 test('the speed of light from delays that lie on a line, and no answer from one position', () => {
@@ -76,9 +76,9 @@ test('the fringe spacing of cos² fringes, and none where there is one peak', ()
   assert.equal(fringeSpacing(cut(u => Math.exp(-u * u))), null); assert.equal(fringeSpacing(null), null);
 });
 
-test('a lab from a link is read through cleanLesson too, and what is sent or exported leaves out the link itself', () => {
+test('a lab from a link is read through cleanLesson too, and what is sent leaves out the link itself', () => {
   const src = readFileSync(new URL('../../src/ui/guided-labs.js', import.meta.url), 'utf8');
   assert.match(src, /l=cleanLesson\(r\.lab,normElement\);valid\(l\)/);
-  assert.equal((src.match(/const \{link,\.\.\.lab\}=l/g) || []).length, 2);
+  assert.equal((src.match(/const \{link,from,\.\.\.lab\}=l/g) || []).length, 1);
   assert.doesNotMatch(src, /begin\((r\.lab|lab)\b/);
 });

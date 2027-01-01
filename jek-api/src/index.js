@@ -25,7 +25,7 @@ import { exercises, solveExercise } from './exercises.js';
 import { remind } from './remind.js';
 import { checkCode, sendCode, verify as verifyAcademic } from './academic.js';
 import { cancelAtPeriodEnd, checkout, checkoutReturn, portal, priceList, quickCheckout, switchInterval, webhook } from './billing.js';
-import { clearCookie, endSession, listSessions, requireUser } from './sessions.js';
+import { clearCookie, currentUser, endSession, listSessions, requireUser } from './sessions.js';
 import { requestQuote } from './quotes.js';
 import { me, patchMe } from './users.js';
 import { deleteAvatar, getAvatar, putAvatar } from './avatars.js';
@@ -142,9 +142,9 @@ const router = new Router()
     return json({ ok: true });
   })
   .on('GET', '/v1/me/links', async (req, env, ctx) => json(await L.list(env, await requireUser(req, env, ctx))))
-  // lab links: a guided lab shared by a teacher, opened by anyone (src/labs.js)
+  // guided labs: kept in a teacher's account, opened by anyone once shared (src/labs.js)
   .on('POST', '/v1/labs', async (req, env, ctx) => json(await Labs.create(req, env, await requireUser(req, env, ctx)), 201), { maxBody: Labs.LAB_BODY })
-  .on('GET', '/v1/labs/:id', async (req, env, ctx, { id }) => Labs.open(env, id))
+  .on('GET', '/v1/labs/:id', async (req, env, ctx, { id }) => Labs.open(env, id, await currentUser(req, env, ctx)))
   .on('PUT', '/v1/labs/:id', async (req, env, ctx, { id }) => json(await Labs.replace(req, env, await requireUser(req, env, ctx), id)), { maxBody: Labs.LAB_BODY })
   .on('PATCH', '/v1/labs/:id', async (req, env, ctx, { id }) => json(await Labs.patch(req, env, await requireUser(req, env, ctx), id)))
   .on('DELETE', '/v1/labs/:id', async (req, env, ctx, { id }) => {

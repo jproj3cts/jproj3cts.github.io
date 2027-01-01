@@ -12,7 +12,7 @@ const LESSON_PAGES = 200, LESSON_PARTS = 2000;
    every part through JEKray's own reading of a part (normPart: normElement). A lesson file is passed from one person to
    another, so nothing in it reaches the page as it was written. Throws, in words for the person opening it. */
 export function cleanLesson(file, normPart) {
-  if (!file || typeof file !== 'object' || file.format !== 'jeklab') throw new Error('This is not a Guided Labs lesson (.jeklab).');
+  if (!file || typeof file !== 'object' || file.format !== 'jeklab') throw new Error('This is not a guided lab.');
   if (file.version > LESSON_VERSION) throw new Error('This lesson was made by a newer version of JEKray. Reload the page and try again.');
   const bench = file.bench, words = (v, most) => (typeof v === 'string' ? v : '').slice(0, most);
   if (file.version !== LESSON_VERSION || !LESSON_KINDS.includes(file.kind) || !words(file.title, 200).trim() ||
@@ -44,7 +44,7 @@ export function cleanLesson(file, normPart) {
     sweeps: file.sweeps !== false,                           // may students sweep a setting and plot the readouts
     pinned: (Array.isArray(file.pinned) ? file.pinned : []).filter(key),
   };
-  if (typeof file.link === 'string' && /^[A-Z2-7]{10}$/.test(file.link)) lesson.link = file.link;      // the link its teacher shares it by, in their own browser
+  if (typeof file.link === 'string' && /^[A-Z2-7]{10}$/.test(file.link)) lesson.link = file.link;      // its id in its teacher's account, in a lab their browser kept
   if (file.pdf !== undefined) {
     if (typeof file.pdf !== 'string' || !/^JVBERi0[A-Za-z0-9+/=]+$/.test(file.pdf)) throw new Error('The manual in this lesson is not a PDF.');
     lesson.pdf = file.pdf;

@@ -254,10 +254,10 @@ emails what was sent and what was not.
 `scripts/partners.mjs` lists everyone, and
 approves, removes, changes a rate, releases a payout over `PARTNER_MAX_PAYOUT` and records one paid by hand.
 
-## Turning on lab links (migration 0028)
+## Turning on guided labs (migration 0028)
 
-A teacher shares a guided lab as a link, `/l/<id>`, that students open without an account (`src/labs.js`). No new
-secret. In this order:
+A teacher's guided labs are kept in their account, and one they share has a link, `/l/<id>`, that students open without
+an account (`src/labs.js`). No new secret. In this order (a later change to `src/labs.js` also goes API first, then page):
 
 1. `npm run migrate:remote` (the tables `labs` and `teachers`), then `npm run deploy`.
 2. Merge the page. Until the API is deployed no account is a teacher's, so nobody signed in can make or share a lab.

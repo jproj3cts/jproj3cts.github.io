@@ -9774,23 +9774,22 @@ const TESTS = [
     },
   },
   {
-    name: 'A lesson file with a script in its words, places and keys opens and runs none of it',
-    why: 'a .jeklab whose title, part, position, slide and control keys are an <img onerror>: it opens, its bench shows, and the script does not run (1 when so)',
+    name: 'A lab with a script in its words, places and keys opens and runs none of it',
+    why: 'a lab from a link whose title, part, position, slide and control keys are an <img onerror>: it opens, its bench shows, and the script does not run (1 when so)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), x = '<img src=x onerror="window.labScriptRan=1">';
       const file = { format: 'jeklab', version: 5, id: x, kind: 'custom', title: x, bench: { format: 'jekray', version: 1, name: x, elements: [{ id: 'm', type: 'mirror', name: x, x, y: x, angle: x }] },
         pages: [{ stage: 2, title: x, text: x, eq: x, art: 'layout', action: 'align', target: x }], controls: [{ key: '0.' + x, min: 0, max: 1 }], pinned: ['0.' + x] };
-      const real = W.HTMLInputElement.prototype.click; let given = false;
-      W.HTMLInputElement.prototype.click = function () { if (this.type !== 'file') return real.call(this); given = true; const t = new W.DataTransfer(); t.items.add(new W.File([JSON.stringify(file)], 'x.jeklab')); this.files = t.files; this.onchange(); };
+      let given = false;
       const press = t => { const b = [...D.querySelectorAll('#labDialog[open] button')].find(q => q.textContent.startsWith(t)); if (b) b.click(); return !!b; };
       let ok = false, words = '';
       try {
-        D.getElementById('openGuidedLabs').click(); await wait(60); press('Open .jeklab'); await wait(200); press('Start the lab'); await wait(30);
+        given = await rigLab(file); press('Start the lab'); await wait(30);
         const opened = press('Open bench'); await wait(400);
         words = (D.querySelector('#labLeft') || {}).textContent || '';
         ok = given && opened && words.includes('onerror') && !W.labScriptRan && !D.querySelector('#labLeft img, #labRight img, #labSurface img, #lessonBar img');
-      } finally { W.HTMLInputElement.prototype.click = real; const c = D.querySelector('#lessonBar .close') || D.querySelector('#labDialog[open] .close'); if (c) c.click(); await wait(60); if (D.getElementById('labDialog').open) D.getElementById('labDialog').close(); }
+      } finally { const c = D.querySelector('#lessonBar .close') || D.querySelector('#labDialog[open] .close'); if (c) c.click(); await wait(60); if (D.getElementById('labDialog').open) D.getElementById('labDialog').close(); }
       if (!ok) console.log('crafted lesson', { given, words, ran: W.labScriptRan });
       return ok ? 1 : 0;
     },
@@ -9828,19 +9827,17 @@ const TESTS = [
       const file = { format: 'jeklab', version: 5, id: 'free1', kind: 'custom', title: 'Fold', placement: 'free', light: [{ n: 2, mw: 1 }], controls: [], pinned: ['2.power'],
         bench: { format: 'jekray', version: 1, name: 'Fold', light: { rays: true, envelope: false, field: false }, elements: [{ id: 's', type: 'source', name: 'Laser', x: -80, y: 0, angle: 0, rays: 5, width: 2, power: 1 }, { id: 'm', type: 'mirror', name: 'Mirror', x: 0, y: 0, angle: 135, length: 25 }, { id: 'd', type: 'screen', name: 'Screen', x: 0, y: 80, angle: -90, length: 30 }] },
         pages: [{ stage: 2, title: 'Build', text: 'Build it.', eq: '', art: 'layout', action: 'align', target: null }, { stage: 5, title: 'Done', text: 'Built.', eq: '', art: 'none', action: '', target: null }] };
-      const real = W.HTMLInputElement.prototype.click;
-      W.HTMLInputElement.prototype.click = function () { if (this.type !== 'file') return real.call(this); const t = new W.DataTransfer(); t.items.add(new W.File([JSON.stringify(file)], 'x.jeklab')); this.files = t.files; this.onchange(); };
       const press = t => { const b = [...D.querySelectorAll('#labDialog[open] button, #lessonBar:not([hidden]) button')].find(q => q.textContent.startsWith(t)); if (b) b.click(); return !!b; };
       const type = (n, k, v) => { const i = D.querySelector(`[data-pose="${n}"] [data-at=${k}]`); i.value = v; i.dispatchEvent(new W.Event('change')); };
       let refused = false, passed = false, marks = -1, said = '';
       try {
-        D.getElementById('openGuidedLabs').click(); await wait(60); press('Open .jeklab'); await wait(200); press('Start the lab'); await wait(30); press('Open bench'); await wait(300);
+        await rigLab(file); press('Start the lab'); await wait(30); press('Open bench'); await wait(300);
         const r = D.getElementById('labSurface').getBoundingClientRect(); marks = D.querySelectorAll('#labSurface [data-slot]').length;
         for (const [n, fx, fy] of [[0, 0.25, 0.7], [1, 0.6, 0.7], [2, 0.6, 0.3]]) { D.querySelector(`#labLeft [data-part="${n}"]`).click(); D.getElementById('labSurface').dispatchEvent(new W.MouseEvent('click', { bubbles: true, clientX: r.x + r.width * fx, clientY: r.y + r.height * fy })); await wait(40); }
         press('Check layout'); await wait(100); said = D.querySelector('#lessonBar .instruction').textContent; refused = /Too little light reaches Screen/.test(said);
         type(0, 'x', -90); type(0, 'y', 5); type(1, 'x', 10); type(1, 'y', 5); type(1, 'angle', 135); type(2, 'x', 10); type(2, 'y', 70); type(2, 'angle', -90); await wait(250);
         press('Check layout'); await wait(150); passed = D.getElementById('labDialog').open && /Built\./.test(D.getElementById('labDialog').textContent);
-      } finally { W.HTMLInputElement.prototype.click = real; const c = D.querySelector('#labDialog[open] .close') || D.querySelector('#lessonBar .close'); if (c) c.click(); await wait(60); if (D.getElementById('labDialog').open) D.getElementById('labDialog').close(); for (const k of Object.keys(W.localStorage)) if (k.startsWith('gl15-')) W.localStorage.removeItem(k); }
+      } finally { const c = D.querySelector('#labDialog[open] .close') || D.querySelector('#lessonBar .close'); if (c) c.click(); await wait(60); if (D.getElementById('labDialog').open) D.getElementById('labDialog').close(); for (const k of Object.keys(W.localStorage)) if (k.startsWith('gl15-')) W.localStorage.removeItem(k); }
       const ok = refused && passed && marks === 0;
       if (!ok) console.log('free placement', { refused, passed, marks, said });
       return ok ? 1 : 0;
@@ -9855,15 +9852,14 @@ const TESTS = [
       const file = { format: 'jeklab', version: 5, id: 'sweep1', kind: 'custom', title: 'Turn', controls: [{ key: '1.angle', min: 120, max: 150 }], pinned: ['2.power'],
         bench: { format: 'jekray', version: 1, name: 'Turn', light: { rays: true, envelope: false, field: false }, elements: [{ id: 's', type: 'source', name: 'Laser', x: -80, y: 0, angle: 0, rays: 5, width: 2, power: 1 }, { id: 'm', type: 'mirror', name: 'Mirror', x: 0, y: 0, angle: 135, length: 25 }, { id: 'd', type: 'screen', name: 'Screen', x: 0, y: 80, angle: -90, length: 12 }] },
         pages: [{ stage: 2, title: 'Build', text: 'Build it.', eq: '', art: 'layout', action: 'align', target: null }, { stage: 3, title: 'Try', text: 'Turn the mirror.', eq: '', art: 'none', action: 'practice', target: null }, { stage: 5, title: 'Done', text: 'Built.', eq: '', art: 'none', action: '', target: null }] };
-      const real = W.HTMLInputElement.prototype.click, link = W.HTMLAnchorElement.prototype.click, make = W.URL.createObjectURL; let blob = null, saved = null;
-      W.HTMLInputElement.prototype.click = function () { if (this.type !== 'file') return real.call(this); const t = new W.DataTransfer(); t.items.add(new W.File([JSON.stringify(file)], 'x.jeklab')); this.files = t.files; this.onchange(); };
+      const link = W.HTMLAnchorElement.prototype.click, make = W.URL.createObjectURL; let blob = null, saved = null;
       W.URL.createObjectURL = b => { blob = b; return make.call(W.URL, b); };
       W.HTMLAnchorElement.prototype.click = function () { if (this.hasAttribute('download')) saved = { name: this.download, blob }; else link.call(this); };
       const press = t => { const b = [...D.querySelectorAll('#labDialog[open] button, #lessonBar:not([hidden]) button')].find(q => q.textContent.startsWith(t)); if (b) b.click(); return !!b; };
       const until = async (f, ms = 15000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await wait(40); return f(); };
       let best = null, back = null, text = '', name = '';
       try {
-        D.getElementById('openGuidedLabs').click(); await wait(60); press('Open .jeklab'); await wait(200);
+        await rigLab(file);
         D.querySelector('[data-who=name]').value = 'Ada'; D.querySelector('[data-who=number]').value = '0042'; press('Start the lab'); await wait(30); press('Open bench'); await wait(300);
         for (let k = 0; k < 3; k++) { D.querySelectorAll('#labLeft [data-part]')[k].click(); const s = D.querySelectorAll('#labSurface [data-slot]')[k], r = s.getBoundingClientRect(); s.dispatchEvent(new W.MouseEvent('click', { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 })); await wait(40); }
         press('Check layout'); await wait(100); press('Open bench'); await wait(200); press('Note reading');
@@ -9874,7 +9870,7 @@ const TESTS = [
         press('My results'); await wait(100); press('Download all'); await until(() => saved);
         name = saved.name; text = new TextDecoder('latin1').decode(await saved.blob.arrayBuffer());
       } finally {
-        W.HTMLInputElement.prototype.click = real; W.HTMLAnchorElement.prototype.click = link; W.URL.createObjectURL = make;
+        W.HTMLAnchorElement.prototype.click = link; W.URL.createObjectURL = make;
         for (let i = 0; i < 2; i++) { const c = D.querySelector('#labDialog[open] .close') || D.querySelector('#lessonBar .close'); if (c) c.click(); await wait(60); }
         if (D.getElementById('labDialog').open) D.getElementById('labDialog').close(); for (const k of Object.keys(W.localStorage)) if (k.startsWith('gl15-')) W.localStorage.removeItem(k);
       }
@@ -26941,6 +26937,14 @@ async function asReader(fn, { width = 1200, height = 700 } = {}) {
   } finally { f.remove(); }
 }
 const rigWin = () => document.getElementById('rig').contentWindow, rigDoc = () => rigWin().document;
+/* a guided lab opened as a class opens it, by its link, the API's answer stood in for; the address is put back */
+async function rigLab(lab) {
+  const W = rigWin(), id = 'LABTESTS22', real = W.fetch, at = W.location.pathname + W.location.search + W.location.hash;
+  W.fetch = (u, o) => (String(u).endsWith('/v1/labs/' + id) ? Promise.resolve(new W.Response(JSON.stringify({ id, version: 1, lab }), { status: 200, headers: { 'Content-Type': 'application/json' } })) : real.call(W, u, o));
+  try { W.location.hash = '#lab=' + id; for (let i = 0; i < 60 && !rigDoc().querySelector('#labDialog[open] [data-who=name]'); i++) await new Promise(r => setTimeout(r, 50)); }
+  finally { W.fetch = real; W.history.replaceState(null, '', at); }
+  return !!rigDoc().querySelector('#labDialog[open] [data-who=name]');
+}
 function benchKey(key, { target = rigDoc().getElementById('bench'), type = 'keydown', repeat = false } = {}) {
   target.dispatchEvent(new target.ownerDocument.defaultView.KeyboardEvent(type, { key, repeat, bubbles: true, cancelable: true }));
 }

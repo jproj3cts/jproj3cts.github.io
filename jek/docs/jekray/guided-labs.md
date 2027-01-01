@@ -37,7 +37,7 @@ email [support@jeksys.net](mailto:support@jeksys.net?subject=Teacher%20account%2
 6. **Preview** runs the lab as a student sees it.
 
 A lab you are making is kept in this browser as you go. If the page closes, Guided Labs offers it again under
-**Carry on**. **Save locally** keeps the finished lab in this browser alone.
+**Carry on**. **Save** keeps the lab in your account, so you can go on with it from any computer. Students cannot open it until you share it.
 
 ### Marked places or free placement
 
@@ -56,14 +56,15 @@ the lab. The two built-in labs have marked places, because their readings are wo
 **Share link** gives the lab an address. Anyone who opens it goes straight into the lab, with no account and nothing to
 install. A PDF manual goes with it.
 
-- **Change the lab** and choose **Share link** again: the address stays the same and opens the new version. Students who have started keep their results and go back to the first slide.
-- **My lab links** lists your labs and how often each has been opened. You can copy an address, edit the lab, close it, open it again or delete it.
-- **Close** stops students opening the lab. They cannot get back to results they have not downloaded until you open it again.
+Guided Labs lists the labs in your account under **My labs**, with how often students have opened each one.
+
+- **Edit** and **Save** a shared lab and the address stays the same and opens the new version. Students who have started keep their results and go back to the first slide.
+- **Stop sharing** stops students opening the lab. They cannot get back to results they have not downloaded until you share it again.
+- **Make a copy** starts a new lab from one you have. To adapt a colleague's lab, open its link while signed in to your teacher account and choose **Make a copy to edit**.
 
 The student's name and results stay in their own browser. We count how often a lab is opened, and not by whom.
 
-**Export .jeklab** saves the lab as a file instead. Students choose **Open .jeklab** in Guided Labs. A lab from a file or
-a link can only fill in a lesson's own words and settings, so one from someone else is safe to open.
+A lab from a link can only fill in a lesson's own words and settings, so one from someone else is safe to open.
 
 ## Take results away for a report
 

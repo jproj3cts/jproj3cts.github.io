@@ -404,6 +404,20 @@ test('a stop saved on a plain post opens on it, and is given the mount of its ki
   assert.deepEqual(holderStyles({ type: 'stop', shape: 'round' }).map(q => q[0]), ['fixed']);
 });
 
+const { makeElement } = await import('../../src/state/elements.js');
+test('every mount of the stops and the LED is whole after its bench is saved and opened again', () => {
+  for (const key of ['stop', 'pinhole', 'slit', 'doubleslit', 'multislit', 'knife', 'disc', 'ledchip']) {
+    run([]); const p = { ...makeElement(key, 0, 0), id: 'p', name: 'P', group: 'hP' }; delete p.bench;
+    for (const [st] of holderStyles(p)) {
+      run([p]); const made = holderBodies(byName('P'), 75, st).map(b => ({ ...b, id: 'p-' + b.stock.piece, group: 'hP' }));
+      const was = made.map(b => [b.stock.piece, b.stock.style, b.stock.kind].join()).sort();
+      run(JSON.parse(JSON.stringify([p, ...made])));
+      assert.deepEqual(STATE.project.elements.filter(e => e.stock).map(b => [b.stock.piece, b.stock.style, b.stock.kind].join()).sort(), was, key + ' ' + st);
+      assert.equal(STATE.project.elements.length, made.length + 1, key + ' ' + st + ': no piece left loose');
+    }
+  }
+});
+
 test('lifted down and back up as the 3D arrow lifts it (every piece by the same step, again and again), the holder is whole at each height its post reaches', () => {
   run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }]);
   const o = byName('M1'), z0 = TRACE.zOf(o), made = holderBodies(o, z0, 'kin'); o.group = 'hM';

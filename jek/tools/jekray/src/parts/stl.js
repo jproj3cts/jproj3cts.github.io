@@ -26,9 +26,9 @@ export const STL = {
       // a STEP file whether it came in as one object or as its parts, and which part
       src: stlSrc(e.src),
       // a piece of a stock holder (core/holders.js): made by JEKray to its optic's size, and made again when that changes
-      stock: e.stock && typeof e.stock === 'object' && /^(ring|platform|vee|post|plate)$/.test(e.stock.kind) && /^(mount|front|ring|lock|adapter|stud|knobs|knob2|post|base|screw)$/.test(e.stock.piece)
+      stock: e.stock && typeof e.stock === 'object' && /^(ring|platform|vee|post|plate)$/.test(e.stock.kind) && /^(mount|front|ring|lock|adapter|stud|knobs|knob2|post|base|screw|sink)$/.test(e.stock.piece)
         ? (S => { const f = v => typeof v === 'number' && isFinite(v), v3 = a => Array.isArray(a) && a.length === 3 && a.every(f);
-          return Object.assign({ kind: S.kind, style: /^(kin|turn)$/.test(S.style) ? S.style : 'fixed', piece: S.piece, key: String(S.key || '').slice(0, 24) }, f(S.dz) ? { dz: S.dz } : {},
+          return Object.assign({ kind: S.kind, style: /^(kin|turn|post)$/.test(S.style) ? S.style : 'fixed', piece: S.piece, key: String(S.key || '').slice(0, 24) }, f(S.dz) ? { dz: S.dz } : {},
             Array.isArray(S.at) && S.at.length === 2 && S.at.every(f) ? { at: [S.at[0], S.at[1]] } : {},
             f(S.ride) ? Object.assign({ ride: S.ride }, f(S.side) ? { side: S.side } : {}, f(S.rise) ? { rise: S.rise } : {}) : {},
             // an adjuster: where its tip rests on the moving plate, from the ball; the mount: the ball, and how its adjusters stand

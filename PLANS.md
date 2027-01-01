@@ -15,11 +15,10 @@ How to keep it:
 
 ## In progress
 
-- **Guided Labs, what is left** (Peiyao's, with edits by the owner's session; on main and live since 1 Jan 2027). Under way, branch `claude/happy-mayer-l3lfbs`: no
-  `.jeklab` file any more (owner, 1 Jan 2027: a second and worse way to hand out a lab than its link). Save keeps a lab in its teacher's account, closed until shared; the API is
-  deployed first, then the page, with no migration. Then a trial with lecturers, teacher accounts given by hand (`node scripts/teachers.mjs add <email>`, `jek-api/README.md`).
-  Settled (owner, 31 Dec 2026): no toolbar button or homepage card for now; students need no account and are asked for no name or number (owner, 1 Jan 2027), nothing is handed in and there is no class page; the two built-in labs are
-  open to everyone. To decide: the paid plan for teachers, perhaps above JEKrayPro.
+- **Guided Labs, pinned by the owner** (1 Jan 2027; Peiyao's, with edits by the owner's session; on main and live, its API deployed). No work under way. To pick up: try a lab saved and
+  shared from a real teacher account on the live site (not yet reported), then a trial with lecturers, teacher accounts given by hand (`node scripts/teachers.mjs add <email>`,
+  `jek-api/README.md`). To decide: the paid plan for teachers, perhaps above JEKrayPro. Settled: no `.jeklab` file (a second and worse way to hand out a lab than its link), no toolbar
+  button or homepage card for now, students need no account and are asked for no name or number, nothing is handed in and there is no class page, the two built-in labs are open to everyone.
 - **The Optics designer after its QA campaign, what is left** (owner's session, branch `claude/cool-faraday-2ux2r8`; restore point `pre-qa-optics`, `4ec5558`: never push to it, merge into it or
   delete it). The fixes and the ten changes the owner agreed on 30 Dec 2026 are on main. Open: the smaller questions in `jek/tools/jekray/test/usersim/OPTIC-BUGS.md`, with OD-70 and OD-71. Decided:
   the aperture, the F-number solve and the merit's FNO and NA terms stay paraxial (old files are unchanged); on the bench the image screen follows its design, the sources do not.

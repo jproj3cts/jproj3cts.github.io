@@ -835,11 +835,11 @@
     overflow-x: auto; overflow-y: hidden; scrollbar-width: none; background: var(--rt-over); border: 1px solid var(--rt-over-line); border-left: 0; border-top: 0; border-radius: 0 0 2px 0; }
   .rt-rail .rt-rpals { display: flex; align-items: center; }
   /* the bar: + Add, the mode, then every palette's groups as small icons, a line between palettes; wrapping when narrow */
-  .rt-rail { height: auto; min-height: 42px; flex-wrap: wrap; row-gap: 3px; column-gap: 0; padding: 4px 6px; }   /* (no gap: thirteen groups in free space still fit one row beside an open panel at 1200 px) */
+  .rt-rail { height: auto; min-height: 42px; flex-wrap: wrap; row-gap: 3px; column-gap: 0; padding: 4px 6px; }   /* (no gap: fourteen groups in free space still fit one row in 3D beside an open panel at 1200 px, and in 2D at 1280) */
   .rt-rail .rt-radd { flex-direction: row; width: auto; height: 32px; padding: 0 10px 0 8px; gap: 4px; font-size: 0.72rem; margin-right: 2px; }
   .rt-rail .rt-rswitch { flex-direction: row; width: auto; min-height: 32px; height: 32px; padding: 0 17px 0 7px; gap: 5px; font-size: 0.72rem; margin-right: 4px; }
   .rt-rail .rt-rswitch::after { right: 6px; bottom: auto; top: calc(50% - 1px); }
-  .rt-rail .rt-rgroup { width: 30px; height: 30px; padding: 2px; }
+  .rt-rail .rt-rgroup { width: 29px; height: 30px; padding: 2px 1px; }
   .rt-rail .rt-rgroup img { width: 24px; height: 24px; }
   .rt-rail .rt-rgroup.rt-rtool svg { width: 20px; height: 20px; }
   .rt-rsep { flex: none; width: 1px; height: 22px; margin: 0 3px; background: var(--rt-over-line); }

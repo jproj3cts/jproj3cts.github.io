@@ -1,15 +1,16 @@
 import { ELEC } from '../engines/elec.js';
 import { driveButtons, driveFrom, driveTo } from './drives.js';
 import { h } from '../../../shared/ui/dom.js';
-import { selected } from '../state/elements.js';
+import { holderOf, selected } from '../state/elements.js';
+import { holderKind, kinLimit } from '../core/holders.js';
 import { showAboveDock } from './render.js';
 import {
-  beginEdit, bindSync, endEdit, fid, numInput, panelInto, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay,
+  beginEdit, bindSync, endEdit, enterStays, fid, numInput, panelInto, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay,
   withRefs, panelSweepLabel
 } from './panel.js';
 import {
   WAVES, allSweeps, playStepsOf, fieldRendered, isPlaying, paramLabel, paramNamed, pause, pauseAll,
-  playAll, studyText, sweepBack, sweepEdited, sweepFrac, sweepJob, sweepJobSaid, sweepKey, sweepFieldSaid, sweepLimit, sweepShowsField,
+  playAll, stepsWorking, stopSweeps, studyText, sweepBack, sweepEdited, sweepFrac, sweepJob, sweepJobSaid, sweepKey, sweepFieldSaid, sweepLimit, sweepOffer, sweepShowsField,
   stoppedChanged, sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease, syncPhases
 } from './sweeps.js';
 import { closeupOnShow } from './closeup.js';
@@ -87,6 +88,7 @@ function swSlow(el, path) {
 export function swBusyNow() {
   const box = document.getElementById('swBusy'), dock = swDock();
   if (!box || dock.hidden) return;
+  setProp(document.getElementById('swStopAll'), 'hidden', !stepsWorking());
   const j = studyJob, onRow = dock.dataset.tab === 'play' && !dock.classList.contains('rt-folded');
   const slow = !j && !onRow && !sweepJob && allSweeps().map(([el, path]) => swSlow(el, path)).find(s => s);
   const a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : onRow ? null : sweepJob ? sweepJobSaid() : slow ? { text: slow[1], title: slow[0] } : null;
@@ -94,8 +96,9 @@ export function swBusyNow() {
   for (const t of dock.querySelectorAll('[data-swtab]')) t.classList.toggle('rt-working', !!j && t.dataset.swtab === j.tab);
   if (!a) return;
   box.classList.toggle('rt-stoppable', !!j || !!sweepJob);
+  // (the time left apart, so that a narrow head cuts the words before it and never it)
   const said = document.getElementById('swBusyText');
-  if (said.textContent !== a.text) said.textContent = a.text;
+  if (said.textContent !== a.text) { const k = a.text.search(/\(?about [\d.]+ (s|min|h)\b.* left/); said.replaceChildren(h('span', null, k < 0 ? a.text : a.text.slice(0, k)), h('b', null, k < 0 ? '' : a.text.slice(k))); }
   said.title = a.title || a.text;
   const bar = box.querySelector('.rt-pbar'), f = a.frac === null || a.frac === undefined ? null : Math.max(0, Math.min(1, a.frac));
   bar.hidden = !!a.title;
@@ -261,6 +264,17 @@ function fillDrives() {
     return h('div', { class: 'rt-driveline', 'data-drive': g.id }, B.btn, h('b', null, driveFrom(g)), h('span', null, 'moves ' + driveTo(g)), B.say);
   })));
 }
+/* what a sweep moves besides its setting: an optic in a kinematic mount turns about the mount's ball, off its middle (within
+   the adjuster's reach: turned further, the holder is put down again facing the new way), '' for any other */
+function pivotSaid(el, path) {
+  const tilt = path === 'angle' || path === 'held.tilt';
+  if (!tilt && path !== 'tip' || holderKind(el) !== 'ring') return '';
+  const H = holderOf(el), sw = el.sweeps[path], lim = kinLimit(el), from = path === 'angle' && el.held ? el.held.post || 0 : 0;
+  if (!H || H.optic !== el || !H.bodies.some(b => b.stock && b.stock.piece === 'mount' && b.stock.pivot)) return '';
+  const off = v => Math.abs(((v - from) % 360 + 540) % 360 - 180);
+  if (Math.max(off(sw.min), off(sw.max)) > lim) return '';
+  return 'Its mount turns it about the ball at the plate\u2019s corner, so its ' + (tilt ? 'X and Y move' : 'X, Y and Z move') + ' as well.';
+}
 function fillPlay() {
   const box = document.getElementById('swPlayList'), note = document.getElementById('swPlayNote');
   const list = allSweeps();
@@ -322,7 +336,7 @@ function fillPlay() {
       const status = h('span'), pfill = h('i'), pbar = h('div', { class: 'rt-pbar', role: 'progressbar', 'aria-label': 'Rendering the field for ' + label }, pfill);
       // paused away from where it began: the way back
       const back = h('button', { class: 'rt-link', type: 'button', hidden: '', title: 'Pause leaves the setting where it stopped. This puts it back to its value when the sweep began to play',
-        onclick: () => { const v = sweepBack(el, path); if (v === undefined) return; checkpoint(); setParam(el, path, v); changed(false); } });
+        onclick: () => { const v = sweepOffer(el, path); if (v === undefined) return; checkpoint(); setParam(el, path, v); changed(false); } });
       const sub = h('tr', { class: 'rt-swsub', 'data-k': key + '#' }, h('td'), h('td', { colspan: '9' }, status, ' ', pbar, back));
       sub.hidden = true;
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
@@ -335,11 +349,12 @@ function fillPlay() {
         status.textContent = r ? sweepJobSaid().text + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '')
           : slow ? slow[0]
             : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + (stoppedChanged(stop) ? '. The bench has changed since, so Play may start it again from the first step.' : '. Play takes it up again.') : '';
-        const v0 = r ? undefined : sweepBack(el, path);
+        const v0 = r ? undefined : sweepOffer(el, path);
         back.hidden = v0 === undefined;
         if (v0 !== undefined) back.textContent = 'Back to ' + (typeof v0 === 'number' ? fmtNum(v0) : swNone(path)) + (unit && typeof v0 === 'number' ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
         // (its line kept for as long as it plays: how fast it goes is said and unsaid as it does, and the rows under it moved each time)
         sub.hidden = !status.textContent && back.hidden && !isPlaying(el, path);
+        if (!status.textContent) { const p = pivotSaid(el, path); if (p) { status.textContent = p; sub.hidden = false; } }
         if (!sub.hidden && !status.textContent && back.hidden) status.textContent = '\u00a0';
         const f = r ? sweepJobSaid().frac : 0;
         pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
@@ -355,13 +370,14 @@ function fillPlay() {
         h('th', null, 'Waveform'), h('th', null, 'Hz'), h('th', null, 'Phase (\u00b0)'), h('th', null, 'Position'), h('th', null, '')),
       ...rows));
   });
-  // from box to box, as in a part's panel: Enter to the next along the row (From to To), then on to the next sweep's; the
-  // up and down arrows to the same setting of the sweep above or below
+  // as in a part's panel: Enter takes what was typed and stays; the up and down arrows go to the same setting of the sweep
+  // above or below
   const table = box.firstChild, SEL = 'td > input:not([type="range"])';
   table.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || !e.target.matches(SEL)) return;
+    if (e.key === 'Enter') { if (!e.shiftKey) { e.preventDefault(); enterStays(e.target); } return; }
     const trs = [...table.querySelectorAll('tr')].map(r => [...r.querySelectorAll(SEL)]).filter(r => r.length), i = trs.findIndex(r => r.includes(e.target)), k = trs[i].indexOf(e.target);
-    const to = e.key === 'Enter' ? trs[i][k + 1] || (trs[i + 1] || [])[0] : (trs[i + (e.key === 'ArrowUp' ? -1 : 1)] || [])[k];
+    const to = (trs[i + (e.key === 'ArrowUp' ? -1 : 1)] || [])[k];
     if (to) { e.preventDefault(); to.focus(); to.select(); }
   });
   // the bench shows the diffracted field: what Play does about it, said once for every sweep, for as long as it does
@@ -410,6 +426,7 @@ export function wireSweepsWindow() {
   document.getElementById('btnScan').addEventListener('click', () => openSweeps('scan'));
   document.getElementById('swPlayAll').addEventListener('click', playAll);
   document.getElementById('swPauseAll').addEventListener('click', pauseAll);
+  document.getElementById('swStopAll').addEventListener('click', () => { stopSweeps(); swBusyNow(); });
   document.getElementById('swSync').addEventListener('click', syncPhases);
   // the bar of what is being worked out: read a few times a second while the dock is open; Stop ends a study, or the
   // render of a sweep's field

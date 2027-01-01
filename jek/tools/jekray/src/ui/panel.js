@@ -1,10 +1,10 @@
 import { scanRow } from './sweeps-window.js';
 import { hooks } from '../core/hooks.js';
 import { tourSweep } from './tours.js';
-import { BEAM_Z } from '../core/constants.js';
+import { BEAM_Z, appStoreKey } from '../core/constants.js';
 import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
-import { fmtHz, fmtLen, fmtNum, fmtStep } from '../core/format.js';
+import { fmtBox, fmtHz, fmtLen, fmtNum, fmtStep } from '../core/format.js';
 import { labelUnit, readQuantity, stepped } from '../core/units.js';
 import { syncLine } from '../core/pulses.js';
 import {
@@ -25,6 +25,7 @@ import { reachRefused } from '../core/geometry.js';
 import { getPath, notKept, setParam } from '../state/params.js';
 import { isPlaying, pauseByHand, play, playing, sweepDefault, sweepJob, sweepKey, sweepTypedOver } from './sweeps.js';
 import { V3D } from './view3d.js';
+import { overlapsOf } from './overlaps.js';
 import { ELEC_UI } from './elec.js';
 import { PIC_UI } from './pic.js';
 import { PART_UI } from './parts/registry.js';
@@ -58,13 +59,12 @@ let refs = [];          // { node, sync() }, refreshed while dragging or animati
 /* Tabs and plot choices belong to each element, so two pinned screens can show different plots */
 export const viewState = new Map();
 /* another bench opened: a tab its parts' namesakes gave way from (tabLeft, ui/panels.js) is not theirs to open again */
-export function forgetTabsLeft() { for (const v of viewState.values()) v.tabLeft = null; panelSide = null; }
+export function forgetTabsLeft() { for (const v of viewState.values()) v.tabLeft = null; }
 /* ---------- A part's two sides ----------
    A part that reads the light has its panel in two: Setup (screenTab 'params': its name, place and settings, its colours
-   and holder) and Readout (any other screenTab: what it reads). The side last chosen by hand goes with the selection from
-   part to part; until one is, each part opens as it was left, or as its bench was saved. */
-let panelSide = null, freshPick = false;
-export function sideForgotten() { panelSide = null; }
+   and holder) and Readout (any other screenTab: what it reads). Each part opens on the side it was left on, or as its bench was
+   saved: a side chosen on one part went with the selection to the next, so a lens opened on Readout after a sensor's was
+   read, and a sensor on Setup after a lens was set. */
 /* the parts whose Readout is in tabs of their own making; every other part's own panel is written whole and split here
    (splitSides). An instrument (a scope, an analyser, a lock-in, a servo) keeps its screen beside the knobs it is turned by, and
    a component written by hand what it says of its code beside the code */
@@ -77,8 +77,7 @@ export function showSide(el, side) {
   else if (side === 'setup' && on) { V.readTab = V.screenTab; V.screenTab = 'params'; V.tabLeft = null; }
 }
 function sideSwitch(el) {
-  const on = vs(el).screenTab !== 'params', mine = panel === mainPanel;
-  const go = side => () => { if (mine) panelSide = side; showSide(el, side); renderPanel(); };
+  const on = vs(el).screenTab !== 'params', go = side => () => { showSide(el, side); renderPanel(); };
   const b = (side, text, lit, title) => h('button', { class: 'rt-side' + (lit ? ' on' : ''), type: 'button', 'data-keep': '', 'aria-pressed': String(lit), title, onclick: go(side) }, text);
   return h('div', { class: 'rt-sides', role: 'group', 'aria-label': 'What the panel shows' },
     b('setup', 'Setup', !on, 'Its name, place and settings'), b('read', 'Readout', on, 'What it reads of the light that reaches it'));
@@ -268,7 +267,7 @@ function rowsFollowed(was) {
 }
 export function numInput(id, get, onValue, opts = {}) {
   const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', autocomplete: 'off', placeholder: opts.placeholder });
-  const show = opts.fmt || fmtNum;
+  const show = opts.fmt || fmtBox;
   // (its unit: given, or the one in its label or its name)
   const unit = () => inp.dataset.unit ?? labelUnit(inp.labels && inp.labels[0] ? inp.labels[0].textContent : inp.getAttribute('aria-label')), read = b => readEntry(inp.value, b, unit());
   inp._reads = true;
@@ -477,8 +476,8 @@ export function param(label, el, path, opts = {}) {
   return wrap;
 }
 /* A part's settings as a table: a row a setting, its name, its value, its unit and its sweep's \u223f each in a column of
-   their own, under section rows. A value reads as plain text until it is pointed at or typed in; Enter and the up and
-   down arrows go from row to row, as in a spreadsheet. rows: a string (a section's name), or
+   their own, under section rows. A value reads as plain text until it is pointed at or typed in; Enter takes it, and
+   the up and down arrows go from row to row. rows: a string (a section's name), or
      { name, path, unit, opts, dflt, title }   a setting (dflt: its value on a new plain part: a row still at it is dimmed,
                                                so what has been set stands out)
      { name, read: () => text, unit, title }   a figure worked out from the settings, shown among them, not typed
@@ -544,9 +543,10 @@ export function propTable(el, rows) {
   }
   return T;
 }
-/* From box to box down a panel, whichever of its tables they are in: Enter on through every number and word, a table of
-   numbers' cells among them, the up and down arrows from row to row. What was typed is taken first, which may make the
-   panel afresh (a focal length does): the next box is then found again, by its setting and its place. */
+/* Enter takes what was typed and stays in its box, nothing scrolled; the up and down arrows go from row to row down a
+   panel, whichever of its tables they are in. What was typed is taken first, which may make the panel afresh (a focal
+   length does): the box is then found again, by its setting and its place. */
+export function enterStays(box) { box.blur(); if (box.isConnected) { box.focus({ preventScroll: true }); box.select(); } }
 const STEP_BOXES = 'input[type="text"]:not(:disabled)', stepsHeld = new WeakSet();
 function panelSteps(box) {
   if (stepsHeld.has(box)) return;
@@ -557,13 +557,13 @@ function panelSteps(box) {
     const row = e.key !== 'Enter', from = e.target;
     if (row && e.key !== 'ArrowDown' && e.key !== 'ArrowUp' || e.defaultPrevented || e.isComposing || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
     if (!from.matches || !from.matches(row ? '.rt-pt-row > input' : 'input[inputmode="decimal"], .rt-pt-row > input') || from.closest('.rt-readout')) return;
-    const all = boxes(row), k = all.indexOf(from) + (e.key === 'ArrowUp' ? -1 : 1), to = all[k];
+    const all = boxes(row), k = all.indexOf(from) + (!row ? 0 : e.key === 'ArrowUp' ? -1 : 1), to = all[k];
     if (k < 0 || !to) return;
     e.preventDefault();
     const name = named(to);
     from.blur();
     const now = to.isConnected ? null : boxes(row), next = !now ? to : now.filter(i => named(i) === name).sort((a, b) => Math.abs(now.indexOf(a) - k) - Math.abs(now.indexOf(b) - k))[0] || now[k];
-    if (next) { next.focus(); next.select(); }
+    if (next) { next.focus(row ? undefined : { preventScroll: true }); next.select(); }
   });
 }
 /* Which parts' panels are tables: every free-space part (and an imported body), every fibre component, every circuit
@@ -841,8 +841,9 @@ export let panelClosed = !TEST_MODE && typeof matchMedia === 'function' && match
 let sheetTall = false, sheetFor = null;
 let mainFor = '';                          // what the main panel was last drawn for (pickKey)
 export const phoneSheet = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse)').matches;
-/* a window with room for one panel beside the bench, 330 px, and not for two: the selection's takes the Bench panel's place */
-const oneColumn = () => typeof innerWidth === 'number' && innerWidth < 900;
+/* a window with room for one panel beside the bench, 330 px, and not for two (a laptop 1024 px wide: the bench between them
+   had 355 px, its parts bar on four rows over it): the selection's takes the Bench panel's place */
+const oneColumn = () => typeof innerWidth === 'number' && innerWidth < 1100;
 /* something just selected on a phone: if the sheet would cover it, the view moves it up into the bench left showing */
 function sheetReveal(el) {
   if (!el || !phoneSheet() || el.x === undefined || document.getElementById('coach')) return;      // (a tour keeps its own parts clear of the sheet and its card, tourCardPlace)
@@ -851,6 +852,51 @@ function sheetReveal(el) {
 }
 /* (a part put somewhere after it was selected, a drop: shown above the sheet where it now is) */
 export const sheetShows = el => sheetReveal(el);
+/* The side panels' columns: 330 px each, or as wide as an edge was dragged to (kept in this browser), never so wide that the
+   bench between them has under 360 px. bench, right: whether the Bench panel is out, and how many are on the right */
+const PANEL_W = 330, PANEL_KEY = appStoreKey('jek-panel-widths');
+let panelWas = null, columnsNow = null;
+function panelWidths() {
+  if (!panelWas) { try { panelWas = JSON.parse(localStorage.getItem(PANEL_KEY) || '{}') || {}; } catch (err) { panelWas = {}; } }
+  return panelWas;
+}
+function panelColumns(grid, phone, bench, right) {
+  columnsNow = { grid, phone, bench, right };
+  const W = panelWidths(), all = grid.clientWidth || 0, ask = k => Math.max(PANEL_W, +W[k] || PANEL_W);
+  let b = bench ? ask('bench') : 0, r = right ? ask('part') : 0;
+  // (no room for both as asked: what is over the usual width is given up, the Bench panel's first)
+  const over = () => b + r * right - (all - 360);
+  if (over() > 0 && b) b = Math.max(PANEL_W, b - over());
+  if (over() > 0 && r) r = Math.max(PANEL_W, r - over() / right);
+  b = Math.round(b); r = Math.floor(r);
+  grid.style.gridTemplateColumns = phone ? '' : (b ? b + 'px ' : '') + 'minmax(240px, 1fr)' + (r ? ' repeat(' + right + ', ' + r + 'px)' : '');
+  const bg = document.getElementById('benchGrip'), pg = document.getElementById('panelGrip');
+  bg.hidden = phone || !b; bg.style.left = b + 'px';
+  pg.hidden = phone || !r; pg.style.right = r * right + 'px';
+}
+export function wirePanelGrips() {
+  const keep = () => { try { localStorage.setItem(PANEL_KEY, JSON.stringify(panelWidths())); } catch (err) { /* private window: not kept */ } };
+  const put = (k, w) => { panelWidths()[k] = Math.max(PANEL_W, Math.min(900, Math.round(w))); const C = columnsNow; if (C) panelColumns(C.grid, C.phone, C.bench, C.right); };
+  for (const [id, k, way] of [['benchGrip', 'bench', 1], ['panelGrip', 'part', -1]]) {
+    const grip = document.getElementById(id), now = () => (k === 'bench' ? parseFloat(grip.style.left) : parseFloat(grip.style.right) / Math.max(1, columnsNow.right));
+    // (the plots in a panel are drawn at the width it has: again once the edge is let go)
+    const done = () => { panelWidths()[k] = now(); keep(); renderPanel(); };
+    grip.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault(); grip.setPointerCapture(e.pointerId);
+      const x0 = e.clientX, w0 = now(), n = k === 'bench' ? 1 : Math.max(1, columnsNow.right);
+      const move = ev => put(k, w0 + way * (ev.clientX - x0) / n);
+      const up = () => { grip.removeEventListener('pointermove', move); for (const t of ['pointerup', 'pointercancel']) grip.removeEventListener(t, up); done(); };
+      grip.addEventListener('pointermove', move); for (const t of ['pointerup', 'pointercancel']) grip.addEventListener(t, up);
+    });
+    grip.addEventListener('dblclick', () => { put(k, PANEL_W); done(); });
+    grip.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault(); e.stopPropagation(); put(k, now() + way * (e.key === 'ArrowRight' ? 24 : -24)); done();
+    });
+  }
+  window.addEventListener('resize', () => { const C = columnsNow; if (C) panelColumns(C.grid, phoneSheet(), C.bench, C.right); });
+}
 export function setPanelClosed(v) { if (!v) hidBy = null; return (panelClosed = v); }
 /* View › Side panels, ticked while a panel is out: it puts them all away (the Bench panel, the selection's, the pinned ones),
    the selection kept, and brings back what it put away, or what a × closed last. They stay away, whatever is picked, till
@@ -909,13 +955,12 @@ export function renderPanel() {
   const grid = mainPanel.parentElement, right = (mainShows ? 1 : 0) + (hidBy ? 0 : pins.length);
   grid.style.setProperty('--rt-cols', String(Math.max(1, right)));
   grid.classList.toggle('rt-nopanel', !right && !benchShows);          // the bench across the whole width
-  grid.style.gridTemplateColumns = phone ? '' : (benchShows ? '330px ' : '') + 'minmax(240px, 1fr)' + (right ? ' repeat(' + right + ', 330px)' : '');
+  panelColumns(grid, phone, benchShows, right);
   if (benchShows) { renderInto(benchBox, null); holdScroll(benchBox, benchScroll); }
   // (another part's panel starts at its top; the same one's keeps its place)
   const now = panelOf();
-  if (now !== mainFor) { mainFor = now; freshPick = true; mainPanel._hold = null; mainPanel.scrollTop = 0; }
+  if (now !== mainFor) { mainFor = now; mainPanel._hold = null; mainPanel.scrollTop = 0; }
   if (mainShows) renderInto(mainPanel, sel);
-  freshPick = false;
   mainPanel.classList.toggle('rt-tall', sheetTall);
   // newly selected on a phone: kept clear of the sheet
   if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); if (opens && !phone) showBesidePanel(selection().length ? selection().map(e => e.id) : [sel.id]); requestRender(); }
@@ -1032,7 +1077,7 @@ export function showSection(name) {
   if (panelsAsked()) renderPanel();
   const look = () => [...mainPanel.querySelectorAll('.rt-sech')].find(q => q.textContent.trim() === name), sel = selected();
   let h3 = look();
-  if (!h3 && sel && twoSided(sel) && vs(sel).screenTab !== 'params') { panelSide = 'setup'; showSide(sel, 'setup'); renderPanel(); h3 = look(); }      // (on its Setup, with its Readout open)
+  if (!h3 && sel && twoSided(sel) && vs(sel).screenTab !== 'params') { showSide(sel, 'setup'); renderPanel(); h3 = look(); }      // (on its Setup, with its Readout open)
   if (!h3) return false;
   if (h3.parentElement.classList.contains('shut')) h3.click();
   h3.scrollIntoView({ block: 'start' });
@@ -1136,6 +1181,12 @@ function suppressedPanel(el) {
    own to seat the optic in it or change it, and the way to take the optic out again. */
 /* A stock holder put under an optic, or taken away (core/holders.js): its pieces are bodies grouped with the optic,
    so it is a mounted optic as one with imported hardware is. One step for Undo. */
+/* (a part of a plain group given a holder: the group becomes the larger one, and the part a mounted optic in it) */
+function ownGroup(o) {
+  const g = o.group; if (!g || asmOf(o) || holderAll(o)) return;
+  const mates = project.elements.filter(e => e.group === g && e.bench === o.bench);
+  if (mates.length > 1) for (const e of mates) { e.within = e.within || g; delete e.group; }
+}
 export function setStockHolder(o, style, step = true) {      // (step false: part of a change that has opened its own Undo step)
   if (step) checkpoint();
   const was = holderAll(o), old = was ? was.bodies.concat(was.dupes || []).filter(b => b.stock) : [];      // (its suppressed pieces too)
@@ -1144,7 +1195,7 @@ export function setStockHolder(o, style, step = true) {      // (step false: par
     holderHold(o, style);
     const made = holderBodies(o, zOf(o), style, { imperial: project.hardware === 'imperial' });
     if (!made) toast(o.name + ' has no holder to stand in at this height');
-    else { if (!o.group) o.group = 'g' + uid().slice(1); for (const m of made) project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group }))); }
+    else { ownGroup(o); if (!o.group) o.group = 'g' + uid().slice(1); for (const m of made) project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group, within: o.within }))); }
   }
   if (!style) delete o.held;
   applyHolders();           // (its holder's settings, o.held, are there for its panel)
@@ -1157,7 +1208,7 @@ export function setStockHolder(o, style, step = true) {      // (step false: par
    it, stock or imported. H: the mounted optic it is, or null */
 const HOLDS = { fixed: () => 'This holder holds it level: its tip and roll stay at 0. Its Angle is the post turned in its holder.',
   kin: o => (holderKind(o) === 'ring'
-    ? 'This holder tips it and tilts it, up to ' + kinLimit(o) + '° either way each, on its two adjusters, about the ball at the plate’s corner. Its Angle is Post + Tilt: typed there, a change within the adjuster’s reach is the Tilt, and a larger one puts the holder down again facing the new way.'
+    ? 'This holder tips it and tilts it, up to ' + kinLimit(o) + '° either way each, on its two adjusters, about the ball at the plate’s corner, so its X and Y move as it tilts, and its height as it tips. Its Angle is Post + Tilt: typed there, a change within the adjuster’s reach is the Tilt, and a larger one puts the holder down again facing the new way.'
     : 'This holder tips it and rolls it, up to ' + KIN_TIP + '° either way each, on its two adjusters, about the ball at the plate’s corner. Its Angle is the post turned in its holder.'),
   turn: () => 'This holder lets it turn about its own axis (its roll), the ring turning with it. Its tip stays at 0. Its Angle is the post turned in its holder.' };
 function holderSection(o, H) {
@@ -1227,7 +1278,6 @@ function renderPanelBody(el) {
 
   if (el.suppressed) { suppressedPanel(el); return; }
   const asTable = tablePart(el), sided = twoSided(el);
-  if (sided && freshPick && panelSide && panel === mainPanel) showSide(el, panelSide);
   const reading = sided && vs(el).screenTab !== 'params';
   // (a readout tab, Rays, Diffraction, Pulse…, starts with its own view: no Name row there)
   const onSub = reading;
@@ -1247,6 +1297,10 @@ function renderPanelBody(el) {
   pinTitle(title, el.id, () => selectEl(el));
   panel.append(title);
   if (locked) panel.append(h('div', { class: 'rt-locknote' }, 'Locked as designed in ' + des.name + '. Open the padlock to edit here, or open its lens design.'));
+  // (also on the Bench panel's first line, out of sight while a part is picked in a narrow window)
+  const meets = h('p', { class: 'rt-locknote', hidden: '' });
+  bindSync(meets, () => { const L = overlapsOf(el); meets.hidden = !L.length; sayText(meets, L.length ? 'Overlaps ' + L.slice(0, 3).join(', ') + (L.length > 3 ? ' and ' + (L.length - 3) + ' more' : '') + ': two solid parts in one place.' : ''); });
+  panel.append(meets);
   const sides = sided ? sideSwitch(el) : null;
   if (sides) panel.append(sides);
   const asm = assumedBox(el);
@@ -1333,7 +1387,7 @@ function renderPanelBody(el) {
     const own = ownTabs(el), n = splitSides(from, own && reading ? mid : undefined, reading);
     // (nothing of the light is read off it: its panel is its settings alone)
     if (!own && !n) {
-      if (reading) { vs(el).screenTab = 'params'; freshPick = false; refs = []; renderPanelBody(el); return; }
+      if (reading) { vs(el).screenTab = 'params'; refs = []; renderPanelBody(el); return; }
       sides.remove();
     }
     if (reading && (el.type !== 'detector' || horn || vs(el).screenTab === 'figs') && (el.type !== 'particle' || vs(el).screenTab === 'scatter')) { const box = panel.querySelector('.rt-readout'), scan = scanRow(el);      // (with the figures it scans)

@@ -1,9 +1,10 @@
 import { frame, toWorld } from '../../core/mask.js';
 import { lastTrace } from '../../engines/trace.js';
-import { CCD_BAYER, arrDepth, ccdHeight, ccdWidth } from '../../parts/ccd.js';
+import { CCD_BAYER, arrDepth, ccdBody, ccdHeight, ccdWidth } from '../../parts/ccd.js';
 import { tileSag } from '../../core/lenslets.js';
 import { lensletTicks } from './cube.js';
-import { wfsSection, wfsSetup } from './wfs.js';
+import { autoBox, wfsSection, wfsSetup } from './wfs.js';
+import { fmtBox } from '../../core/format.js';
 import { SPEC_SENSORS } from '../../parts/spectrometer.js';
 import { ccdGain, ccdNoise } from '../../core/ccd.js';
 import { ccdReadLater, ccdSensorOf, ccdWhole } from '../../engines/ccd.js';
@@ -21,6 +22,7 @@ import { setProp } from '../say.js';
 export const CCD_BACK = 1.2;                     // mm: the chip and its carrier behind the face, as drawn
 
 function drawCcd(el, sel) {
+  // (its body is drawn under this, from above; here what is in the front of it)
   const L = ccdWidth(el) / 2, k = 1 / V().scale, f = frame(el);
   if (el.arr) {
     // the plate of lenslets on its face, and its pixels behind it
@@ -48,7 +50,7 @@ function drawCcd(el, sel) {
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   for (const t of hits) { if (t.chief) continue; const [x1, y1] = toWorld(f, 0, t.y); ctx.fillRect(sx(x1) - 1.5, sy(y1) - 1.5, 3, 3); }
 }
-const hitCcd = (el, lx, ly, tol) => lx <= tol + 0.4 && lx >= -arrDepth(el) - CCD_BACK - tol && Math.abs(ly) <= ccdWidth(el) / 2 + 0.6 + tol;
+const hitCcd = (el, lx, ly, tol) => { const [x0, , y0, y1] = ccdBody(el); return lx <= tol + 0.4 && lx >= x0 - tol && ly >= y0 - tol && ly <= y1 + tol; };
 
 const ccdFmtMw = v => { if (!(v > 0)) return '0 mW'; for (const [k, u] of [[1, 'mW'], [1e-3, 'µW'], [1e-6, 'nW'], [1e-9, 'pW']]) if (v >= k) return +(v / k).toPrecision(3) + ' ' + u; return +(v * 1e12).toPrecision(3) + ' fW'; };
 const ccdFmtN = v => (v >= 1e6 ? v.toExponential(2) : String(+v.toPrecision(4)));
@@ -152,17 +154,19 @@ function ccdPanel(el) {
     ...(colour ? [{ name: 'Red centre', path: 'fR', unit: 'nm' }, { name: 'Green centre', path: 'fG', unit: 'nm' }, { name: 'Blue centre', path: 'fB', unit: 'nm' },
       { name: 'Filter width', path: 'fW', unit: 'nm', title: 'Each filter’s full width at half maximum: a Gaussian passband.' }, { name: 'Filter peak', path: 'fT', unit: '%', title: 'Each filter’s transmission at its centre.' }] : []),
   ]));
+  // (a wavefront sensor whose exposure the light sets: the one here, and what goes by it, is not the one used)
+  const auto = !!(el.arr && el.arr.auto);
   panel.append(h('h3', null, 'Charge and read-out'), propTable(el, [
-    { name: 'Exposure', path: 'exposure', unit: 'ms' },
+    auto ? { name: 'Exposure', read: () => 'auto', unit: 'ms', title: 'Set by the light. What it comes to is in its Readout. To set it by hand, untick Exposure set by the light, under Reading.' } : { name: 'Exposure', path: 'exposure', unit: 'ms' },
     { name: 'Full well', path: 'well', unit: 'e⁻', title: 'The electrons a pixel holds. More is drained away: neighbours do not bloom.' },
     { name: 'Dark current', path: 'dark', unit: 'e⁻/s', title: 'Each pixel’s, with no light.' },
     { name: 'Read noise', path: 'read', unit: 'e⁻', title: 'rms, each time a pixel is read.' },
     { name: 'Bit depth', path: 'bits', opts: { noSweep: true } },
-    { name: 'Gain', path: 'gain', unit: 'e⁻/count', dflt: 0, opts: { blank: 0, placeholder: 'well on range' }, title: 'Electrons a count. Blank: the full well lands on the converter’s last count.' },
+    { name: 'Gain', path: 'gain', unit: 'e⁻/count', dflt: 0, opts: { ...autoBox }, title: 'Electrons a count. auto, or left blank: the full well lands on the converter’s last count.' },
     { name: 'Offset', path: 'offset', unit: 'counts', title: 'What a pixel reads with no light, so the read noise is not cut off at nought.' },
-    { name: 'Gain used', unit: 'e⁻/count', read: () => (el.gain > 0 ? null : String(+ccdGain(S()).toPrecision(4))) },
-    { name: 'Dark charge an exposure', unit: 'e⁻', read: () => String(+(el.dark * el.exposure * 1e-3).toPrecision(3)) },
-    { name: 'Noise in the dark', unit: 'e⁻', read: () => String(+ccdNoise(S(), 0).toPrecision(3)), title: 'rms: the dark charge’s shot noise, the read noise and the step between counts.' },
+    { name: 'Gain used', unit: 'e⁻/count', read: () => (el.gain > 0 ? null : fmtBox(+ccdGain(S()).toPrecision(4))) },
+    auto ? null : { name: 'Dark charge an exposure', unit: 'e⁻', read: () => fmtBox(+(el.dark * el.exposure * 1e-3).toPrecision(3)) },
+    { name: 'Noise in the dark', unit: 'e⁻', read: () => fmtBox(+ccdNoise(S(), 0).toPrecision(3)), title: 'rms: the dark charge’s shot noise, the read noise and the step between counts.' },
     { name: 'Dynamic range', unit: 'dB', read: () => (20 * Math.log10(el.well / ccdNoise(S(), 0))).toFixed(1), title: 'The full well over the noise in the dark.' },
   ]));
   panel.append(helpLine('What it reads, and how.', ['Each beam arrives as its diffracted field on the face, added up over each pixel’s sensitive area; a lamp, which has no field, arrives ray by ray. The watts become photons, the photons electrons at the quantum efficiency, with shot noise; dark charge adds; the well clips; the read adds its noise; the converter gives whole counts. Its Readout shows one exposure.']));

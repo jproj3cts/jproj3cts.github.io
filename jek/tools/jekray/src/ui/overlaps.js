@@ -110,3 +110,5 @@ export function overlapRows() {
   const O = overlapping(); if (!O.length) return [];
   return [['Parts overlapping', O.slice(0, 3).map(([a, b]) => a.name + ' and ' + b.name).join('; ') + (O.length > 3 ? '; and ' + (O.length - 3) + ' more' : '')]];
 }
+/* the names of the parts one part stands in, for its own panel */
+export const overlapsOf = el => (SOLID.has(el.type) ? overlapping().filter(p => p.includes(el)).map(([a, b]) => (a === el ? b : a).name) : []);

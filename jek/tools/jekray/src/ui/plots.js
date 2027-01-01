@@ -1,3 +1,4 @@
+import { lightShare } from './readouts.js';
 import { tightFaces } from '../core/geometry.js';
 import { fmtGHz, fmtLen, fmtWl } from '../core/format.js';
 import { GLASS, absorbRange, glassKey, matLabel, refIndex, glassInfo, glassSearch } from '../core/glass.js';
@@ -123,7 +124,7 @@ export function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
     c.fillText(t.text, x0 - 5, p); last = p - 5;
   }
   const titleY = axisTitle(sy, ty.unit);
-  if (titleY && A.t >= 16) {
+  if (titleY && A.t >= 16) {                                      // (opt.titleAt: over a key to the curves, which is over the plot)
     // clear of the top tick's label, and of the sync button in the corner: a long title shrinks, then is cut short
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     const room = opt.titleRoom || (c.canvas.clientWidth || right + 6) - 30;
@@ -132,9 +133,57 @@ export function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
     // (its unit is kept: what is cut short is the name before it)
     const unit = (/(, [^,()]+| \([^()]*\))$/.exec(titleY) || [''])[0], end = '\u2026' + unit;
     if (c.measureText(t).width > room) { t = titleY.slice(0, titleY.length - unit.length); while (c.measureText(t + end).width > room && t.length > 4) t = t.slice(0, -1); t = t.trimEnd() + end; }
-    c.fillText(t, 2, A.t - 8);
+    c.fillText(t, 2, opt.titleAt || A.t - 8);
   }
   c.restore();
+}
+
+/* The key to a plot's curves, in rows between the up axis's title and the plot (over the curves it hid them): items
+   { name, colour, dash, faint, or dot or ring for plotted points }. keyRows lays them out for the plot's width, before its canvas is sized for them */
+const KEY_ROW = 13, KEY_TOP = 29, KEY_SWATCH = 18;
+export function keyRows(c, w, items) {
+  c.save(); c.font = axisFont();
+  const at = []; let x = 2, row = 0;
+  for (const S of items.length > 1 ? items : []) {
+    const wt = KEY_SWATCH + 4 + c.measureText(S.name).width;
+    if (x > 2 && x + wt > w - 4) { x = 2; row++; }
+    at.push({ S, x, row }); x += wt + 10;
+  }
+  c.restore();
+  return { at, h: at.length ? KEY_ROW * (row + 1) : 0, top: 26 + (at.length ? KEY_ROW * (row + 1) : 0), titleAt: 18 };
+}
+export function drawCurveKey(c, K) {
+  c.save(); c.font = axisFont(); c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 1.5;
+  for (const { S, x, row } of K.at) {
+    const y = KEY_TOP + KEY_ROW * row;
+    c.strokeStyle = S.colour; c.setLineDash(S.dash ? [4, 3] : S.faint ? [1, 3] : []);
+    c.beginPath();
+    if (S.dot || S.ring) { c.arc(x + KEY_SWATCH - 5, y, S.dot ? 1.8 : 3.4, 0, 2 * Math.PI); c.fillStyle = S.colour; if (S.dot) c.fill(); else c.stroke(); } else { c.moveTo(x, y); c.lineTo(x + KEY_SWATCH, y); c.stroke(); }
+    c.fillStyle = getCss('--jek-ink-soft'); c.fillText(S.name, x + KEY_SWATCH + 4, y);
+  }
+  c.restore();
+}
+/* The value at the pointer, on a line of its own under a plot: each draw leaves cv._at, the words for a point of the canvas */
+export function plotReading(cv) {
+  const line = h('div', { class: 'rt-lread mono', 'aria-live': 'off', 'data-at': '' }, '\u00a0');
+  let at = null;
+  cv._reads = () => { const t = at && cv._at && cv._at(...at) || '\u00a0'; if (line.textContent !== t) line.textContent = t; };
+  cv.addEventListener('pointermove', e => { const q = cv.getBoundingClientRect(); at = [e.clientX - q.left, e.clientY - q.top]; cv._reads(); });
+  cv.addEventListener('pointerleave', () => { at = null; cv._reads(); });
+  return line;
+}
+/* the words for the plotted point nearest the pointer, within reach (px) of it: pts { px, py, say } */
+export function nearestSaid(pts, x, y, reach = 16) {
+  let best = null, d = reach * reach;
+  for (const q of pts) { const e = (q.px - x) ** 2 + (q.py - y) ** 2; if (e < d) { d = e; best = q; } }
+  return best ? best.say() : '';
+}
+/* a curve's height at x, between its two points either side; null off its ends */
+function curveAt(xs, ys, x) {
+  const n = xs.length; if (!(n > 1) || x < xs[0] || x > xs[n - 1]) return null;
+  let i = 1; while (i < n - 1 && xs[i] < x) i++;
+  const f = (x - xs[i - 1]) / ((xs[i] - xs[i - 1]) || 1);
+  return ys[i - 1] + f * (ys[i] - ys[i - 1]);
 }
 
 /* ---------- Matching one plot's axes on the others like it ----------
@@ -297,6 +346,8 @@ function plotSaveBtns(cv, more) {
   // one Free account badge for them all, the reason in each one's title (more: another save beside them, a part's Data)
   return acctMark(h('span', { class: 'rt-save' }, b('PNG', 'png', 'Save this plot as a picture'), b('CSV', 'csv', 'Save the numbers behind this plot'), more || null), 'save plots');
 }
+/* ...of figures with no picture: CSV alone */
+export function csvSaveRow(node, title) { const r = h('div', { class: 'rt-zoom rt-saverow', hidden: '' }, acctMark(h('span', { class: 'rt-save' }, h('button', { class: 'rt-zb', type: 'button', title, onclick: () => savePlot(node, 'csv') }, 'CSV')), 'save plots')); node._saveRow = r; return r; }
 export function plotSaveRow(cv, hidden, more) { const r = h('div', { class: 'rt-zoom rt-saverow' }, plotSaveBtns(cv, more)); r.hidden = !!hidden; cv._saveRow = r; return r; }
 export function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       // (beside: a button that goes next to Reset)
   // curves that rise from zero stretch up and down from their baseline, wherever the cursor is
@@ -305,7 +356,8 @@ export function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       
   const xAt = Z => { const F = Z.freeze && Z.freeze.x || cv._full && cv._full.x; return F && F[0] === 0 && Z.cx - 0.5 / Z.kx < 1e-9 ? 0 : 0.5; };
   const area = () => cv._area || { l: 0, t: 0, w: cv.clientWidth || 1, h: cv.clientHeight || 1 };
   const tip = 'Ctrl+scroll, or pinch, to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan, double-click to reset. Scroll alone moves the panel';
-  cv.style.cursor = 'crosshair'; cv.title = tip;
+  // (the plot's own tip is short: the whole of it, over a map, hid the map. It is on the row of buttons)
+  cv.style.cursor = 'crosshair'; cv.title = cv._reads ? 'Ctrl+scroll to zoom, drag to pan' : tip;
   cv.addEventListener('wheel', e => {
     if (!(e.ctrlKey || e.metaKey)) return;
     const Z = getZ(); if (!Z) return;
@@ -425,7 +477,7 @@ export function diffractionSection(el, more) {
     cv.style.opacity = box.style.opacity = late ? '0.5' : '';
     // (nothing to draw: why, where the plot would be, and no plot or buttons for it. Its field on the way: the plot keeps its place)
     const none = !D && !busy;
-    why.hidden = !none; frame.hidden = zoom.hidden = none;
+    why.hidden = !none; frame.hidden = zoom.hidden = reads.hidden = none;
     if (!D) {
       keyBox.style.display = 'none';
       if (none) scaleRow.style.display = 'none';
@@ -438,7 +490,7 @@ export function diffractionSection(el, more) {
     drawDiff(cv, D, el, busy);
     const two = !D.symmetric;
     const rows2 = [];
-    if (keyed) keyBox.replaceChildren(...diffKey(vs(el).diffView, el));
+    if (keyed) keyBox.replaceChildren(...diffKey(vs(el).diffView, el, D));
     if (vs(el).diffView === 'phase') {
       rows2.push(['Phase of', D.launches > 1 ? 'the strongest beam\u2019s laser' : 'the light'], ['Along', 'its polarisation at its brightest point']);
     }
@@ -446,7 +498,7 @@ export function diffractionSection(el, more) {
     // (a sweep's steps are rendered without it: worked out once the sweep is paused, engines/pd-cavity.js strehlLater)
     rows2.push(['Strehl ratio', D.strehlLeft ? (playing.size ? 'when paused' : 'working it out\u2026') : D.strehl === null ? 'n/a' : String(+D.strehl.toPrecision(4))]);
     rows2.push(['Peak irradiance', (+D.peak.toPrecision(4)) + ' /mm\u00b2 per unit power' + (D.lasers > 1 && D.laser ? ' of ' + D.laser.name : '')]);
-    rows2.push(['Power arriving', pctTxt(100 * D.power)]);
+    rows2.push(['Power arriving', lightShare(el, 100 * D.power)]);
     if (D.interference !== null) rows2.push(['Interference', (+(100 * D.interference).toPrecision(4)) + '% of the incoherent sum']);
     if (D.visibility !== null) rows2.push(['Fringe visibility', String(+D.visibility.toPrecision(3))]);
     if (D.vector) {
@@ -493,7 +545,7 @@ export function diffractionSection(el, more) {
         : 'the light from its steepest part lands in the wrong place and these figures are only roughly right. ')
       + steepHint(D.engine === 'round', gaussSrcs(), 'Raise the source\u2019s grid points') + '.' : '';
     if (vs(el).diffView === 'phase') notes.unshift('The phase of the field across the screen, \u2212\u03c0 to \u03c0 as hue, brightness by its amplitude: taken along the polarisation of its brightest point, whose phase is zero. A beam meeting the screen at an angle shows tilt fringes; a diverging or converging one, rings of its curvature; a vortex, its turns of phase round a dark core.' + (D.launches > 1 ? ' Only the strongest laser\u2019s light has a phase here; the others add to the irradiance alone.' : ''));
-    if (vs(el).diffView === 'pol') notes.unshift('The polarisation at each point: the colour is how circular it is (S3/S0: red right-handed, blue left-handed, white linear), its brightness the irradiance, and each ellipse the shape the field traces there, its long axis the direction of the polarisation (across the map is in the bench plane, p; up it, out of the plane, s). Separate lasers add as Stokes parameters, so where they overlap the light is partly polarised and the ellipses shrink by its degree of polarisation.');
+    if (vs(el).diffView === 'pol') notes.unshift('The polarisation at each point: the colour is how circular it is (S3/S0: red right-handed, blue left-handed, white linear), its brightness the irradiance, and each ellipse the shape the field traces there, its long axis the direction of the polarisation (across the map is in the bench plane, p; up it, out of the plane, s). Separate lasers add as Stokes parameters, so where they overlap the light is partly polarised and the ellipses shrink by its degree of polarisation. Light less than 5% polarised has none, and is white as well.');
     if (late) notes.push('Updating\u2026');
     box.replaceChildren(...(steep ? [h('p', { class: 'note' }, steep)] : []), h('dl', null, ...rows2.flatMap(([a, b2]) => [h('dt', null, a), h('dd', null, b2)])),
       ...notes.map(t => h('p', { class: 'note' }, t)));
@@ -501,15 +553,18 @@ export function diffractionSection(el, more) {
   const getZ = () => plotZoom(el, vs(el).diffView), redraw = () => { const { D, busy } = diffractionLater(el); drawDiff(cv, D, el, busy); };
   const why = h('p', { class: 'rt-plotnone', hidden: true }), frame = plotFrame(cv, () => 'diff-' + vs(el).diffView, getZ, redraw);
   // (no zoom while nothing is drawn: the plot would come up later zoomed to where the wheel had been)
-  const zoom = zoomControls(cv, () => (cv._full ? getZ() : null), redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more, face);
-  panel.append(tabs, scaleRow, why, frame, keyBox, curveKey, zoom, box);
+  const reads = plotReading(cv), zoom = zoomControls(cv, () => (cv._full ? getZ() : null), redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more, face);
+  panel.append(tabs, scaleRow, why, frame, reads, keyBox, curveKey, zoom, box);
   bindSync(cv, refresh);
 }
 
+/* light less polarised than this is drawn and named as unpolarised */
+const UNPOL = 0.05;
 /* the line under the curves (Profiles, MTF, Enclosed energy): which line is which way and, with more than one light
    arriving, whose curves they are and where their 0 is */
 function curveWords(D, view) {
-  if (['map', 'phase', 'pol'].includes(view)) return '';
+  if (view === 'pol') return D.dop !== null && D.dop < UNPOL ? 'This light is unpolarised, so no ellipses are drawn on it: white is no polarisation here.' : '';
+  if (view === 'map' || view === 'phase') return '';
   const out = [], bands = (D.map.bands || []).length;
   if (!D.symmetric && view !== 'ee') out.push('Solid: in the bench plane. Dashed: out of it.');
   if (D.laser && (D.lasers > 1 || bands > 1 || D.moments > 1 || D.arrivals > (D.unpol ? 2 : 1))) {
@@ -523,7 +578,7 @@ function phaseRgb(ph, a) {
   const v = Math.max(0, Math.min(1, a));
   return [f(5), f(3), f(1)].map(x => Math.round(255 * v * (0.15 + 0.85 * x)));
 }
-/* how circular the light is (S3/S0: -1 blue, left-handed; 0 white, linear; +1 red, right-handed), by its brightness */
+/* how circular the light is (S3/S0: -1 blue, left-handed; 0 white, linear or unpolarised; +1 red, right-handed), by its brightness */
 function polRgb(c, a) {
   c = Math.max(-1, Math.min(1, c || 0)); const v = Math.max(0, Math.min(1, a));
   const rgb = c >= 0 ? [235, 235 - 175 * c, 235 - 195 * c] : [235 + 190 * c, 235 + 120 * c, 235];
@@ -531,14 +586,14 @@ function polRgb(c, a) {
 }
 /* the key under the phase and polarisation maps */
 /* (a map's: its colours against the brightest point, in dB on a logarithmic scale) */
-function diffKey(view, el) {
+function diffKey(view, el, D) {
   const bar = document.createElement('canvas'); bar.width = 240; bar.height = 1;
   const g = bar.getContext('2d'), im = g.createImageData(240, 1);
   for (let i = 0; i < 240; i++) { const t = i / 239, q = view === 'map' ? magma(t) : view === 'phase' ? phaseRgb(-Math.PI + 2 * Math.PI * t, 1) : polRgb(2 * t - 1, 1); im.data.set([q[0], q[1], q[2], 255], i * 4); }
   g.putImageData(im, 0, 0);
   // (while sweeps or drives play the map's scale is the whole sweep's or cycle's, unless each step's own is asked for: holdScale)
   const dB = 10 * fieldDec(el.mapScale), top = sweepTop(el) || (playing.size || cycleShown() ? 'this step\u2019s peak' : 'the peak');
-  const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, ' + top]] : [[0, '0'], [0.5, 'half'], [1, top]]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
+  const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, ' + top]] : [[0, '0'], [0.5, 'half'], [1, top]]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, D && D.dop !== null && D.dop < UNPOL ? 'unpolarised' : 'not circular'], [1, 'right circular']];
   return [bar, h('div', { class: 'tk' }, ...ticks.map(([f, t]) => h('span', { style: 'left:' + (100 * f) + '%' }, t)))];
 }
 /* A map's picture, a pixel a sample, kept with the map for as long as it is asked for in the same way (view, peak, decades):
@@ -586,7 +641,7 @@ export function drawDiff(cv, D, el, late) {
   const dpr = cv._dpr || window.devicePixelRatio || 1, view = vs(el).diffView, Z = plotZoom(el, view);
   const w = cv.clientWidth || 280, square = ['map', 'phase', 'pol'].includes(view);
   const c = cv.getContext('2d');
-  cv._full = null; cv._csv = null;
+  cv._full = null; cv._csv = null; cv._at = null;
   updateSyncButtons();
   const size = hgt => {
     cv.style.height = hgt + 'px';
@@ -651,6 +706,7 @@ export function drawDiff(cv, D, el, late) {
         const q = j * M + i, S0 = P.v[q];
         if (!(S0 > 0.04 * pk)) continue;
         const S1 = P.s1[q], S2 = P.s2[q], S3 = P.s3[q], Sp = Math.hypot(S1, S2, S3), dop = Math.min(1, Sp / S0);
+        if (dop < UNPOL) continue;                     // (what is left of an unpolarised beam's halves is no ellipse: it drew dots)
         const psi = 0.5 * Math.atan2(S2, S1), chi = 0.5 * Math.asin(clamp(S3 / (Sp || 1), -1, 1));
         const a = 0.42 * cell * dop * Math.sqrt(Math.min(1, S0 / pk) * 0.6 + 0.4), x = ux(mu((i + 0.5) / M)), y = vy(mv((j + 0.5) / M));
         c.beginPath(); c.ellipse(x, y, Math.max(0.6, a * Math.cos(chi)), Math.max(0.6, a * Math.abs(Math.sin(chi))), -psi, 0, 2 * Math.PI); c.stroke();
@@ -666,11 +722,23 @@ export function drawDiff(cv, D, el, late) {
       c.fillStyle = '#ffd9a8'; say.forEach((t, i) => c.fillText(t, A.l + 6, A.t + 3 + lh * (i + 0.5), side - 12)); c.restore();
     }
     drawAxes(c, A, [xa, xb], [ya, yb], sx, sy, { noGrid: true });
+    cv._at = (x, y) => {
+      const u = xa + (x - A.l) / side * (xb - xa), v = yb - (y - A.t) / side * (yb - ya);
+      if (x < A.l || x > A.l + side || y < A.t || y > A.t + side) return '';
+      const at = fmtLen(u) + ' along, ' + fmtLen(v) + ' up: ', i = Math.floor((u - u0) / (u1 - u0) * M), j = Math.floor((v - v0) / (v1 - v0) * M);
+      if (i < 0 || j < 0 || i >= M || j >= M) return at + 'outside the light';
+      const q = j * M + i, share = pctTxt(peak > 0 ? 100 * P.v[q] / peak : 0) + ' of its peak';
+      if (view === 'phase' && P.ph) return at + 'phase ' + (+(P.ph[q] / Math.PI).toFixed(2) || 0) + '\u03c0';
+      if (view === 'pol' && P.s3) {
+        const S0 = P.v[q], dop = S0 > 0 ? Math.min(1, Math.hypot(P.s1[q], P.s2[q], P.s3[q]) / S0) : 0;
+        return at + (!(S0 > 0) ? 'dark' : dop < UNPOL ? 'unpolarised' : pctTxt(100 * dop) + ' polarised, S3/S0 ' + (+(P.s3[q] / S0).toFixed(2) || 0));
+      }
+      return at + share;
+    };
+    if (cv._reads) cv._reads();
     updateSyncButtons();
     return;
   }
-  const hgt = 150;
-  size(hgt);
   const series = [];
   let xs0, xs1, sx = { kind: 'len' }, top = 1, marker = null, yName = 'of the peak';
   if (view === 'mtf') {
@@ -701,7 +769,10 @@ export function drawDiff(cv, D, el, late) {
   // up is always a share of the full scale, so plots of different screens compare by shape
   const [xa, xb] = zoomRange(Z, 'x', xs0, xs1), [fa, fb] = zoomRange(Z, 'y', 0, 1);
   const sy = { kind: 'plain', title: yName };
-  const A = plotArea(c, w, hgt, [fa, fb], sy);
+  for (const S of series) S.colour = S.faint ? inkA(0.45) : getCss(S.dash ? '--jek-orange' : '--jek-cyan');
+  const K = keyRows(c, w, series), hgt = 150 + K.h;
+  size(hgt);
+  const A = plotArea(c, w, hgt, [fa, fb], sy, { top: K.top });
   cv._area = A; cv._full = { x: [xs0, xs1], y: [0, 1], top };
   const X = v => A.l + (v - xa) / ((xb - xa) || 1) * A.w;
   const Y = v => A.t + A.h - (v / (top || 1) - fa) / ((fb - fa) || 1) * A.h;
@@ -712,7 +783,7 @@ export function drawDiff(cv, D, el, late) {
     c.moveTo(X(marker), A.t); c.lineTo(X(marker), A.t + A.h); c.stroke(); c.setLineDash([]);
   }
   for (const S of series) {
-    c.strokeStyle = S.faint ? 'rgba(0,0,0,0.25)' : getCss('--jek-cyan');
+    c.strokeStyle = S.colour;
     c.lineWidth = S.faint ? 1 : 1.5;
     c.setLineDash(S.dash ? [4, 3] : S.faint ? [1, 3] : []);
     c.beginPath();
@@ -720,22 +791,23 @@ export function drawDiff(cv, D, el, late) {
     c.stroke();
   }
   c.restore();
-  // what each line is: the upright one named beside it, and more than one curve in a list at the right
+  drawCurveKey(c, K);
+  // (the upright line is named beside it)
   c.font = axisFont(); c.textBaseline = 'middle'; c.fillStyle = getCss('--jek-ink-soft');
-  let ly = A.t + 7;
-  if (series.length > 1) for (const S of series) {
-    const wt = c.measureText(S.name).width, xr = A.l + A.w - 4;
-    c.textAlign = 'right'; c.fillText(S.name, xr, ly);
-    c.strokeStyle = S.faint ? 'rgba(0,0,0,0.45)' : getCss('--jek-cyan'); c.lineWidth = 1.5; c.setLineDash(S.dash ? [4, 3] : S.faint ? [1, 3] : []);
-    c.beginPath(); c.moveTo(xr - wt - 24, ly); c.lineTo(xr - wt - 5, ly); c.stroke(); ly += 12;
-  }
   c.setLineDash([]);
   if (marker > 0 && marker > xa && marker < xb) {      // (a slit has no Airy radius)
     const t = 'Airy radius ' + fmtLen(marker), x = X(marker), left = x + 5 + c.measureText(t).width > A.l + A.w;
-    c.textAlign = left ? 'right' : 'left'; c.fillText(t, x + (left ? -5 : 5), view === 'ee' ? A.t + A.h - 8 : ly);
+    c.textAlign = left ? 'right' : 'left'; c.fillText(t, x + (left ? -5 : 5), view === 'ee' ? A.t + A.h - 8 : A.t + 7);
     cv._mark = t;
   }
-  drawAxes(c, A, [xa, xb], [fa, fb], sx, sy);
+  drawAxes(c, A, [xa, xb], [fa, fb], sx, sy, { titleAt: K.titleAt });
+  cv._at = (x, y) => {
+    const v = xa + (x - A.l) / A.w * (xb - xa);
+    if (x < A.l || x > A.l + A.w || y < A.t || y > A.t + A.h) return '';
+    const got = series.map(S => [S.name, curveAt(S.x, S.y, v)]).filter(q => q[1] !== null);
+    return (sx.kind === 'len' ? fmtLen(v) : (+v.toPrecision(4)) + ' lp/mm') + ': ' + (got.length ? got.map(([n, q]) => (series.length > 1 ? n.replace(/^MTF /, '').replace('in the plane', 'in plane').replace('out of the plane', 'out').replace('diffraction limit', 'limit') + ' ' : '') + (+(view === 'mtf' || view === 'ee' ? q : q / (top || 1)).toFixed(3))).join(', ') + (view === 'mtf' ? '' : ' ' + yName) : 'past the curves');
+  };
+  if (cv._reads) cv._reads();
   updateSyncButtons();
 }
 

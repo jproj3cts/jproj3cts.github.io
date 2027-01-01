@@ -14,7 +14,7 @@ export const GROUP_ICONS = {
     'Shaping and filtering': '<path d="M12 2v7M12 15v7M9 9h6M9 15h6"/><path class="a" d="M2 12h20"/>',
     'Active and atomic': '<path class="g" d="M4 8h16v8H4z"/><path class="a" d="M1 12h22"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/>',
     'Modulators': '<path class="g" d="M8 5h8v14H8z"/><path class="dim" d="M8 9h8M8 15h8"/><path class="a" d="M1 12h7M16 12h7M16 11l6-5"/>',
-    'Tabs': '<path d="M3 5h7l2 3h9v11H3z"/><path class="a" d="M7 13h9M13 10l3 3-3 3"/>',
+    'Tabs': '<path d="M8 3v10M16 11v10"/><path class="dim" d="M8 8l8 8"/><path class="a" d="M1 8h7M16 16h7M20 13l3 3-3 3"/>',
   },
   fibre: {
     'Sources': '<path d="M2 8h11v8H2z"/><path class="a" d="M13 12c4 0 3 6 9 6"/>',

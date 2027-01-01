@@ -1,5 +1,5 @@
 import { project } from '../state/project.js';
-import { NET_3D, getEl } from '../state/elements.js';
+import { NET_3D, getEl, wholeId } from '../state/elements.js';
 import { tippable } from '../engines/trace.js';
 import {
   MATE_KINDS, MATE_TYPES, featKeep, liveMates, mateAdd, mateDelete, mateRun, mateSpread, mateWhy, matesOf, meshFeature, partTris,
@@ -237,7 +237,7 @@ export function wireMate3d() {
   const b = btn(); if (b) b.addEventListener('click', () => { if (MT.on) stopMate(); else startMate(); });
   for (const [id, k] of [['btnQGroup', 'group'], ['btnQUngroup', 'ungroup']]) {
     const q = document.getElementById(id);
-    if (q) q.addEventListener('click', () => { if (k === 'group' && selection().length < 2) { toast('Select two or more parts to group (Shift-click, or drag a box)'); return; } if (k === 'ungroup' && !selection().some(e => e.group)) { toast('Nothing selected is in a group'); return; } editCommand(k); });
+    if (q) q.addEventListener('click', () => { if (k === 'group' && selection().length < 2) { toast('Select two or more parts to group (Shift-click, or drag a box)'); return; } if (k === 'ungroup' && !selection().some(wholeId)) { toast('Nothing selected is in a group'); return; } editCommand(k); });
   }
 }
 

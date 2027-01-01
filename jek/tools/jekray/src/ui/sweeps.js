@@ -3,7 +3,7 @@ import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, future, project, selectedId } from '../state/project.js';
 import { CLOCK, CLOCK_ID, clockT, setClockT, drivesHold, viewTime } from '../state/clock.js';
-import { fieldDec, getEl, lightOf, holdersFor, serialize } from '../state/elements.js';
+import { benchNms, fieldDec, getEl, lightOf, holdersFor, serialize } from '../state/elements.js';
 import { loopClosedHere, loopTake } from '../engines/loop.js';
 import { holdTrace, keepTraceFrom, lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTraceKey, traceAdoptable, traceAtHand, traceKeyNow, traceReadAtHand, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
@@ -24,7 +24,7 @@ import { pins, syncPanel, vs } from './panel.js';
 import { tabsJoined } from '../state/tabs.js';
 import { h } from '../../../shared/ui/dom.js';
 import { cavJob, cavOwn } from './panel-cavity.js';
-import { FINER, finerAsk, finerSaid, readsAhead, readsSaid } from './finer.js';
+import { AHEAD, FINER, finerAsk, finerSaid, readsAhead, readsSaid } from './finer.js';
 import { cavitiesOf } from '../engines/cavity.js';
 import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popSourcesJoined, popState, runShare, runSlim } from '../engines/beam-tree.js';
 import { CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
@@ -140,6 +140,10 @@ function cavityRange(path, v, el) {
   }
   return null;
 }
+/* a mirror's Angle starts at this either way (degrees): at each end the returned beam is tilted by twice it, some 3 fringes
+   across each millimetre of a red beam in an interferometer. (Light longer than 0.1 mm, an RF bench's, has no fringes that
+   close: as any other part's) */
+const MIRROR_TURN = 0.05;
 /* the range a setting's sweep starts with: v what it is set to, el its part */
 export function sweepDefault(path, v, el) {
   const last = path.split('.').pop();
@@ -150,6 +154,7 @@ export function sweepDefault(path, v, el) {
   }
   const cav = cavityRange(path, v, el);
   if (cav) return { min: cav[0], max: cav[1], freq: 0.5, phase: 0, wave: 'sine' };
+  if (path === 'angle' && el && el.type === 'mirror' && !el.mmw && !benchNms().some(nm => nm > 1e5)) return { min: +(v - MIRROR_TURN).toFixed(6), max: +(v + MIRROR_TURN).toFixed(6), freq: 0.5, phase: 0, wave: 'sine' };
   let lo, hi;
   if (last === 'R' && v === null) { lo = 100; hi = 1000; }
   else if (last === 'reflect') { lo = 0; hi = 100; }
@@ -251,13 +256,16 @@ export function traceAhead(t, step) {
    (page/workers.js traceWaits), and with its own once that is in. min: how slow a trace is shared at all (both changed by the tests alone).
    edited: the bench edited as it plays, the steps not yet begun again for it. */
 export const TRACES = { run: null, min: TRACE_SHARE_MS, max: 250, here: 0, edited: false };
+/* whether a sweep's steps are slow to trace: as the trace on show was, or with an imported body or a mount on the bench, whose
+   shadows are kept for the light on show and worked out afresh, many times as long, at each new place */
+const stepsSlow = () => lightMs() > TRACES.min || !TEST_MODE && bodiesOn();
 export const tracesStop = () => { TRACES.run = null; };
 function tracesAhead(list, n, valueAt, live, behind) {
   tracesStop(); TRACES.edited = false;
   // (none where a slow drive moves a part beside them: with no field to render the sweeps step on their own and the drives
   // go by the clock, so no two times round are the same light)
   // (a servo's loop is solved anew at each step, and the step's light waits for it)
-  const shut = loopClosedHere(), pool = !drivesMove() && (lightMs() > TRACES.min || shut) && traceStoreCan() && !closeupOnShow() && swPool();
+  const shut = loopClosedHere(), pool = !drivesMove() && (stepsSlow() || shut) && traceStoreCan() && !closeupOnShow() && swPool();
   TRACES.here = 0;
   if (!pool) return Promise.resolve(false);
   const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld(), behind: !!behind, cold: !behind && !shut && !pool.some(W => W.up) && lightMs() <= 4 * TRACES.max, at: null }, proj = fwProject(), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
@@ -411,6 +419,12 @@ export function sweepBack(el, path) {
   const r = began.get(el) && began.get(el)[path];
   return r && r.on && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : undefined;
 }
+/* the same as its row offers it: also from a value typed as it played, which paused it there. (A value typed is one chosen:
+   the next play begins from it, and the sweep removed leaves it, so sweepBack does not count it.) */
+export function sweepOffer(el, path) {
+  const r = beganOf(el, path);
+  return r && r.over && !isPlaying(el, path) && getPath(el, path) !== r.v ? r.v : sweepBack(el, path);
+}
 /* While a sweep plays (or the bench stands at a step being rendered for one), its setting is the clock's. What is kept of
    the bench, saved or for Undo, has each as it was before its sweep began: these are those settings, "id|path" → value.
    A paused sweep's setting is the bench's own again, where it stopped (sweepBack is the way back).
@@ -508,7 +522,7 @@ function startLoop() {
     const el = getEl(p.id); if (!el) continue;
     const R = began.get(el) || {}, now = getPath(el, p.path);
     if (!R[p.path] || R[p.path].at !== now) R[p.path] = { v: now, at: now };
-    R[p.path].on = true;
+    R[p.path].on = true; delete R[p.path].over;
     if (R[p.path].from === undefined) R[p.path].from = now;
     began.set(el, R);
   }
@@ -804,11 +818,35 @@ export function sweepsGiveWay(els, paths) {
 export function sweepTypedOver(el, path) {
   if (!isPlaying(el, path) && !jobHas(sweepJob, el, path)) return;
   pause(el, path);
+  if (beganOf(el, path)) beganOf(el, path).over = true;
   toast('The sweep of ' + el.name + ': ' + paramLabel(path) + ' is paused, as you have set a value for it. Play it again in the Sweeps panel');
 }
 /* what a move changes of a part, by kind */
 export const MOVES = { slide: ['x', 'y'], turn: ['angle', 'held.post', 'held.base'], any: ['x', 'y', 'z', 'angle', 'tip', 'roll', 'held.post', 'held.base'] };
+/* a reload stops the sweeps that play (their settings are kept where they began): how many, left in the tab's own store as
+   the page goes, and said once as it is back */
+const PLAYED_KEY = 'jek-sweeps-played';
+export function wireReloadSaid() { window.addEventListener('pagehide', () => { try { sessionStorage.setItem(PLAYED_KEY, String(playing.size)); } catch (err) { /* not said */ } }); }
+export function reloadSaid(restored) {
+  let n = 0;
+  try { n = +sessionStorage.getItem(PLAYED_KEY) || 0; sessionStorage.removeItem(PLAYED_KEY); } catch (err) { return; }
+  if (restored && n && allSweeps().length) toast((n === 1 ? 'The sweep that was playing' : 'The ' + n + ' sweeps that were playing') + ' stopped as the page was reloaded. Play ' + (n === 1 ? 'it' : 'them') + ' again in the Sweeps panel');
+}
 export function pauseAll() { drivesHold(); stopStep(stopAll); updateSweepButtons(); }
+/* whether a sweep's steps are being worked out: its field, its traces, a sensor's readings, a particle's light or the steps between */
+export const stepsWorking = () => !!sweepJob || HOLD.on || playing.size > 0 && !!(TRACES.run || FINER.run || AHEAD.run || scatAheadOn());
+/* Stop: what is being worked out is dropped, and each sweep it stops goes back to where it began (as its row's Back to does).
+   One Undo step, and none where every setting is back where it was before this play */
+export function stopSweeps() {
+  const list = [...playing.values()].map(p => [getEl(p.id), p.path]);
+  for (const q of sweepJob ? sweepJob.list : []) if (!list.some(([e, p]) => e === q[0] && p === q[1])) list.push(q);
+  drivesHold();
+  stopStep(() => {
+    stopAll();
+    for (const [el, path] of list) { const v = el && el.sweeps && el.sweeps[path] ? sweepBack(el, path) : undefined; if (v !== undefined) setParam(el, path, v); }
+  });
+  changed(false); updateSweepButtons();
+}
 /* (another bench takes this one's place, its own step kept: they stop with no step of theirs) */
 export function stopAll() {
   if (sweepJob) sweepJob.cancel();
@@ -1171,7 +1209,7 @@ function renderSweepFrames(list, onDone) {
       if (!TEST_MODE && performance.now() > tEnd) { all = false; break; }
       putStep(list, i, n, period);
       // (nor is one step traced here where a trace is slow and the step's is not kept: the workers trace them, tracesAhead)
-      if (lightMs() > TRACES.min && (!TEST_MODE || traceStoreCan() && !closeupOnShow() && !SW.failed) && !traceAtHand()) { all = false; break; }
+      if (stepsSlow() && (!TEST_MODE || traceStoreCan() && !closeupOnShow() && !SW.failed) && !traceAtHand()) { all = false; break; }
       traceScene();
       const srcs = popSources();
       // (the bench's field, and in 3D its volume: a step with only one of them would be worked out live as it played)
@@ -1187,7 +1225,7 @@ function renderSweepFrames(list, onDone) {
   }
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle
   const cyc = () => commonPeriod([...list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period }), ...driveSweeps()]) || period;
-  const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: null, done: new Set(), stride: 1, rs, slow: lightMs() > TRACES.min && !MODS.packs.size, todo: Array.from({ length: n }, (_, k) => k), held: [] };
+  const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: null, done: new Set(), stride: 1, rs, slow: stepsSlow() && !MODS.packs.size, todo: Array.from({ length: n }, (_, k) => k), held: [] };
   keptNow.bytes = 0;
   const timing = i => { if (job.t0 === null) { job.t0 = performance.now(); job.i0 = i; } };   // timed from the first step that needs working out
   sweepJob = job;

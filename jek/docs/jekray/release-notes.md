@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>746 changes</small></summary>
+<summary>3D benches, STL models and data export <small>767 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -32,6 +32,31 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </details>
 <ul>
 <li><b>Guided Labs</b>, under File: lessons that run on the bench, where a student places the parts, changes what the teacher allows, records readings and runs sweeps, then downloads the data, graphs and a picture of the setup for a report. Double-slit interference and the speed of light are built in, and you can make your own, with marked places or free placement. A teacher account shares a lab as a link that students open without an account.</li>
+<li>JEKray’s <b>logo</b> opens its product page in a new tab, so your bench stays open.</li>
+<li><b>New bench</b> asks you to save only when there are unsaved changes.</li>
+<li>Reload the page in <b>3D</b> and it opens in 3D again, from the same place.</li>
+<li>In an <b>embed with its parts locked</b>, no part is selected and none can be moved in 3D.</li>
+<li>Each link in the <b>Share</b> window has its embed code.</li>
+<li>In a window under 1100 pixels wide, a part’s panel takes the <b>Bench panel</b>’s place until the part is put down.</li>
+<li>The <b>parts bar</b>’s tips list the parts under each button and say what a part does, and six icons are redrawn.</li>
+<li><b>Tolerancing</b> traces a worst case with every setting at its limit, names its distribution, and marks results that are out of date.</li>
+<li><b>Stop</b> a sweep while its steps are being worked out: it goes back to where it began.</li>
+<li><b>Enter</b> in a number box takes the value and stays in the box; the arrows go from row to row.</li>
+<li>A mirror’s <b>angle sweep</b> starts at ±0.05°, small enough to see fringes move.</li>
+<li><b>Side panels</b> widen by dragging their edge, and each part’s panel opens on the side you left it on.</li>
+<li><b>Undo</b> and <b>Redo</b> say what they did.</li>
+<li>A <b>screen’s plots</b> give the value at the pointer, with their keys clear of the curves, and the spot diagram fits its spot.</li>
+<li>Parts <b>grouped</b> with their holders on stay mounted: each is still one part of the group, and Ungroup gives it back whole.</li>
+<li>A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.</li>
+<li>A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.</li>
+<li>A photodetector’s Readout says what share of the light <b>misses its chip</b>.</li>
+<li>Setting a waveplate, laser or mirror <b>by a signal</b> is always offered in its panel, which says what it needs.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>747</small></summary>
+<ul>
+<li>A <b>wavefront sensor</b>’s figures and Zernike terms can be saved, and its picture keeps one scale while a sweep plays.</li>
+<li>Light built up in a <b>cavity</b> is given as so many times the light sent.</li>
 <li>Display › Field intensity on a <b>logarithmic</b> scale brings up weak beams: a reflection 22 dB down is drawn at 63% on 60 dB. It had widened each beam and left the weak ones dark.</li>
 <li>The page no longer stops for a moment as a large <b>diffracted field</b> finishes: a bench of hundreds of beams could hold it for a second or two.</li>
 <li>A setting that a <b>playing sweep</b> moves is shown to a readable number of figures in its panel, and in full once the sweep stops.</li>
@@ -51,10 +76,6 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A bench <b>saved or shared while a sweep plays</b> keeps its holders where they belong.</li>
 <li>A <b>slow sweep</b> says how many seconds each step takes. The scale bar stays clear of the map, and a connector’s name can be read in both themes.</li>
 <li>Fixed: a <b>mirror in a holder</b> could end a few microns off its place after its angle was swept or turned on a slow bench.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>726</small></summary>
-<ul>
 <li>Fixed: light that <b>misses two small lenses in a row</b> now goes past both. It was sent through the second.</li>
 <li>A <b>shared link</b> shows everyone who opens it that it is a shared bench, with Play for its sweeps.</li>
 <li>The Bench panel’s <b>working f/number of a laser</b> that spreads on its way to a lens is its own cone past the lens. A design lit by a laser says whether the light is within its conditions in every light model.</li>

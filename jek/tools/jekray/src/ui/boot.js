@@ -9,7 +9,7 @@ import { labelBoxes } from './drawings.js';
 import { wireBoxes } from './boxes.js';
 import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
 import { autosaveText, keeper, scheduleSave, wireAutosave } from '../io/autosave.js';
-import { DESIGNER, PAGE_MODE, PAGE_QUERY, cloud, cloudOpening } from '../core/constants.js';
+import { DESIGNER, PAGE_MODE, PAGE_QUERY, appStoreKey, cloud, cloudOpening } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { glassInfo, refIndex } from '../core/glass.js';
 import { atomLines, gasDamping, sphereAlpha, trapAlpha, trapPhysics, waterViscosity } from '../core/traps.js';
@@ -46,7 +46,7 @@ import { getPath, setParam } from '../state/params.js';
 import {
   benchToSave, fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, TRACES, scatLayerHeld, play, playAll, playing,
   renderedPeriod, showActivityNow, activityBars, activityNow, frameBytes, framesBytes, playStepsOf, setFrameBudget,
-  putStep, setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, sweepsCarry, updateActivity
+  putStep, setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, sweepsCarry, updateActivity, reloadSaid, wireReloadSaid,
 } from './sweeps.js';
 import { sweepAudit } from './sweep-audit.js';
 import { stepInfo } from '../engines/sweep-store.js';
@@ -66,7 +66,7 @@ import { drivesHeld, drivesPause, drivesPlayAll, drivesPlaying, driveSteps, setV
 import { ELEC, MEAN, scopeBand } from '../engines/elec.js';
 import { LOOK } from '../engines/one-look.js';
 import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons, partHeadline } from './optimise.js';
-import { forgetTabsLeft, sideForgotten, panelsAsked, pinBoxes, pins, renderPanel, renderPanelsRound, setPins, syncPanel, togglePin, wireNumbers, viewState, vs, wirePanelSweeps } from './panel.js';
+import { forgetTabsLeft, panelsAsked, pinBoxes, pins, renderPanel, renderPanelsRound, setPins, syncPanel, togglePin, wireNumbers, viewState, vs, wirePanelGrips, wirePanelSweeps } from './panel.js';
 import { portPower, readTab } from './panels.js';
 import { materialOptions, partAssumptions } from './plots.js';
 import { cavityLater } from './panel-cavity.js';
@@ -193,7 +193,7 @@ installHooks({
   figWaits, fieldWorker, fwRequest, fwDrop, accuracySet: fwFieldsDrop, fwMismatch, fwGiveUp, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wirePanelSweeps(sweepPressed);
+wirePanelGrips(); wirePanelSweeps(sweepPressed);
 wireTyped(); wireSecondPress(); wireBoxes(); wireBoxFiles(); wireRender(); wireDrives(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wireOpticFiles(); wirePicker(); wireRail(); wireMotion(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
@@ -248,9 +248,20 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   }
   // (an address that asks for something, a cloud bench, a new bench or an example, gets that and no welcome)
   else if (!restored && PAGE_MODE === 'ray' && !TEST_MODE && !EMBED && !location.hash && !/[?&](demo=|tour=|examples|pro\b|ex=)/.test(location.search) && firstVisit()) openWelcome();
+  // the 3D view, open as the page was reloaded (or left to sign in), is open again from the same camera. Written only as the
+  // page goes, and in this tab's own store: a page that failed in 3D, and another visit, start in 2D
+  if (!TEST_MODE && !EMBED && !DESIGNER) {
+    const KEY = appStoreKey('jek-3d-open');
+    try {
+      const was = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY);
+      if (was && restored && !blankFirst && !exArr && !ig && !/[#?&]demo=/.test(arrived)) V3D.open(JSON.parse(was).cam);
+    } catch (err) { /* in 2D */ }
+    window.addEventListener('pagehide', () => { try { const c = V3D.active() && V3D.api.camera(); if (c) sessionStorage.setItem(KEY, JSON.stringify({ cam: { p: c.p, t: c.t } })); else sessionStorage.removeItem(KEY); } catch (err) { /* in 2D next time */ } });
+  }
   // the Optics designer: its design open, the page its workspace; a bench: its designs in the cloud that moved on, offered
   if (DESIGNER) opticShow();
   else if (restored && accountsOn()) whenAccount(() => setTimeout(opticOffers, 2500));
+  if (!TEST_MODE && !EMBED) { reloadSaid(restored && !blankFirst); wireReloadSaid(); }
   // restored on a later visit, signed out: what keeping it here alone means, once the account is known
   if (restored && accountsOn()) Promise.resolve(accountLoaded).then(() => setTimeout(() => returnNudge(again, arrived), 1500));
   usageStart(shared || short ? 'share' : /[#?&]demo=/.test(location.hash + '&' + location.search) ? 'example' : restored ? 'restored' : 'fresh');
@@ -462,7 +473,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     shownCavity() { const [k, v] = [...cavSolved.entries()].pop() || []; return v && v.res ? { k, P: v.res.at(v.delta).P, Plock: v.res.Plock, delta: v.delta, dLock: v.res.dLock, others: (v.others || []).length, current: v.trace === lastTrace } : null; },
     // select an element by name, and optionally which tab of a screen's panel to show
     // (nothing named, select(null) or select(): the selection cleared, as Escape clears it)
-    select(name, tab) { if (name === null || name === undefined) { selectOne(null); renderPanel(); requestRender(); return true; } const el = this.byName(name); if (!el) return false; if (tab) { vs(el).screenTab = tab; sideForgotten(); } traceScene(); selectOne(el.id); renderPanel(); requestRender(); return true; },
+    select(name, tab) { if (name === null || name === undefined) { selectOne(null); renderPanel(); requestRender(); return true; } const el = this.byName(name); if (!el) return false; if (tab) { vs(el).screenTab = tab; } traceScene(); selectOne(el.id); renderPanel(); requestRender(); return true; },
     // vapour cells: a line's transitions, and what a cell does at a frequency (Hz), with pumps { nu, I W/m^2 }
     atomLines: (atom, line) => atomLines(atom, line).map(a => ({ iso: a.iso, Fg: a.Fg, Fe: a.Fe, nu: a.nu, S: a.S, share: a.share, Isat: a.Isat, A: a.A })),
     cellAt(name, nu, pumps, q) { return cellResponse(this.byName(name), nu, pumps || null, q); },

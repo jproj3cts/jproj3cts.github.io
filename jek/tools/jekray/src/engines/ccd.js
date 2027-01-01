@@ -8,6 +8,7 @@ import { popScreenPrep } from './diffraction.js';
 import { CCD_BAYER, ccdRows } from '../parts/ccd.js';
 import { SPEC_SENSORS } from '../parts/spectrometer.js';
 import { arrCells, arrDistance, wfsField, wfsFit, wfsHeight, wfsRay, wfsSpots } from './wfs.js';
+import { ZERNIKE_NAMES } from './lens-analysis.js';
 import { STEADY, steadyFig, steadyWaits } from './steady.js';
 import { lastTrace, lastTraceKey, loadGen, rayShares, sourceMw, traceKeyNow, traceKeyRestNow } from './trace.js';
 import { diffraction, diffractionLater } from './pd-cavity.js';
@@ -282,4 +283,17 @@ export function wfsRead(el, C = ccdRead(el)) {
   if (W.fit && !W.fit.line && !W.fit.height) W.fit.height = wfsHeight(W.fit);
   wfsKept.set(C, W);
   return W;
+}
+/* what its wavefront reading W (wfsRead's) comes to, as [name, value, unit, note]: its figures, then its Zernike terms */
+export function wfsFigures(el, W) {
+  const F = W && W.fit;
+  if (!F) return [];
+  const o = [['Lenslets lit', W.spots.length, '', ''], ['Wavefront tilt across', 1e3 * F.tiltU, 'mrad', '']];
+  if (!F.line) o.push(['Wavefront tilt up', 1e3 * F.tiltV, 'mrad', '']);
+  o.push(['Wavefront curvature', 1e3 * F.curv, '1/m', 'over 0 converging']);
+  if (F.line) return o;
+  o.push(['Wavefront RMS', 1e6 * F.rms, 'nm', { none: 'nothing taken off', tilt: 'tilt taken off', focus: 'tilt and curve taken off' }[el.arr.off]], ['Wavefront peak to valley', 1e6 * F.pv, 'nm', ''],
+    ['Pupil', 2 * F.a, 'mm', 'the circle the terms are fitted over, across'], ['Left of the slopes, rms', 1e6 * F.left, 'µrad', '']);
+  F.coef.forEach((v, i) => o.push(['Zernike ' + ZERNIKE_NAMES[i + 1].toLowerCase(), 1e6 * v, 'nm', 'height at the pupil’s edge, not RMS (Fringe)']));
+  return o;
 }

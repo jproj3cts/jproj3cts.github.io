@@ -31,3 +31,11 @@ export const facesOf = el => (isPair(el) ? diodesOf(el) : [el]);
 /* how much of the second's photocurrent is taken from the first's: two diodes are never quite alike, and what the difference
    leaves of a light common to both is its common-mode rejection, cmrr dB below either */
 export const pairK = el => 1 - Math.pow(10, -el.cmrr / 20);
+/* what of the - diode's photocurrent the difference does not take away (mA, the common-mode leak): 1 - pairK of it. two: the
+   diodes' readings, + first. lit: 'both'; '+' or '-' where that one alone has light on it, or all but a hundredth (nothing is common to both,
+   so there is no leak, only the - diode reading that share low); '' neither */
+export function pairLeak(el, [a, b]) {
+  const share = 1 - pairK(el), hi = Math.max(a.mA, b.mA), lo = Math.min(a.mA, b.mA);
+  const lit = !(hi > 0) ? '' : lo > 0.01 * hi ? 'both' : a.mA > b.mA ? '+' : '-';
+  return { share, lit, mA: lit === 'both' ? share * b.mA : 0 };
+}

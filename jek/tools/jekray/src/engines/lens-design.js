@@ -540,7 +540,7 @@ export function startAs(asm, kind) {
   for (let i = project.elements.length - 1; i >= 0; i--) if (gone.has(project.elements[i].id)) project.elements.splice(i, 1);
   stop.angle = ang;
   if (el) {
-    el.group = asm.id; el.bench = asm.bench; if (stop.z !== undefined) el.z = stop.z;
+    el.group = asm.id; el.bench = asm.bench; if (stop.within) el.within = stop.within; if (stop.z !== undefined) el.z = stop.z;
     project.elements.push(el);
   }
   asm.ref = el ? el.id : stop.id; asm.rev = false; delete asm.seq; delete asm.turn; delete asm.off;

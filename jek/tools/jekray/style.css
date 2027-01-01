@@ -229,8 +229,7 @@
   .rt-heavy-acts { display: flex; flex-wrap: wrap; gap: 0.35rem; }
   .rt-heavy .rt-btn { font-size: 0.78rem; padding: 0.3rem 0.6rem; color: #fff; background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.3); }
   .rt-heavy .rt-btn:hover { background: rgba(255,255,255,0.18); }
-  .rt-act-text { display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.3rem; line-height: 1.3; white-space: nowrap; }
-  .rt-act-text span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .rt-act-text { display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.3rem; line-height: 1.3; text-wrap: balance; }          /* (on as many lines as it takes: the time left is at its end) */
   .rt-act-pct { font-family: var(--jek-mono); font-variant-numeric: tabular-nums; }
   .rt-act-bar { position: relative; height: 2px; overflow: hidden; background: rgba(127,127,127,0.28); }
   .rt-act-bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--jek-ink-soft); transition: width 0.15s linear; }
@@ -400,6 +399,9 @@
   .rt-views { flex-wrap: nowrap; justify-content: space-between; }
   .rt-views > .rt-link.rt-view[data-short] { font-size: 0; }
   .rt-views > .rt-link.rt-view[data-short]::before { content: attr(data-short); font-size: 0.8125rem; }
+  /* (a panel drawn out wide enough has the whole word) */
+  .rt-views:has(> .rt-link.rt-view[data-short]) { container-type: inline-size; }
+  @container (min-width: 345px) { .rt-views > .rt-link.rt-view[data-short^="Polar"] { font-size: 0.8125rem; } .rt-views > .rt-link.rt-view[data-short^="Polar"]::before { content: none; } }
   .rt-zb[data-short] { font-size: 0; }
   .rt-zb[data-short]::before { content: attr(data-short); font-size: 0.75rem; }
   .rt-views > .rt-link.rt-view { padding: 0.35rem 0.32rem; white-space: nowrap; font-size: 0.8125rem; font-weight: 600; color: var(--jek-ink-soft); text-decoration: none !important; border-bottom: 2px solid transparent; }
@@ -573,6 +575,8 @@
   body.rt-embed .rt-stage canvas.rt-minimap { bottom: 6.1rem; }   /* above the bar, which is above the 2D and 3D tabs */
   .rt-embedbar a, .rt-embedbar button { padding: 0.3rem 0.6rem; font: inherit; font-size: 0.78rem; font-weight: 600; text-decoration: none; color: #fff; background: rgba(20, 25, 28, 0.78); border: 1px solid rgba(255,255,255,0.25); border-radius: 2px; cursor: pointer; }
   .rt-embedbar a:hover, .rt-embedbar button:hover { background: rgba(0, 146, 178, 0.9); }
+  /* the Share window's list: a link's three buttons on the row of its date */
+  #shareLinks li .mono { grid-column: 2 / -1; justify-self: end; } #shareLinks li .rt-lsub { grid-column: 1; }
   .rt-meta { font-size: 0.8125rem; color: var(--jek-ink-soft); }
   /* experimental features: a menu under the version line, and a badge for what they add */
   .rt-expwrap { position: relative; display: inline-block; }
@@ -1206,6 +1210,7 @@
   .rt-lanabody { margin-top: 0.4rem; }
   .rt-lplot { position: relative; min-width: 0; }
   .rt-lplot canvas { display: block; width: 100%; }
+  .rt-panel .rt-lread[data-at] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* (one line: under a moving pointer the panel must not jump) */
   .rt-lread { font-size: 0.75rem; color: var(--jek-ink-soft); min-height: 1.1rem; margin-top: 0.2rem; overflow-wrap: anywhere; }
 
   .rt-llegend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.8rem; color: var(--jek-ink); margin: 0.4rem 0; }
@@ -1411,6 +1416,11 @@
   .rt-dock[hidden] { display: none; }
   /* a panel or the dock put away, sliding out over the bench (ui/motion.js) */
   .rt-slideout { position: fixed; z-index: 40; background: var(--jek-panel); pointer-events: none; }
+  /* the edge of a side panel, dragged to widen it (ui/panel.js panelColumns) */
+  .rt-grid { position: relative; }
+  .rt-panelgrip { position: absolute; top: 0; bottom: 0; width: 7px; margin: 0 -3px; cursor: ew-resize; z-index: 3; touch-action: none; }
+  .rt-panelgrip[hidden], .rt-kiosk .rt-panelgrip, body.rt-embed .rt-panelgrip { display: none; }
+  .rt-panelgrip:hover, .rt-panelgrip:focus-visible { background: linear-gradient(90deg, transparent 2px, var(--jek-cyan) 2px 5px, transparent 5px); outline: none; }
   .rt-dock.rt-folded { flex-basis: auto; }
   .rt-dock.rt-folded .rt-dock-body { display: none; }
   .rt-dock-grip { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: ns-resize; z-index: 3; touch-action: none; }
@@ -1435,7 +1445,9 @@
   .rt-swbusy { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; align-self: center; height: 1.6rem; font-size: 0.85rem; flex: 1 1 0; min-width: 0; }
   .rt-dock-head .rt-tabs:has(+ .rt-swbusy:not([hidden])) { flex: 0 1 auto; }
   .rt-swbusy[hidden] { display: none; }
-  .rt-swbusy > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rt-swbusy > span { flex: 0 1 auto; min-width: 0; display: flex; gap: 0.25rem; white-space: nowrap; }
+  .rt-swbusy > span > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .rt-swbusy > span > b { flex: none; font-weight: inherit; }
   .rt-swbusy > .rt-pbar { flex: 0 1 8rem; min-width: 2.5rem; }
   .rt-swbusy > .rt-dock-btn { flex: none; width: 1.6rem; height: 1.6rem; }
   .rt-swbusy:not(.rt-stoppable) > .rt-dock-btn { display: none; }
@@ -1469,7 +1481,8 @@
     .rt-dock-head .rt-tabs { min-width: 0; }
     .rt-dock-head > .rt-dock-btn, .rt-swhead-acts { flex: none; }
     .rt-swbusy { flex: 1 0 10rem; gap: 0.3rem; }
-    .rt-swbusy > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 0.7rem; line-height: 1.1; }
+    .rt-swbusy > span { align-items: center; font-size: 0.7rem; line-height: 1.1; }
+    .rt-swbusy > span > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
     .rt-swbusy > .rt-pbar { display: none; }
     #swPlayList { overflow-x: auto; }
   }
@@ -1497,6 +1510,7 @@
   /* (its From and To: two boxes and the unit) */
   #sweepsDock .rt-scanrange { display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; font-size: 0.8125rem; color: var(--jek-ink-soft); white-space: pre; }
   #sweepsDock .rt-scanrange input[type="text"] { width: 5rem; height: 1.35rem; padding: 0 0.3rem; text-align: right; font: 0.8125rem var(--jek-mono); border: 1px solid var(--jek-line-2); border-radius: 4px; background: var(--jek-well); color: inherit; }
+  #sweepsDock .rt-scanrange input[type="text"].rt-long { font-size: min(0.8125rem, calc(6.4rem / var(--ch))); flex: none; }        /* smaller type, so that every figure of it shows: 50.0001539 */
   #sweepsDock .rt-rows > .rt-f > select.rt-two { height: 2.4rem; line-height: 1.15; white-space: normal; }
   [data-swpane="scan"] .rt-lread { line-height: 1.75rem; height: 1.75rem; margin: 0; padding-right: 13rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   [data-swpane="scan"] .rt-lread:has(+ .rt-saverow [data-need]) { padding-right: 19rem; }                /* (the buttons with what they need beside them) */
@@ -1505,6 +1519,9 @@
   #scanPlot[style*="display: block"] ~ .rt-scan-what { display: none; }          /* (what the tab does, said where its plot will be) */
   [data-swpane="scan"] > div > .rt-actions { flex-wrap: wrap; gap: 0.3rem 0.4rem; }
   [data-swpane="scan"] > div > .rt-actions .rt-btn { padding: 0.15rem 0.7rem; max-width: 100%; box-sizing: border-box; }
+  /* (its three buttons on one line where the dock is narrow) */
+  [data-swpane="tol"] > div > .rt-actions { gap: 0.3rem 0.4rem; }
+  [data-swpane="tol"] > div > .rt-actions .rt-btn { padding-left: 0.4rem; padding-right: 0.4rem; }
   /* a study's plot fills the height its column has (redrawn as it changes: plotSize in ui/optimise.js) */
   .rt-dock-two > div:last-child { display: flex; flex-direction: column; }
   .rt-dock-two > div:last-child > * { flex: none; }

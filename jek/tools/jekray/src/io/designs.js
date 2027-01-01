@@ -150,7 +150,7 @@ function designIsOn(asm, content) {
   const r0 = Math.max(0, D.members.findIndex(e => e.id === D.rec.ref));
   const at = (e, o) => { const c = Math.cos(o.angle * deg), s = Math.sin(o.angle * deg), x = e.x - o.x, y = e.y - o.y, z = v => v === undefined ? 75 : v;
     return [x * c + y * s, y * c - x * s, ((e.angle - o.angle) % 360 + 540) % 360, z(e.z) - z(o.z)]; };
-  const own = e => Object.assign(JSON.parse(JSON.stringify(e)), { id: 0, group: 0, bench: 0, locked: 0, name: 0, x: 0, y: 0, z: 0, angle: 0 });
+  const own = e => Object.assign(JSON.parse(JSON.stringify(e)), { id: 0, group: 0, within: 0, bench: 0, locked: 0, name: 0, x: 0, y: 0, z: 0, angle: 0 });
   for (let i = 0; i < M.length; i++) {
     if (!near(own(N[i]), own(M[i])) || !near(at(N[i], N[r0]), at(M[i], M[r0]))) return false;
     if (N[i].name !== M[i].name && !project.elements.some(e => e !== M[i] && e.name === N[i].name)) return false;
@@ -175,11 +175,12 @@ export function updateDesign(asm, data, src, quiet) {
   const I0 = asm.rf ? null : imageAt(asm), scr = screensAt(asm, I0);
   if (!quiet) checkpoint();
   // (its parts keep their place in the parts list)
-  const first = project.elements.findIndex(e => e.group === asm.id);
+  const first = project.elements.findIndex(e => e.group === asm.id), within = first >= 0 && project.elements[first].within;
   project.elements = project.elements.filter(e => e.group !== asm.id);
   project.assemblies = (project.assemblies || []).filter(a => a.id !== asm.id);
   const a = placeDesign(data, src, { at, keep: asm.id, quiet: true });
   const rest = project.elements.filter(e => e.group !== a.id);
+  if (within) for (const e of asmMembers(a)) e.within = within;      // (in the larger group it was in)
   rest.splice(first, 0, ...asmMembers(a));
   project.elements = rest;
   const I1 = scr.length ? imageAt(a) : null;
@@ -406,7 +407,7 @@ export function opticPageSetup() {
     say('#btnOpen', 'Open a .jekrf file…', 'A JEKrf bench, a JEKray bench to carry on here as a JEKrf one, or an RF design (.rfd)');
     say('#btnSaveFile', 'Save as .jekrf');
     const file = document.getElementById('fileJekray'); if (file) file.accept = '.jekrf,.jekray,.rfd,application/json';
-    const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'Everything on this bench will be cleared, on every tab. Save it as a .jekrf file first if you want to keep it. You can still undo this.';
+    const ns = document.getElementById('newSave'); if (ns) ns.textContent = 'To keep it as a .jekrf file, save it first.';
     // the optical designers and JEKfilm are JEKray's; share links (short ones open in JEKray for now) are to come
     hide(['#btnNewLens', '#btnLensOfSel', '#btnOptics', '#btnCoatDesign', '#btnShare', '#fileMenu [data-click="btnShare"]']);
     return;

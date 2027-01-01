@@ -1,4 +1,5 @@
 import { BEAM_Z, DESIGNER, OPTIC, cloud } from '../core/constants.js';
+import { fmtNum } from '../core/format.js';
 import { designInFilm } from '../io/film-coats.js';
 import { designParts, newOpticDesign, newRfdDesign, opticShow } from '../io/designs.js';
 import { V, allParts, normMat, project, selectOne, typeLabel } from '../state/project.js';
@@ -10,16 +11,16 @@ import { H, W, openedFit, requestRender, resize, selection, stage, sx, sy } from
 import { drag, snapVal } from './pointer.js';
 import { drivesRest } from '../state/clock.js';
 import { pauseBench, playBench } from './drives.js';
-import { allSweeps, benchToSave, isPlaying, pauseAll, stopAll, sweepEdited, sweepLimit, syncPhases } from './sweeps.js';
+import { allSweeps, benchToSave, isPlaying, pauseAll, playing, stopAll, sweepEdited, sweepLimit, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, metricFams, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
   closedKey, closedName, scanBench, metricBare, metricRaw, metricRead, metricText, metricTexts, metricsOf, monteCarloGen, plotGone, optimiseGen, optimiseSaid, runStudy, scanGen, scanPeaks,
-  scanValue, sensitivityGen, studyJob, trialsWorst
+  scanValue, sensitivityGen, studyJob, trialsWorst, worstCaseGen
 } from './optimise.js';
 import { SW_AIM, SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
-import { benchBox, boxNote, limitText, mainPanel, naming, numInput, panelsAsked, panelsToggle, phoneSheet, readEntry, refusalText, renderPanel, showAboutPart, sideTab, withRefs } from './panel.js';
+import { benchBox, boxNote, enterStays, limitText, mainPanel, naming, numInput, panelsAsked, panelsToggle, phoneSheet, readEntry, refusalText, renderPanel, showAboutPart, sideTab, withRefs } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { designPro } from '../../../shared/ui/pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
@@ -27,7 +28,7 @@ import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots
 import { screenStats } from '../engines/screen-stats.js';
 import { loopClosedHere } from '../engines/loop.js';
 import { STUDIES, keepStudy, studiesNew, studiesOf } from '../engines/data-export.js';
-import { changed, fitView, suppressEls, toast , markUnsaved } from './actions.js';
+import { changed, fitView, suppressEls, toast, markUnsaved, unsaved } from './actions.js';
 import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
 import { exportLayout } from '../io/layout.js';
 import { openJekray, opening, openProjectData } from '../io/open.js';
@@ -358,6 +359,16 @@ function fillTargets(sel) {
   const lit = swept.size && measurable().find(e => e.type !== 'lens' && e.type !== 'mirror' && beams.some(b => b.endEl === e.id && met(b)));
   if (lit) sel.value = lit.id;
 }
+/* lists whose choice is too long for their box, on two lines (a closed box cuts what does not fit) */
+let fitPen = null;
+function fitSelects(lists) {
+  fitPen = fitPen || document.createElement('canvas').getContext('2d');
+  for (const s of lists) {
+    const o = s.selectedOptions[0]; if (!s.clientWidth || !o) continue;
+    const cs = getComputedStyle(s); fitPen.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    s.classList.toggle('rt-two', fitPen.measureText(o.textContent).width > s.clientWidth - 30);      // (30: its arrow and padding)
+  }
+}
 const NOTHING_READS = 'Nothing on the bench can be measured: add a screen, a detector, a camera or a fibre photodetector.';
 /* "Measured with": a choice of each kind of measurement the chosen element offers; the metric list shows that kind
    only, the metric picked kept where the kind still offers it. The kind is remembered across openings and other parts
@@ -556,7 +567,32 @@ export function wireTours() {
     const famBox = document.getElementById('tolFam');
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
     // each swept setting: ticked, and its spread, ± about where it is (blank: its From–To range)
-    SW_SYNC.tol = () => { if (famBox._again) famBox._again(); for (const pm of varsBox.querySelectorAll('.rt-tolpm')) pm._show(); };
+    SW_SYNC.tol = () => {
+      if (famBox._again) famBox._again();
+      for (const pm of varsBox.querySelectorAll('.rt-tolpm')) pm._show();
+      if (studyJob || !shown || playing.size) return;
+      const old = oldSays(shown);
+      if (old !== shownOld) showTol(true);
+    };
+    // what a study is made with, to tell a result of anything else by: the bench and each setting's spread, and what is chosen here
+    const distSel = document.getElementById('tolDist'), trialsIn = document.getElementById('tolN');
+    const trialsNow = () => Math.round(clamp(Number(trialsIn.value) || 200, 10, 5000));
+    const madeWith = vars => {
+      const [el, path] = vars[0] || [];
+      return { of: JSON.stringify([el ? scanBench(el, path, getPath(el, path)) : '', vars.map(([e, p]) => [e.id, p, spreadSaid(e, p)])]), chosen: [targetSel.value, metricSel.value].join('|') };
+    };
+    let shownOld = '';
+    const oldSays = S => {
+      const m = madeWith(pickedVars());
+      return m.of !== S.of ? 'Out of date: the bench, the settings ticked or their spreads have changed since. Run it again. '
+        : m.chosen !== S.chosen || S === STUDIES.tolerance && (S.shape !== distSel.value || S.asked !== trialsNow()) ? 'Out of date: made with what was chosen before. Run it again for what is chosen now. ' : '';
+    };
+    const spreadSaid = (el, path) => {
+      const sw = el.sweeps[path], u = swUnit(el, path), unit = u === '\u00b0' ? u : u ? ' ' + u : '';
+      return settingName(el, path) + (sw.tol > 0 ? ' \u00b1' + fmtNum(sw.tol) : ' ' + fmtNum(sw.min) + ' to ' + fmtNum(sw.max)) + unit;
+    };
+    const overSaid = vars => vars.slice(0, 6).map(([el, path]) => sweptPart(el) + ': ' + spreadSaid(el, path)).join('; ') + (vars.length > 6 ? '; and ' + (vars.length - 6) + ' more' : '');
+    for (const s of [targetSel, famBox, metricSel, distSel, trialsIn, varsBox]) s.addEventListener('change', () => SW_SYNC.tol());      // (after their own)
     SW_GATE.tol = () => designPro('tolerance the bench');
     SW_FILL.tol = keep => {
       // (the ticks kept as they were for the settings still swept; a new one ticked)
@@ -585,9 +621,12 @@ export function wireTours() {
     };
     // what was last found with these settings, the sensitivities or the trials: as it ends, and again when the tab is filled
     const showTol = keep => {
-      if (!keep || shown !== STUDIES.sensitivity && shown !== STUDIES.tolerance) shown = null;
-      if (!shown) { result.textContent = ''; plotGone(hist); sens.replaceChildren(); }
-      else if (shown === STUDIES.sensitivity) showSens(); else showTrials();
+      if (!keep || ![STUDIES.sensitivity, STUDIES.tolerance, STUDIES.worst].includes(shown)) shown = null;
+      shownOld = shown ? oldSays(shown) : '';
+      hist.style.opacity = sens.style.opacity = shownOld ? '0.55' : '';
+      if (!shown) { result.textContent = ''; plotGone(hist); sens.replaceChildren(); return; }
+      if (shown === STUDIES.sensitivity) showSens(); else if (shown === STUDIES.worst) showWorst(); else showTrials();
+      result.textContent = shownOld + result.textContent;
     };
     const showSens = () => {
       const S = STUDIES.sensitivity, key = S.key;
@@ -609,7 +648,18 @@ export function wireTours() {
       sens.replaceChildren(table);
       const [base, all, rss] = metricTexts(key, [S.base, S.rows.reduce((a, r) => a + r.worst, 0), S.rss]);
       result.textContent = 'Nominal ' + base + '. The worst swings added up: ' + all + '; in quadrature, which is the realistic figure: ' + rss +
-        '.' + (S.rows.length > 1 ? ' Each was changed alone: two settings that act on the same thing can do more together, as the Monte Carlo trials show.' : '') + (S.rows.some(r => r.meetLo || r.meetHi) ? ' An end where the parts meet cannot be built, and is left out.' : '') + readSaid(S);
+        '.' + (S.rows.length > 1 ? ' Each was changed alone: two settings that act on the same thing can do more together, which Worst case traces.' : '') + (S.rows.some(r => r.meetLo || r.meetHi) ? ' An end where the parts meet cannot be built, and is left out.' : '') + ' Moved: ' + S.over + '.' + readSaid(S);
+    };
+    const showWorst = () => {
+      const S = STUDIES.worst, key = S.key, all = S.tried === S.combinations;
+      plotGone(hist);
+      sens.replaceChildren(h('table', { class: 'rt-sens' }, h('tr', null, h('th', null, 'Parameter'), h('th', null, 'At the worst'), h('th', null, '')),
+        ...S.rows.map(r => h('tr', null, h('td', null, r.part + ': ' + r.name), h('td', { class: 'n' }, fmtNum(r.at) + (r.unit === '\u00b0' ? '' : ' ') + r.unit), h('td', null, r.hi ? 'high end' : 'low end')))));
+      const [base, worst, off, lo, hi] = metricTexts(key, [S.base, S.worst, S.base === null ? null : S.worst - S.base, S.samples[0], S.samples[S.samples.length - 1]]);
+      result.textContent = 'Worst case ' + worst + (S.base === null ? '' : ', ' + (S.worst > S.base ? '+' : '') + off + ' from the nominal ' + base) + ', with every setting at an end of its spread at once. ' +
+        (all ? (S.combinations > 2 ? 'All ' + S.combinations + ' combinations of ends' : 'Both ends') + ' were traced' : 'There are ' + S.combinations.toLocaleString('en-GB') + ' combinations of ends; ' + S.tried + ' were traced, from the ends worst alone and from their opposites, turning one setting at a time while the reading got worse. Another could be worse still') +
+        '. They read from ' + lo + ' to ' + hi + '.' + (S.none ? ' At ' + S.none + ' of them nothing read.' : '') + (S.met ? ' At ' + S.met + ' of them the parts meet, which cannot be built.' : '') +
+        ' Places between the ends are not tried: Monte Carlo tries those. Moved: ' + S.over + '.' + readSaid(S);
     };
     const showTrials = () => {
       const { samples, nominal, key } = STUDIES.tolerance, S = STUDIES.tolerance;
@@ -622,18 +672,18 @@ export function wireTours() {
       hist.style.display = 'block';
       drawHistogram(hist, samples, key);
       const t = metricTexts(key, [nominal, mean, sd, pick(0.5), bad.most, bad.worst]);
-      result.textContent = (S.asked > S.done ? 'Stopped after ' + S.done + ' of ' + S.asked + '. ' : '') + n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + bad.says + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
+      result.textContent = (S.asked > S.done ? 'Stopped after ' + S.done + ' of ' + S.asked + '. ' : '') + n + ' trials of ' + metricBare(key, S.metric || metricName(key)).toLowerCase() + ', ' + S.dist + '. Nominal ' + t[0] + '; mean ' + t[1] + ', sigma ' + t[2] + '; median ' + t[3] + bad.says + t[4] + ', worst ' + t[5] + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + ' Moved: ' + S.over + '.' + readSaid(S);
     };
     document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
-    const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun');
+    const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun'), worstBtn = document.getElementById('tolWorstRun');
     // either study run on the page (runStudy), and its answer kept and shown; what was found before stays until then.
     // part: what a study stopped has to show for itself, of its last slice (Monte Carlo's trials so far), if anything
     const run = (gen, what, n, unit, keep, part = () => null) => {
       const of = studiesOf();
       let had = null;
-      senBtn.disabled = mcBtn.disabled = true;
+      senBtn.disabled = mcBtn.disabled = worstBtn.disabled = true;
       runStudy(gen, what, n, (r, stopped) => {
-        senBtn.disabled = mcBtn.disabled = false;
+        senBtn.disabled = mcBtn.disabled = worstBtn.disabled = false;
         changed(false);
         const got = r || stopped && had && part(had), other = studiesOf() !== of;
         if (got && !other) { keep(got); return; }
@@ -649,11 +699,24 @@ export function wireTours() {
       const vars = pickedVars();
       const target = getEl(targetSel.value), key = metricSel.value;
       if (!vars.length || !target || !key) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
-      const read = metricRead([[target, key]]);
+      const read = metricRead([[target, key]]), made = { ...madeWith(vars), over: overSaid(vars) };
       run(sensitivityGen(vars, target, key, true), 'Sensitivity', vars.length, '', S => {
-        keepStudy('sensitivity', { target: target.name, metric: metricName(key, target) || key, base: S.base, rss: S.rss, key, read,
+        keepStudy('sensitivity', { target: target.name, metric: metricName(key, target) || key, base: S.base, rss: S.rss, key, read, ...made,
           rows: S.rows.map(r => ({ part: r.el.name, path: r.path, name: settingName(r.el, r.path), lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst, meetLo: r.meetLo, meetHi: r.meetHi })) });
-        shown = STUDIES.sensitivity; showSens();
+        shown = STUDIES.sensitivity; showTol(true);
+      });
+    });
+    worstBtn.addEventListener('click', () => {
+      if (!designPro('tolerance the bench')) return;
+      if (studyJob) return;
+      const vars = pickedVars(), target = getEl(targetSel.value), key = metricSel.value;
+      if (!vars.length || !target || !key) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
+      const read = metricRead([[target, key]]), made = { ...madeWith(vars), over: overSaid(vars) };
+      run(worstCaseGen(vars, target, key), 'Worst case', 0, 'traces', W => {
+        if (!W.samples.length) { shown = null; showTol(); result.textContent = 'No combination of the settings\u2019 ends gave a reading' + (W.met ? ': the parts met in ' + (W.met === W.tried ? 'every one' : W.met + ' of ' + W.tried) : '') + '.'; return; }
+        keepStudy('worst', { target: target.name, metric: metricName(key, target) || key, base: W.nominal, worst: W.worst, samples: W.samples, tried: W.tried, combinations: W.of, met: W.met, none: W.none, key, read, ...made,
+          rows: vars.map(([el, path], i) => ({ part: el.name, path, name: settingName(el, path), unit: swUnit(el, path), at: W.at[i].v, hi: W.at[i].hi })) });
+        shown = STUDIES.worst; showTol(true);
       });
     });
     mcBtn.addEventListener('click', () => {
@@ -662,14 +725,13 @@ export function wireTours() {
       const vars = pickedVars();
       const target = getEl(targetSel.value);
       const key = metricSel.value;
-      const trials = Math.round(clamp(Number(document.getElementById('tolN').value) || 200, 10, 5000));
-      const dist = document.getElementById('tolDist').value;
+      const trials = trialsNow(), dist = distSel.value;
       if (!vars.length || !target || !key) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
-      const read = metricRead([[target, key]]);
+      const read = metricRead([[target, key]]), made = { ...madeWith(vars), over: overSaid(vars), shape: dist };
       run(monteCarloGen(vars, target, key, trials, dist), 'Tolerance study', trials, 'trials', ({ samples, nominal, met, done }) => {
         if (!samples.length) { shown = null; showTol(); result.textContent = met ? 'No trial could be built: the parts met in ' + (met === trials ? 'every one.' : met + ' of ' + trials + ', and the rest gave no reading.') : 'No trial produced a reading there.'; return; }
-        keepStudy('tolerance', { target: target.name, metric: metricName(key, target) || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', key, read, samples: samples.slice(), met, done, asked: trials });
-        shown = STUDIES.tolerance; showTrials();
+        keepStudy('tolerance', { target: target.name, metric: metricName(key, target) || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma and a draw past it held at its edge', key, read, ...made, samples: samples.slice(), met, done, asked: trials });
+        shown = STUDIES.tolerance; showTol(true);
       }, q => (q.samples && q.samples.length > 1 ? { samples: q.samples.slice().sort((a, b) => a - b), nominal: q.nominal, met: q.met, done: q.i } : null));
     });
   }
@@ -736,6 +798,9 @@ export function wireTours() {
     };
     // weights and Remove only mean something with more than one goal
     const relabel = () => { const rows = [...termsBox.children]; rows.forEach(r => { r.querySelector('.rt-opt-del').hidden = rows.length < 2; r.querySelectorAll('.rt-f')[5].hidden = rows.length < 2; }); };
+    const fitGoals = () => fitSelects(termsBox.querySelectorAll('select'));
+    termsBox.addEventListener('change', fitGoals);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fitGoals)).observe(termsBox);
     document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow()); relabel(); });
     SW_GATE.opt = () => designPro('optimise the bench');
     document.getElementById('btnOptimise').addEventListener('click', () => openSweeps('opt'));
@@ -827,14 +892,7 @@ export function wireTours() {
     };
     // a choice too long for its box's line on two (a closed box cuts what does not fit): asked again as it changes, and as
     // the box does
-    const lists = [varSel, targetSel, famBox, metricSel], pen = document.createElement('canvas').getContext('2d');
-    const fitWords = () => {
-      for (const s of lists) {
-        const o = s.selectedOptions[0]; if (!s.clientWidth || !o) continue;
-        const cs = getComputedStyle(s); pen.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-        s.classList.toggle('rt-two', pen.measureText(o.textContent).width > s.clientWidth - 30);      // (30: its arrow and padding)
-      }
-    };
+    const lists = [varSel, targetSel, famBox, metricSel], fitWords = () => fitSelects(lists);
     for (const s of lists) s.addEventListener('change', fitWords);
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => requestAnimationFrame(fitWords)).observe(varSel.closest('.rt-rows'));
     metricSel.addEventListener('change', () => { sweepsPref('scanFam' + inField(), famBox.dataset.fam); sweepsPref('scanMetric' + inField(), metricSel.value); });
@@ -898,7 +956,7 @@ export function wireTours() {
       box.setAttribute('aria-label', 'Scan ' + name); ends.push(box);
     } });
     range.append(ends[0], ' to ', ends[1], ' ', unitOf);
-    ends[0].addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ends[1].focus(); ends[1].select(); } });
+    for (const box of ends) box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); enterStays(box); } });
     const nameRange = () => {
       const q = varNow();
       range.parentElement.hidden = !q;
@@ -999,7 +1057,11 @@ export function wireTours() {
   }
 
   document.getElementById('btnNew').addEventListener('click', () => {
-    if (project.elements.length) newDlg.showModal(); else startNewBench();
+    if (!project.elements.length) { startNewBench(); return; }
+    // (as Save's dot has it: a bench just saved is not asked to be saved. A designer's own words have no such line)
+    const ask = document.getElementById('newSave'), kept = document.getElementById('newSaved');
+    if (ask && kept) { ask.hidden = !unsaved; kept.hidden = unsaved; }
+    newDlg.showModal();
   });
 
   document.getElementById('newCancel').addEventListener('click', () => newDlg.close());

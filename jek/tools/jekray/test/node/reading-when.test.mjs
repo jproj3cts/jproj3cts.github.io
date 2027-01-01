@@ -57,7 +57,7 @@ test('the heading’s tooltip says what its word means', () => {
 });
 
 test('a photodiode that no light comes to says so, and where a drive shuts its light off for a moment it does not (TB-75)', () => {
-  bench((p, el) => { el('P').y = 60; }); assert.equal(partHeadline(by('P')), 'No beam reaches it');
+  bench((p, el) => { el('P').y = 60; }); assert.equal(partHeadline(by('P')), 'No beam reaches it \u00b7 0 mW on it');
   // a modulator taken past its dark point: nothing at that moment, and light the rest of the cycle
   bench((p, el) => { const M = p.elements.find(e => e.type === 'eom'); M.bias = 90; M.loss = 0; Object.assign(el('G'), { f: 1, amp: M.vpi, offset: 0 }); });
   const said = []; for (let k = 0; k <= 40; k++) seen(k / 40, 1, false, () => said.push(partHeadline(by('P'))));
@@ -124,5 +124,5 @@ test('a photodiode dark for part of a chop reads 0 W, now, in that part; one dar
   }
   // moved out of the beam: dark at every moment
   file('../../../demos/lockin-absorption.jekray', p => { for (const e of p.elements) if (e.name === 'Reference detector') { e.x += 300; e.y += 300; } });
-  for (const at of [0.2, 0.7]) seen(at / 1000, 1 / 4000, false, () => assert.equal(partHeadline(pds().find(e => e.name === 'Reference detector')), 'No beam reaches it'));
+  for (const at of [0.2, 0.7]) seen(at / 1000, 1 / 4000, false, () => assert.equal(partHeadline(pds().find(e => e.name === 'Reference detector')), 'No beam reaches it \u00b7 0 mW on it'));
 });

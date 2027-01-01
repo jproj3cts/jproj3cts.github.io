@@ -9902,6 +9902,27 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'Save keeps a lab in the account without sharing it, and a version saved somewhere else is not replaced unasked',
+    why: 'the API stood in for: the first Save sends the lab to /v1/labs?shared=0 and says students cannot open it; the next goes to the same lab from version 1, is told it has changed, asks, and with the answer no sends nothing more (2 when both)',
+    want: 2, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), real = W.fetch, ask = W.confirm, sent = [], id = 'LABTESTS33'; let asked = 0, n = 0, said = '';
+      const give = (s, b) => Promise.resolve(new W.Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json' } }));
+      W.fetch = (u, o) => { const at = String(u).split('/v1/labs')[1]; if (at === undefined) return real.call(W, u, o); sent.push([o.method, at, JSON.parse(o.body)]); return o.method === 'POST' ? give(201, { id, name: 'Saved', version: 1, closed_at: 5, opens: 0 }) : give(409, { error: { code: 'changed', message: 'Changed.' } }); };
+      const save = async () => { D.querySelector('[data-teach=save]').click(); await wait(150); said = D.querySelector('#labStudio .st-help').textContent; };
+      try {
+        D.getElementById('openGuidedLabs').click(); await wait(60);
+        [...D.querySelectorAll('#labDialog button')].find(b => b.textContent === 'Create lab').click(); await wait(100);
+        const t = D.querySelector('#labStudio input'); t.value = 'Saved'; t.dispatchEvent(new W.Event('input', { bubbles: true })); J.add('mirror', { x: 12 }); await wait(60);
+        await save(); if (sent.length === 1 && sent[0][0] === 'POST' && sent[0][1] === '?shared=0' && sent[0][2].bench.elements.length === 1 && !('link' in sent[0][2]) && /cannot open it until you share/.test(said)) n++;
+        W.confirm = () => { asked++; return false; };
+        await save(); if (sent.length === 2 && sent[1][0] === 'PUT' && sent[1][1] === '/' + id + '?from=1' && asked === 1) n++;
+      } finally { W.fetch = real; W.confirm = () => true; const x = D.querySelector('[data-teach=exit]'); if (x) x.click(); W.confirm = ask; await wait(150); if (D.getElementById('labDialog').open) D.getElementById('labDialog').close(); }
+      if (n !== 2) console.log('lab link save', sent.map(s => s.slice(0, 2)), asked, said);
+      return n;
+    },
+  },
   { group: 'Optimiser stress' },
   {
     name: 'A peak narrower than the scan’s step: the one-parameter search keeps it',
@@ -26941,6 +26962,7 @@ const rigWin = () => document.getElementById('rig').contentWindow, rigDoc = () =
 async function rigLab(lab) {
   const W = rigWin(), id = 'LABTESTS22', real = W.fetch, at = W.location.pathname + W.location.search + W.location.hash;
   W.fetch = (u, o) => (String(u).endsWith('/v1/labs/' + id) ? Promise.resolve(new W.Response(JSON.stringify({ id, version: 1, lab }), { status: 200, headers: { 'Content-Type': 'application/json' } })) : real.call(W, u, o));
+  W.localStorage.removeItem('gl15-link-' + id);          // (a check before this one may have left its work)
   try { W.location.hash = '#lab=' + id; for (let i = 0; i < 60 && !rigDoc().querySelector('#labDialog[open] [data-who=name]'); i++) await new Promise(r => setTimeout(r, 50)); }
   finally { W.fetch = real; W.history.replaceState(null, '', at); }
   return !!rigDoc().querySelector('#labDialog[open] [data-who=name]');

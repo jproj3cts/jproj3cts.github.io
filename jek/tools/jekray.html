@@ -1968,7 +1968,7 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
     overflow-x: auto; overflow-y: hidden; scrollbar-width: none; background: var(--rt-over); border: 1px solid var(--rt-over-line); border-left: 0; border-top: 0; border-radius: 0 0 2px 0; }
   .rt-rail .rt-rpals { display: flex; align-items: center; }
   /* the bar: + Add, the mode, then every palette's groups as small icons, a line between palettes; wrapping when narrow */
-  .rt-rail { height: auto; min-height: 42px; flex-wrap: wrap; row-gap: 3px; column-gap: 2px; padding: 4px 6px; }
+  .rt-rail { height: auto; min-height: 42px; flex-wrap: wrap; row-gap: 3px; column-gap: 0; padding: 4px 6px; }   /* (no gap: thirteen groups in free space still fit one row beside an open panel at 1200 px) */
   .rt-rail .rt-radd { flex-direction: row; width: auto; height: 32px; padding: 0 10px 0 8px; gap: 4px; font-size: 0.72rem; margin-right: 2px; }
   .rt-rail .rt-rswitch { flex-direction: row; width: auto; min-height: 32px; height: 32px; padding: 0 17px 0 7px; gap: 5px; font-size: 0.72rem; margin-right: 4px; }
   .rt-rail .rt-rswitch::after { right: 6px; bottom: auto; top: calc(50% - 1px); }
@@ -16589,7 +16589,7 @@ const STL = {
 /* Source: A light source: a fan of rays and a Gaussian beam (or even illumination across the fan) whose diffracted field can be shown. */
 const SOURCE = {
   type: 'source', label: 'Source',
-  picker: [{ key: 'source', short: 'CW laser', long: 'CW laser (a steady beam)' }, { key: 'pulsed', short: 'Pulsed laser', long: 'Pulsed laser (mode-locked: a steady train of short pulses)' },
+  picker: [{ key: 'source', short: 'CW laser' }, { key: 'pulsed', short: 'Pulsed laser', long: 'Pulsed laser (mode-locked: a steady train of short pulses)' },
     { key: 'ledchip', short: 'LED', long: 'LED (a small glowing chip: wide, and of a band of wavelengths)' }, { key: 'lamp', short: 'Lamp', long: 'Lamp (shines every way, or round the bench plane only)' }],
   keys: ['source', 'pulsed', 'ledchip', 'lamp', 'lamp2d'],
   // a new source's rays in hexapolar rings across its beam (a file saved without a pattern is still a line);
@@ -60071,6 +60071,7 @@ function paramBits(label, el, path, opts, id) {
     Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null, pause: el.type === 'elec' && el.kind === 'servo' && !POSE.has(path) ? SERVO_PAUSE : 0 }, opts));
   inp0 = inp;
   if (S) inp.dataset.unit = S.unit;
+  if (opts.scale) inp.addEventListener('blur', () => syncPanel());
   if (opts.unit) inp.dataset.unit = opts.unit;
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');
@@ -60169,7 +60170,7 @@ function propTable(el, rows) {
     const row = h('div', { class: 'rt-pt-row' + (P.sw ? ' swept' : ''), title: r.title },
       h('label', { class: 'rt-pt-name', for: id, 'data-aside': r.aside }, r.name, r.unit ? h('span', { class: 'rt-sr' }, ' (' + r.unit + ')') : null),
       P.inp, h('span', { class: 'rt-pt-unit' }, r.unit || ''), P.toggle || h('span'));
-    if (r.opts && r.opts.scale) bindSync(row, () => sayText(row.querySelector('.rt-pt-unit'), P.inp.dataset.unit));
+    if (r.opts && r.opts.scale) bindSync(row, () => { sayText(row.querySelector('.rt-pt-unit'), P.inp.dataset.unit); sayText(row.querySelector('label .rt-sr'), ' (' + P.inp.dataset.unit + ')'); });
     if ('dflt' in r) bindSync(row, () => { const v = getPath(el, r.path); row.classList.toggle('dflt', v === r.dflt || (v === undefined || v === null || v === 0) && (r.dflt === null || r.dflt === 0)); });
     // a count that follows the bench's accuracy until it is typed in (r.auto: does it follow now; r.onEdit: it was typed)
     fitBox(P.inp);
@@ -97232,8 +97233,8 @@ const partTip = p => p.long + (PART_DOES[p.key] ? '\n' + PART_DOES[p.key] : '');
 // the words a part is found by: its names, its palette and what it is for
 /* what a part is called at the bench where its own name is another: typed, it finds that part first (three letters or more,
    as "la" may be a lamp) */
-const PART_CALLED = { source: 'laser' };
-const partCalled = (key, q) => q.length > 2 && (PART_CALLED[key] || '').startsWith(q.toLowerCase());
+const PART_CALLED = { source: ['laser', 'source'] };
+const partCalled = (key, q) => q.length > 2 && (PART_CALLED[key] || []).some(w => w.startsWith(q.toLowerCase()));
 /* whether each of the words typed begins a word of a text, and is not only somewhere in one */
 const beginsWord = (text, words) => { const T = ' ' + text.replace(/[^\p{L}\p{N}.]+/gu, ' '); return words.every(w => T.includes(' ' + w)); };
 const partWords = (p, palName) => (p.short + ' ' + p.long + ' ' + (palName || '') + ' ' + (PART_USES[p.key] || '')).toLowerCase();

@@ -9,7 +9,7 @@ import { RAY_PATTERNS } from '../engines/trace.js';
 /* Source: A light source: a fan of rays and a Gaussian beam (or even illumination across the fan) whose diffracted field can be shown. */
 export const SOURCE = {
   type: 'source', label: 'Source',
-  picker: [{ key: 'source', short: 'CW laser', long: 'CW laser (a steady beam)' }, { key: 'pulsed', short: 'Pulsed laser', long: 'Pulsed laser (mode-locked: a steady train of short pulses)' },
+  picker: [{ key: 'source', short: 'CW laser' }, { key: 'pulsed', short: 'Pulsed laser', long: 'Pulsed laser (mode-locked: a steady train of short pulses)' },
     { key: 'ledchip', short: 'LED', long: 'LED (a small glowing chip: wide, and of a band of wavelengths)' }, { key: 'lamp', short: 'Lamp', long: 'Lamp (shines every way, or round the bench plane only)' }],
   keys: ['source', 'pulsed', 'ledchip', 'lamp', 'lamp2d'],
   // a new source's rays in hexapolar rings across its beam (a file saved without a pattern is still a line);

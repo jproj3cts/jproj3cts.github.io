@@ -1674,7 +1674,7 @@ const TESTS = [
       const D = rigDoc(), W = rigWin(), frame = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r))), bad = [];
       const ok = (q, t) => { if (!q) bad.push(t); };
       const labels = () => [...D.querySelectorAll('#panel label')].map(l => l.textContent), heads = () => [...D.querySelectorAll('#panel h3')].map(q => q.textContent.trim());
-      const row = t => [...D.querySelectorAll('#panel .rt-f')].find(f => f.querySelector('label') && f.querySelector('label').textContent.startsWith(t)), box = t => row(t).querySelector('input');
+      const row = t => [...D.querySelectorAll('#panel .rt-pt-row')].find(f => f.querySelector('label') && f.querySelector('label').textContent.startsWith(t)), box = t => row(t).querySelector('input');
       const type = async (t, v) => { const b = box(t); b.focus(); b.value = v; b.dispatchEvent(new W.Event('input', { bubbles: true })); b.dispatchEvent(new W.Event('change', { bubbles: true })); b.blur(); await frame(); };
       J.load({ format: 'jekray', version: 1, elements: [] });
       const cw = J.add('source'); J.select(cw); await frame();
@@ -11673,7 +11673,7 @@ const TESTS = [
       tab.click();
       J.select('Laser');
       const name = [...P.querySelectorAll('label')].find(label => label.textContent === 'Name');
-      const both = shown(B) && shown(P) && [...P.querySelectorAll('h2 > span')].map(x => x.textContent).join('|') === 'Laser|Source' && name?.control?.value === 'Laser'
+      const both = shown(B) && shown(P) && [...P.querySelectorAll('h2 > span')].map(x => x.textContent).join('|') === 'Laser|CW laser' && name?.control?.value === 'Laser'
         && P.getBoundingClientRect().left >= doc.getElementById('stage').getBoundingClientRect().right - 1;
       P.querySelector('.rt-mainclose').click();
       const putDown = !shown(P) && !J.sel().length && shown(B);
@@ -26585,7 +26585,7 @@ const TESTS = [
   },
   {
     name: 'Typing “laser” in Add’s search, or in Ctrl+K, finds the free-space CW laser first',
-    why: 'on the free-space palette, “laser” in the parts picker: the first tile is the CW laser, then the Pulsed laser, the fibre laser after them; on the fibre palette the fibre laser is first. “la” finds it and the Lamp before any other. In the command search it is the first part to add (1 when all hold)',
+    why: 'on the free-space palette, “laser” in the parts picker: the first tile is the CW laser, then the Pulsed laser, the fibre laser after them; on the fibre palette the fibre laser is first. “la” finds the two lasers and the Lamp before any other. In the command search it is the first part to add (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin();
@@ -26597,7 +26597,7 @@ const TESTS = [
       D.getElementById('btnCmd').click(); const box = D.querySelector('#cmdDialog input'); box.value = 'laser'; box.dispatchEvent(new W.Event('input'));
       const cmd = [...D.querySelectorAll('#cmdList li')].filter(li => /Add a part/.test(li.textContent)).map(li => li.querySelector('.rt-cmdname').textContent), top = D.querySelector('#cmdList .rt-cmdname').textContent;
       D.getElementById('cmdDialog').close();
-      const ok = free[0] === 'source' && free[1] === 'pulsed' && free.includes('laser') && lamp.slice(0, 2).sort().join() === 'lamp,source' && fibre[0] === 'laser' && fibre.includes('source') && cmd[0] === 'CW laser' && top === 'CW laser' && typed('source')[0] === 'source' && tile === 'CW laser'; D.body.click();
+      const ok = free[0] === 'source' && free[1] === 'pulsed' && free.includes('laser') && lamp.slice(0, 3).sort().join() === 'lamp,pulsed,source' && fibre[0] === 'laser' && fibre.includes('source') && cmd[0] === 'CW laser' && top === 'CW laser' && typed('source')[0] === 'source' && tile === 'CW laser'; D.body.click();
       if (!ok) console.warn("laser", JSON.stringify({ tile, src: typed('source').slice(0, 3), free: free.slice(0, 4), lamp: lamp.slice(0, 3), fibre: fibre.slice(0, 4), cmd: cmd.slice(0, 4), top }));
       return ok ? 1 : 0;
     },

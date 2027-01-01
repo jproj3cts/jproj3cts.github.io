@@ -51,5 +51,6 @@ In a bench file a lamp is `{"type": "lamp", "lampShape": "sphere", "lampD": 1, "
 
 ## Related
 
+- [LED](/jek/docs/jekray/free-space/led/): a flat glowing chip with a band of wavelengths.
 - [Source](/jek/docs/jekray/free-space/source/): a beam, a laser, a fan of rays, a source with an angular size (the sun).
 - [Lens](/jek/docs/jekray/free-space/lens/), including Fresnel lenses.

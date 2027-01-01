@@ -1,3 +1,4 @@
+import { isLedChip, ledLines } from '../core/led-chip.js';
 import { splitRoot } from '../core/coherence.js';
 import { beamOn, getEl } from '../state/elements.js';
 import { lastTrace, rayShares, sourceMw } from './trace.js';
@@ -30,6 +31,7 @@ export const specResolution = el => specDispersion(el) * Math.hypot(specEntrance
 
 /* a source's own linewidth, nm (FWHM): its coherence length's, or a pulse's at its transform limit */
 function lineWidth(src, nm) {
+  if (isLedChip(src)) return ledLines(src)[0].w;            // (each of its wavelengths stands for a slice of its band)
   if (src.coh > 0) return nm * nm * 1e-6 / src.coh;
   if (src.tau > 0) return nm * nm * 0.441 / (src.tau * 1e-15) / C_NMS;
   return 0;

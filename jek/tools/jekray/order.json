@@ -14,6 +14,7 @@
   "core/det-pair.js",
   "core/det-housing.js",
   "core/laser-housing.js",
+  "core/led-chip.js",
   "core/rotator-housing.js",
   "core/maths.js",
   "../../shared/core/numeric.js",

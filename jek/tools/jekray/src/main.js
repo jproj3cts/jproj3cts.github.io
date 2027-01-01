@@ -14,6 +14,7 @@ import './core/pd-model.js';
 import './core/det-pair.js';
 import './core/det-housing.js';
 import './core/laser-housing.js';
+import './core/led-chip.js';
 import './core/rotator-housing.js';
 import './core/maths.js';
 import './../../shared/core/numeric.js';

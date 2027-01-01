@@ -1,5 +1,6 @@
+import { LED_BACK, LED_FACE, isLedChip, ledHalf, ledPieces } from '../core/led-chip.js';
 import { PEL_RING, isPellicle, ringR } from '../core/pellicle.js';
-import { blockPieces } from '../core/part-solids.js';
+import { blockPieces, partSolids } from '../core/part-solids.js';
 import { motionOn, settleLeft, settling } from './motion.js';
 import { plainBeam, shownBeams } from '../engines/travel.js';
 import { particleAz } from '../core/traps.js';
@@ -40,7 +41,7 @@ import { benchName, curBench, linkPartner, onTab } from '../state/tabs.js';
 import { tableEdges } from '../core/bench-size.js';
 import { lensSurfaces, polyVerts, rawSag, sagFn, lensStacks } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshOf } from '../core/stl.js';
-import { frame, stopBlades, toWorld } from '../core/mask.js';
+import { frame, toWorld } from '../core/mask.js';
 import { filterT } from '../core/crystals.js';
 import { wavelengthColour } from '../core/colour.js';
 import { C_SI } from '../core/cells.js';
@@ -3143,6 +3144,13 @@ export const V3D = (() => {
       }
       case 'source': {
         // a Lamp: a glowing bulb on a short stem
+        if (isLedChip(el)) {
+          // an LED: its package, the chip glowing on its front; a housing round it, open over its cone
+          for (const p of ledPieces(el)) { const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(p.T, 3)); geo.computeVertexNormals(); add(finished(geo, p.T, p.T.length / 9, p.c, -1)); }
+          add(mesh(new T.BoxGeometry(-LED_FACE, el.lampD, el.lampD).translate(LED_FACE / 2, 0, 0), mat.glow(el.colour || '#ff3030')));
+          if (el.lampCone > 0) { const half = Math.min(89.5, el.lampCone / 2) * Math.PI / 180; add(mesh(new T.SphereGeometry(Math.hypot(LED_BACK, ledHalf(el) * Math.SQRT2) + 1.5, 40, 24, 0, 2 * Math.PI, half, Math.PI - half).rotateZ(-Math.PI / 2), mat.anodised())); }
+          return g;
+        }
         if (el.lamp) {
           // its shape at its size, glowing in its light: a sphere, a cylinder standing up, a tube lying along its direction
           const r = el.lampFlat ? 2 : Math.max(0.05, el.lampD / 2), L = Math.max(0.05, el.lampL), C = mat.lamp(el.colour || '#ffd060');
@@ -3376,13 +3384,8 @@ export const V3D = (() => {
         } else if (el.shape === 'round' && !o && b - el.aperture / 2 > 3 && b > 6) add(...irisMeshes(b, el.aperture / 2));
         else if (el.shape === 'round') { const s = shapeOf(circle(b)); s.holes.push(circle(el.aperture / 2, o)); add(mesh(plateShape(s, 1.5), m)); }
         else if (el.shape === 'disc') add(mesh(plateShape(shapeOf(circle(el.aperture / 2, o)), 1.5), m));
-        else if (el.height > 0) {
-          // a plate with openings where the blades leave a gap, as tall as the slit
-          const s = shapeOf(rectP(-b, b, -b, b)), bl = stopBlades(el).sort((p, q) => p[0] - q[0]), hz = Math.min(b, el.height / 2);
-          let y = -b; for (const [lo, hi] of bl) { if (lo > y + 1e-6) s.holes.push(rectP(y, lo, -hz, hz)); y = Math.max(y, hi); }
-          if (b > y + 1e-6) s.holes.push(rectP(y, b, -hz, hz));
-          add(mesh(plateShape(s, 1.5), m));
-        } else for (const [lo, hi] of stopBlades(el)) add(mesh(boxG(-0.75, 0.75, lo, hi, -b, b), m));
+        // a disc with its slits through it, or a blade: the solids of core/part-solids.js (a razor's blade is bare steel)
+        else for (const p of partSolids(el)) add(solidOf(p.T, el.shape === 'knife' ? 'steel' : m));
         return g;
       }
       case 'block': {
@@ -3902,7 +3905,7 @@ export const V3D = (() => {
      in steps of twice: whiteStep is the step, null where no light needs it. */
   let whiteOf = null;
   function whiteStep() {
-    if (!benchLight() || !R) return null;
+    if (!R || (!benchLight() && !project.elements.some(isLedChip))) return null;
     const L = shownLight();
     if (!whiteOf || whiteOf.L !== L || whiteOf.tab !== project.tab) {
       const one = new Map(); let many = false;
@@ -3916,7 +3919,7 @@ export const V3D = (() => {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
     const groups = new Map(), rays = drawnRays(shownLight().rays || []), byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0, CL = cycleLight(shownLight()), turns = CL && new Map(shownLight().rays.map((r, i) => [r, CL.rays[i]]));
-    const ws = R.whiteAt = whiteStep(), white = ws === null ? null : whiteRuns(rays, 1.3 / 2 ** ws);
+    const ws = R.whiteAt = whiteStep(), white = ws === null ? null : whiteRuns(rays, 1.3 / 2 ** ws, !benchLight());
     let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
@@ -3933,8 +3936,8 @@ export const V3D = (() => {
       // (a particle drawing its scattered field: its cones faded, as on the bench)
       const fade = r.sc ? scatFadeOf(r.src) : 1;
       for (const run of (white && white.get(r)) || [{ pts: r.pts, colour: r.colour, at: 0 }]) {
-        const key = run.colour + '|' + lvl + '|' + fade;
-        if (!groups.has(key)) groups.set(key, { colour: run.colour, alpha: lvl / 12 * fade, pos: [], kind: r.sc ? 'cone' : 'ray' });
+        const dim = fade * (run.k || 1), key = run.colour + '|' + lvl + '|' + dim;
+        if (!groups.has(key)) groups.set(key, { colour: run.colour, alpha: lvl / 12 * dim, pos: [], kind: r.sc ? 'cone' : 'ray' });
         const P = groups.get(key).pos, p = run.pts, zs = r.zs, k0 = run.at;
         for (let i = 2; i < p.length; i += 2) {
           const x0 = p[i - 2], y0 = p[i - 1], x1 = p[i], y1 = p[i + 1], c = cut(x0, y0, x1, y1, rb);

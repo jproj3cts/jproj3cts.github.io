@@ -82,13 +82,18 @@ An optic stands bare until you give it a holder. In its panel, **Holder › Stoc
 | Fibre port | **Kinematic mount** or **Fixed mount**, the port through a connector adapter across the mount's bore | Kinematic: tip and tilt, up to 4° either way each. Fixed: level |
 | Beam splitter cube, prism, crystal, grating, nonlinear crystal | **Clamping platform** (a platform under it, an arm over its top from a post at one corner) or **Tilt platform** (that platform on a second plate, with two adjusters) | Clamping: level. Tilt: tip and roll, up to 4° either way each |
 | Acousto-optic and electro-optic modulator | **Tilt platform** or **Clamping platform** | Tilt: tip and roll, up to 4° either way each. Clamping: level |
-| Laser | **V-clamp** or **Kinematic V-mount** (the V-clamp on a second plate, with two adjusters) | V-clamp: level. Kinematic: tip and roll, up to 4° either way each |
+| Laser module | **V-clamp** or **Kinematic V-mount** (the V-clamp on a second plate, with two adjusters) | V-clamp: level. Kinematic: tip and roll, up to 4° either way each |
 | Faraday rotator, isolator | **V-clamp** (a V-block under the round body, an arm over its top) | Roll freely; no tip |
 | Vapour cell | **V-clamp** | Level |
 | Screen | **Plate holder** (the screen's foot between two jaws, closed by a screw) | Level |
 | Lamp | **Post and base**, the lamp in a socket on a thin stem | Level |
 | Camera, spectrometer, beam block | **Post and base** under the housing | Level |
-| Stop or iris | **Post and base** (the post goes into the part's own thread) | Level |
+| Iris | **Post and base** (the post goes into the part's own thread) | Level |
+| Pinhole | **Fixed mount** or **Kinematic mount**, its disc held as a lens is | Fixed: level. Kinematic: tip and tilt, up to 4° either way each |
+| Slit, double slit, multiple slits | **Fixed mount** or **Rotation mount** | Fixed: level. Rotation: roll freely, to set the slits' angle |
+| Knife edge | **Blade clamp** (two jaws on the blade's back, the post beyond it, clear of the edge) | Level |
+| Opaque disc | **Stem** (a 1 mm rod under the disc, so the light goes on round it; the rod stops what meets it) | Level |
+| LED | **Heat sink**, 30.5 across, in a ring mount, all of it behind the chip | Level |
 | Detector | **Post and base**: a Photodetector's or QPD's post into the middle of its housing's base; a bare Photodiode screwed into a fixed lens mount on the post, through an SM05-to-SM1 adapter ring when its housing is the smaller thread | Level |
 | Chopper, steering mirror | **Post and base** under the motor's bracket | Level |
 

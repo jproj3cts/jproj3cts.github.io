@@ -15,8 +15,10 @@ How to keep it:
 
 ## In progress
 
-- **The stop as seven parts** (owner's session, local branch `stop-split`, to `claude/happy-mayer-l3lfbs`): Iris, Pinhole, Slit, Double slit, Multiple slits, Knife edge, Opaque disc, one `type: 'stop'`
-  underneath, in the bar's new Apertures group. Decided by the owner (1 Jan 2027): a panel does not offer to turn one into another, as with the CW and pulsed lasers. Built; goes to main with the sources.
+- **The parts bar: sources, splitters and stops, each kind a part of its own** (owner's session, local branch `parts-join`, to `claude/happy-mayer-l3lfbs`; 1 Jan 2027). Built: CW laser and Pulsed laser
+  (one type `source`, told apart by `tau`), the LED (`lampShape: 'chip'`, `core/led-chip.js`), the stop as Iris, Pinhole, Slit, Double slit, Multiple slits, Knife edge and Opaque disc (one type `stop`), and
+  the bar's Beam splitters, Polarisation, Apertures and Filters and dispersion tabs. Decided by the owner: no panel offers to turn one kind into another, as nobody swaps one laser for the other; each
+  has a mount like the real one's. To do: the full suite, the owner's look, then main.
 - **Guided Labs, pinned by the owner** (1 Jan 2027; Peiyao's, with edits by the owner's session; on main and live, its API deployed). No work under way. To pick up: try a lab saved and
   shared from a real teacher account on the live site (not yet reported), then a trial with lecturers, teacher accounts given by hand (`node scripts/teachers.mjs add <email>`,
   `jek-api/README.md`). To decide: the paid plan for teachers, perhaps above JEKrayPro. Settled: no `.jeklab` file (a second and worse way to hand out a lab than its link), no toolbar
@@ -139,7 +141,7 @@ How to keep it:
   crossed linear needs coherences (the density matrix, later) and keeps today's model, the readout saying so. Cost:
   tables over the beams' intensities, worked out in the worker.
 - **Overhauls 4 and 5** (owner, noted after overhauls 1 and 2):
-  - 4: a source's kind chosen first (laser beam, ray fan, lamp or LED), its settings following.
+  - 4: a source's kind chosen first, its settings following. The CW laser, Pulsed laser, LED and Lamp are parts of their own (branch `sources-split`); what is left is the ray fan, still a CW laser's setting.
   - 5: saving and keeping routes.
   Each needs its own plan agreed with the owner before building.
 

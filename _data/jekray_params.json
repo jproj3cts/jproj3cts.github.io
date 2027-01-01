@@ -119,7 +119,7 @@
     {
      "k": "bw",
      "def": "40",
-     "meaning": "bandwidth in nm (FWHM), with cmode \"broad\": the coherence length is wavelength² / bw."
+     "meaning": "bandwidth in nm (FWHM), with cmode \"broad\": the coherence length is wavelength² / bw. An LED’s (20 left out) is traced as real wavelengths."
     },
     {
      "k": "m2",
@@ -154,7 +154,7 @@
     {
      "k": "tau",
      "def": "0",
-     "meaning": "fs: a mode-locked laser’s pulse duration (intensity FWHM at its transform limit); 0 for a continuous laser. Its bandwidth then sets coh."
+     "meaning": "fs: a mode-locked laser’s pulse duration (intensity FWHM at its transform limit); 0 for a continuous laser. Above 0 the source is a Pulsed laser, otherwise a CW laser. Its bandwidth then sets coh."
     },
     {
      "k": "pshape",

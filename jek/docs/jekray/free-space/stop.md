@@ -29,6 +29,8 @@ An offset moves the opening, the slits, the edge or the disc along the stop.
 
 A pinhole meets the light exactly as an iris of its diameter does. To clean a beam, put it at the focus of a lens, a little wider than the spot, and read what follows in the diffracted field. Its size can be typed in micrometres: **50 um**.
 
+Each has its own [stock holder](/jek/docs/jekray/free-space/stl/#a-stock-holder), chosen under **Holder** in its panel: an iris screws onto a post, a pinhole or a plate of slits sits in a lens mount, a knife edge is clamped by its back, and an opaque disc stands on a thin stem, which also stops the light that meets it.
+
 A bench saved when these were one part, Stop, opens as it was, each stop named for what it is.
 
 ### Rays

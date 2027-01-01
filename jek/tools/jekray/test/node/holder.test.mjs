@@ -338,13 +338,13 @@ test('every free-space part that is held in a mount has a stock holder: its piec
     [{ type: 'fibre', name: 'P', x: 0, y: 0, angle: 180 }, 'ring', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'knob2', 'post', 'base', 'screw'], false],
     [{ type: 'mirror', name: 'P', x: 0, y: 0, angle: 135, steer: true, length: 10 }, 'post', ['fixed'], ['mount', 'post', 'base', 'screw'], false],
     [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, aperture: 8 }, 'post', ['fixed'], ['post', 'base', 'screw'], true],
-    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, pinhole: true, aperture: 3 }, 'ring', ['fixed', 'kin'], ['mount', 'post', 'base', 'screw'], true],
-    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, shape: 'slit', aperture: 3 }, 'ring', ['fixed', 'turn'], ['mount', 'post', 'base', 'screw'], true],
-    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, shape: 'double', aperture: 1, sep: 2 }, 'ring', ['fixed', 'turn'], ['mount', 'post', 'base', 'screw'], null],
-    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, shape: 'comb', aperture: 1, pitch: 2, count: 5 }, 'ring', ['fixed', 'turn'], ['mount', 'post', 'base', 'screw'], null],
-    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, shape: 'knife', offset: 2 }, 'post', ['fixed'], ['mount', 'knobs', 'post', 'base', 'screw'], true],
-    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, shape: 'knife', side: -1, offset: -2 }, 'post', ['fixed'], ['mount', 'knobs', 'post', 'base', 'screw'], true],
-    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, shape: 'disc', aperture: 3 }, 'post', ['fixed'], ['mount', 'post', 'base', 'screw'], null],
+    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, pinhole: true, aperture: 3 }, 'ring', ['fixed', 'kin', 'post'], ['mount', 'post', 'base', 'screw'], true],
+    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, shape: 'slit', aperture: 3 }, 'ring', ['fixed', 'turn', 'post'], ['mount', 'post', 'base', 'screw'], true],
+    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, shape: 'double', aperture: 1, sep: 2 }, 'ring', ['fixed', 'turn', 'post'], ['mount', 'post', 'base', 'screw'], null],
+    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, shape: 'comb', aperture: 1, pitch: 2, count: 5 }, 'ring', ['fixed', 'turn', 'post'], ['mount', 'post', 'base', 'screw'], null],
+    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, shape: 'knife', offset: 2 }, 'post', ['fixed', 'post'], ['mount', 'knobs', 'post', 'base', 'screw'], true],
+    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, shape: 'knife', side: -1, offset: -2 }, 'post', ['fixed', 'post'], ['mount', 'knobs', 'post', 'base', 'screw'], true],
+    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, shape: 'disc', aperture: 3 }, 'post', ['fixed', 'post'], ['mount', 'post', 'base', 'screw'], null],
     [{ type: 'block', name: 'P', x: 0, y: 0, angle: 0 }, 'post', ['fixed'], ['post', 'base', 'screw'], false],
     [{ type: 'detector', name: 'P', x: 0, y: 0, angle: 180 }, 'post', ['fixed'], ['post', 'base', 'screw'], false],
     [{ type: 'chopper', name: 'P', x: 0, y: 0, angle: 0 }, 'post', ['fixed'], ['mount', 'post', 'base', 'screw'], true],
@@ -387,6 +387,22 @@ test('every free-space part that is held in a mount has a stock holder: its piec
   assert.equal(holderKind(byName('La')), 'post'); assert.equal(holderKind(byName('Sp')), 'post');
 });
 
+test('a stop saved on a plain post opens on it, and is given the mount of its kind only when one is chosen', () => {
+  for (const o of [{ shape: 'double', aperture: 0.1, sep: 0.5 }, { shape: 'disc', aperture: 3 }, { shape: 'knife' }]) {
+    // (as an older file has it: a post, a post holder and a screw, kind 'post', style 'fixed')
+    const part = { type: 'stop', id: 'p', name: 'P', x: 0, y: 0, angle: 0, ...o, group: 'hP' };
+    run([part]);
+    const made = holderBodies(byName('P'), 75, 'post').map(b => ({ ...b, id: 'p-' + b.stock.piece, group: 'hP', stock: { kind: 'post', style: 'fixed', piece: b.stock.piece } }));
+    assert.ok(!made.some(b => b.stock.piece === 'mount'));
+    run([part, ...made]);
+    const has = () => STATE.project.elements.filter(e => e.stock).map(e => e.stock.piece + ':' + e.stock.kind + ':' + e.stock.style).sort();
+    const want = made.map(b => b.stock.piece + ':post:post').sort();
+    assert.deepEqual(has(), want, o.shape);
+    const again = JSON.parse(JSON.stringify(STATE.project.elements)); run(again); assert.deepEqual(has(), want, o.shape + ', saved and opened again');
+    assert.deepEqual(holderStyles(byName('P')).at(-1), ['post', 'Post and base']);
+  }
+  assert.deepEqual(holderStyles({ type: 'stop', shape: 'round' }).map(q => q[0]), ['fixed']);
+});
 
 test('lifted down and back up as the 3D arrow lifts it (every piece by the same step, again and again), the holder is whole at each height its post reaches', () => {
   run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }]);

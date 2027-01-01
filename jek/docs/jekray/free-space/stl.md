@@ -93,6 +93,7 @@ An optic stands bare until you give it a holder. In its panel, **Holder › Stoc
 | Slit, double slit, multiple slits | **Fixed mount** or **Rotation mount** | Fixed: level. Rotation: roll freely, to set the slits' angle |
 | Knife edge | **Blade clamp** (two jaws on the blade's back, the post beyond it, clear of the edge) | Level |
 | Opaque disc | **Stem** (a 1 mm rod under the disc, so the light goes on round it; the rod stops what meets it) | Level |
+| Any stop but an iris | **Post and base** too: a plain post under the part, as stops in older benches stand | Level |
 | LED | **Heat sink**, 30.5 across, in a ring mount, all of it behind the chip | Level |
 | Detector | **Post and base**: a Photodetector's or QPD's post into the middle of its housing's base; a bare Photodiode screwed into a fixed lens mount on the post, through an SM05-to-SM1 adapter ring when its housing is the smaller thread | Level |
 | Chopper, steering mirror | **Post and base** under the motor's bracket | Level |

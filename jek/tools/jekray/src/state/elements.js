@@ -20,7 +20,7 @@ import { allFibres, allParts, normCoat, normMat, partitionParts, project, select
 import { ensureBenches } from './tabs.js';
 import { ACCURACIES, accuracyNew, normAccCustom } from './accuracy.js';
 import { loadGen, setLoadGen, sourceLines, tippable, zOf } from '../engines/trace.js';
-import { holderAdj, holderBodies, holderHold, holderKey, holderRide, kinLimit, kinShift } from '../core/holders.js';
+import { holderStyleOf, holderAdj, holderBodies, holderHold, holderKey, holderRide, kinLimit, kinShift } from '../core/holders.js';
 import { SWEEP_STEPS_MAX, getPath } from './params.js';
 import { applyFibre } from '../engines/fibre-face.js';
 import { CONNS, FC, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
@@ -331,7 +331,7 @@ export function holderPost(o) {
 function seatHolder(H) {
   const o = H.optic, stock = H.bodies.filter(b => b.stock);
   if (!stock.length) { if (o.held) delete o.held; return { x: o.x, y: o.y, z: zOf(o), angle: o.angle || 0, pose: null }; }
-  const style = H.style = stock[0].stock.style, mount = stock.find(b => b.stock.piece === 'mount');
+  const mount = stock.find(b => b.stock.piece === 'mount'), style = H.style = holderStyleOf(o, stock[0].stock.style, !!mount);
   holderHold(o, style);
   const kind = stock[0].stock.kind, poseNow = tilt => ({ tilt, tip: o.tip || 0, roll: kind === 'ring' ? 0 : o.roll || 0 });
   const kinOf = m => (style === 'kin' && m && m.stock.pivot && m.stock.at ? m.stock.pivot : null);

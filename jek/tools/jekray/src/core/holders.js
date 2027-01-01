@@ -79,7 +79,15 @@ export function kinLimit(el) {
   const d = el.type === 'lens' ? el.diameter : el.length;
   return kinSpec((isFinite(d) && d > 0 ? d : 25.4) / 2).lim;
 }
-export function holderStyles(el) {
+/* a stop but an iris can stand on a plain post too ('post'), as every stop did before each had a mount of its own */
+const plainPost = el => el.type === 'stop' && (el.pinhole || el.shape !== 'round');
+/* the style a holder on the bench is of: a stop's from before, a 'fixed' one with no mount to it, is its plain post */
+export function holderStyleOf(el, style, mounted) {
+  const S = holderStyles(el).map(q => q[0]);
+  return style === 'fixed' && !mounted && plainPost(el) ? 'post' : S.length && !S.includes(style) ? S[0] : style;
+}
+export function holderStyles(el) { const S = ownStyles(el); return S.length && plainPost(el) ? [...S, ['post', 'Post and base']] : S; }
+function ownStyles(el) {
   const k = holderKind(el);
   if (!k) return [];
   // (a modulator is lined up to its Bragg angle or its crystal's axis: a tilt platform first)
@@ -320,8 +328,9 @@ const PAD_CLEAR = 5;
 /* The pieces of the stock holder for an optic standing zc above the breadboard: each { piece, name, colour, T } with
    T its triangles in the optic's frame. null when the part takes none, or sits too low for one. */
 export function holderPieces(el, zc, style, opts) {
-  const kind = holderKind(el), tris = kind && hOpticTris(el);
+  let kind = holderKind(el); const tris = kind && hOpticTris(el);
   if (kind && !holderStyles(el).some(q => q[0] === style)) style = holderStyles(el)[0][0];
+  if (style === 'post') kind = 'post';
   if (!tris) return null;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity, r = 0;
   for (const T of tris) for (let i = 0; i < T.length; i += 3) {
@@ -489,14 +498,14 @@ export function holderPieces(el, zc, style, opts) {
       out.push({ piece: 'adapter', name: 'adapter ring', colour: BLACK, T: hJoin([hPlateTris(a + 0.5, b + 0.4, hRound(bore), hRound(B.r)), hPlateTris(b + 0.4, b + 1, hRound(bore), slot)]) });
     }
     px = (a + b) / 2; under = -22.1 * q;
-  } else if (el.type === 'stop' && el.shape === 'knife' && stopBlades(el).length) {
+  } else if (style !== 'post' && el.type === 'stop' && el.shape === 'knife' && stopBlades(el).length) {
     // a blade: gripped by its back between two jaws on a block, the post beyond it on the covered side, clear of the edge
     const [lo, hi] = stopBlades(el)[0], sd = el.side > 0 ? 1 : -1, b = el.outer / 2, q = b / 12.7, bite = Math.min(5 * q, 0.6 * (hi - lo)), h = 8 * q;
     const J = (xa, xb, a, c) => hBox(xa, xb, Math.min(sd * a, sd * c), Math.max(sd * a, sd * c), -h, h);
     out.push({ piece: 'mount', name: 'blade clamp', colour: BLACK, T: hJoin([J(x1 + 0.02, x1 + 4 * q, b - bite, b + 13 * q), J(x0 - 4 * q, x0 - 0.02, b - bite, b + 13 * q), J(x0 - 0.02, x1 + 0.02, b + 0.1, b + 13 * q)]) });
     out.push({ piece: 'knobs', name: 'clamp screw', colour: BLACK, T: hShift(hJoin(hKnobBody(x0 - 4 * q - 6 * q, x0 - 4 * q, 4 * q, 0.6 * q)), 0, sd * (b + 3 * q), 0) });
     px = 0; py = sd * (b + 5 * q); under = -h;
-  } else if (el.type === 'stop' && el.shape === 'disc') {
+  } else if (style !== 'post' && el.type === 'stop' && el.shape === 'disc') {
     // an opaque disc: on a thin stem, so the light round it goes on, the stem in a collar on the post
     const rs = Math.min(0.5, 0.3 * r), zs = z0 - 20, yc = (y0 + y1) / 2;
     out.push({ piece: 'mount', name: 'stem', colour: BLACK, T: hJoin([hStandTris(0, yc, rs, zs - 0.5, z0 + Math.min(0.2, 0.1 * r), 24), hStandTris(0, yc, POST_R, zs - 8, zs, 48)]) });
@@ -602,8 +611,9 @@ function piecesKept(el, zc, style, opts) {
    at and dz: its middle in the holder's frame; ride (side, rise) for a piece that moves with the optic; adj (up)
    for an adjuster; pivot, on the mount, for a kinematic holder's ball }. */
 export function holderBodies(el, zc, style, opts) {
-  const kind = holderKind(el);
+  let kind = holderKind(el);
   if (kind && !holderStyles(el).some(q => q[0] === style)) style = holderStyles(el)[0][0];
+  if (style === 'post') kind = 'post';
   const P = piecesKept(el, zc, style, opts); if (!P) return null;
   const post = P.find(p => p.piece === 'post'), base = P.find(p => p.piece === 'base'), imperial = !!(opts && opts.imperial), lens = post && post.len && base && base.hold ? { post: post.len, hold: base.hold, imperial } : { imperial };
   const key = holderKey(el, zc, style, lens), a = (el.angle || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), r6 = v => +v.toFixed(6);

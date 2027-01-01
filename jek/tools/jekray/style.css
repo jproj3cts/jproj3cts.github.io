@@ -1794,8 +1794,6 @@
  .rt-app.studentLab #stageCol,.studentLab #labLeft,.studentLab #labRight{grid-column:1}
  .rt-app.studentLab #stageCol{grid-row:1}.studentLab #labLeft{grid-row:2;border-right:0}.studentLab #labRight{grid-row:3;border-left:0;border-top:1px solid var(--jek-line)}
 }
-#labDialog.who section{max-width:44rem}
-#labDialog .who{margin-top:22px;align-items:flex-start}
 #labDialog.settings .where{display:block;margin:0 0 16px;font-weight:600}
 #labDialog.settings .where select{max-width:32rem}
 #labLeft .pose{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 8px;margin:0 0 12px}

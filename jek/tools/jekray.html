@@ -2927,8 +2927,6 @@ dialog.rt-foldwin .rt-fwsaid.bad { color: var(--jek-red); }
  .rt-app.studentLab #stageCol,.studentLab #labLeft,.studentLab #labRight{grid-column:1}
  .rt-app.studentLab #stageCol{grid-row:1}.studentLab #labLeft{grid-row:2;border-right:0}.studentLab #labRight{grid-row:3;border-left:0;border-top:1px solid var(--jek-line)}
 }
-#labDialog.who section{max-width:44rem}
-#labDialog .who{margin-top:22px;align-items:flex-start}
 #labDialog.settings .where{display:block;margin:0 0 16px;font-weight:600}
 #labDialog.settings .where select{max-width:32rem}
 #labLeft .pose{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 8px;margin:0 0 12px}
@@ -109102,9 +109100,9 @@ function numberOf(e,k){
 // the readouts that are one number: those the teacher shows, and the double slit's spacing, which is what it is about
 const numbers=l=>optionsFor(l).pins.filter(p=>UNITS[p.type]&&(l.pinned.includes(p.key)||l.kind==='slits'&&p.type==='gap'));
 const partName=n=>caption(kit(active.lab)[n]),colOf=(n,name,unit)=>(name.startsWith(partName(n))?'':partName(n)+' ')+name+' ('+unit+')';
-const baseName=()=>safeFileName(active.lab.title+(active.who?.name?' - '+active.who.name:''));
+const baseName=()=>safeFileName(active.lab.title);
 function takeAway(name,data,type){downloadFile(name,data instanceof Blob?data:new Blob([data],{type}))}
-const csvOf=(head,rows,at)=>{const w=active.who||{};return lessonCsv([['name','student_number','group','lab','recorded',...head],...rows.map((r,i)=>[w.name||'',w.number||'',w.group||'',active.lab.title,at(i)||'',...r.map(v=>v??'')])])};
+const csvOf=(head,rows,at)=>lessonCsv([['lab','recorded',...head],...rows.map((r,i)=>[active.lab.title,at(i)||'',...r.map(v=>v??'')])]);
 const pngOf=cv=>new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(Error('The graph could not be saved here.')),'image/png'));
 // what a student may change, and with free placement where each part is too
 function settingsOf(l){
@@ -109224,7 +109222,7 @@ function library(){
  reset();const mine=account?.teacher||myLabs?.length;
  openCard('library','<header><b>JEKray</b>'+closeBtn(()=>dialog.close())+'</header><section><h1>Guided Labs</h1>'+
  drafts.map(d=>'<div class="row draft"><span><b>'+esc(d.lab.title||'Untitled lab')+'</b> has changes that are not saved.</span>'+btn('Carry on',()=>resumeDraft(d))+btn('Discard',()=>{if(confirm('Discard these changes?')){forgetDraft(d.id);library()}})+'</div>').join('')+'<div class="cards">'+examples.map(l=>
- '<article><div class="thumb">'+art(l.kind==='slits'?'waves':'flight',l)+'</div><h2>'+esc(l.title)+'</h2><div class="row">'+next('Start',()=>begin(l))+(saved(l)?btn(saved(l).who?.name?'Resume '+saved(l).who.name+'’s work':'Resume',()=>begin(l,saved(l))):'')+btn('Adapt',()=>{if(teachGate())edit(l,true)})+'</div></article>').join('')+'</div>'+(mine?'<h2 class="mine">My labs</h2>'+myLabRows():'')+'</section><div class="glfoot">'+btn('Create lab',()=>{if(teachGate())create(false)})+'<a href="mailto:sales@jeksys.net?subject=Guided%20Labs">Teaching support</a></div>');
+ '<article><div class="thumb">'+art(l.kind==='slits'?'waves':'flight',l)+'</div><h2>'+esc(l.title)+'</h2><div class="row">'+next('Start',()=>begin(l))+(saved(l)?btn('Resume',()=>begin(l,saved(l))):'')+btn('Adapt',()=>{if(teachGate())edit(l,true)})+'</div></article>').join('')+'</div>'+(mine?'<h2 class="mine">My labs</h2>'+myLabRows():'')+'</section><div class="glfoot">'+btn('Create lab',()=>{if(teachGate())create(false)})+'<a href="mailto:sales@jeksys.net?subject=Guided%20Labs">Teaching support</a></div>');
  if(account&&!myLabs)loadLabs()
 }
 // the labs in the account, asked for each time the library is opened from elsewhere, and filled in when they come
@@ -109310,16 +109308,17 @@ async function openLab(id){
  l.id='link-'+r.id;l.version=5;const was=saved(l),go=p=>{begin(l,p,r.version)};
  // (a lab changed by its teacher since: the results stay, the steps start again)
  const kept=was&&was.v!==r.version?{...was,i:0,prepared:false,scene:null}:was;
- if(!was||!was.who&&!was.rows?.length&&!was.notes?.length&&!was.sweeps?.length){go(null);return}
- reset();const whose=was.who?.name?was.who.name+'’s work':'the work';
- openCard('teach','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(l.title)+'</small></div><span class="grow"></span>'+closeBtn(()=>dialog.close())+'</header><section><h1>Carry on with '+esc(whose)+'?</h1><p>This browser has a lab already started. Starting again clears its results from here.</p></section><div class="glfoot">'+btn('Start again',()=>{if(confirm('Clear '+whose+' and start again?')){localStorage.removeItem('gl15-'+l.id);go(null)}})+'<span class="grow"></span>'+next('Carry on',()=>go(kept))+'</div>')
+ if(!was||!was.i&&!was.rows?.length&&!was.notes?.length&&!was.sweeps?.length){go(null);return}
+ // (when it was started tells the next student at the same computer whether it is theirs)
+ reset();const t=was.began&&new Date(was.began),when=!t?' started here':' started here at '+t.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+(t.toDateString()===new Date().toDateString()?'':' on '+t.toLocaleDateString([],{day:'numeric',month:'long'}));
+ openCard('teach','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(l.title)+'</small></div><span class="grow"></span>'+closeBtn(()=>dialog.close())+'</header><section><h1>Carry on with the lab'+esc(when)+'?</h1><p>If it is not yours, start again. That clears its results from this browser.</p></section><div class="glfoot">'+btn('Start again',()=>{if(confirm('Clear the results of the lab'+when+' and start again?')){localStorage.removeItem('gl15-'+l.id);go(null)}})+'<span class="grow"></span>'+next('Carry on',()=>go(kept))+'</div>')
 }
 const labInAddress=()=>(/^#lab=([A-Za-z2-7]{10})$/.exec(location.hash)||[])[1];
 function saved(l){try{return JSON.parse(localStorage.getItem('gl15-'+l.id))}catch{return null}}
 function persist(){
  if(!active||preview||!keepHere())return;
- const {i,rows,lab,prepared,who,notes,sweeps,v}=active;if(active.run)return;
- try{localStorage.setItem('gl15-'+lab.id,JSON.stringify({i,rows,prepared,who,notes,sweeps,v,scene:prepared?serialize():active.scene||null}))}catch{}
+ const {i,rows,lab,prepared,began,notes,sweeps,v}=active;if(active.run)return;
+ try{localStorage.setItem('gl15-'+lab.id,JSON.stringify({i,rows,prepared,began,notes,sweeps,v,scene:prepared?serialize():active.scene||null}))}catch{}
 }
 function preserve(){
  if(cloud||cloudOpening)throw Error('A bench from the cloud is open. Choose File › New bench first, then come back to Guided Labs.');
@@ -109338,20 +109337,11 @@ function restore(){
  setPanelClosed(o.panelClosed);setPins(o.pins);install(o.b,o.sel);setHistory(o.h);setFuture(o.f);updateUndoButtons();markUnsaved(o.dirty);savedFit();useLessonBench(!!teacher);
  if(o.three)V3D.setOn(true)
 }
-// Whose work it is: asked at the start, no account and never required, said at the top of each slide and in every row of
-// the CSV. Not offered again to the next student at the same computer.
-function askName(){
- reset();const w=active.who||{};
- const start=()=>{const v=k=>dialog.querySelector('[data-who='+k+']').value.trim();active.who={name:v('name'),number:v('number'),group:v('group')};present()};
- openCard('who','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(active.lab.title)+'</small></div><span class="grow"></span>'+closeBtn(()=>active.who?present():end())+'</header><section><h1>Whose work is this?</h1><p>These go on the readings you download for your report. They stay in this browser.</p><div class="row who"><label>Name<input data-who="name" maxlength="80" autocomplete="off" value="'+esc(w.name)+'"></label><label>Student number<input data-who="number" maxlength="40" autocomplete="off" value="'+esc(w.number)+'"></label><label>Class or group<input data-who="group" maxlength="80" autocomplete="off" value="'+esc(w.group)+'"></label></div></section><div class="glfoot">'+(active.v&&account?.teacher?btn('Make a copy to edit',copyOpened):'')+'<span class="grow"></span>'+next(active.who?'Done':'Start the lab',start)+'</div>');
- const box=dialog.querySelector('[data-who=name]');box.focus();
- dialog.querySelectorAll('[data-who]').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();start()}})
-}
 // a teacher who opens someone's link can take a copy of the lab into the editor
 function copyOpened(){const l=active.lab;end();edit(l,true)}
 function begin(l,progress=null,v){
- active={v,lab:clone(l),i:progress?.i||0,rows:progress?.rows||[],notes:progress?.notes||[],sweeps:progress?.sweeps||[],prepared:false,scene:progress?.scene,who:progress?.who||null};
- if(preview||progress)present();else askName()
+ active={v,lab:clone(l),i:progress?.i||0,rows:progress?.rows||[],notes:progress?.notes||[],sweeps:progress?.sweeps||[],prepared:false,scene:progress?.scene,began:progress?progress.began:Date.now()};
+ present()
 }
 function end(finished=false){
  stopSweep();if(finished&&!preview&&active.fresh&&!confirm('Finish without downloading all your results? They are cleared from this browser when you finish.')){resultsPage();return}
@@ -109366,7 +109356,7 @@ function present(){
  const picture=p.action==='align'&&free()?'':art(p.art,l,p),act=!!p.action;
  const guide=p.action==='read'&&chosen(l).controls.find(c=>c.path==='x'&&p.target>=c.min&&p.target<=c.max);
  const note=p.eq||(guide?(l.kind==='flight'?'Suggested position  x = ':'Suggested distance  L = ')+p.target+' mm':'');
- openCard('deck','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(l.title)+'</small></div><span class="grow"></span>'+(preview?'':btn(active.who?.name||'Add your name',askName,'quiet','title="Whose work this is"'))+(l.pdf?btn('Manual',()=>pdf(l)):'')+closeBtn(()=>end())+'</header>'+
+ openCard('deck','<header>'+cat()+'<div><strong>Photon</strong><small>'+esc(l.title)+'</small></div><span class="grow"></span>'+(!preview&&!i&&active.v&&account?.teacher?btn('Make a copy to edit',copyOpened,'quiet'):'')+(l.pdf?btn('Manual',()=>pdf(l)):'')+closeBtn(()=>end())+'</header>'+
  '<main class="slide '+(picture?'':'noart')+'"><div class="copy"><h1>'+esc(p.title)+'</h1><p>'+esc(p.text)+'</p>'+(note?'<div class="equation">'+esc(note)+'</div>':'')+'</div>'+picture+'</main>'+
  '<div class="glfoot">'+(active.prepared||active.rows.length||active.notes.length||active.sweeps.length?btn('My results',resultsPage):'')+(i||!active.v?btn(i?'← Back':preview?'Editor':'Labs',back):'')+'<div class="pages"><span>'+esc(stages[p.stage])+' · '+(i+1)+' of '+l.pages.length+'</span><progress max="'+l.pages.length+'" value="'+(i+1)+'"></progress></div>'+next(act?'Open bench →':last?(preview?'Return to editor':'Finish'):'Next →',proceed)+'</div>');
  persist()

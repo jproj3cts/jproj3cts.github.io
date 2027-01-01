@@ -12,6 +12,7 @@ import { deg } from '../core/maths.js';
 import { DOVE_RATIO, V, extraSel, project, selectedId, setExtraSel, setSelectedId } from '../state/project.js';
 import { JACKETS } from '../core/looks.js';
 import { detBox, detHoused } from '../core/det-housing.js';
+import { isPdva } from '../core/pd-model.js';
 import { isHoused, rotatorOD } from '../core/rotator-housing.js';
 import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightMode, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, curBench, linkPartner, onTab } from '../state/tabs.js';
@@ -19,7 +20,7 @@ import { tableEdges } from '../core/bench-size.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshAcross, meshHull, meshRay } from '../core/stl.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
-import { arrDepth } from '../parts/ccd.js';
+import { ccdBody } from '../parts/ccd.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmWay, asmMembers, assemblies } from '../core/assembly.js';
 import { exporting, lastTrace, traceOther, zOf } from '../engines/trace.js';
@@ -309,9 +310,15 @@ export function themeShown() {
   document.dispatchEvent(new Event('rt-theme'));     // the coating and lens workspaces drawn again
   requestRender();
 }
+// what fn draws, drawn as on the light page (a graph for a report), the page itself left as it is
+export function onPaper(fn) {
+  const was = themePref, root = document.documentElement.dataset, clear = () => { for (const k in cssCache) delete cssCache[k]; };
+  try { themePref = 'light'; root.rtTheme = 'light'; clear(); return fn(); } finally { themePref = was; root.rtTheme = themeDark() ? 'dark' : 'light'; clear(); }
+}
 export const benchHoles = () => benchStyle().holes !== false;
+const srgbLin = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 export function benchLight(bg = benchBg()) {
-  const [r, g, b] = hexRgb(bg).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  const [r, g, b] = hexRgb(bg).map(srgbLin);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.25;
 }
 // while a light bench is drawn
@@ -869,7 +876,7 @@ const RAY_CHUNK = 30000;              // segments drawn into the layer per frame
    rays now; moving the view starts it afresh */
 const trail = { cv: null, last: null, key: '' };
 function drawTrail() {
-  const rays = shownLight().rays, key = [V().cx, V().cy, V().scale, W, H, DPR, project.tab, lightLayer].join('|');
+  const rays = drawnRays(shownLight().rays), key = [V().cx, V().cy, V().scale, W, H, DPR, project.tab, lightLayer].join('|');
   if (typeof document.createElement !== 'function') return;
   const cv = trail.cv || (trail.cv = document.createElement('canvas')), c = cv.getContext('2d');
   if (cv.width !== canvas.width || cv.height !== canvas.height || trail.key !== key) {
@@ -889,7 +896,7 @@ function drawTrail() {
 }
 function drawRays() {
   if (figure && figure.noLight) return;                                  // a figure with the light left out
-  const rays = shownLight().rays;
+  const rays = drawnRays(shownLight().rays);
   if (rays.length < RAY_LAYER_MIN || exporting || typeof document.createElement !== 'function') { drawRaysOn(ctx, rays); return; }
   // (while sweeps play the rays change every frame: drawn at the screen's own resolution then, and finer once they stop)
   const moving = hooks.playing(), frameKey = [W, H, DPR, project.tab, lightLayer, byPowerOn(), lightOf().rayWidth || 0, !!lightOf().glow, moving].join('|'), key = [V().cx, V().cy, V().scale, frameKey].join('|');
@@ -1055,6 +1062,31 @@ function drawScatFans() {
   }
   ctx.restore();
 }
+/* An unpolarised source's rays are traced twice, their s and p halves, one on the other until a part turns them different ways.
+   Where both run on one line it is one ray of light, drawn once with the two's power: stroked one over the other wherever
+   their shares differed, the light came out of a coated plate brighter than it went in. Kept for the list; a pair's one
+   carries the stronger of the two it stands for (of) */
+const raysDrawn = new WeakMap();
+export function drawnRays(rays) {
+  let out = raysDrawn.get(rays);
+  if (out) return out;
+  out = []; let rid = null, any = false; const at = new Map();
+  for (const r of rays) {
+    if (r.rid !== rid) { at.clear(); rid = r.rid; }                       // (a ray's two halves come one after the other)
+    // (a film has pieces of no length on its face, by the same name as the ray that goes on)
+    const L = at.get(r.ev) || [], i = L.find(j => { const q = out[j]; return !q.of && q.fam !== r.fam && q.src === r.src && q.colour === r.colour && q.bench === r.bench && q.sc === r.sc && oneLine(q.pts, r.pts) && oneLine(q.zs || [], r.zs || []); }), q = out[i];
+    if (q) {
+      const of = q.w >= r.w ? q : r;
+      out[i] = { ...of, w: q.w + r.w, of }; any = true; continue;
+    }
+    if (!L.length) at.set(r.ev, L);
+    L.push(out.length); out.push(r);
+  }
+  if (!any) out = rays; else if (rays.base) out.base = drawnRays(rays.base);
+  raysDrawn.set(rays, out);
+  return out;
+}
+const oneLine = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 1e-6) return false; return true; };
 function drawRaysOn(ctx, rays, shared) {
   ctx.save();
   ctx.globalCompositeOperation = glowOp();
@@ -1073,7 +1105,7 @@ function drawRaysOn(ctx, rays, shared) {
     if (r.bench !== project.tab || r.sc === 2) continue;        // (sc 2: a particle's scattered ray off the cut the bench plane shows; 3D draws it)
     // a few steps: lines in one step are one stroke, and do not pile up where they cross; by power, the faintest go
     // (one a drive changes: as its most is drawn, times what it is of that, in finer steps)
-    const c = at && at.get(r), p = byPow ? rayPowerShare(r, lastTrace, byPow, tops) : r.w / (tops.get(r.src) || 1), strength = q => (byPow ? 0.8 * powerFade(q) : rayAlpha(q)) * dens;
+    const c = at && at.get(r.of || r), p = byPow ? rayPowerShare(r, lastTrace, byPow, tops) : r.w / (tops.get(r.src) || 1), strength = q => (byPow ? 0.8 * powerFade(q) : rayAlpha(q)) * dens;
     const alpha = c ? strength(mostShare(p, c, byPow)) * c[0] : strength(p);
     // (a particle's scattered light is far below the beam that drives it: by power it is the faintest step that shows, never nothing)
     const lvl = c && !r.sc ? Math.round(alpha * 60) / 5 : byPow ? Math.max(r.sc ? scatLevel(r, tops) : 0, Math.round(alpha * 12)) : r.sc ? scatLevel(r, tops) : Math.max(1, Math.round(alpha * 12));
@@ -1255,7 +1287,6 @@ export function bodyOutline(el) {
   if (el.type === 'chopper') return rect(-2.5, 2.5, r);
   if (el.type === 'particle') return rect(-r, r, r);
   if (el.type === 'spectrometer') return rect(-SPEC_L, 0, SPEC_W / 2);
-  if (el.type === 'ccd') return rect(-1.6 - arrDepth(el), 0, r + 1.5);
   if (el.type === 'fibre') return rect(portsOfOptic(el)[0].x, 0, Math.max(el.length / 2, 0.6));      // its ferrule, and the fibre out of its back as far as its port
   if (el.retro) return [[0, -r], [-elementSurfaces(el)[0].retro, 0], [0, r]];       // a corner cube: the triangle its mirrors close
   const views = partBody(el);
@@ -1307,6 +1338,7 @@ export function halfSize(el) {
   if (el.type === 'crystal') { const o = crystalGeom(el).outline; return Math.max(...o.map(v => Math.hypot(v[0], v[1]))); }
   if (detHoused(el)) { const B = detBox(el); return Math.max(-B.y0, B.y1); }
   if (isHoused(el)) return rotatorOD(el) / 2;
+  if (el.type === 'ccd') return ccdBody(el)[3];
   if (el.type === 'detector') return Math.max(el.length / 2 + 1.5, 4);
   if (el.type === 'spectrometer') return SPEC_L;
   if (el.type === 'fibre') return Math.max(el.length / 2, 3);
@@ -1684,12 +1716,15 @@ export function niceStep(target) {
   return 10 * p;
 }
 function drawScaleBar() {
-  const mm = niceStep(90 / V().scale);
-  const px = mm * V().scale;
-  const words = fmtLen(mm), x = 14;
+  const x = 14, map = exporting ? null : document.getElementById('minimap'), room = map && !map.hidden ? map.offsetLeft - 8 : Infinity;
   ctx.font = '11px ' + getCss('--jek-mono');
+  // (shorter where the map stands in the way of its end)
+  let mm, px, words, end;
+  for (const want of [90, 50, 25, 12]) { mm = niceStep(want / V().scale); px = mm * V().scale; words = fmtLen(mm); end = x + px + 8 + ctx.measureText(words).width; if (end + 6 <= room) break; }
   // above the bench's tabs, and above the switches at its foot where they come as far left as it does
-  const y = H - (exporting ? 16 : clearOfSwitches(x + px + 16 + ctx.measureText(words).width, 44, 10, W));
+  const y = H - (exporting ? 16 : clearOfSwitches(end + 8, 44, 10, W));
+  // on a backing, so it reads over a part
+  if (!exporting) { ctx.fillStyle = getCss('--rt-over'); ctx.beginPath(); ctx.roundRect(x - 6, y - 10, end - x + 12, 16, 4); ctx.fill(); }
   ctx.strokeStyle = lightLayer ? 'rgba(0,0,0,0.7)' : 'rgba(255,255,255,0.7)';           // dark with its words on a light bench
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x, y); ctx.lineTo(x + px, y); ctx.lineTo(x + px, y - 5); ctx.stroke();
@@ -2803,14 +2838,21 @@ export function bodyViews(el, make, grid = 256) {
 const SOLID_LEVEL = new Set(['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'block', 'screen', 'grating', 'aom', 'eom', 'nlc', 'detector', 'spectrometer', 'ccd', 'source', 'lens', 'cube', 'prism', 'crystal']);
 /* level, these are their body alone with a mark or two on it (an active area, an arrow): the body carries the selection
    and the lines over the light */
-const BODY_ONLY = new Set(['block', 'gain', 'faraday', 'isolator', 'aom', 'detector', 'spectrometer', 'source']);
+const BODY_ONLY = new Set(['block', 'gain', 'faraday', 'isolator', 'aom', 'detector', 'spectrometer', 'ccd', 'source']);
 /* level, glass already drawn as its true outline: the body gives its tone and shadow, the symbol its lines (its own
    fills left out, symFillOff) */
 const BODY_GLASS = new Set(['lens', 'cube', 'prism', 'crystal']);
 let symFillOff = false;
-/* a housing (a detector's, a spectrometer's, a laser's), near black in the 3D view: one grey on the bench, which
+/* a housing (a detector's, a spectrometer's, a camera's, a laser's), near black in the 3D view: one grey on the bench, which
    shows on both plates */
 const HOUSING = { '#2b3338': '#737e86', '#2b2622': '#737e86', '#1b1f22': '#5a646b' };
+/* words on a detector's housing, in whichever of a near black and a near white stands out more from it as it is drawn (its
+   colour, its top a little lighter: paintTopView) */
+export function housingInk(el) {
+  const rgb = hexRgb(partsBw() ? BW_FILL : /^#[0-9a-f]{6}$/i.test(el.fillColour) ? el.fillColour : isPdva(el) ? '#5c6670' : HOUSING['#2b3338']).map(v => v + 0.17 * (255 - v));
+  const L = 0.2126 * srgbLin(rgb[0]) + 0.7152 * srgbLin(rgb[1]) + 0.0722 * srgbLin(rgb[2]);
+  return (L + 0.05) / 0.056 > 1.05 / (L + 0.05) ? '#0e1417' : '#ffffff';
+}
 /* is this the pass of the parts' lines over the light? (a part leaves out what is no outline: a graph beside it) */
 export const overLight = () => linesOnly;
 /* is (lx, ly), in the part's own frame, on the body it is drawn with? (as drawSolid draws it) */

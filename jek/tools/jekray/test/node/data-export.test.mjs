@@ -256,3 +256,14 @@ print(json.dumps({'files': d.files, 'grid': d['grid'].tolist(), 'ints': [str(d['
   assert.deepEqual(r.mgrid, ['int64', [[0, 1, 2], [3, 4, 5]]]); assert.deepEqual(r.mf.slice(0, 1), [0.1]); assert.equal(r.mf[1], null); assert.deepEqual(r.mok, [true, false]);
   assert.deepEqual(r.mmeta, ['Py script', 'first']);
 });
+
+test('a wavefront sensor’s figures and Zernike terms are among the readouts, each term with what its height is', async () => {
+  const { ccdWhole, wfsRead } = await import('../../src/engines/ccd.js');
+  const B = await openBench({ format: 'jekray', version: 1, light: { envelope: true }, elements: [{ id: 'S', type: 'source', name: 'S', x: -100, y: 0, angle: 0, wavelength: 633, power: 1, w0: 1, gauss: true }, { id: 'L', type: 'lens', name: 'L', x: 0, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 206 }, { R: -206 }], gaps: [4], materials: [{ glass: 'N-BK7' }] }, { id: 'W', type: 'ccd', name: 'WFS', x: 60, y: 0, angle: 180, arr: {} }] });
+  const R = rowsOf(byName(B.data(), 'readouts')).filter(r => r.part === 'WFS'), el = E.ST.project.elements.find(e => e.id === 'W'), F = wfsRead(el, ccdWhole(el)).fit;
+  const focus = R.find(r => r.reading === 'Zernike defocus'), z = 1e6 * F.coef[2];
+  assert.ok(Math.abs(z) > 100 && Math.abs(focus.value - z) < 1e-6 * Math.abs(z) && focus.unit === 'nm', JSON.stringify(focus));
+  assert.match(focus.note, /edge, not RMS/);
+  assert.equal(R.filter(r => /^Zernike /.test(r.reading)).length, F.coef.length);
+  assert.ok(R.find(r => r.reading === 'Pupil').value > 0);
+});

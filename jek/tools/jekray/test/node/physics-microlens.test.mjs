@@ -75,10 +75,24 @@ for (const light of ['gauss', 'field']) test('the wavefront sensor reads a tilt,
 });
 
 test('the wavefront sensor read ray by ray: a tilt and a radius from one row, each ray by its own lenslet', () => {
-  const a = 4e-3, R = read('rays', [laser(tilted(a)), wfs()]); assert.equal(R.fit.line, true); near(Math.abs(R.fit.tiltU), a, 0.006 / R.d, 'within a pixel or so');
+  const a = 4e-3, R = read('rays', [laser(tilted(a)), wfs()]); assert.equal(R.fit.line, true); near(Math.abs(R.fit.tiltU), a, 0.01 * a, 'its tilt');
   const A = getEl('W').arr, at = wfsRay(A, 0.3, 0.15, 0.002, -0.001, 633);
   near(at[0], 0.3 + 0.002 * arrFocal(A, 633), 2e-5, 'a ray by its lenslet\u2019s middle'); near(at[1], 0.15 - 0.001 * arrFocal(A, 633), 2e-5, 'and up');
   const e = wfsRay(A, 0.34, 0.15, 0, 0, 633); near(e[0], 0.3, 2e-4, 'one off its middle comes to the same spot');
+});
+
+test('a bundle of rays reads as a beam does: a small tilt, none where there is none, and a lens\u2019s curve', () => {
+  const hex = o => laser({ pattern: 'hex', rays: 61, width: 2, ...o }), t = 1.745e-3;
+  let R = read('rays', [hex(tilted(t)), wfs()]).fit; near(Math.abs(R.tiltU), t, 0.01 * t, 'across'); near(R.tiltV, 0, 1e-6, 'up');
+  R = read('rays', [hex(), wfs()]).fit; near(R.tiltU, 0, 1e-6, 'none'); assert.ok(R.rms < 1e-6, 'flat: ' + R.rms);
+  // (a thin mask's lens, f 500 mm, 100 mm before it)
+  const lens = { id: 'K', type: 'mask', name: 'K', x: -90, y: 0, angle: 0, length: 25, amp: '1', delay: '-(sqrt(r^2+250000)-500)/lambda', preset: 'custom' };
+  R = read('rays', [hex(), lens, wfs({}, { x: 10 })]).fit; near(1 / R.curv, 400, 12, 'radius');
+});
+test('the rays of a wide bundle are counted once for a reading, not once for each ray', async () => {
+  const { detectorReading } = await import('../../src/engines/fibre-face.js');
+  open('rays', [laser({ gauss: false, pattern: 'hex', rays: 101, width: 2 }), { id: 'T', type: 'detector', name: 'T', x: 80, y: 0, angle: 180, length: 20 }]);
+  const t = performance.now(), mw = detectorReading(getEl('T')).mw; near(mw, 1, 1e-9, 'all of it'); assert.ok(performance.now() - t < 1500, 'seconds to read');
 });
 
 test('the sensor\u2019s pixels get what a plate of lenslets and a camera standing apart get from the diffracted field', () => {
@@ -109,4 +123,74 @@ test('files: an array and a sensor keep their lenslets, plain ones carry none, a
   assert.ok(!('lenslets' in getEl('P')) && !('arr' in getEl('C'))); assert.equal(getEl('W').arr.pitch, 0.2);
   const m = makeElement('mla', 0, 0), w = makeElement('wfs', 0, 0);
   assert.equal(m.lenslets.pitch, 0.3); near(arrDistance(w.arr, 633), arrFocal(w.arr, 633), 0.01, 'a new sensor\u2019s pixels at its focus');
+});
+
+test('a sensor\u2019s light is worked out once for its lenslets and pixels: how it is read or shown works none of it out again', async () => {
+  const { traceKeyNow } = TR, C = await import('../../src/engines/ccd.js');
+  for (const light of ['gauss', 'field']) {
+    open(light, [laser(), wfs({}, { noise: true })]);
+    const el = getEl('W'), key = traceKeyNow(), a = ccdRead(el), W = wfsRead(el, a);
+    const mk = C.ccdMarks(); el.arr.show = 'counts'; assert.equal(C.ccdMarks(), mk);
+    el.arr.show = 'spots'; assert.equal(traceKeyNow(), key, light + ': what is shown is no part of the light'); assert.equal(ccdRead(el), a, light + ': shown another way, the same reading');
+    el.arr.off = 'focus'; assert.equal(traceKeyNow(), key); assert.equal(ccdRead(el), a, light + ': with the curve taken off, the same reading');
+    const F = wfsRead(el).fit; assert.ok(F.rms < W.fit.rms, 'its RMS is what is left: ' + F.rms + ' of ' + W.fit.rms);
+    const n = C.CCD_WORK.light;
+    el.seed = 2; const b = ccdRead(el); el.noise = false; const c = ccdRead(el); el.exposure = 3; el.arr.auto = false; const d = ccdRead(el);
+    assert.equal(C.CCD_WORK.light, n, light + ': the light is not worked out again for a seed, the noise or an exposure');
+    assert.ok(b !== a && c !== b && d !== c && b.counts.some((v, i) => v !== a.counts[i]) && d.exposure === 3, 'each is a reading of its own');
+    assert.notEqual(C.ccdMarks(), mk, 'a study is told of the sensor\u2019s settings');
+    el.arr.gap += 0.5; ccdRead(el); assert.equal(C.CCD_WORK.light, n + 1, light + ': the pixels moved, it is');
+  }
+});
+
+test('a sweep\u2019s second time round takes each step\u2019s reading as it was kept, and a worker\u2019s reading is the page\u2019s to the last digit', async () => {
+  const C = await import('../../src/engines/ccd.js'), SS = await import('../../src/engines/sweep-store.js'), { setParam } = await import('../../src/state/params.js');
+  const { hooks } = await import('../../src/core/hooks.js');
+  open('gauss', [laser(), wfs({}, { noise: true, nx: 600, ny: 600 })]);
+  const el = getEl('W'), L = getEl('L'), at = [0, 0.02, 0.04], set = v => { setParam(L, 'angle', v); TR.traceScene(); };
+  SS.stepRunBegin([[L.id, 'angle']], 3, (k, i) => at[i], 'a sweep of its angle');
+  try {
+    const go = () => at.map(v => { set(v); return ccdRead(el); });
+    const one = go(), n = { ...C.CCD_WORK }, two = go();
+    assert.ok(SS.stepNow() !== null, 'the bench is at a step of the run');
+    two.forEach((c, i) => assert.equal(c, one[i], 'step ' + i + ' is the reading kept'));
+    assert.deepEqual({ ...C.CCD_WORK }, n, 'nothing worked out');
+    assert.ok(new Set(one.map(c => wfsRead(el, c).fit.tiltU)).size === 3, 'each its own');
+  } finally { SS.stepInvalidate('run'); }
+  // asked for by the panel: the last reading, said to be old, until the worker's own comes
+  open('gauss', [laser(), wfs({}, { noise: true, nx: 600, ny: 600 })]);
+  const W = getEl('W'), was = { ...hooks }, asked = []; let said = 0;
+  Object.assign(hooks, { fieldWorker: () => ({}), fwRequest: (kind, slot, args) => new Promise(r => asked.push([kind, () => r(structuredClone(C.ccdJob(getEl(args.id))))])), fwMismatch() {}, fwGiveUp(e) { throw e; }, answered: () => { said++; } });
+  try {
+    const next = async () => { const [kind, go] = asked.shift(); assert.equal(kind, 'ccd'); go(); await new Promise(r => setTimeout(r, 5)); };
+    const n = C.CCD_WORK.light, r0 = C.ccdReadLater(W); assert.ok(r0.C === null && r0.busy && asked.length === 1); assert.equal(C.CCD_WORK.light, n, 'nothing worked out on the page');
+    C.ccdReadLater(W); assert.equal(asked.length, 1, 'asked for once');
+    await next(); const r1 = C.ccdReadLater(W); assert.ok(!r1.busy && said === 1);
+    const { e, mu, rgb, counts, ...rest } = C.ccdWhole(W), k = r1.C; assert.deepEqual(Array.from(k.counts), Array.from(counts));
+    for (const q of Object.keys(rest)) assert.deepEqual(k[q], rest[q], q);
+    const a = wfsRead(W, k), b = wfsRead(W, C.ccdWhole(W)); assert.deepEqual(a.spots, b.spots); assert.deepEqual(a.fit.coef, b.fit.coef); assert.equal(a.fit.rms, b.fit.rms); assert.equal(a.fit.height(0.3, 0.2), b.fit.height(0.3, 0.2));
+    W.x = 3; TR.traceScene(); const r2 = C.ccdReadLater(W); assert.ok(r2.C === k && r2.busy && r2.old, 'moved: the last one, and said to be of the bench as it was');
+    await next(); const r3 = C.ccdReadLater(W); assert.ok(r3.C !== k && !r3.busy);
+  } finally { Object.assign(hooks, was); }
+});
+test('a flat wavefront wider than the sensor reads flat: the lenslets past its edge send their light onto the outer spots too', () => {
+  for (const light of ['gauss', 'field']) {
+    const r = read(light, [laser({ w0: 4, width: 12 }), wfs()]), nm = v => Math.abs(v) * 1e6;
+    assert.ok(nm(r.fit.coef[7]) < 1, light + ' spherical ' + nm(r.fit.coef[7]) + ' nm');
+    assert.ok(r.fit.left < 1e-6, light + ' left ' + r.fit.left);
+  }
+});
+test('noise does not turn a lens\u2019s curve into a tilt: a faint spot that comes or goes does not move the pupil\u2019s middle', () => {
+  for (const seed of [1, 2, 3]) {
+    const r = read('gauss', [laser(), { id: 'F', type: 'lens', name: 'F', x: -50, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 103 }, { R: -103 }], gaps: [3], materials: [{ glass: 'custom', n: 1.515 }], coat: { mode: 'custom', R: 0 } }, wfs({}, { noise: true, seed })]);
+    const t = Math.hypot(r.fit.tiltU, r.fit.tiltV);
+    assert.ok(t < 1e-5, 'seed ' + seed + ': ' + t * 1e3 + ' mrad, curve ' + 1 / r.fit.curv);
+  }
+});
+test('a reading taken from Gaussian beams says whose aberration it leaves out, and the diffracted field\u2019s says nothing', async () => {
+  const { wfsLost } = await import('../../src/engines/aberration.js');
+  const lens = (R, o) => ({ id: 'F', type: 'lens', name: 'Fast', x: -50, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R }, { R: -R }], gaps: [3], materials: [{ glass: 'custom', n: 1.515 }], coat: { mode: 'custom', R: 0 }, ...o });
+  open('gauss', [laser(), wfs()]); assert.equal(wfsLost(getEl('W')), '');
+  open('gauss', [laser({ w0: 2, width: 6 }), lens(51.5, { angle: 10 }), wfs()]); assert.match(wfsLost(getEl('W')), /perfect, so the aberration of Fast is not in this/);
+  open('field', [laser({ w0: 2, width: 6 }), lens(51.5, { angle: 10 }), wfs()]); assert.equal(wfsLost(getEl('W')), '');
 });

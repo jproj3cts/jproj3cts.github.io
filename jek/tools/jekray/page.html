@@ -67,12 +67,14 @@
            + Add part, Save and ⋯, whose items open the same menus under the bar's right end -->
       <div class="rt-row rt-bar">
         <a class="rt-switch" id="btnSpace" href="/jek/tools/jeksuite.html" target="jeksuite" title="JEKsuite: your files, the apps and your account"><span class="rt-switchmark" aria-hidden="true"></span><span class="rt-switchword">JEKsuite</span></a>
-        <h1 class="rt-title"><a href="/jek/products/design-software/jekray/" title="About JEKray: its product page" ><span class="jek-wm">JEK<b>ray</b></span></a></h1>
+        <h1 class="rt-title"><a href="/jek/products/design-software/jekray/" target="_blank" rel="noopener" title="About JEKray: its product page, in a new tab"><span class="jek-wm">JEK<b>ray</b></span></a></h1>
         <div class="rt-menubar" role="group" aria-label="Menus">
         <div class="rt-more rt-phonegone">
           <button class="rt-btn rt-mbar" id="btnFile" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="fileMenu" title="New, open, save, import and export">File</button>
           <div class="rt-menu rt-imenu" id="fileMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="btnNew" data-icon="new">New bench</button>
+            <button type="button" role="menuitem" data-icon="flask" id="makeGuidedLab">Create a guided lab from this bench…</button>
+            <button type="button" role="menuitem" data-icon="flask" id="openGuidedLabs">Guided Labs…</button>
             <button type="button" role="menuitem" id="btnOpen" data-icon="open">Open…<span class="k">Ctrl+O</span></button>
             <button type="button" role="menuitem" id="btnOpenFiles" class="rt-cloud" data-icon="folder" hidden title="One of yours or your team’s in the cloud, chosen from its folders">Open from Files…</button>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="history" id="recentItem">Open recent
@@ -378,6 +380,7 @@
       </div>
     </div>
 
+    <div id="lessonBar" hidden aria-label="Current practical instruction"></div>
     <div class="rt-grid">
       <aside class="rt-panel rt-benchbox" id="benchPanel" aria-label="Bench" style="display:none"></aside>
       <div class="rt-stagecol" id="stageCol">
@@ -416,8 +419,8 @@
             <div class="rt-tabs" id="swTabs" role="tablist">
               <button class="rt-tab on" type="button" role="tab" data-swtab="play" aria-selected="true">Play</button>
               <button class="rt-tab" type="button" role="tab" data-swtab="scan" aria-selected="false">Scan</button>
-              <button class="rt-tab" type="button" role="tab" data-swtab="opt" aria-selected="false">Optimise</button>
-              <button class="rt-tab" type="button" role="tab" data-swtab="tol" aria-selected="false">Tolerance</button>
+              <button class="rt-tab" type="button" role="tab" data-swtab="opt" data-need="pro" data-what="optimise the bench" aria-selected="false">Optimise</button>
+              <button class="rt-tab" type="button" role="tab" data-swtab="tol" data-need="pro" data-what="tolerance the bench" aria-selected="false">Tolerance</button>
             </div>
             <div class="rt-swbusy" id="swBusy" hidden role="status">
               <span id="swBusyText"></span>
@@ -425,6 +428,7 @@
               <button class="rt-dock-btn rt-ico" type="button" id="swBusyStop" title="Stop: the bench goes back as it was" aria-label="Stop"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 4h8v8H4z"/></svg></button>
             </div>
             <div class="rt-swhead-acts" id="swPlayActs" role="group" aria-label="Every sweep">
+              <button class="rt-dock-btn rt-ico" type="button" id="swStopAll" hidden title="Stop: the steps being worked out are dropped, and every setting goes back to where its sweep began" aria-label="Stop every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 4h8v8H4z"/></svg></button>
               <button class="rt-dock-btn rt-ico" type="button" id="swPlayAll" title="Play every sweep" aria-label="Play every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4.5 3v10l8.5-5z"/></svg></button>
               <button class="rt-dock-btn rt-ico" type="button" id="swPauseAll" title="Pause every sweep" aria-label="Pause every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
               <button class="rt-dock-btn rt-ico" type="button" id="swSync" title="Zero phases: set the phase of every sweep to 0&#176; and start the shared clock again" aria-label="Zero phases"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.8 1.5V14.5 M5.8 4.5A4.3 3.6 0 1 1 5.79 4.5 M13 9.5A1.6 2.4 0 1 1 12.99 9.5"/></svg></button>
@@ -483,20 +487,21 @@
             </section>
             <section data-swpane="tol" role="tabpanel" class="rt-dock-two" hidden>
               <div>
-                <p class="rt-hint">Moves the ticked settings within their spread, ± about where each is set, to see how far the reading moves.</p>
+                <p class="rt-hint">Moves the ticked settings within their spread, ± about where each is set, to see how far the reading moves. To add a setting, press <b>∿</b> beside it in its part’s panel. It need not be played.</p>
                 <div id="tolVars" class="rt-tol-vars"></div>
                 <div class="rt-rows">
                   <div class="rt-f"><label for="tolTarget">Measured on</label><select id="tolTarget"></select></div>
                   <div class="rt-f"><label for="tolFam">Measured with</label><select id="tolFam"></select></div>
                   <div class="rt-f"><label for="tolMetric">Metric</label><select id="tolMetric"></select></div>
-                  <div class="rt-f"><label for="tolDist">Distribution</label><select id="tolDist">
-                    <option value="gauss">Gaussian, the spread 3 sigma</option>
+                  <div class="rt-f"><label for="tolDist">Distribution</label><select id="tolDist" title="How Monte Carlo draws each setting. Gaussian: the edge of the spread is 3 sigma from where it is set, and a draw past it (1 in 370) is held at the edge. Uniform: anywhere in the spread alike">
+                    <option value="gauss">Gaussian, cut at the spread (3 sigma)</option>
                     <option value="uniform">Uniform across the spread</option>
                   </select></div>
                   <div class="rt-f"><label for="tolN">Trials</label><input id="tolN" type="text" inputmode="numeric" value="200"></div>
                 </div>
                 <div class="rt-actions">
-                  <button class="rt-btn" type="button" id="tolSensRun">Sensitivity</button>
+                  <button class="rt-btn" type="button" id="tolSensRun" title="Each setting alone at each end of its spread">Sensitivity</button>
+                  <button class="rt-btn" type="button" id="tolWorstRun" title="Every setting at an end of its spread at once, the bench traced there. Up to 8 settings, every combination of ends; with more, a search for the worst">Worst case</button>
                   <button class="rt-btn primary" type="button" id="tolRun">Monte Carlo</button>
                 </div>
               </div>
@@ -510,9 +515,12 @@
         </section>
       </div>
       <aside class="rt-panel" id="panel" aria-label="Properties"></aside>
+      <div class="rt-panelgrip" id="benchGrip" role="separator" aria-orientation="vertical" aria-label="Drag to make the Bench panel wider or narrower" title="Drag to make the panel wider; double-click for its usual width" tabindex="0" hidden></div>
+      <div class="rt-panelgrip" id="panelGrip" role="separator" aria-orientation="vertical" aria-label="Drag to make the settings wider or narrower" title="Drag to make the panel wider; double-click for its usual width" tabindex="0" hidden></div>
     </div>
   </div>
 
+  <dialog class="rt-dialog gl" id="labDialog"></dialog>
   <dialog class="rt-dialog" id="glassDialog">
     <h2>Search the glass catalogues</h2>
     <p class="rt-hint">Schott, Ohara, Hoya, CDGM, Sumita and Hikari, by name as the makers and the lens files spell it, with the crystals and plastics. Each with its maker, nd, Vd and the wavelengths its formula is fitted over.</p>
@@ -547,7 +555,7 @@
 
   <dialog class="rt-dialog rt-wide" id="helpDialog" aria-labelledby="helpTitle">
     <h2 id="helpTitle">Shortcuts</h2>
-    <div class="rt-keycols"><h3>Selecting</h3><dl class="rt-shortcuts"><dt>Click</dt><dd>select an element, a fibre or a tab</dd><dt>Shift- or Ctrl-click</dt><dd>add to the selection, or take out</dd><dt>Drag on empty bench</dt><dd>select a boxful (Shift adds)</dd><dt>Ctrl+A</dt><dd>everything on this tab</dd><dt>Esc</dt><dd>select nothing</dd></dl><h3>Adding</h3><dl class="rt-shortcuts"><dt>A or /</dt><dd>add a part: search, or pick from the tabs</dd><dt>Shift-click a part</dt><dd>add several, the list staying open</dd><dt>Drag a part</dt><dd>from its list onto the bench, to put it there (each button of the rail opens a list)</dd><dt>View › Display… › Parts rail</dt><dd>show or hide the parts rail</dd></dl><h3>Changing</h3><dl class="rt-shortcuts"><dt>Drag</dt><dd>move (the whole selection); the handle turns one</dd><dt>Arrow keys</dt><dd>nudge selected parts by the snap step; Shift: 10 mm</dd><dt>Ctrl+C, Ctrl+X, Ctrl+V</dt><dd>copy, cut, paste, between tabs too</dd><dt>R, Shift+R</dt><dd>turn 90° anticlockwise, clockwise</dd><dt>Ctrl+D</dt><dd>duplicate</dd><dt>Delete</dt><dd>remove</dd><dt>Right-click</dt><dd>rotate, turn round, lock, move to a tab and more</dd><dt>Ctrl+Z, Ctrl+Shift+Z</dt><dd>undo, redo</dd><dt>Tab, Enter</dt><dd>in a part’s number box: the next box</dd><dt>Shift+Enter</dt><dd>in a part’s number box: sweep it, or open its sweep (its ∿)</dd></dl><h3>Looking</h3><dl class="rt-shortcuts"><dt>Arrow keys</dt><dd>pan in 2D or 3D with no part selected. Hold Space to pan with a selection.</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>Right-drag, middle-drag, or Space and drag</dt><dd>pan (one finger on a touch screen); a right-click that does not drag opens the menu</dd><dt>F</dt><dd>fit the view to the bench</dd><dt>Z</dt><dd>zoom to the selection</dd><dt>Point at a beam</dt><dd>its radius there and its waist, in Gaussian beams</dd><dt>Minimap</dt><dd>click or drag it to move about</dd></dl><h3>3D view</h3><dl class="rt-shortcuts"><dt>Drag a part</dt><dd>move it on the table (snapped)</dd><dt>Click a part</dt><dd>its arrows, out of both sides: orange along x, green along y, blue up (in the snap's steps; up, Shift: 0.1 mm)</dd><dt>Click it again</dt><dd>its rings, crossing: drag a ring or its dot; blue turns it (facing), green tips it, orange rolls it about its own axis; Shift: 15° steps, Alt: a tenth as fast</dd><dt>Click it a third time</dt><dd>its arrows again</dd><dt>Right-drag</dt><dd>turn (or drag, set to Trackpad)</dd><dt>Middle-drag, Ctrl+right-drag</dt><dd>pan</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>F, Z</dt><dd>fit, zoom to the selection</dd><dt>Shift+1 to 7</dt><dd>front, back, left, right, top, bottom, isometric</dd></dl><h3>Measuring</h3><dl class="rt-shortcuts"><dt>M</dt><dd>measure: drag a ruler, or pick Angle and click three points</dd><dt>On a beam’s centre line</dt><dd>the ruler gives the optical path too: it snaps to the line within 8 pixels</dd><dt>Shift</dt><dd>place a point freely, not snapped</dd><dt>Delete, Esc</dt><dd>remove the last one, stop measuring</dd></dl><h3>Plots</h3><dl class="rt-shortcuts"><dt>Scroll, drag</dt><dd>zoom and pan (Shift: across only, Alt: up only)</dd><dt>Double-click</dt><dd>back to the whole plot</dd><dt>PNG, CSV</dt><dd>save the plot, or the numbers behind it</dd></dl><h3>Files</h3><dl class="rt-shortcuts"><dt>Ctrl+O</dt><dd>open a file from this computer</dd><dt>Ctrl+S</dt><dd>save a .jekray file</dd><dt>Drop a .zmx or .jekray</dt><dd>onto the bench to open it</dd><dt>Ctrl+K</dt><dd>search every command in the menus</dd><dt>?</dt><dd>this list</dd></dl></div>
+    <div class="rt-keycols"><h3>Selecting</h3><dl class="rt-shortcuts"><dt>Click</dt><dd>select an element, a fibre or a tab</dd><dt>Shift- or Ctrl-click</dt><dd>add to the selection, or take out</dd><dt>Drag on empty bench</dt><dd>select a boxful (Shift adds)</dd><dt>Ctrl+A</dt><dd>everything on this tab</dd><dt>Esc</dt><dd>select nothing</dd></dl><h3>Adding</h3><dl class="rt-shortcuts"><dt>A or /</dt><dd>add a part: search, or pick from the tabs</dd><dt>Shift-click a part</dt><dd>add several, the list staying open</dd><dt>Drag a part</dt><dd>from its list onto the bench, to put it there (each button of the rail opens a list)</dd><dt>View › Display… › Parts rail</dt><dd>show or hide the parts rail</dd></dl><h3>Changing</h3><dl class="rt-shortcuts"><dt>Drag</dt><dd>move (the whole selection); the handle turns one</dd><dt>Arrow keys</dt><dd>nudge selected parts by the snap step; Shift: 10 mm</dd><dt>Ctrl+C, Ctrl+X, Ctrl+V</dt><dd>copy, cut, paste, between tabs too</dd><dt>R, Shift+R</dt><dd>turn 90° anticlockwise, clockwise</dd><dt>Ctrl+D</dt><dd>duplicate</dd><dt>Delete</dt><dd>remove</dd><dt>Right-click</dt><dd>rotate, turn round, lock, move to a tab and more</dd><dt>Ctrl+Z, Ctrl+Shift+Z</dt><dd>undo, redo</dd><dt>Tab</dt><dd>in a part’s number box: the next box</dd><dt>Enter</dt><dd>in a part’s number box: take the value and stay there</dd><dt>Up, Down</dt><dd>in a part’s number box: the row above or below</dd><dt>Shift+Enter</dt><dd>in a part’s number box: sweep it, or open its sweep (its ∿)</dd></dl><h3>Looking</h3><dl class="rt-shortcuts"><dt>Arrow keys</dt><dd>pan in 2D or 3D with no part selected. Hold Space to pan with a selection.</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>Right-drag, middle-drag, or Space and drag</dt><dd>pan (one finger on a touch screen); a right-click that does not drag opens the menu</dd><dt>F</dt><dd>fit the view to the bench</dd><dt>Z</dt><dd>zoom to the selection</dd><dt>Point at a beam</dt><dd>its radius there and its waist, in Gaussian beams</dd><dt>Minimap</dt><dd>click or drag it to move about</dd></dl><h3>3D view</h3><dl class="rt-shortcuts"><dt>Drag a part</dt><dd>move it on the table (snapped)</dd><dt>Click a part</dt><dd>its arrows, out of both sides: orange along x, green along y, blue up (in the snap's steps; up, Shift: 0.1 mm)</dd><dt>Click it again</dt><dd>its rings, crossing: drag a ring or its dot; blue turns it (facing), green tips it, orange rolls it about its own axis; Shift: 15° steps, Alt: a tenth as fast</dd><dt>Click it a third time</dt><dd>its arrows again</dd><dt>Right-drag</dt><dd>turn (or drag, set to Trackpad)</dd><dt>Middle-drag, Ctrl+right-drag</dt><dd>pan</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>F, Z</dt><dd>fit, zoom to the selection</dd><dt>Shift+1 to 7</dt><dd>front, back, left, right, top, bottom, isometric</dd></dl><h3>Measuring</h3><dl class="rt-shortcuts"><dt>M</dt><dd>measure: drag a ruler, or pick Angle and click three points</dd><dt>On a beam’s centre line</dt><dd>the ruler gives the optical path too: it snaps to the line within 8 pixels</dd><dt>Shift</dt><dd>place a point freely, not snapped</dd><dt>Delete, Esc</dt><dd>remove the last one, stop measuring</dd></dl><h3>Plots</h3><dl class="rt-shortcuts"><dt>Scroll, drag</dt><dd>zoom and pan (Shift: across only, Alt: up only)</dd><dt>Double-click</dt><dd>back to the whole plot</dd><dt>PNG, CSV</dt><dd>save the plot, or the numbers behind it</dd></dl><h3>Files</h3><dl class="rt-shortcuts"><dt>Ctrl+O</dt><dd>open a file from this computer</dd><dt>Ctrl+S</dt><dd>save a .jekray file</dd><dt>Drop a .zmx or .jekray</dt><dd>onto the bench to open it</dd><dt>Ctrl+K</dt><dd>search every command in the menus</dd><dt>?</dt><dd>this list</dd></dl></div>
     <p class="rt-aihint">Want an AI assistant to design a bench, or rebuild one from a paper? Give it <a href="jekray-ai-guide.md" download>the JEKray guide for AI assistants</a>, ask for a .jekray file, and paste its answer onto the bench with Ctrl+V.</p>
     <div class="rt-actions"><button class="rt-btn primary" id="helpClose">Close</button></div>
   </dialog>
@@ -736,7 +744,7 @@
   </dialog>
   <dialog class="rt-dialog" id="newDialog">
     <h2>Start a new bench?</h2>
-    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Versions kept in this browser. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
+    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Versions kept in this browser. <span id="newSave">To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</span><span id="newSaved" hidden>It has not changed since it was opened or saved.</span></p>
     <div class="rt-actions">
       <button class="rt-btn" id="newCancel">Keep working</button>
       <button class="rt-btn primary" id="newConfirm">Clear the bench</button>

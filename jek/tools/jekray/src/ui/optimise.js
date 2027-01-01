@@ -1,5 +1,6 @@
 import { diodesOf, isPair } from '../core/det-pair.js';
-import { fieldLine, fieldSays } from './readouts.js';
+import { pdLimit } from '../core/pd-model.js';
+import { fieldLine, fieldSays, lightShare } from './readouts.js';
 import { runKept } from './drives.js';
 import { swBusyNow, sweepsListChanged, sweepsSync } from './sweeps-window.js';
 import { fmtFixed, fmtFs, fmtFs2, fmtLen, fmtMw } from '../core/format.js';
@@ -29,7 +30,7 @@ import { scatterStudied } from '../engines/scatter.js';
 import { ELEC, apartOf, apartSays, loopReading, mixerSays, servoSays, shownNet, shownReading } from '../engines/elec.js';
 import { readingWhen, readingWhenOf, whenSaid } from './when.js';
 import { loopEnded, loopOf, loopStand, loopWaits } from '../engines/loop.js';
-import { ccdRead, wfsRead } from '../engines/ccd.js';
+import { ccdMarks, ccdRead, ccdReadLater, wfsRead } from '../engines/ccd.js';
 import { findCavities, laserAt } from '../engines/cavity.js';
 import { NO_BEAM, darkLine, everLit, mostMisses, noSource, underFloor } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
@@ -40,8 +41,8 @@ import { h } from '../../../shared/ui/dom.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
 import { blockedFrom, blockedPct, blockedRays, countedFrom, countedRays, diffraction, strehlOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
-import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
-import { lostAberration } from '../engines/aberration.js';
+import { fewRays, screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
+import { lostAberration, lostSpots, wfsLost } from '../engines/aberration.js';
 import { randn, seededRng } from '../../../shared/core/numeric.js';
 import { recHolds } from '../io/video.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
@@ -136,7 +137,7 @@ export const METRICS = [
     getEl: el => { const r = tipReading(el); return r ? 100 * r.eff : null; } },
   { key: 'fibremw', fam: 'device', on: 'fibre', label: 'Power into the fibre (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
     getEl: el => { const r = tipReading(el); return r ? r.mw : null; } },
-  { key: 'dmw', fam: 'device', on: 'detector', label: 'Optical power on the diode (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
+  { key: 'dmw', fam: 'device', on: 'detector', label: 'Optical power on the diode (mW)', name: el => isPair(el) ? 'Optical power, + less \u2212 (mW)' : 'Optical power on the diode (mW)', fmt: mwTxt, per: 1, goals: ['max', 'match', 'min'],
     getEl: el => notRead(el) ? null : told(shownReading(el).mw) },
   { key: 'dvolt', fam: 'device', on: 'detector', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'],
     getEl: el => notRead(el) ? null : told(shownReading(el).V) },
@@ -220,13 +221,27 @@ export function mainMeasure(el) {
   const own = metricsOf(el).filter(m => !metricWhy(el, m)).map(m => m.key), lead = { field: ['fw', 'psca'], gauss: ['bw'], rays: ['rms'] }[lightMode()] || [];
   return [...lead, 'dmw', 'cmw', 'nmw', 'couple', 'blocked', 'efl'].find(k => own.includes(k)) || own[0] || '';
 }
+// (what a device reads is named for the device: a wavefront sensor on a bench with no fibre was measured with "Fibre and detector")
+const deviceName = el => (el.type === 'fibre' ? 'Fibre' : el.type !== 'ccd' ? 'Detector' : el.arr ? 'Wavefront sensor' : 'Camera');
 /* the measures' families as this light model has them: in the diffracted field its own come first, and those of the beams
    and rays under it say that they are */
 export const metricFams = el => {
-  if (lightMode() !== 'field') return METRIC_FAMS;
-  const own = METRIC_FAMS.filter(([f]) => f === 'field');
-  return [...own, ...METRIC_FAMS.filter(([f]) => f !== 'field').map(([f, t]) => [f, f === 'rays' && metricKind(el) === 'screen' ? t + ', from the ' + (screenReadFrom(screenStats(el)).join(' and the ') || 'beams') : t])];
+  const all = METRIC_FAMS.map(([f, t]) => [f, f === 'device' && el ? deviceName(el) : t]);
+  if (lightMode() !== 'field') return all;
+  const own = all.filter(([f]) => f === 'field');
+  return [...own, ...all.filter(([f]) => f !== 'field').map(([f, t]) => [f, f === 'rays' && metricKind(el) === 'screen' ? t + ', from the ' + (screenReadFrom(screenStats(el)).join(' and the ') || 'beams') : t])];
 };
+/* The far end of a tolerance study's trials (sorted, lowest first), by which way the reading is wanted: large (power, coupling),
+   small (a spot), or at what the bench as set gives (a place, a tilt: either side of it is as bad). most: what 90% of them
+   keep to, says: in what words; worst: the trial furthest gone */
+const wantedWay = (M, nominal) => (!M || M.absolute || !isFinite(nominal) || nominal === null ? 'match' : M.goals[0]);
+export function trialsWorst(samples, nominal, M) {
+  const n = samples.length, want = wantedWay(M, nominal);
+  if (want === 'max') return { most: samples[Math.min(n - 1, Math.floor(0.1 * n))], says: ', 90% at least ', worst: samples[0] };
+  if (want === 'min') return { most: samples[Math.min(n - 1, Math.floor(0.9 * n))], says: ', 90% at most ', worst: samples[n - 1] };
+  const at = nominal !== null && isFinite(nominal) ? nominal : samples[n >> 1], off = samples.map(v => Math.abs(v - at)).sort((a, b) => a - b);
+  return { most: off[Math.min(n - 1, Math.floor(0.9 * n))], says: ', 90% no further from nominal than ', worst: Math.abs(samples[0] - at) > Math.abs(samples[n - 1] - at) ? samples[0] : samples[n - 1] };
+}
 export const metricByKey = key => METRICS.find(m => m.key === key);
 /* a measure's name as this part gives it: a screen's width is one thing from rays and another from beams (widthName) */
 export const metricName = (key, el) => { const m = metricByKey(key); return !m ? '' : m.name && el ? m.name(el) : m.label; };
@@ -248,13 +263,15 @@ export function partHeadline(el) {
   if (field && (field.old || !field.D) && el.type === 'screen') { const p = metricRaw(el, 'power'), why = p > 1e-12 ? '' : darkLine(el); if (why) return why; }
   if (field && !(field.D && !(field.D.power > 1e-14))) return fieldLine(el, field) + (field.D && !field.old ? whenSaid(readingWhen()) : '');
   if (hooks.figWaits(el)) return 'Its light is being worked out\u2026';
+  // (a camera's is worked out off the page: read here before that, it would hold it)
+  if (el.type === 'ccd' && !notRead(el) && ccdReadLater(el).busy) return 'Its light is being worked out\u2026';
   const v = k => metricRaw(el, k), t = (k, x) => (x !== null && isFinite(x) && metricByKey(k).per ? fmtMw(x) : metricText(k, x));      // (a power as the Readout has it)
   // (what a crossed polariser's rounding lets by is nothing)
   // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)
   const v2 = d => metricRaw(d, 'dmw');
   const reads = { screen: ['power', x => x > 1e-12], detector: ['dmw', x => x > 1e-20], ccd: ['cmw', x => x > 1e-20], fibre: ['couple', x => x !== null] }[el.type];
   // (a balanced detector's light may be the same on both its diodes, and their difference nothing)
-  if (reads && (noSource() || !(isPair(el) ? diodesOf(el).some(d => reads[1](v2(d))) : reads[1](v(reads[0]))))) { const why = darkLine(el); if (why) return why; if (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el)) return NO_BEAM; }
+  if (reads && (noSource() || !(isPair(el) ? diodesOf(el).some(d => reads[1](v2(d))) : reads[1](v(reads[0]))))) { const why = darkLine(el) || (el.type === 'detector' && !el.mmw && !notRead(el) && !everLit(el) ? NO_BEAM : ''); if (why) return why === NO_BEAM ? NO_BEAM + ' \u00b7 0 mW on it' : why; }
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   const no = el.type === 'detector' || el.type === 'ccd' ? notRead(el) : '';
   if (no) return 'Not read in Rays: ' + no[0].toLowerCase() + no.slice(1).replace(/: (rays carry no phase|read it with).*$/, (m, a) => a[0] === 'r' && a[1] === 'a' ? ', and rays carry no phase' : '');
@@ -268,14 +285,14 @@ export function partHeadline(el) {
   if (el.type === 'fibre' && facePending(el)) return 'Its light is being worked out\u2026';
   // (held by a servo's loop: read where that leaves the bench)
   const loop = el.type === 'detector' ? loopReading(el) : null;
-  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + (isPair(el) ? ', + less \u2212' : ' on it') + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
-  if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + whenSaid(readingWhen()) + ' \u00b7 ' + t('cmw', w) + ' on its pixels'; }
+  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); const pair = isPair(el), minus = s => s.replace(/^-/, '\u2212'); return mw === null ? 'No light on it' : (pair ? 'Difference (+ minus \u2212) ' + minus(t('dmw', mw)) : t('dmw', mw) + ' on it') + whenSaid(readingWhenOf(sr)) + countedFrom(countedRays(el)) + (V !== null ? ' \u00b7 ' + (pair ? 'output ' + minus(t('dvolt', V)) + '\u00a0V' : t('dvolt', V) + ' V out') + (sr.sat && !el.diode ? ', clipped at its ' + (pair ? '\u00b1' : '') + (+pdLimit(el).toPrecision(3)) + ' V limit' : '') : '') + (!loop ? '' : loop.pending ? (loop.old ? ', as the servo\u2019s loop last had it: it is being worked out' : ', the servo\u2019s loop being worked out') : loop.unsure ? ', the servo\u2019s loop not worked out to its end' : loop.no ? ', and the servo\u2019s loop does not hold it: ' + loop.no : ', the servo\u2019s loop closed'); }
+  if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + whenSaid(readingWhen()) + ' \u00b7 ' + t('cmw', w) + ' on its pixels' + (el.arr && wfsLost(el) ? '. ' + wfsLost(el) : ''); }
   const spot = () => {
     const r = v('rms'), p = v('power'); if (r === null) return '';
     // (a beam's spot is the ideal lens's: with a lens's aberration it can be many times that)
-    const lost = lightMode() !== 'rays' && screenStats(el).beam ? lostAberration(el) : null;
+    const inBeams = lightMode() !== 'rays' && screenStats(el).beam, lost = inBeams ? lostAberration(el) : null, spots = inBeams && lightMode() === 'gauss' ? lostSpots(el) : '';
     // (rays' powers add as powers, where by two paths of one laser they would interfere)
-    return 'Spot ' + t('rms', r) + ' RMS' + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + t('power', p) + ' of ' + whoseLight(screenStats(el)) + countedFrom(countedRays(el)) : '')
+    return 'Spot ' + t('rms', r) + ' RMS' + fewRays(screenStats(el)) + (lost ? ', about ' + fmtLen(+(r * lost.ratio).toPrecision(2)) + ' with ' + lost.name + '\u2019s aberration' : '') + (spots ? ', without the spots of ' + spots : '') + whenSaid(readingWhen()) + (p !== null ? ' \u00b7 ' + (p > 100.05 ? lightShare(el, p, whoseLight(screenStats(el))) : t('power', p) + ' of ' + whoseLight(screenStats(el))) + countedFrom(countedRays(el)) : '')
       + (lightMode() === 'rays' && twoPaths(el) ? '. Its power and spot add the paths as powers in Rays, without interference: choose Gaussian beams or Diffracted field for that' : '')
       + (lightMode() === 'field' ? ' \u00b7 from the ' + screenReadFrom(screenStats(el)).join(' and the ') : '');
   };
@@ -347,7 +364,7 @@ const studyGet = read => studyNow(() => { studyTrace(); return read(); });
    have gone by since the page last had its turn. read(put, get, out) sets a step (put) and reads it (get): { v }, or
    { moved: true }; end() puts it all back, as a step that fails does. */
 function studyRun(sliced, els, live, ms = 50) {
-  const as = () => project.tab + '|' + traceKeyRestNow();
+  const as = () => project.tab + '|' + traceKeyRestNow() + ccdMarks();
   let own = null, t0 = performance.now(), held = holdSettings(els);
   const back = () => held();
   if (sliced) { traceScene(); own = holdTrace(); }
@@ -536,7 +553,8 @@ export function* optimiseGen(vars, terms, opts) {
     const P = vars.map(perm), samples = [{ u: toU(start), m: startMerit }];
     for (let s = 0; s < S; s++) { const u = P.map(p => (p[s] + rnd()) / S); samples.push({ u, m: yield* f(u) }); yield* turn(); }
     samples.sort((a, b) => a.m - b.m);
-    // Nelder-Mead from the best sample, then once more from where it ended with a small simplex
+    // Nelder-Mead from the best sample, then again from where each ended, at full size: a simplex can close up part way along a
+    // valley, and a small one started there closes up as soon. Settled is where a fresh one gains no more than a thousandth
     const nm = function* (u0, step) {
       let simp = [u0.slice()];
       for (let i = 0; i < n; i++) { const u = u0.slice(); u[i] = u[i] + step <= 1 ? u[i] + step : u[i] - step; simp.push(u); }
@@ -563,7 +581,10 @@ export function* optimiseGen(vars, terms, opts) {
       return false;
     };
     yield* nm(samples[0].u, 0.08);
-    if (evals < budget) settled = yield* nm(toU(best.x), 0.01);
+    while (evals < budget && !settled) {
+      const was = best.m, done = yield* nm(toU(best.x), 0.08);
+      if (done && was - best.m <= 1e-3 * Math.abs(was - startMerit) + 1e-12 * (1 + Math.abs(was))) settled = true;
+    }
   }
   const improved = best.m < startMerit, uB = toU(best.x), uS = toU(start);
   const ends = uB.map(u => (Math.abs(u) < 1e-4 ? -1 : Math.abs(u - 1) < 1e-4 ? 1 : 0)), outside = uS.map(u => u < -1e-9 || u > 1 + 1e-9);
@@ -581,7 +602,7 @@ export function optimiseMany(vars, terms, opts) {
 export function optimiseSaid(r, names) {
   const n = r.evals + ' traces', f = v => +(+v).toPrecision(5), at = i => { const sw = r.vars[i][0].sweeps[r.vars[i][1]]; return [Math.min(sw.min, sw.max), Math.max(sw.min, sw.max)]; };
   const out = [r.improved
-    ? r.stopped ? 'Better (' + n + ', stopped early).' : r.settled ? 'Better, and settled (' + n + ').' : 'Better, but it ran out of traces (' + r.evals + ') before it settled: run it again to go on from here.'
+    ? r.stopped ? 'Better (' + n + ', stopped early).' : r.settled ? 'Better, and settled (' + n + ').' + (names.length > 1 ? ' That is the best near here: with several settings together a better one can lie elsewhere in their ranges.' : '') : 'Better, but it ran out of traces (' + r.evals + ') before it settled: run it again to go on from here.'
     : 'Nothing beat the starting settings; they are kept (' + n + (r.stopped ? ', stopped early' : r.settled ? '' : ', all it had') + ').'];
   names.forEach((name, i) => {
     if (r.ends[i] && !r.stopped) out.push(name + ' ended at the ' + (r.ends[i] < 0 ? 'low' : 'high') + ' end of its range (' + f(at(i)[r.ends[i] < 0 ? 0 : 1]) + '): the best may lie past it.');
@@ -706,7 +727,7 @@ export function scanBench(el, path, v) {
   let o = el; for (const k of keys) o = o && o[k];
   if (!o) return null;
   const was = o[last]; o[last] = v;
-  try { return project.tab + '|' + traceKeyRestNow().replace(/"sweeps":\{(?:[^{}]|\{[^{}]*\})*\},?/g, ''); } finally { o[last] = was; }
+  try { return project.tab + '|' + traceKeyRestNow().replace(/"sweeps":\{(?:[^{}]|\{[^{}]*\})*\},?/g, '') + ccdMarks(); } finally { o[last] = was; }
 }
 /* ---------- A scan: one swept setting stepped through its range ---------- */
 /* n values evenly from From to To, the bench traced at each and the reading taken; the setting put back after.
@@ -865,6 +886,60 @@ export function* monteCarloGen(vars, target, key, trials, dist) {
   }
   run.end();
   return { samples: samples.sort((a, b) => a - b), nominal, met, done: i };
+}
+
+/* The worst case: every setting at one end or the other of its spread at once, the bench traced there. Up to WORST_ALL
+   settings, every combination of ends (2 to the number of them). With more, a search: each setting's two ends are traced
+   alone, then all together, from the ends that were worst alone and from the opposite ones; from both, one setting at a
+   time is turned to its other end wherever that is worse, until none is. A reading that is bad either way (trialsWorst)
+   is searched up and down. Returns { nominal, samples (sorted), worst, at: [{ hi, v }] a setting, where it stood at the
+   worst, tried, of (how many combinations there are), met, none }, or null with the bench changed meanwhile. met: the
+   combinations that ran a part into another, none: those with no reading. */
+export const WORST_ALL = 8;
+export function* worstCaseGen(vars, target, key) {
+  pauseAll();
+  const n = vars.length, ends = vars.map(([el, path]) => tolSpread(el, path, getPath(el, path))), whole = n <= WORST_ALL, M = metricByKey(key);
+  const run = studyRun(true, vars.map(([el]) => el), () => vars.every(([el]) => getEl(el.id) === el) && getEl(target.id) === target);
+  const was = overlapping(), seen = new Map();
+  let traces = 0, moved = false;
+  const now = () => ({ i: traces, n: whole ? 2 ** n + 1 : 0 });
+  // c: an end a setting, 0 or 1 (null: left where it is set)
+  const at = function* (c) {
+    const k = c.map(e => e ?? '-').join('');
+    if (seen.has(k)) return seen.get(k);
+    if (moved) return { v: null };
+    let meet = '', stood = null;
+    const r = yield* run.read(() => vars.forEach(([el, path], i) => { if (c[i] !== null) setParam(el, path, ends[i][c[i]]); }),
+      () => { stood = vars.map(([el, path]) => getPath(el, path)); return (meet = nowMeet(was)) ? null : metricRaw(target, key); }, now);
+    if (r.moved) { moved = true; return { v: null }; }
+    const q = { c: c.slice(), v: r.v !== null && isFinite(r.v) ? r.v : null, meet, stood };
+    seen.set(k, q); traces++;
+    if (!(yield* run.turn(now))) moved = true;
+    return q;
+  };
+  const nominal = (yield* at(vars.map(() => null))).v;
+  if (whole) for (let m = 0; m < 2 ** n && !moved; m++) yield* at(vars.map((_, i) => m >> i & 1));
+  else {
+    const alone = [];
+    for (let i = 0; i < n; i++) { const one = e => vars.map((_, j) => (j === i ? e : null)); alone.push([(yield* at(one(0))).v, (yield* at(one(1))).v]); }
+    const want = wantedWay(M, nominal);
+    for (const way of want === 'max' ? [-1] : want === 'min' ? [1] : [1, -1]) {
+      const bad = v => (v === null ? -Infinity : way * v), first = alone.map(([a, b]) => (bad(b) > bad(a) ? 1 : 0));
+      for (const from of [first, first.map(e => 1 - e)]) {
+        let best = yield* at(from);
+        for (let i = 0, still = 0; still < n && !moved; i = (i + 1) % n) {
+          const q = yield* at(best.c.map((e, j) => (j === i ? 1 - e : e)));
+          if (bad(q.v) > bad(best.v)) { best = q; still = 0; } else still++;
+        }
+        if (moved) break;
+      }
+    }
+  }
+  if (moved) return null;
+  run.end();
+  const all = [...seen.values()].filter(q => !q.c.includes(null)), read = all.filter(q => q.v !== null), samples = read.map(q => q.v).sort((a, b) => a - b);
+  const worst = samples.length ? trialsWorst(samples, nominal, M).worst : null, q = read.find(x => x.v === worst);
+  return { nominal, samples, worst, at: q ? q.c.map((e, i) => ({ hi: !!e, v: q.stood[i] })) : [], tried: all.length, of: 2 ** n, met: all.filter(x => x.meet).length, none: all.filter(x => x.v === null && !x.meet).length };
 }
 
 export function drawHistogram(cv, samples, key) {

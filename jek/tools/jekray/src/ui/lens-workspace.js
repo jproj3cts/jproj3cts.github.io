@@ -50,6 +50,7 @@ import { savedShown } from '../../../shared/io/saved-line.js';
 import { designPro, keepSign, proMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { deg } from '../core/maths.js';
+import { popInvR } from '../engines/field.js';
 
 /* ==========================================================================
    The Optics designer (the lens design workspace)
@@ -73,9 +74,15 @@ const fmtR = v => v === null || v === undefined ? 'Flat' : wsFmt(v, 7);
 
 /* the light the bench sends the assembly, as conditions: null when none reaches it */
 const linesOf = id => { const e = getEl(id); return !e ? [] : e.type === 'source' ? sourceLines(e) : isFinite(e.wavelength) ? [e.wavelength] : []; };
+/* a Gaussian beam as three rays, for where and how it comes in: its middle, and its two edges (1/e²) as they run at its end */
+function beamEdges(b) {
+  if (b.fan || !(b.qi > 0) || !(b.len > 0)) return [];
+  const src = getEl(b.src), m2 = src && src.m2 > 1 ? src.m2 : 1, z = b.qr + b.len, w = Math.sqrt(b.nm * 1e-6 * m2 * (z * z + b.qi * b.qi) / (Math.PI * b.qi)), k = popInvR([z, b.qi]);
+  return [0, 1, -1].map(s => { const y1 = s * w, y0 = y1 * (1 - k * b.len); return { bench: b.bench, src: b.src, pts: [b.x0 - b.dy * y0, b.y0 + b.dx * y0, b.x0 + b.dx * b.len - b.dy * y1, b.y0 + b.dy * b.len + b.dx * y1] }; });
+}
 export function asmBenchLight(asm, P) {
   traceScene();
-  return condFromRays(asm, P || designPrescription(asm), lastTrace.rays || [], linesOf);
+  return condFromRays(asm, P || designPrescription(asm), (lastTrace.rays || []).concat((lastTrace.beams || []).flatMap(b => beamEdges(b))), linesOf);
 }
 
 export function openLensDesign(asm, opts) {
@@ -450,7 +457,7 @@ function takeFromBench() {
 function layoutCard(asm, P, F) {
   const card = h('div', { class: 'rt-lcard rt-llayout' });
   const stats = h('span', { class: 'mono' }, F.object ? 'm ' + wsFmt(F.mag, 4) + ' · NA ' + wsFmt(Math.abs(F.na), 3) + ' at the object · f/' + wsFmt(F.wfno, 4) + ' working · fields to ' + wsFmt(F.fmax, 4) + ' mm'
-    : 'EFL ' + wsFmt(F.efl, 5) + ' mm · f/' + wsFmt(F.fno, 3) + ' · fields to ' + wsFmt(F.fmax, 3) + '°');
+    : (isFinite(F.efl) ? 'EFL ' + wsFmt(F.efl, 5) + ' mm · f/' + wsFmt(F.fno, 3) : 'Afocal') + ' · fields to ' + wsFmt(F.fmax, 3) + '°');
   card.append(h('div', { class: 'rt-lltop' }, h('span', null, 'Layout, in the plane of the fields'), stats));
   const cv = h('canvas', { role: 'img', 'aria-label': 'The design’s layout: its lenses, stop and image plane, with rays from each field' });
   card.append(cv);
@@ -687,7 +694,10 @@ const placesOf = P => { let z = 0; const m = new Map(); P.surfaces.forEach((s, j
 /* after a part is taken out: the others have not moved, so the thickness before it is now all the way to the next; or a
    solve on that thickness has moved them */
 function saidGone(i, was) {
-  const P = WS && designPrescription(WS.asm); if (!P || !(i > 0 && i < P.surfaces.length)) return;
+  const P = WS && designPrescription(WS.asm), n = P ? P.surfaces.length : 0; if (!n) return;
+  // (the first or the last of them: which is now)
+  if (i <= 0) { toast('Taken out. ' + surfaceName(P, surfaceParts(P), 0) + ' now comes first.'); return; }
+  if (i >= n) { toast('Taken out. ' + surfaceName(P, surfaceParts(P), n - 1) + ' now comes last, ' + wsFmt(P.image, 5) + ' mm before the image.'); return; }
   const now = placesOf(P), stayed = !was || now.every(z => was.some(q => Math.abs(q - z) < 1e-6)), who = surfaceName(P, surfaceParts(P), i - 1) + '’s thickness is now ' + wsFmt(P.gaps[i - 1], 5) + ' mm';
   toast(stayed ? 'Taken out. The parts either side have not moved: ' + who + '.' : 'Taken out. ' + who + ', where its solve or pickup puts it: what is after it has moved.');
 }
@@ -983,7 +993,8 @@ function putMirror(asm, at, kind) {
   checkpoint(); const r = insertMirror(asm, designPrescription(asm), at, kind); if (typeof r === 'string') { toast(r, true); return; } followNew(asm, r.id); WS.sel = -1; changed(true); renderWs(); saidPut(r);
 }
 function takeOut(asm, sel) {
-  checkpoint(); const was = placesOf(designPrescription(asm)), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sel, was);
+  // (at: where what goes began, a part's first surface where the whole of it goes)
+  checkpoint(); const P0 = designPrescription(asm), sp = surfaceParts(P0)[sel], n0 = P0.surfaces.length, was = placesOf(P0), r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs(); saidGone(sp && n0 - designPrescription(asm).surfaces.length === sp.n ? sel - sp.j : sel, was);
 }
 /* a row's right-click menu: only what that row can take */
 function rowMenu(x, y, i) {
@@ -1597,7 +1608,10 @@ function openPop(btn, P, D, key, q, i) {
   const apply = fn => { closePop(); edit((PP, asm) => { const dd = designOf(asm); fn(dd); }); };
   // below the button, or above it when there is no room below
   let above = null;
-  const place = () => { if (!pop) return; const r = btn.getBoundingClientRect(), ph = pop.offsetHeight;
+  const place = () => { if (!pop) return; const r = btn.getBoundingClientRect();
+    // (that side is the one with room for the tallest kind)
+    if (above === null) { const at = sel.value; let tall = 0; for (const o of sel.options) { sel.value = o.value; fill(); tall = Math.max(tall, pop.offsetHeight); } sel.value = at; fill(); above = r.bottom + 6 + tall > window.innerHeight - 8 && r.top - 6 - tall >= 8; }
+    const ph = pop.offsetHeight;
     pop.style.left = Math.max(8, Math.min(window.innerWidth - 300, r.left - 120)) + 'px';
     // (on the side it opened on, as long as it fits there: choosing another kind does not move the buttons across the row)
     const under = r.bottom + 6 + ph <= window.innerHeight - 8, over = r.top - 6 - ph >= 8;

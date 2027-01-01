@@ -103,3 +103,34 @@ test('an old detector is no balanced one, and a balanced one keeps its settings 
   assert.ok(!('balanced' in getEl('P')) && !('sep' in getEl('P')));
   const B = getEl('B'); assert.equal(B.sep, 24); assert.equal(B.cmrr, 25); assert.ok(!B.model && !B.diode && !B.areaH);
 });
+
+test('the output driven past its limit is at its limit whichever diode has the more light, with no signal to noise', () => {
+  for (const [a, b] of [[2, 0.5], [0.5, 2]]) {
+    open([las('L1', -15, a), las('L2', 15, b), bal({ gain: 1e6 })]);
+    const S = pdSignal(getEl('B')), r = detectorReading(getEl('B'));
+    assert.ok(r.sat && Math.abs(r.V) === S.vmax && Math.abs(S.Vdc) > S.vmax, r.V + ' of ' + S.vmax);
+  }
+  for (const port of [0, 1]) {
+    const F = { id: 'L', type: 'fcomp', kind: 'laser', name: 'L', x: -60, y: 0, wavelength: 1550, power: 2 }, D = { id: 'D', type: 'fcomp', kind: 'pd', name: 'D', x: 60, y: 0, balanced: true, gain: 1e6 };
+    loadProject({ format: 'jekray', version: 1, name: 'f' + port, elements: [F, D], fibres: [{ a: ['L', 0], b: ['D', port], len: 1 }] }); TR.setLastTraceKey(null); TR.traceScene();
+    const S = pdSignal(getEl('D'));
+    assert.ok(Math.abs(S.Vdc) > S.vmax && S.noise.sat && S.noise.snr === null, 'light on input ' + port + ': ' + S.Vdc + ' V, ' + S.noise.snr + ' dB');
+  }
+});
+
+test('its line says the difference and the output in words, and when the output is clipped', async () => {
+  const { partHeadline } = await import('../../src/ui/optimise.js');
+  const says = (a, b, o) => { open([las('L1', -15, a), las('L2', 15, b), bal(o)]); return partHeadline(getEl('B')); };
+  assert.match(says(0.5, 0.75, {}), /^Difference \(\+ minus \u2212\) \u22120\.25 mW \u00b7 output \u22120\.\d+\sV$/);
+  assert.match(says(0.5, 2, { gain: 1e6 }), / \u00b7 output \u221210\sV, clipped at its \u00b110 V limit$/);
+});
+
+test('the common-mode leak in its Readout is what the difference of the light leaves out, and none where one arm is dark', async () => {
+  const { leakSaid } = await import('../../src/ui/readouts.js'), { pairLeak } = await import('../../src/core/det-pair.js');
+  const at = (a, b) => { open([...(a ? [las('L1', -15, a)] : []), ...(b ? [las('L2', 15, b)] : []), bal({ cmrr: 40 })]); const r = detectorReading(getEl('B')); return { r, L: pairLeak(getEl('B'), r.pair), says: leakSaid(getEl('B'), r.pair, v => String(+v.toPrecision(4))) }; };
+  const { r, L, says } = at(1, 0.98);
+  near(r.mA, r.pair[0].mA - r.pair[1].mA + L.mA, 1e-9, 'the photocurrent is the difference and the leak'); near(L.mA, 0.01 * r.pair[1].mA, 1e-9, '40 dB: a hundredth');
+  assert.match(says, /^0\.00\d+ mA of it, 1% of \u2212$/);
+  assert.equal(at(1, 0).says, 'none: \u2212 is dark'); assert.equal(at(0, 1).says, 'none: + is dark; \u2212 reads 1% low');
+  assert.equal(at(0, 0).says, 'none');
+});

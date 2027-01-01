@@ -94,7 +94,7 @@ export function overlapping() {
   const L = project.elements.filter(e => onTab(e) && SOLID.has(e.type)).map(solidBody).filter(Boolean).sort((a, b) => a.x0 - b.x0), out = [];
   for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length && L[j].x0 < L[i].x1; j++) {
     const A = L[i], B = L[j];
-    if (A.y0 >= B.y1 || B.y0 >= A.y1 || Math.abs(A.z - B.z) >= A.r + B.r || groupOf(A.el).includes(B.el)) continue;
+    if (A.y0 >= B.y1 || B.y0 >= A.y1 || Math.abs(A.z - B.z) >= A.r + B.r || groupOf(A.el).includes(B.el) || (A.el.type === 'source' && B.el.type === 'source' && !A.el.gauss && !B.el.gauss && !A.el.lamp && !B.el.lamp)) continue;       // (two bundles of rays, as a lens's fields are: no housings)
     if (bodiesMeet(A, B)) out.push([A.el, B.el]);
   }
   const at = new Map(project.elements.map((e, i) => [e, i]));                  // (each pair in the bench's own order)
@@ -110,3 +110,5 @@ export function overlapRows() {
   const O = overlapping(); if (!O.length) return [];
   return [['Parts overlapping', O.slice(0, 3).map(([a, b]) => a.name + ' and ' + b.name).join('; ') + (O.length > 3 ? '; and ' + (O.length - 3) + ' more' : '')]];
 }
+/* the names of the parts one part stands in, for its own panel */
+export const overlapsOf = el => (SOLID.has(el.type) ? overlapping().filter(p => p.includes(el)).map(([a, b]) => (a === el ? b : a).name) : []);

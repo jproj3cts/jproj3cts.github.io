@@ -1,7 +1,7 @@
 import { clamp } from '../../../shared/core/limits.js';
 import { deg, num } from './maths.js';
 import { allParts, project, uid } from '../state/project.js';
-import { NET_3D, getEl } from '../state/elements.js';
+import { NET_3D, getEl, wholeId } from '../state/elements.js';
 import { meshOf } from './stl.js';
 import { cross3, dot3, unit3 } from '../../../shared/core/numeric.js';
 import { setRoll, setTip, setZ, tippable, zOf } from '../engines/trace.js';
@@ -367,7 +367,7 @@ export function mateCluster(seed, skip) {
   while (stack.length) {
     const [e, viaMate] = stack.pop(); if (!e || out.has(e.id)) continue;
     out.set(e.id, e);
-    if (viaMate && e.group) for (const o of project.elements) if (o.group === e.group && o.bench === e.bench && !out.has(o.id)) stack.push([o, true]);
+    if (viaMate && wholeId(e)) for (const o of project.elements) if (wholeId(o) === wholeId(e) && o.bench === e.bench && !out.has(o.id)) stack.push([o, true]);
     for (const m of M) {
       const o = m.a.el === e.id ? m.b.el : m.b.el === e.id ? m.a.el : null, g = o && getEl(o);
       if (g && g.bench === e.bench && !out.has(g.id)) stack.push([g, true]);
@@ -386,7 +386,7 @@ export function mateSpread(list) {
 export function mateRun(m) {
   const A = getEl(m.a.el), B = getEl(m.b.el);
   if (!A || !B) return { error: 'One of its parts is gone' };
-  const seed = B.group ? project.elements.filter(e => e.group === B.group && e.bench === B.bench) : [B];
+  const seed = wholeId(B) ? project.elements.filter(e => wholeId(e) === wholeId(B) && e.bench === B.bench) : [B];
   const side = mateCluster(seed, m.id);
   if (side.includes(A)) return { error: A.name + ' and ' + B.name + ' are already held together another way (a group or another mate): ungroup them or delete that mate first' };
   const locked = side.find(e => e.locked); if (locked) return { error: locked.name + ' is locked in place' };

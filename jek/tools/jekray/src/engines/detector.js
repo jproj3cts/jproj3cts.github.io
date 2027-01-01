@@ -340,7 +340,7 @@ export function pdSignal(el) {
     const i2 = parts.shot + parts.thermal + parts.sigAse + parts.aseAse + parts.amp, ase = sum('ase');
     const Is = Math.abs(sides[0].Is - (sides[1] ? sides[1].Is : 0));
     // (sat: its output at its limit, where what comes out is the limit and has no signal to noise)
-    const sat = !el.diode && Vdc > el.vmax;
+    const sat = !el.diode && Math.abs(Vdc) > pdLimit(el);
     out.noise = { ase, parts, i2, V: Math.sqrt(i2) * G, sat, snr: !sat && Is > 0 && i2 > 0 ? 10 * Math.log10(Is * Is / i2) : null };
   }
   if (el.demodF > 0) {

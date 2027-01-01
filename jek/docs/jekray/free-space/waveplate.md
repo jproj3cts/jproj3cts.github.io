@@ -35,7 +35,7 @@ $$
 \Gamma = \Gamma_0 + k\,v,
 $$
 
-with $$\Gamma_0$$ the **Retardance** set, where the plate rests at 0 V, and $$k$$ its **Change per volt**. Tick it under **Electronics** in the panel, which a bench with electronics on it shows.
+with $$\Gamma_0$$ the **Retardance** set, where the plate rests at 0 V, and $$k$$ its **Change per volt**. Tick it under **Electronics** in the panel, then wire a DC source or a signal generator to its input.
 
 Between crossed polarisers, with its axis at $$45°$$, it passes $$\sin^2(\pi\Gamma)$$ of the light, so a voltage sets the power. A photodiode after it and a [servo](/jek/docs/jekray/electronics/servo/) hold that power steady.
 

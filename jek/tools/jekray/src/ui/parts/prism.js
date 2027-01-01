@@ -1,13 +1,14 @@
+import { lensletWhy } from '../../core/lenslets.js';
 import { PRISM_SHAPES } from '../../state/project.js';
 import { hitBlock } from './hits.js';
 import { drawBlock } from './cube.js';
 import { benchNms } from '../../state/elements.js';
 import { refIndex } from '../../core/glass.js';
-import { panel, param, propTable, selectField, readRow } from '../panel.js';
+import { boxNote, panel, param, propTable, refusalText, selectField, readRow } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { blockNote, coatingRows, materialRows, readoutBox } from '../panels.js';
 import { removeSweeps } from '../plots.js';
-import { prismMirrored } from '../../core/geometry.js';
+import { polyVerts, prismMirrored } from '../../core/geometry.js';
 import { changed } from '../actions.js';
 import { checkpoint } from '../tabs.js';
 
@@ -19,7 +20,7 @@ function prismPanel(el) {
     selectField('Shape', Object.entries(PRISM_SHAPES), () => el.shape, v => { removeSweeps(el, 'thickness'); el.shape = v; }, { wide: true }),
     param(el.shape === 'window' || el.shape === 'dove' ? 'Height (mm)' : el.shape === 'right' || el.shape === 'amici' ? 'Leg length (mm)' : el.shape === 'polygon' ? 'Height (mm)' : el.shape === 'penta' || el.shape === 'pellin' ? 'First face (mm)' : 'Side (mm)', el, 'size', { wide: el.shape !== 'window' }),
   );
-  if (el.shape === 'window') rows.append(param('Thickness (mm)', el, 'thickness'), param('Wedge (\u00b0)', el, 'wedge', { blank: 0, placeholder: 'none' }));
+  if (el.shape === 'window') rows.append(param('Thickness (mm)', el, 'thickness', el.lenslets ? { limit: v => lensletWhy(el.lenslets, 't', v) } : {}), param('Wedge (\u00b0)', el, 'wedge', el.sampler ? {} : { blank: 0, placeholder: 'none' }));
   if (el.shape === 'window') rows.append(selectField('Weak front reflection', [['', 'as the bench'], ['1', 'always followed']], () => (el.sampler ? '1' : ''), v => { if (v) el.sampler = true; else delete el.sampler; }));
   // (a right-angle prism's long face: its leg times \u221a2)
   if (el.shape === 'right' || el.shape === 'amici') rows.append(readRow({ name: 'Hypotenuse', unit: 'mm', read: () => String(+(el.size * Math.SQRT2).toPrecision(5)), title: 'Its long face: the leg length times \u221a2.' }));
@@ -30,7 +31,15 @@ function prismPanel(el) {
     rows.append(h('div', { class: 'rt-f wide' }, h('label', null, 'Corners (x, y mm; …)'), box));
   }
   const mir = h('input', { type: 'text', autocomplete: 'off', value: prismMirrored(el).join(', '), placeholder: 'none', 'aria-label': 'Silvered faces' });
-  mir.addEventListener('change', () => { checkpoint(); el.mirrored = mir.value.split(/[,\s]+/).filter(Boolean).map(Number).filter(i => isFinite(i) && i >= 0 && i < 16).map(Math.round); changed(); });
+  mir.addEventListener('change', () => {
+    // (read whole or not at all, as a number box is)
+    const was = prismMirrored(el), L = mir.value.split(/[,\s]+/).filter(Boolean), n = polyVerts(el).length, bad = L.find(t => !/^\d+$/.test(t)), past = L.find(t => +t >= n);
+    const why = bad !== undefined ? '\u201c' + bad.slice(0, 20) + '\u201d is not a face\u2019s number' : past !== undefined ? 'There is no face ' + past + ': they are 0 to ' + (n - 1) : '';
+    if (why) { mir.value = was.join(', '); boxNote(mir, refusalText(why, was.join(', '))); return; }
+    const to = [...new Set(L.map(Number))];
+    if (to.join() === was.join()) { mir.value = was.join(', '); return; }
+    checkpoint(); el.mirrored = to; changed();
+  });
   rows.append(h('div', { class: 'rt-f wide' }, h('label', null, 'Silvered faces (numbers, the first face 0)'), mir));
   if (el.shape === 'amici') rows.append(h('p', { class: 'note' }, 'On the bench, a right-angle prism: its roof turns the image over out of the bench\u2019s plane, which the 2D bench does not show.'));
   panel.append(rows);
@@ -38,7 +47,7 @@ function prismPanel(el) {
     const L = el.lenslets, nm = benchNms()[0], f = () => Math.abs(L.R) / (refIndex(el.material, nm) - 1);
     panel.append(h('h3', null, 'Lenslets'), propTable(el, [
       { name: 'Pitch', path: 'lenslets.pitch', unit: 'mm', dflt: 0.3, title: 'From one lenslet to the next, across and up: square cells with no gap between them, on the face towards the light.' },
-      { name: 'Radius', path: 'lenslets.R', unit: 'mm', dflt: 7, title: 'Each lenslet\u2019s radius of curvature. Over 0 a bump, which focuses; under 0 a dimple. No tighter than reaches the cell\u2019s corners.' },
+      { name: 'Radius', path: 'lenslets.R', unit: 'mm', dflt: 7, opts: { limit: v => lensletWhy(el.lenslets, 'R', v) }, title: 'Each lenslet\u2019s radius of curvature. Over 0 a bump, which focuses; under 0 a dimple. No tighter than reaches the cell\u2019s corners.' },
       { name: 'Conic', path: 'lenslets.k', dflt: 0 },
       { name: 'Focal length', unit: 'mm', read: () => (L.R < 0 ? '\u2212' : '') + f().toPrecision(4), title: 'At ' + (+nm.toPrecision(5)) + ' nm.' },
       { name: 'Focal ratio', read: () => 'f/' + (f() / L.pitch).toPrecision(3) },

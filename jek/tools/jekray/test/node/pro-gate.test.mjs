@@ -196,8 +196,9 @@ const EXPORTS = [['io/layout.js', 'exportLayout', 'export the layout'], ['io/lay
   // the bench's own .jekray file too (Save, Ctrl+S, every note's Save)
   ['ui/actions.js', 'saveFile', 'save the bench as a file']];
 // downloads that are not exports of images or data: the scripts window's (JEKrayPro's already: a script's own code, a run's table);
-// the designers' reports, whose every call is behind designPro (checked above)
-const NOT_EXPORTS = new Set(['ui/scripts.js onclick', 'ui/lens-report.js saveReport', 'ui/rf-report.js saveRfReport']);
+// the designers' reports, whose every call is behind designPro (checked above); a student's own readings from a guided lab, who has no account
+// (owner, 31 Dec 2026)
+const NOT_EXPORTS = new Set(['ui/scripts.js onclick', 'ui/lens-report.js saveReport', 'ui/rf-report.js saveRfReport', 'ui/guided-labs.js takeAway']);
 const srcFiles = (d, at = '') => readdirSync(d).flatMap(f => statSync(join(d, f)).isDirectory() ? srcFiles(join(d, f), at + f + '/') : f.endsWith('.js') ? [at + f] : []);
 
 test('each export, and saving the bench as a .jekray file, asks for an account before it does anything', () => {

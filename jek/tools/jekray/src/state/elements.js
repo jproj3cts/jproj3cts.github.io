@@ -122,6 +122,8 @@ export function normElementBase(e) {
   // and rolled about its own axis (the way it faces, or its optical axis), degrees (see setRoll)
   if (isFinite(e.roll) && e.roll !== null && +e.roll !== 0 && tippable(base)) base.roll = clamp(+(+e.roll).toFixed(6), -180, 180);
   if (typeof e.group === 'string' && e.group) base.group = e.group.slice(0, 40);     // one of a group, picked and moved together
+  // ...and one of a group of those: a mounted optic keeps its group, which holds it to its holder, inside the larger one (wholeId)
+  if (typeof e.within === 'string' && e.within) base.within = e.within.slice(0, 40);
   // in a stock holder (core/holders.js, seatHolder below): the way its post is turned in its holder, its mount's tilt
   // adjuster and the way its base lies on the table, degrees (each sweepable); was: the post and tilt it is placed at
   if (base.group && e.held && typeof e.held === 'object') {
@@ -132,7 +134,7 @@ export function normElementBase(e) {
   }
   // the part its group turns about: spin (degrees, sweepable) turns the rest of the group about its x, y; spun is the spin
   // they are placed at now (applySpins brings them round to spin)
-  if (base.group && e.pivot === true) { base.pivot = true; base.spin = num(e.spin, 0); base.spun = num(e.spun, base.spin); }
+  if ((base.group || base.within) && e.pivot === true) { base.pivot = true; base.spin = num(e.spin, 0); base.spun = num(e.spun, base.spin); }
   // what its import had to assume (a coating from the part number, a fold it could not follow): shown in red until dismissed
   if (Array.isArray(e.assumed) && e.assumed.length) base.assumed = e.assumed.filter(x => typeof x === 'string' && x).slice(0, 12).map(x => x.slice(0, 400));
   if (e.mmw && typeof e.mmw === 'object') base.mmw = normRf(e.mmw, e.type);              // an RF part: the RF palette's, a horn's settings
@@ -215,17 +217,25 @@ export function normLight(L, els) {
     ...(L && L.glow === true ? { glow: true } : {}),
   };
 }
+/* The group a part is picked and moved with: the larger one it is in (within), a mounted optic's or an assembly's own group
+   kept whole inside it, else its own; '' for a part in none */
+export const wholeId = el => (el && (el.within || el.group)) || '';
+export const oneGroup = list => list.length > 1 && !!wholeId(list[0]) && list.every(e => wholeId(e) === wholeId(list[0]));
 /* A group's spin (a lighthouse's lamp ring, a polygon scanner): each group's pivot part with its spin changed turns the
    rest of the group about its own x, y by the change, their angles too, and the fibres between them; spun then
    says where they are. Done before each trace (engines/trace.js traceScene), so a sweep of spin plays it. */
 export function applySpins() {
   for (const p of project.elements) {
-    if (!p.pivot || !p.group) continue;
+    if (!p.pivot || !wholeId(p)) continue;
     const d = (p.spin || 0) - (p.spun || 0);
     if (!d) continue;
     const r = d * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), rot = (x, y) => [p.x + (x - p.x) * c - (y - p.y) * s, p.y + (x - p.x) * s + (y - p.y) * c];
-    const mates = project.elements.filter(e => e !== p && e.group === p.group && e.bench === p.bench), ids = new Set([p.id, ...mates.map(e => e.id)]);
-    for (const e of mates) { [e.x, e.y] = rot(e.x, e.y); e.angle = +((((e.angle + d) % 360) + 540) % 360 - 180).toFixed(9); }
+    const mates = project.elements.filter(e => e !== p && wholeId(e) === wholeId(p) && e.bench === p.bench), ids = new Set([p.id, ...mates.map(e => e.id)]);
+    for (const e of mates) { [e.x, e.y] = rot(e.x, e.y); e.angle = +((((e.angle + d) % 360) + 540) % 360 - 180).toFixed(9);
+      // (an optic in a stock holder is carried round with its holder as it stands: its post and base turned, no adjuster touched)
+      const H = e.held;
+      if (H) { for (const k of ['post', 'base']) if (typeof H[k] === 'number') H[k] = seat9(seatWrap(H[k] + d)); if (Array.isArray(H.was)) H.was = [seat9(seatWrap(H.was[0] + d)), H.was[1]]; }
+    }
     for (const F of project.fibres || []) if (ids.has(F.a[0]) && ids.has(F.b[0])) for (const n of F.path || []) {
       [n.x, n.y] = rot(n.x, n.y);
       for (const k of ['h1', 'h2']) if (Array.isArray(n[k])) n[k] = [n[k][0] * c - n[k][1] * s, n[k][0] * s + n[k][1] * c];
@@ -395,7 +405,7 @@ function seatHolder(H) {
       b.stock = Object.assign({}, n.stock); HELD.delete(b);
     }
     for (const n of made) if (!stock.some(b => b.stock.piece === n.stock.piece)) {
-      const b = normElement(Object.assign(n, { bench: o.bench, group: o.group }));
+      const b = normElement(Object.assign(n, { bench: o.bench, group: o.group, within: o.within }));
       // (an adapter ring from an older file was kept as a plain body beside the holder: this one stands in its place)
       if (n.stock.piece === 'adapter') { const old = H.bodies.filter(q => !q.stock && / adapter ring$/.test(q.name || '')); if (old.length) H.drop = (H.drop || []).concat(old); }
       H.add = (H.add || []).concat(b); H.bodies.push(b);
@@ -495,6 +505,30 @@ export function applyHolders() {
   if (drop) { const gone = new Set(drop); project.elements = project.elements.filter(e => !gone.has(e)); if (off.length) project.suppressed = off.filter(e => !gone.has(e)); }
   // (a part no longer in a stock holder has none of its settings)
   for (const e of project.elements) if (e.held && !stood.has(e)) delete e.held;
+}
+/* The parts given, some of them copies set otherwise than the bench has them (els; was: copy → the part it is of), with the
+   holders of those standing where they would for the copies: as the bench would be had they been set so (ui/sweeps.js
+   restParts). A holder's bodies come as copies too, and nothing on the bench itself moves. */
+export function holdersFor(els, was) {
+  const groups = new Set([...was.keys()].filter(e => e.type !== 'stl' && e.group).map(e => e.group + '|' + e.bench));
+  const mine = e => e.group && groups.has(e.group + '|' + e.bench);
+  if (!groups.size || !els.some(e => e.type === 'stl' && mine(e))) return els;
+  const twin = new Map([...was].map(([c, e]) => [e, c])), live = project;
+  const copy = e => { const c = Object.assign({}, e); for (const k of ['stock', 'held']) if (c[k]) c[k] = structuredClone(c[k]); twin.set(e, c); return c; };
+  let out = els.map(e => (mine(e) && !was.has(e) ? copy(e) : e));
+  // (each body's place in its holder is what the bench has it at, not one read from where the played part and it stand)
+  for (const [e, c] of twin) if (e.type === 'stl') {
+    const m = HELD.get(e); if (m) HELD.set(c, Object.assign({}, m, { o: twin.get(m.o) || m.o, p: m.p.slice() }));
+    if (BASED.has(e)) BASED.set(c, BASED.get(e));
+  }
+  const of = out.filter(mine);
+  setProject(Object.assign({}, live, { elements: of.filter(e => !e.suppressed), suppressed: of.filter(e => e.suppressed) }));
+  try {
+    applyHolders();
+    const now = new Set(project.elements.concat(project.suppressed)), had = new Set(of);
+    out = out.filter(e => !had.has(e) || now.has(e)).concat([...now].filter(e => !had.has(e)));
+  } finally { setProject(live); }
+  return out;
 }
 /* A Lamp's rays (any but a flat point, which keeps the plain fan of rays 360/N apart: engines/trace.js). Its rays in
    all (rays) are spread evenly over the band of directions it shines in: rings of latitude at k/rings of elev above and

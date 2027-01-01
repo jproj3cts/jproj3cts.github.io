@@ -647,7 +647,7 @@ function rwSynthCard(asm, P, x) {
 function rwSwapKind(asm, Pd, i, toGrin, sp, out) {
   const el = getEl(Pd.surfaces[i].from.id);
   if (!el || toGrin === (el.type === 'mask')) return el;
-  const keep = { id: el.id, name: el.name, x: el.x, y: el.y, angle: el.angle, group: el.group, bench: el.bench, mmw: el.mmw, ...(el.mount ? { mount: el.mount } : {}), ...(el.z !== undefined ? { z: el.z } : {}) };
+  const keep = { id: el.id, name: el.name, x: el.x, y: el.y, angle: el.angle, group: el.group, ...(el.within ? { within: el.within } : {}), bench: el.bench, mmw: el.mmw, ...(el.mount ? { mount: el.mount } : {}), ...(el.z !== undefined ? { z: el.z } : {}) };
   const ne = normElement(toGrin ? Object.assign(keep, { type: 'mask', length: sp.D, grin: out.grin, name: /^RF lens/.test(el.name) ? el.name.replace(/^RF lens/, 'GRIN disc') : el.name })
     : Object.assign(keep, { type: 'lens', diameter: sp.D, surfaces: [{ R: null }, { R: null }], gaps: [out.t], materials: [{ glass: sp.mat }], asphere: true, name: /^GRIN disc/.test(el.name) ? el.name.replace(/^GRIN disc/, 'RF lens') : el.name }));
   const k = project.elements.indexOf(el);

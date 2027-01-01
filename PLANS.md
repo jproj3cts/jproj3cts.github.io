@@ -15,6 +15,11 @@ How to keep it:
 
 ## In progress
 
+- **Guided Labs, what is left** (Peiyao's, with edits by the owner's session; on main and live since 1 Jan 2027). Under way, branch `claude/happy-mayer-l3lfbs`: no
+  `.jeklab` file any more (owner, 1 Jan 2027: a second and worse way to hand out a lab than its link). Save keeps a lab in its teacher's account, closed until shared; the API is
+  deployed first, then the page, with no migration. Then a trial with lecturers, teacher accounts given by hand (`node scripts/teachers.mjs add <email>`, `jek-api/README.md`).
+  Settled (owner, 31 Dec 2026): no toolbar button or homepage card for now; students need no account, nothing is handed in and there is no class page; the two built-in labs are
+  open to everyone. To decide: the paid plan for teachers, perhaps above JEKrayPro.
 - **The Optics designer after its QA campaign, what is left** (owner's session, branch `claude/cool-faraday-2ux2r8`; restore point `pre-qa-optics`, `4ec5558`: never push to it, merge into it or
   delete it). The fixes and the ten changes the owner agreed on 30 Dec 2026 are on main. Open: the smaller questions in `jek/tools/jekray/test/usersim/OPTIC-BUGS.md`, with OD-70 and OD-71. Decided:
   the aperture, the F-number solve and the merit's FNO and NA terms stay paraxial (old files are unchanged); on the bench the image screen follows its design, the sources do not.
@@ -92,6 +97,11 @@ How to keep it:
 - **Noise budget** (owner, 30 Dec 2026; wanted). For a detector or a locked cavity, the shot, electronic, laser and
   vibration noise against frequency on one plot, and which of them sets the limit. Its plan to be agreed first.
 
+- **What JEKray's fourth QA campaign, the new parts, smoothness and use, left** (landed 1 Jan 2027, `a87bb0d3`; restore point
+  `pre-qa-campaign-4`: never push to it, merge into it or delete it). Report and decisions `jek/tools/jekray/test/usersim/REPORT-4.md`.
+  For the Optics designer's own session (its decision 14): a lens added by focal length, an aperture set by a lens's edge, and the
+  Conic column on a small screen. Small: the Share window's list has every app's links and does not say whose, so **Embed code** on a
+  link made in another app opens JEKray; `GET /v1/me/links` would have to say the app. The last batch has not been timed on the laptop.
 - **What JEKray's third QA campaign, modulation and time, left** (landed 28 Dec 2026; reset point `pre-qa-campaign-3`, main at `c0ddb16b`: never push to it,
   merge into it or delete it). Report and decisions `jek/tools/jekray/test/usersim/REPORT-3.md`, each fault in `TIME-BUGS.md` beside it. The owner said yes
   to its decisions 1 to 16, landed on 28 Dec 2026 too (main was at `b8937b25` before them); what they leave is under "What came of them" in the report. 17 (fewer steps offered on a slow sweep) not now; 18 (the Pound-Drever-Hall loop solved twice as fast) later, a piece
@@ -149,14 +159,18 @@ and unsaved in another tab, and sends that file's changes as it leaves it. The h
 coating put on a face) and JEKsuite's Open find an app by its one tab name (`jekray`, `jekfilm`…), so with a name for each file they
 would open a new tab beside the bench they are meant for.
 
-- **A laser lock's first minute** (JEKray QA, 29 Dec 2026): the servo's loop of the `pdh-lock` example takes some 25 s before
-  its light moves (50 s on a slower machine), with its progress said and nothing frozen. Profiled: no one fault, but some 23
-  traces of the bench, one for each level of the drives, one after another on one worker, then the run in time. The levels
-  before the run do not depend on one another, so they could be shared out over the render workers, as a sweep's steps are.
-  Not started: the loop asks for its levels as it goes (`makeMap`, `engines/loop.js`), and would have to name them first.
+- **A laser lock's first minute** (JEKray QA, 29 Dec 2026; profiled again 31 Dec): the servo's loop of the `pdh-lock` example
+  takes some 30 s before its light moves on a four-core machine (longer on a slower one), with its progress said and nothing
+  frozen. All of it is one worker's: 22 levels of the drives traced and read with the loop open (`opticalAt`,
+  `engines/elec.js`, some 10 s), about as many again with it closed (`makeMap`, `engines/loop.js`, some 8 s), each a whole
+  trace and its field one after another, then the run in time. No repeated work of any size is left to take out (31 Dec:
+  the matrices of the parts met kept, the field's key written more directly, together 5%, every example's trace and key the
+  same to the last figure).   Tried 31 Dec 2026, not kept: the closed loop's levels shared over helper workers, the same numbers to the last digit, took the
+  `green-pdh-lock` example from 25.3 to 24.0 s on four cores (the helpers start late and compete with the page's own field, and
+  much of the wait is the run in time). Seen then: after the loop's answer, that example's light averaged over a cycle (`steady`)
+  runs on for some 50 s in one worker. Whether that can be shared has not been looked at.
 
 ## Later (agreed as the proper model, not scheduled)
-
 - **Coherent ray sums in Rays.** Rays carry no phase today, so in Rays a detector reached by one laser's light by two
   paths refuses its reading. The proper model: each ray carries an amplitude and its optical path, added as fields.
 - **Mixing of unrelated tones in the electronics.** Two tones with no common period (1 kHz and 1.1 kHz) through a
@@ -167,6 +181,11 @@ would open a new tab beside the bench they are meant for.
 
 ## Known problems
 
+- **The bench's optimiser in a narrow valley** (two settings that must move together, as a lens's place and its radius): it can close up part way along and say it settled there, or run out of traces before the
+  end (31 Dec 2026, NB-49). Two replacements tried and dropped: a step along the least-curved direction with half the traces came out worse on two test benches over 12 seeds, and fresh
+  simplexes laid along the way of the last changed nothing.
+- **"Custom accuracy opens at its top, and says inside itself…"** failed once on GitHub (31 Dec 2026, `bar: 0`): the progress bar was not seen in 15 s though the field asked for takes seconds. Two
+  runs of its group on a loaded machine passed. Cause not found.
 - **"A part dragged while sweeps play on a bench slow to trace"** (Smoothness) can still fail on a loaded machine: the worker makes fewer than the 3 traces the check asks for in the 2.5 s of the
   drag (0.5 to 2.5), the readings right. Not found yet: 24 runs with the worker's jobs timed did not show it. (Its other way, readings a last digit off a full trace's, is mended: an opening's share was
   kept for every part met alike but worked out from where the first of them stood, so the page and the worker, which trace in orders of their own, kept different last digits.)
@@ -215,6 +234,8 @@ would open a new tab beside the bench they are meant for.
   between the two until the trace's own limit (26,000 stretches of beam): 19 s with a cube and a plate, over a minute with two cubes, most of it in `hardShare` and `regionAt` (`engines/beam-cut.js`).
   Laid out as a bench is, neither takes a tenth of a second. Not looked into: keeping a cut beam's shares as an uncut one's are (`regionShares`), or tracing in the page's worker when an added part makes it long.
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
+  - "A part dragged in the diffracted field: the field stays drawn and follows…" (Smoothness; found locally, 31 Dec 2026, on a busy machine): it wants two fresh fields within 15 s of dragging
+    and saw one. Alone it failed once in two runs on main (b8d17ac1) and passed on the next, so a slow machine most likely; not mended.
   - "A sweep's row says the rate its field plays at when each step holds the clock…" and "On a short bench the scattering's bar stands clear of the low-resolution preview's box" (GitHub, 30 Dec 2026, in one run):
     the second's page drew no frame in 2 s, so most likely a starved machine; not proved.
   - "While the optimiser, a sensitivity run or the trials work…" (GitHub, 27 Dec 2026): it looks at work while it goes on, and a quick machine may be done too
@@ -244,6 +265,7 @@ would open a new tab beside the bench they are meant for.
     (`moved: false`), seen on `claude/accuracy` and `claude/servo-loop`, and on `qa-campaign` (run 51348986081; passed here, its longest task 53 ms).
     And a second way: Michelson's sweep held the page for 220 ms against its 200 (30 Dec 2026, run 52807691259, first try; the re-run passed). Timed six times each on one
     machine, the longest task was up to 195 ms on that build, 190 on main (37c0a6fb) and 180 on the branch before the merge: the first moment of play is always near the limit.
+    (31 Dec 2026: the mounts' shadows are no longer worked out in the click, which was most of that moment.)
   - "3D turned on as the field arrives keeps the workers; a screen's face pattern…" (Sweep store) failed once on CI (branch run
     51678351941, 24 Dec 2026: `built:2`, 7 scene updates in 49 frames); the same commit passed on main's run. Likely, not proved: a
     slow runner has not drawn every step's light when the count starts, as `quiet()` waits for traces to stop, not for the light.

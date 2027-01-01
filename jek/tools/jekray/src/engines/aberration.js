@@ -1,4 +1,4 @@
-import { beamOn, getEl } from '../state/elements.js';
+import { beamOn, getEl, lightMode } from '../state/elements.js';
 import { cavEventABCD, qThrough } from './cavity.js';
 import { popInvR, popPhiExact } from './field.js';
 import { popScreen } from './phase-screen.js';
@@ -29,7 +29,7 @@ const LONG = 60;                                     // parts met past which a b
 
 /* how many times as wide in the bench plane beam i of the trace is at its end with its parts' aberration in, and the part
    that adds most of it, and where along its last stretch it is narrowest so, at mm on from its end, w wide there:
-   { ratio, el, focus: { at, w } or null }, or null where it cannot be told */
+   { ratio, el, bent (how far that part turns its light, of the beam's own divergence), focus: { at, w } or null }, or null where it cannot be told */
 export function beamAberration(i) {
   const B = lastTrace.beams || [], chain = [];
   for (let j = i; j >= 0 && chain.length <= LONG; j = B[j].parent) chain.unshift(j);
@@ -42,6 +42,7 @@ export function beamAberration(i) {
   for (let c = 0; c < chain.length; c++) {
     const b = B[chain[c]], ev = c ? b.ev : null;
     if (ev) {
+      if (ev.mfit && ev.surf && ev.surf.tile) return null;             // (a beam over many lenslets: it takes their mean, and what each does to its own piece is no error of a lens)
       const m = cavEventABCD(ev, lam0);
       const ox = m && qThrough(m.x, qx), oy = m && qThrough(m.y, qy);
       if (!ox || !oy || !(ox[1] > 0) || !(oy[1] > 0)) return null;
@@ -84,16 +85,32 @@ export function beamAberration(i) {
   const on = -(sum * sum - sx * sx - su * su) / (2 * su * su);
   // (only on the stretch it is on: before that stand the parts it came through)
   const at = on * last.n >= -(last.len3 || last.len) ? on * last.n : null;
-  return { ratio: spreadOf(rays, p => p[0]) / spreadOf(free, p => p[0]), el, focus: at === null ? null : { at, w: 2 * unit * spreadOf(rays, p => x(p) + on * u(p)) } };
+  return { ratio: spreadOf(rays, p => p[0]) / spreadOf(free, p => p[0]), el, bent: most, focus: at === null ? null : { at, w: 2 * unit * spreadOf(rays, p => x(p) + on * u(p)) } };
 }
 
-/* the same for the beam a screen's own figures are of, the first to arrive: kept for the trace */
+/* the same for the beam a screen's own figures are of, the strongest to arrive: kept for the trace */
 let abKept = new Map(), abOf = null;
 export function aberrationAt(el) {
   if (abOf !== lastTrace) { abOf = lastTrace; abKept = new Map(); }
-  if (!abKept.has(el.id)) { const i = (lastTrace.beams || []).findIndex(b => b.endEl === el.id && !b.fan); abKept.set(el.id, i < 0 ? null : beamAberration(i)); }
+  if (!abKept.has(el.id)) { let i = -1; (lastTrace.beams || []).forEach((b, k, B) => { if (b.endEl === el.id && !b.fan && (i < 0 || b.w * b.lmw > B[i].w * B[i].lmw * (1 + 1e-9))) i = k; }); abKept.set(el.id, i < 0 ? null : beamAberration(i)); }
   return abKept.get(el.id);
 }
+/* the microlens array whose spots a Gaussian beam's figures at a part leave out: the beam came over many of its lenslets as one */
+export function lostSpots(el) {
+  const B = lastTrace.beams || [];
+  for (const b of B) if (b.endEl === el.id && !b.fan) for (let q = b, n = 0; q && n < LONG; q = B[q.parent], n++) if (q.ev && q.ev.mfit && q.ev.surf && q.ev.surf.tile) return q.ev.surf.el.name;
+  return '';
+}
+/* the part whose aberration a wavefront read in Gaussian beams leaves out most of: '' where none bends the light by a
+   thousandth of the beam's own divergence, too little for the reading to show */
+export function lostFigure(el) { const a = aberrationAt(el), p = a && a.bent > 1e-3 && getEl(a.el); return p ? p.name : ''; }
 /* the part whose aberration a Gaussian beam's figures at a screen leave out, how many times as wide the beam is with it, and
    where it is narrowest, where that changes them by a tenth or more */
 export function lostAberration(el) { const a = aberrationAt(el), p = a && getEl(a.el); return p && Math.abs(a.ratio - 1) > 0.1 ? { name: p.name, ratio: a.ratio, focus: a.focus } : null; }
+/* what a wavefront sensor's reading taken from Gaussian beams leaves out, in words, or '' (the optimiser says it too) */
+export function wfsLost(el) {
+  if (lightMode() !== 'gauss') return '';
+  const spots = lostSpots(el), lens = spots ? '' : lostFigure(el);
+  return spots ? 'A Gaussian beam goes through ' + spots + ' as one beam, without its spots. Choose Diffracted field to read them.'
+    : lens ? 'A Gaussian beam takes every lens and mirror as perfect, so the aberration of ' + lens + ' is not in this. Choose Diffracted field to read it.' : '';
+}

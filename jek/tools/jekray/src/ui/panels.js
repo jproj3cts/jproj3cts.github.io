@@ -24,8 +24,8 @@ import { indexNotes } from '../../../shared/core/film.js';
 import { filmSubCost } from '../../../shared/core/coatdesign.js';
 import { METAL_NAMES } from '../../../shared/core/metals.js';
 import { hooks } from '../core/hooks.js';
-import { benchNms, getEl, lightMode, normElement } from '../state/elements.js';
-import { lastTrace } from '../engines/trace.js';
+import { benchNms, getEl, holderOf, lampEmits, lightMode, normElement, oneGroup } from '../state/elements.js';
+import { lastTrace, rayPattern, sourcePol } from '../engines/trace.js';
 import { netOnShow } from '../engines/steady.js';
 import { linkBudget, rfSweep } from '../engines/rf-sweep.js';
 import { getCss, inkA, removeFibre } from './render.js';
@@ -42,8 +42,8 @@ import {
 } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import {
-  askForGlass, askForMaterial, axisFont, axisUnit, diffractionSection, drawAxes, glassNote, materialOptions,
-  pickMaterial, plotArea, plotCsv, plotFrame, plotSaveRow, plotZoom, removeSweeps, unknownGlass, unknownGlassNote,
+  askForGlass, askForMaterial, axisFont, axisUnit, diffractionSection, drawAxes, drawCurveKey, glassNote, keyRows, materialOptions,
+  nearestSaid, pickMaterial, plotArea, plotCsv, plotFrame, plotReading, plotSaveRow, plotZoom, removeSweeps, unknownGlass, unknownGlassNote,
   updateSyncButtons, zoomControls, zoomRange
 } from './plots.js';
 import { aberCache, aberSource, aberrations, diffractionLater } from '../engines/pd-cavity.js';
@@ -317,7 +317,7 @@ export function readoutTabs(el, stabs) {
   });
   panel.append(tabs);
   const tab = vs(el).screenTab;
-  if (tab === 'figs') { panel.append(readoutBox('screen'), el.type === 'mirror' && el.mmw && el.R ? readoutBox('mirror') : '', h('div', { class: 'rt-actions' }, acctMark(h('button', { class: 'rt-btn', onclick: () => exportScreen(el) }, 'Export data (CSV)'), 'export a ' + el.type + '\u2019s data'))); return true; }
+  if (tab === 'figs') { panel.append(readoutBox('screen'), el.type === 'mirror' && el.mmw && el.R ? readoutBox('mirror') : '', h('div', { class: 'rt-actions' }, acctMark(dataBtn(el, 'rt-btn'), 'export a ' + el.type + '\u2019s data'))); return true; }
   if (tab === 'plots') { screenPlots(el); return true; }
   if (tab === 'rays') { rayPlots(el); return true; }
   if (tab === 'aber') { aberSection(el); return true; }
@@ -386,14 +386,14 @@ function rayPlots(el) {
   const cv = h('canvas', { height: '170', style: 'width:100%;display:block' });
   const note = h('p', { class: 'note', style: 'margin-top:0.4rem' });
   const getZ = () => plotZoom(el, 'ray-' + vs(el).rayView), redraw = () => drawRayPlot(cv, note, el);
-  panel.append(h('div', { style: 'margin-top:0.35rem' }, plotFrame(cv, () => 'ray-' + vs(el).rayView, getZ, redraw)),
-    zoomControls(cv, getZ, redraw, () => vs(el).rayView === 'power', dataBtn(el)), note);
+  panel.append(h('div', { style: 'margin-top:0.35rem' }, plotFrame(cv, () => 'ray-' + vs(el).rayView, getZ, redraw)), plotReading(cv),
+    zoomControls(cv, getZ, redraw, () => vs(el).rayView === 'power', dataBtn(el)), note, note._more = h('p', { class: 'note' }));
   bindSync(cv, () => drawRayPlot(cv, note, el));
 }
 
 const ABER_PLOTS = [
   ['spots', 'Spot diagram across the field'],
-  ['fan', 'Ray fans: landing point against pupil'],
+  ['fan', 'Ray fans across the field'],
   ['wave', 'Wavefront error against pupil'],
   ['curv', 'Field curvature: best focus against field'],
   ['dist', 'Distortion against field'],
@@ -418,7 +418,7 @@ function aberSection(el) {
   const note = h('p', { class: 'note', style: 'margin-top:0.4rem' });
   const box = h('div', { class: 'rt-readout' });
   const getZ = () => plotZoom(el, 'aber-' + vs(el).aberView), redraw = () => drawAberPlot(cv, note, el);
-  panel.append(h('div', { style: 'margin-top:0.35rem' }, plotFrame(cv, () => 'aber-' + vs(el).aberView, getZ, redraw)),
+  panel.append(h('div', { style: 'margin-top:0.35rem' }, plotFrame(cv, () => 'aber-' + vs(el).aberView, getZ, redraw)), plotReading(cv),
     zoomControls(cv, getZ, redraw), note, box);
   let sig = '';
   bindSync(cv, () => {
@@ -433,6 +433,16 @@ function aberSection(el) {
     'On this screen, for each field: the chief ray (the fan’s middle) against its paraxial height gives the distortion; the spread about it the spot; the best focus along the normal the tangential field curve. ' +
     'The wavefront is each ray’s optical path carried back to a sphere about where the chief ray lands, through the last element it met (the exit pupil, near enough), in waves: positive where the wave leads, so a positive W040 is under-corrected. The pupil coordinate runs the same way as the image height, as in Welford\u2019s and lens design codes\u2019 convention, so the signs of coma and distortion are the usual ones. ' +
     'Zernike terms are fitted along the meridian (fringe numbering, the tangential ones), and Seidel’s across the fields; H is the field over its largest. The bench is 2D, so this is the tangential section only: astigmatism and field curvature show together as W22T, a focus that moves with the field. One wavelength (the first) down the path most rays take.'], 'note', 'margin-top:0.4rem'));
+}
+/* where the light is sharpest, on the axis and at the field's two edges: said once where both edges are alike, as a system
+   square to its screen has them, and each by itself where they are not */
+export function bestFocusSaid(ok, f0, fld) {
+  const far = d => fmtLen(Math.abs(d)) + (d >= 0 ? ' nearer the optics' : ' further on'), axis = fmtLen(Math.abs(f0.dz)) + (f0.dz >= 0 ? ' before' : ' past') + ' the screen on axis';
+  const lo = ok.reduce((b, f) => f.H < b.H ? f : b), hi = ok.reduce((b, f) => f.H > b.H ? f : b), alike = Math.abs(lo.curv - hi.curv) <= 0.02 * Math.max(Math.abs(lo.curv), Math.abs(hi.curv));
+  const ends = [lo, hi].filter(f => f !== f0);
+  if (!ends.length) return axis;
+  if (ends.length === 2 && alike) return axis + '; at the edges of the field ' + far(hi.curv) + ' than that';
+  return axis + ends.map(f => '; at ' + fld(f.f) + ' ' + far(f.curv) + ' than that').join('');
 }
 function aberReadout(el, A) {
   if (!A) return [];                                    // (the words in the plot's place say why)
@@ -449,8 +459,7 @@ function aberReadout(el, A) {
     const S = A.seidel;
     rows.push(['Seidel', 'W040 ' + w(S.W040) + ' spherical · W131 ' + w(S.W131) + ' coma · W22T ' + w(S.W22T) + ' astigmatism and field curvature · W311 ' + w(S.W311) + ' distortion · W020 ' + w(S.W020) + ' focus on axis']);
     rows.push(['Distortion', (+S.distPct.toPrecision(3)) + '% at the edge of the field']);
-    const edge = ok.reduce((b, f) => Math.abs(f.H) > Math.abs(b.H) ? f : b);
-    rows.push(['Best focus', fmtLen(Math.abs(f0.dz)) + (f0.dz >= 0 ? ' before' : ' past') + ' the screen on axis; at the edge of the field ' + fmtLen(Math.abs(edge.curv)) + (edge.curv >= 0 ? ' nearer the optics' : ' further on') + ' than that']);
+    rows.push(['Best focus', bestFocusSaid(ok, f0, fld)]);
   }
   const dl = h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]));
   const tab = h('table', { class: 'rt-sens' }, h('tr', null, ...['Field', 'Distortion', 'RMS spot', 'Best focus', 'RMS W', 'Strehl'].map(t => h('th', null, t))));
@@ -471,11 +480,8 @@ function plotNone(cv, note, why) {
 }
 function drawAberPlot(cv, note, el) {
   plotNone(cv, note, '');
-  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, hgt = 200;
-  cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
-  const c = cv.getContext('2d');
-  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
-  cv._full = null; cv._csv = null;
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 280, c = cv.getContext('2d');
+  cv._full = null; cv._csv = null; cv._at = null;
   const A = aberrations(el), view = vs(el).aberView;
   const ok = A ? A.fields.filter(f => f.ok) : [];
   if (!ok.length) { plotNone(cv, note, A ? 'Too few rays reach this screen.' : (tabWhy(el).aber || 'No rays of a fan reach this screen') + '.'); return; }
@@ -489,7 +495,7 @@ function drawAberPlot(cv, note, el) {
   } else if (view === 'fan') {
     series = ok.map(f => ({ H: f.H, pts: f.rho.map((r, i) => [r, f.spot[i]]) })); lines = true;
     sx = { kind: 'plain', title: 'pupil, ρ' }; sy = { kind: 'len', title: 'landing point from the chief ray' };
-    text = 'Transverse ray aberration against pupil coordinate, a line a field (blue to red, one edge of the field to the other).';
+    text = 'Transverse ray aberration against pupil coordinate, a line a field.';
   } else if (view === 'wave') {
     series = ok.map(f => ({ H: f.H, pts: f.rho.map((r, i) => [r, f.W[i]]) })); lines = true;
     sx = { kind: 'plain', title: 'pupil, ρ' }; sy = { kind: 'plain', title: 'wavefront error, waves' };
@@ -503,9 +509,9 @@ function drawAberPlot(cv, note, el) {
     sx = fT; sy = { kind: 'plain', title: 'distortion, %' };
     text = 'The chief ray’s height against the paraxial one, as a percentage of it.';
   } else {
-    series = [{ H: 0, pts: ok.map(f => [f.f, f.rmsW]) }, { H: 1, pts: ok.map(f => [f.f, f.rmsWbest]) }]; lines = true;
+    series = [{ H: 0, name: 'at the screen', pts: ok.map(f => [f.f, f.rmsW]) }, { H: 1, name: 'at best focus', pts: ok.map(f => [f.f, f.rmsWbest]) }]; lines = true;
     sx = fT; sy = { kind: 'plain', title: 'RMS wavefront error, waves' };
-    text = 'RMS wavefront error at the screen (blue) and at each field’s best focus (red); 0.07 waves is the Maréchal criterion for diffraction-limited.';
+    text = 'RMS wavefront error at the screen and at each field’s best focus; 0.07 waves is the Maréchal criterion for diffraction-limited.';
   }
   const all = series.flatMap(S => S.pts).filter(q => isFinite(q[0]) && isFinite(q[1]));
   if (!all.length) { plotNone(cv, note, 'Nothing to show.'); return; }
@@ -513,24 +519,59 @@ function drawAberPlot(cv, note, el) {
   let x0 = Math.min(...all.map(q => q[0])), x1 = Math.max(...all.map(q => q[0])), y0 = Math.min(...all.map(q => q[1])), y1 = Math.max(...all.map(q => q[1]));
   if (x1 - x0 < 1e-12) { const m = Math.abs(x0) * 0.1 + 1e-6; x0 -= m; x1 += m; }
   if (y1 - y0 < 1e-12) { const m = Math.abs(y0) * 0.1 + 1e-6; y0 -= m; y1 += m; }
+  // (room for the dots at the edges, which were half cut off)
+  { const m = (x1 - x0) * DOT_ROOM; if (!lines) { x0 -= m; x1 += m; } }
   if (view === 'spots') { const m = (y1 - y0) / Math.max(2, ok.length - 1) * 0.6; y0 -= m; y1 += m; }
   const Z = plotZoom(el, 'aber-' + view), [xa, xb] = zoomRange(Z, 'x', x0, x1), [ya, yb] = zoomRange(Z, 'y', y0, y1);
-  const Ar = plotArea(c, w, hgt, [ya, yb], sy);
+  // which line is which: a field's angle or object height, or the name of its curve
+  const fName = v => (A.point ? fmtLen(v) : (+v.toPrecision(3)) + '°'), said = S => S.name || fName(ok.find(f => f.H === S.H).f);
+  for (const S of series) S.colour = series.length === 1 ? getCss('--jek-cyan') : col(S.H);
+  const K = keyRows(c, w, lines ? series.map(S => ({ name: series.length > 1 ? said(S) : '', colour: S.colour })) : []), hgt = 200 + K.h;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
+  const Ar = plotArea(c, w, hgt, [ya, yb], sy, { top: K.top });
   cv._area = Ar; cv._full = { x: [x0, x1], y: [y0, y1] };
   const X = v => Ar.l + (v - xa) / (xb - xa) * Ar.w, Y = v => Ar.t + Ar.h - (v - ya) / (yb - ya) * Ar.h;
   c.save(); c.beginPath(); c.rect(Ar.l, Ar.t - 3, Ar.w + 3, Ar.h + 6); c.clip();
   if (ya < 0 && yb > 0) { c.strokeStyle = inkA(0.15); c.beginPath(); c.moveTo(Ar.l, Y(0)); c.lineTo(Ar.l + Ar.w, Y(0)); c.stroke(); }
   for (const S of series) {
-    const cS = series.length === 1 ? getCss('--jek-cyan') : col(S.H);
-    c.strokeStyle = cS; c.fillStyle = cS; c.lineWidth = 1.4;
+    c.strokeStyle = S.colour; c.fillStyle = S.colour; c.lineWidth = 1.4;
     if (lines) { c.beginPath(); S.pts.forEach(([x, y], i) => { if (i) c.lineTo(X(x), Y(y)); else c.moveTo(X(x), Y(y)); }); c.stroke(); }
     if (!lines || series.length === 1) for (const [x, y] of S.pts) { c.beginPath(); c.arc(X(x), Y(y), view === 'spots' ? 1.6 : 2.2, 0, 2 * Math.PI); c.fill(); }
   }
   c.restore();
-  drawAxes(c, Ar, [xa, xb], [ya, yb], sx, sy);
+  drawCurveKey(c, K);
+  drawAxes(c, Ar, [xa, xb], [ya, yb], sx, sy, { titleAt: K.titleAt });
+  // (a curve's points can be far apart: the nearest, however far)
+  const near = series.flatMap(S => S.pts.map(([x, y]) => ({ px: X(x), py: Y(y), say: () => (lines ? (series.length > 1 ? said(S) + ', ' : '') + nameSaid(x, sx) + ': ' + valueSaid(y, sy) : pointSaid(x, y, sx, sy)) })));
+  cv._at = (x, y) => nearestSaid(near, x, y, lines ? 400 : 16);
+  cv._reads();
   updateSyncButtons();
   sayText(note, text);
 }
+
+/* a dot's room inside a plot's edges, as a share of its range; and a plotted point in words, each figure after its axis's name */
+const DOT_ROOM = 0.04;
+const valueSaid = (v, s) => (s.kind === 'len' ? fmtLen(v) : (+v.toPrecision(4)) + ((/, ([^,ρ]*)$/.exec(s.title || '') || [])[1] || '').replace(/^(?!°)(?=.)/, ' '));
+const nameSaid = (v, s) => (s.title || 'position').replace(/, [^,]*$| \(.*$/, '') + ' ' + valueSaid(v, s);
+const pointSaid = (x, y, sx, sy) => nameSaid(x, sx) + ', ' + nameSaid(y, sy);
+/* how far across its source's beam each ray left it, from −1 at one edge to 1 at the other: the pupil a ray fan is drawn
+   against (a lamp's rays, which leave in every direction from all over its face, are in the order they were sent) */
+function pupilOf(hits) {
+  const kept = new Map();
+  return t => {
+    const sid = t.sid || t.id.split(':')[0];
+    if (!kept.has(sid)) {
+      const s = getEl(sid), at = new Map();
+      if (s && s.type === 'source' && !lampEmits(s)) for (const [p, , i] of rayPattern(s, s.rays)) at.set(i, 2 * p);
+      const n = Math.max(...hits.filter(q => (q.sid || q.id.split(':')[0]) === sid).map(q => q.k));
+      kept.set(sid, k => (at.has(k) ? at.get(k) : n > 0 ? 2 * k / n - 1 : 0));
+    }
+    return kept.get(sid)(t.k);
+  };
+}
+/* an unpolarised source sends each ray as two halves, one polarised up (s) and one in the bench plane (p): which this is */
+const rayHalf = t => { const s = getEl(t.sid || t.id.split(':')[0]); return s && s.type === 'source' && sourcePol(s).length === 2 ? (/:1(@|$)/.test(t.fam) ? 'p' : 's') : ''; };
 
 function drawRayPlot(cv, note, el) {
   plotNone(cv, note, '');
@@ -544,7 +585,7 @@ function drawRayPlot(cv, note, el) {
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, w, hgt);
-  cv._full = null; cv._csv = null;
+  cv._full = null; cv._csv = null; cv._at = null;
   updateSyncButtons();
   if (!all.length || !st || st.empty) { plotNone(cv, note, (tabWhy(el).rays || 'Nothing has reached this screen') + '.'); return; }
 
@@ -565,10 +606,12 @@ function drawRayPlot(cv, note, el) {
     const front = all.filter(t => t.nm === st.nm);
     const L = front.map(t => t.opl + t.n * (centroid - t.y) * t.dly);
     const mean = L.reduce((a, b) => a + b, 0) / (L.length || 1);
-    pts = front.map((t, i) => [t.y, (L[i] - mean) / lam, t]); yl = 'wavefront error (waves)'; sy.title = 'wavefront error, waves';
+    pts = front.map((t, i) => [t.y, (mean - L[i]) / lam, t]);           // (positive where it leads, as on the Aberrations tab)
+    yl = 'wavefront error (waves)'; sy.title = 'wavefront error, waves';
   } else if (vs(el).rayView === 'fan') {
-    pts = all.map(t => [t.k, t.y - centroid, t]); xl = 'ray number across the fan'; yl = 'position from centroid (mm)';
-    sx = { kind: 'plain', title: 'ray number' }; sy = { kind: 'len', title: 'from the centroid' };
+    const pupil = pupilOf(all);
+    pts = all.map(t => [pupil(t), t.y - centroid, t]); xl = 'pupil (−1 to 1)'; yl = 'position from centroid (mm)';
+    sx = { kind: 'plain', title: 'pupil (−1 to 1)' }; sy = { kind: 'len', title: 'from the centroid' };
   } else if (vs(el).rayView === 'angle') {
     pts = all.map(t => [t.y, Math.asin(clamp(t.dly, -1, 1)) / deg, t]); yl = 'angle from the normal (deg)'; sy.title = 'angle from the normal, °';
   } else {
@@ -576,12 +619,19 @@ function drawRayPlot(cv, note, el) {
   }
   pts = pts.filter(q => isFinite(q[0]) && isFinite(q[1]));
   if (!pts.length) { plotNone(cv, note, 'That plot has nothing to show for these rays.'); return; }
-  plotCsv(cv, plotName(el, RAY_PLOTS, vs(el).rayView), [xl, yl, ...(st.mixed ? ['wavelength (nm)'] : [])], pts.map(([x, y, t]) => st.mixed ? [x, y, t.nm] : [x, y]));
+  // (an unpolarised ray's two halves land as one, but each has a power of its own: told apart on that plot)
+  const split = vs(el).rayView === 'power' && pts.some(q => rayHalf(q[2]));
+  plotCsv(cv, plotName(el, RAY_PLOTS, vs(el).rayView), [xl, yl, ...(st.mixed ? ['wavelength (nm)'] : []), ...(split ? ['half'] : [])], pts.map(([x, y, t]) => [x, y, ...(st.mixed ? [t.nm] : []), ...(split ? [rayHalf(t)] : [])]));
 
   const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (x1 - x0 < 1e-12) { x0 -= 1; x1 += 1; }
+  // (a fan has no height of its own: a spot's own width, up as across, or its view was 0.2 mm whatever its size)
+  const flat = vs(el).rayView === 'spot' && x1 - x0 > 1e-9 && y1 - y0 < 1e-12;
+  if (flat) { const m = (x1 - x0) / 8; y0 -= m; y1 += m; }
   if (y1 - y0 < 1e-12) { y0 -= Math.abs(y0 || 1) * 0.1 + 1e-9; y1 += Math.abs(y1 || 1) * 0.1 + 1e-9; }
+  // (room for the dots at the edges, which were half cut off)
+  { const mx = (x1 - x0) * DOT_ROOM, my = (y1 - y0) * DOT_ROOM; x0 -= mx; x1 += mx; y0 -= my; y1 += my; }
   // (a spot's shape is its own: the full view as many millimetres to a pixel up as across, about the middle of the spot;
   // twice, as the labels up the side are measured over the range they are for)
   if (vs(el).rayView === 'spot') for (let k = 0; k < 2; k++) {
@@ -589,7 +639,8 @@ function drawRayPlot(cv, note, el) {
     x0 = mx - s * B.w; x1 = mx + s * B.w; y0 = my - s * B.h; y1 = my + s * B.h;
   }
   const [xa, xb] = zoomRange(Z, 'x', x0, x1), [ya, yb] = zoomRange(Z, 'y', y0, y1);
-  const A = plotArea(c, w, hgt, [ya, yb], sy);
+  const K = keyRows(c, w, split ? [{ name: 's half', dot: true, colour: getCss('--jek-cyan') }, { name: 'p half', ring: true, colour: getCss('--jek-cyan') }] : []);
+  const A = plotArea(c, w, hgt, [ya, yb], sy, { top: K.top });
   cv._area = A; cv._full = { x: [x0, x1], y: [y0, y1] };
   const X = v => A.l + (v - xa) / (xb - xa) * A.w;
   const Y = v => A.t + A.h - (v - ya) / (yb - ya) * A.h;
@@ -600,9 +651,14 @@ function drawRayPlot(cv, note, el) {
   }
   // (light of more than one wavelength: each in its own colour)
   c.fillStyle = getCss('--jek-cyan');
-  for (const [x, y, t] of pts) { const px = X(x), py = Y(y); if (st.mixed) c.fillStyle = wavelengthColour(t.nm); if (px < A.l - 3 || px > A.l + A.w + 3) continue; c.beginPath(); c.arc(px, py, 1.8, 0, Math.PI * 2); c.fill(); }
+  for (const [x, y, t] of pts) { const px = X(x), py = Y(y); if (st.mixed) c.fillStyle = wavelengthColour(t.nm); if (px < A.l - 3 || px > A.l + A.w + 3) continue; c.beginPath();
+    if (split && rayHalf(t) === 'p') { c.strokeStyle = c.fillStyle; c.lineWidth = 1.2; c.arc(px, py, 3.4, 0, Math.PI * 2); c.stroke(); } else { c.arc(px, py, 1.8, 0, Math.PI * 2); c.fill(); } }
   c.restore();
-  drawAxes(c, A, [xa, xb], [ya, yb], sx, sy);
+  drawCurveKey(c, K);
+  drawAxes(c, A, [xa, xb], [ya, yb], sx, sy, { titleAt: K.titleAt });
+  const near = pts.map(([x, y, t]) => ({ px: X(x), py: Y(y), say: () => pointSaid(x, y, sx, sy) + (split && rayHalf(t) ? ' (' + rayHalf(t) + ' half)' : '') + (st.mixed ? ', ' + (+t.nm.toPrecision(6)) + ' nm' : '') }));
+  cv._at = (x, y) => nearestSaid(near, x, y);
+  cv._reads();
   updateSyncButtons();
   // (the words give a length in the unit its axis is in; the CSV keeps to mm)
   const inUnit = (t, s, a, b) => (s.kind === 'len' ? t.replace(/\(mm\)$/, '(' + axisUnit('len', a, b) + ')') : t);
@@ -611,11 +667,15 @@ function drawRayPlot(cv, note, el) {
     (st.mixed && vs(el).rayView === 'wave' ? ', ' + (+st.nm.toPrecision(6)) + ' nm only' : '') + '.' +
     (vs(el).rayView === 'spot' ? (all.some(t => t.z) ? ' Every ray is traced exactly in 3D, up and down as across, so the spot shows the aberrations as they are.'
       : ' Every ray lands at the beam height: give a source a pattern across the beam (a cross, a grid or hexapolar rings, with the 3D view on) to spread them up and down.') : ''));
+  // (longer words of their own, so that the line above stays short enough to be shown under the plot)
+  if (note._more) sayText(note._more, split ? 'This light is unpolarised, so each ray is two dots, each with half of the power it was sent with: a dot for the half polarised up from the bench (s), a ring for the half polarised in the bench plane (p).'
+    : vs(el).rayView === 'fan' ? 'The pupil here is the source\u2019s beam: \u22121 and 1 are the rays that left its two edges.' : '');
 }
 
 /* a part's data saved from beside a plot's own PNG and CSV: the same small button, in words that say it is not this
    plot's numbers alone */
-const dataBtn = el => h('button', { class: 'rt-zb', type: 'button', title: 'Everything this ' + el.type + ' records in one file: its rays, its plots and what it reads. CSV, beside it, is this plot alone', onclick: () => exportScreen(el) }, 'All ' + el.type + ' data (CSV)');
+const dataBtn = (el, cls = 'rt-zb') => h('button', { class: cls, type: 'button', title: 'One file of the rays this ' + el.type + ' records, its binned intensity and, in the diffracted field, its profile, enclosed energy and MTF. The maps are not in it: save each by CSV, beside its plot',
+  onclick: () => exportScreen(el) }, 'All ' + el.type + ' data (CSV)');
 function screenPlots(el) {
   panel.append(propTable(el, [{ name: 'MTF quoted at', path: 'mtfFreq', unit: 'lp/mm' },
     { name: 'Focus model', choose: [['auto', 'Vector when steep'], ['on', 'Always vector'], ['off', 'Paraxial only']], get: () => el.vectorFocus, set: v => { el.vectorFocus = v; },
@@ -1221,10 +1281,10 @@ export function groupPanel(list) {
   { const cl = list.filter(e => e.type !== 'draw'); if (cl.length) panel.append(h('h3', null, 'Colours'), coloursRows(cl)); }
   // a group can turn about one of its parts (a lighthouse's ring, a polygon scanner): its Spin turns the rest about it,
   // and plays as a sweep like any setting
-  if (list.length > 1 && list.every(e => e.group && e.group === list[0].group)) {
+  if (oneGroup(list)) {
     const piv = list.find(e => e.pivot);
     panel.append(h('h3', null, 'Turn the group'));
-    const rows = h('div', { class: 'rt-rows' }, selectField('Turns about', [['', 'Nothing (it does not turn)'], ...list.map(e => [e.id, e.name])], () => (piv ? piv.id : ''), v => {
+    const rows = h('div', { class: 'rt-rows' }, selectField('Turns about', [['', 'Nothing (it does not turn)'], ...list.filter(e => e.type !== 'stl' || !holderOf(e)).map(e => [e.id, e.name])], () => (piv ? piv.id : ''), v => {
       for (const e of list) { delete e.pivot; delete e.spin; delete e.spun; }
       const p = list.find(e => e.id === v);
       if (p) { p.pivot = true; p.spin = 0; p.spun = 0; }
@@ -1238,7 +1298,7 @@ export function groupPanel(list) {
   const locked = list.every(e => e.locked);
   panel.append(h('div', { class: 'rt-inline', style: 'display:flex;flex-wrap:wrap;gap:0.35rem' },
     B('Duplicate', duplicateSel, 'Ctrl+D'), B(locked ? 'Unlock' : 'Lock in place', () => setLocked(list, !locked)), B('Zoom to them', zoomToSelection, 'Z'),
-    list.every(e => e.group && e.group === list[0].group) ? B('Ungroup', () => ungroupEls(list), 'Ctrl+Shift+G') : B('Group', () => groupEls(list), 'Ctrl+G: picked and moved as one'),
+    oneGroup(list) ? B('Ungroup', () => ungroupEls(list), 'Ctrl+Shift+G') : B('Group', () => groupEls(list), 'Ctrl+G: picked and moved as one'),
 
     h('button', { class: 'rt-btn danger', type: 'button', onclick: () => removeEls(list) }, 'Delete')));
   // lenses and stops on one axis: one assembly, to design as one

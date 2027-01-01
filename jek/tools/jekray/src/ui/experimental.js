@@ -15,6 +15,7 @@ import { addElement, changed, toast, turnToLight, viewTakes } from './actions.js
 import { checkpoint } from './tabs.js';
 import { carryPart, layoutPalette, railRecent } from './rail.js';
 import { partIcon } from './part-icons.js';
+import { partTip } from './part-uses.js';
 import { accountShown } from '../../../shared/io/account.js';
 import { modsSync } from '../io/mods.js';
 import { track } from '../../../shared/io/usage.js';
@@ -169,7 +170,7 @@ export const PART_DRAG = 'application/x-jekray-part';
 // a part's tile: its symbol and name; clicked to add, dragged onto the bench
 export function partTile(p, onAdd, where) {
   const img = partIcon(p.key, 48);
-  const b = h('button', { type: 'button', class: 'rt-ptile ' + p.pal, 'data-add': p.key, title: p.long, draggable: 'true' }, img, h('span', null, p.short, where ? h('small', null, PALETTE_NAMES[p.pal]) : null));
+  const b = h('button', { type: 'button', class: 'rt-ptile ' + p.pal, 'data-add': p.key, title: partTip(p), draggable: 'true' }, img, h('span', null, p.short, where ? h('small', null, PALETTE_NAMES[p.pal]) : null));
   b.addEventListener('click', e => { e.stopPropagation(); onAdd(p.key, e); });
   b.addEventListener('dragstart', e => carryPart(e, p.key, img, () => [makeElement(p.key, 0, 0)]));
   return b;

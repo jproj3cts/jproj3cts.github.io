@@ -521,9 +521,13 @@ async function phone(visit) {
     }
     ok('SU-103: on a phone no page is wider than its window, as cards or a list', !wide.length, wide);
     ok('On a phone everything to press is 40 px high', !low.length, low);
-    await p.setViewportSize(at412); await p.evaluate(() => { localStorage.setItem('jek-home-view', '{"rows":true}'); history.replaceState(null, '', location.pathname + '#files'); }); await p.reload(); await p.waitForSelector('.rt-hcard[data-bench=t1]');
-    const said = await p.evaluate(() => ['t1', 't2'].map(id => { const c = document.querySelector('.rt-hcard[data-bench=' + id + '] .rt-hinfo'), n = c.querySelector('.rt-hname'), s = c.querySelector('small'); return { name: n.textContent, cut: n.scrollHeight > n.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1, more: s.innerText }; }));
-    ok('SU-91, 102: in a phone’s list a long name is whole, and two of one name are told apart by date and size', said[0].name === said[1].name && !said.some(x => x.cut) && said[0].more !== said[1].more && said.every(x => /\d \w+ \d\d:\d\d.* KB/.test(x.more)), said);
+    await p.setViewportSize(at412); await p.evaluate(() => { localStorage.setItem('jek-home-view', '{"rows":true}'); history.replaceState(null, '', location.pathname + '#files'); });
+    // (on a day of the files' own year, and a year on, when a date has its year with it)
+    for (const [when, now, dated] of [['the year they were saved', '2026-11-08T12:00:00Z', /\d \w+ \d\d:\d\d.* KB/], ['the year after', '2027-01-01T12:00:00Z', /\d \w+ 2026 \d\d:\d\d.* KB/]]) {
+      await p.clock.setFixedTime(new Date(now)); await p.reload(); await p.waitForSelector('.rt-hcard[data-bench=t1]');
+      const said = await p.evaluate(() => ['t1', 't2'].map(id => { const c = document.querySelector('.rt-hcard[data-bench=' + id + '] .rt-hinfo'), n = c.querySelector('.rt-hname'), s = c.querySelector('small'); return { name: n.textContent, cut: n.scrollHeight > n.clientHeight + 1 || s.scrollWidth > s.clientWidth + 1, more: s.innerText }; }));
+      ok('SU-91, 102: in a phone’s list a long name is whole, and two of one name are told apart by date and size, ' + when, said[0].name === said[1].name && !said.some(x => x.cut) && said[0].more !== said[1].more && said.every(x => dated.test(x.more)), said);
+    }
     const ticks = () => p.evaluate(() => [...document.querySelectorAll('.rt-hpick')].filter(x => x.checkVisibility({ visibilityProperty: true })).length), none = await ticks();
     await t.menu('.rt-hcard[data-bench=t1]', 'Select'); const all = await ticks(); await p.click('.rt-hcard[data-bench=t2]', { position: { x: 200, y: 20 } });
     const n = await p.evaluate(() => document.querySelectorAll('.rt-hcard.picked').length), opened = await p.evaluate(() => window.__opened.length);

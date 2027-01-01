@@ -735,16 +735,20 @@ export function popTimes(F0, len, n) {
 
 /* a beam's drawn slices as an image at an intensity scale: lin holds each column's rows (linear), gs each column's gain, dec the
    decades shown (0: linear). Each column three pixels wide, drawn from its middle one, so smoothing never reaches into
-   the next column and the seams between them do not show */
-export function popSliceImage(lin, gs, rgb, dec) {
-  const nc = gs.length, img = new ImageData(3 * nc, POP_ROWS), [cr, cg, cb] = rgb;
+   the next column and the seams between them do not show. On a logarithmic scale the light a beam carries is on that scale
+   too, as its profile is: pw is each column's share of it, with no floor under it, and bright the beam's own (a reflection
+   22 dB down is drawn at 63% on 60 dB; its strength was laid over the picture as it is, and it stayed as dark as on the
+   linear scale). A beam below the scale keeps a trace, as on the linear one */
+export function popSliceImage(lin, gs, rgb, dec, pw = gs, bright = 1) {
+  const nc = gs.length, img = new ImageData(3 * nc, POP_ROWS), [cr, cg, cb] = rgb, on = v => (v > 0 ? 1 + Math.log10(Math.max(v, 1e-12)) / dec : 0);
   for (let c = 0; c < nc; c++) {
+    const g = dec ? 1 : gs[c], down = dec ? 1 - on(pw[c] * bright) : 0;
     for (let row = 0; row < POP_ROWS; row++) {
-      const v = lin[c * POP_ROWS + row], a = dec ? (v > 0 ? Math.max(0, 1 + Math.log10(Math.max(v, 1e-12)) / dec) : 0) : v;
+      const v = lin[c * POP_ROWS + row], q = dec ? Math.max(0, on(v)) : v, a = dec ? Math.max(q - down, 0.04 * q) : v;
       for (let k = 0; k < 3; k++) {
         const o = (row * 3 * nc + 3 * c + k) * 4;
         img.data[o] = cr; img.data[o + 1] = cg; img.data[o + 2] = cb;
-        img.data[o + 3] = Math.round(255 * a * gs[c]);
+        img.data[o + 3] = Math.round(255 * a * g);
       }
     }
   }
@@ -757,18 +761,18 @@ export function popSliceImage(lin, gs, rgb, dec) {
    light (popSliceCache in beam-tree.js) are drawn by this alone. */
 /* (top: the most light on any slice, its irradiance by the square of how wide it is drawn: next to nothing where the bench
    plane is a dark line of the beam, whose slices are rounding alone) */
-export function popSliceDraw(item, ts, Ys, lin, gs, Yi, top) {
+export function popSliceDraw(item, ts, Ys, lin, gs, Yi, top, pw) {
   const sg = item.lead, grouped = item.members.length > 1;
   const probe = mkCanvas(1, 1).getContext('2d');
   probe.fillStyle = sg.b.colour;
   const hex = probe.fillStyle;                    // the browser hands back #rrggbb
   const rgb = [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)], log = fieldDec(lightOf().scale);
-  const cv = popSliceImage(lin, gs, rgb, log);
+  const bright = grouped ? 1 : Math.min(1, (sg.b.w || 1) * (sg.boost || 1)), cv = popSliceImage(lin, gs, rgb, log, pw, bright);
   // each branch as bright as the power it carries, so round trips fade as they leak
   // a lone branch as bright as the power it carries; a group column by column, from
   // the power its fields add up to, so a dark port is dark
   // as bright as the light it carries: one pass's share, times what a cavity built it up by
-  sg.draw = { ts, Ys, Yi: Yi || Ys.map(Y => 0.5 * Y), cv, lin, gs, rgb, dec: log, top, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
+  sg.draw = { ts, Ys, Yi: Yi || Ys.map(Y => 0.5 * Y), cv, lin, gs, pw: pw || gs, bright, rgb, dec: log, top, alpha: Math.max(0.04, bright), members: item.members.length };
 }
 /* where a group (or a lone segment) is sliced along its lead */
 /* One segment's drawing from several moments': each column the sum of theirs, each with its own strength, over the widest of
@@ -778,7 +782,7 @@ export function popSlicesMean(G) {
   // (row r of a column and where it is across it, both ways: the middle half of the rows over -Yi to Yi)
   const yOf = (u, Y, Yi) => { const v = Math.abs(u); return Math.sign(u) * (v <= 0.5 ? 2 * v * Yi : Yi + (2 * v - 1) * (Y - Yi)); };
   const uOf = (y, Y, Yi) => { const v = Math.abs(y); return Math.sign(y) * (v <= Yi ? 0.5 * v / Yi : 0.5 + 0.5 * (v - Yi) / Math.max(1e-300, Y - Yi)); };
-  const lin = new Float32Array(D0.lin.length), gs = new Float32Array(n), Ys = [], Yis = [];
+  const lin = new Float32Array(D0.lin.length), gs = new Float32Array(n), pw = new Float32Array(n), Ys = [], Yis = [];
   for (let c = 0; c < n; c++) {
     let q = 0; G.forEach((sg, k) => { if (sg.draw.Ys[c] > G[q].draw.Ys[c]) q = k; });
     const Y = G[q].draw.Ys[c], Yi = Math.min(...G.map(sg => sg.draw.Yi[c]), 0.5 * Y); Ys.push(Y); Yis.push(Yi);
@@ -792,10 +796,10 @@ export function popSlicesMean(G) {
       });
       lin[c * R + r] = v; if (v > top) top = v;
     }
-    gs[c] = clamp(top, 0.04, 1);
+    gs[c] = clamp(top, 0.04, 1); pw[c] = Math.min(1, G.reduce((q, sg, k) => q + bright[k] * sg.draw.pw[c], 0), top);
     if (top > 0) for (let r = 0; r < R; r++) lin[c * R + r] /= top;
   }
-  G[0].draw = Object.assign({}, D0, { Ys, Yi: Yis, lin, gs, cv: popSliceImage(lin, gs, D0.rgb, D0.dec), alpha: 1 });
+  G[0].draw = Object.assign({}, D0, { Ys, Yi: Yis, lin, gs, pw, bright: 1, cv: popSliceImage(lin, gs, D0.rgb, D0.dec, pw), alpha: 1 });
   for (const sg of G.slice(1)) sg.draw = null;
 }
 function popSliceTimes(item, per, per2) {
@@ -939,9 +943,9 @@ export function popSlices(items, perIn) {
     }
     // kept linear, as the light is: the intensity scale (Display › Field intensity) is how it is drawn (popSliceImage), so
     // a change of scale draws the same field again and every frame a sweep rendered still holds
-    const lin = new Float32Array(dts.length * POP_ROWS), gs = new Float32Array(dts.length);
+    const lin = new Float32Array(dts.length * POP_ROWS), gs = new Float32Array(dts.length), pw = Float32Array.from(dgs, g => clamp(g, 0, 1));
     dcols.forEach((col, c) => { gs[c] = clamp(dgs[c], 0.03, 1); lin.set(col, c * POP_ROWS); });
-    popSliceDraw(item, dts, dYs, lin, gs, dYi, cuts.reduce((a, c, k) => Math.max(a, c.Imax * Ys[k] * Ys[k]), 0));
+    popSliceDraw(item, dts, dYs, lin, gs, dYi, cuts.reduce((a, c, k) => Math.max(a, c.Imax * Ys[k] * Ys[k]), 0), pw);
   }
 }
 

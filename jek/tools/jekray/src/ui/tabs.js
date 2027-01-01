@@ -7,18 +7,18 @@ import {
   allFibres, allParts, dropParts, extraSel, future, history, partitionParts, project, selectOne, selectedId,
   setFuture, setHistory
 } from '../state/project.js';
-import { getEl, loadProject, selected } from '../state/elements.js';
+import { applyHolders, getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { requestRender, setSelection, setSelFibreId, tabView } from './render.js';
 import { drivesRest } from '../state/clock.js';
 import { takeTyped } from './typed.js';
-import { benchToSave, restParts, stopAll, sweepBenchEdited, sweepsBegan, sweepsCarry, sweepsThrough } from './sweeps.js';
+import { benchToSave, paramLabel, paramNamed, restParts, stopAll, sweepBenchEdited, sweepsBegan, sweepsCarry, sweepsThrough } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
 import { nameInput } from './tours.js';
-import { changed, markUnsaved, showCtxMenu, toast, unsaved, updateUndoButtons } from './actions.js';
+import { changed, markUnsaved, showCtxMenu, stepSaid, toast, unsaved, updateUndoButtons } from './actions.js';
 import { lightMenuShown } from './panel-cavity.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
 import { benchEdited } from '../io/nudges.js';
@@ -201,6 +201,7 @@ function restore(str) {
   project.elements = S.e;
   project.fibres = S.f || [];
   partitionParts(project);                 // the suppressed parts kept apart again (state/project.js)
+  applyHolders();                          // (each holder met where the step has it, before a sweep still playing moves its optic)
   sweepsCarry(was, S.s);
   project.measures = S.m || [];
   project.assemblies = S.a || [];
@@ -235,19 +236,36 @@ export function adoptBench(data, whole) {
 
 /* What an Undo or a Redo would do, in a few words ("move Laser", "delete 3 parts"), worked out when it is
    asked for by comparing the step kept with the bench as it is (so no change needs to name itself) */
+/* one setting of one part changed, by its name: "change Lens 1: thickness"; '' where more than one did, or it has no name here */
+const STEP_NAMED = { fillColour: 'fill colour', lineColour: 'line colour', beamColour: 'beam colour', label: 'label' };
+function oneSetting(o, e) {
+  const paths = [], walk = (p, q, at) => {
+    if (JSON.stringify(p) === JSON.stringify(q)) return;
+    const deep = v => v && typeof v === 'object';
+    if (deep(p) && deep(q)) for (const k of new Set([...Object.keys(p), ...Object.keys(q)])) walk(p[k], q[k], at.concat(k)); else paths.push(at.join('.'));
+  };
+  for (const k of new Set([...Object.keys(o), ...Object.keys(e)])) if (k !== 'mesh' && k !== 'named') walk(o[k], e[k], [k]);
+  if (paths.length !== 1) return '';
+  if (paths[0] === 'name') return 'rename ' + (o.name || 'a part') + ' to ' + e.name;
+  const name = STEP_NAMED[paths[0]] || (paramNamed(paths[0]) ? paramLabel(paths[0]) : '');
+  return name ? 'change ' + (e.name || 'a part') + ': ' + name : '';
+}
 const POSE_KEYS = new Set(['x', 'y', 'z', 'tip', 'roll']);
 function stepWords(beforeStr, afterStr) {
   let A, B;
   try { A = JSON.parse(beforeStr); B = JSON.parse(afterStr); } catch (err) { return ''; }
   const a = new Map((A.e || []).map(e => [e.id, e])), b = new Map((B.e || []).map(e => [e.id, e]));
   const added = [...b.keys()].filter(id => !a.has(id)), gone = [...a.keys()].filter(id => !b.has(id));
+  // (a stock holder's pieces go with their optic: they are named only where nothing else changed)
+  const same = id => a.has(id) && JSON.stringify(a.get(id)) === JSON.stringify(b.get(id)), held = e => e.type === 'stl' && !!e.stock;
+  const optics = [...b].some(([id, e]) => a.has(id) && !held(e) && !same(id));
   let moved = [], turned = [], edited = [], sup = [], grp = [], swept = [], raised = [], locks = [];
   for (const [id, e] of b) {
     const o = a.get(id);
-    if (!o || JSON.stringify(o) === JSON.stringify(e)) continue;
+    if (!o || JSON.stringify(o) === JSON.stringify(e) || optics && held(e)) continue;
     const keys = new Set([...Object.keys(o), ...Object.keys(e)].filter(k => JSON.stringify(o[k]) !== JSON.stringify(e[k])));
     if (keys.size === 1 && keys.has('suppressed')) sup.push(id);
-    else if (keys.size === 1 && keys.has('group')) grp.push(id);
+    else if ([...keys].every(k => k === 'group' || k === 'within')) grp.push(id);
     else if (keys.size === 1 && keys.has('sweeps')) swept.push(id);
     else if (keys.size === 1 && keys.has('locked')) locks.push(id);
     else if (keys.size === 1 && keys.has('z')) raised.push(id);
@@ -273,9 +291,9 @@ function stepWords(beforeStr, afterStr) {
   if (gone.length && !added.length && !moved.length && !turned.length && !edited.length) return 'delete ' + who(gone, a);
   if (added.length || gone.length) return 'changes to the parts';
   if (sup.length && !edited.length && !moved.length && !turned.length) return (b.get(sup[0]).suppressed ? 'suppress ' : 'unsuppress ') + who(sup, b);
-  if (grp.length && !sup.length && !edited.length && !moved.length && !turned.length) return (b.get(grp[0]).group ? 'group ' : 'ungroup ') + who(grp, b);
+  if (grp.length && !sup.length && !edited.length && !moved.length && !turned.length) { const deep = e => (e.within ? 2 : 0) + (e.group ? 1 : 0); return (deep(b.get(grp[0])) && deep(b.get(grp[0])) >= deep(a.get(grp[0])) ? 'group ' : 'ungroup ') + who(grp, b); }
   edited = edited.concat(sup, grp);
-  if (edited.length) return edited.length + moved.length + turned.length === 1 ? 'change ' + who(edited, b) : 'change ' + (edited.length + moved.length + turned.length) + ' parts';
+  if (edited.length) return edited.length + moved.length + turned.length === 1 ? oneSetting(a.get(edited[0]), b.get(edited[0])) || 'change ' + who(edited, b) : 'change ' + (edited.length + moved.length + turned.length) + ' parts';
   if (turned.length) return 'turn ' + who(turned.concat(moved), b);
   if (moved.length) return 'move ' + who(moved, b);
   if (JSON.stringify(A.f || []) !== JSON.stringify(B.f || [])) return 'change a fibre';
@@ -354,12 +372,12 @@ function pickAgain(before, step) {
   if (!isWhole(before) && list.length && ids(before) !== ids(step)) setSelection(list);
 }
 /* the changes the bench's parts show nothing of, by their words: an Undo or a Redo of one says what it was */
-const UNSEEN = /^((add|remove|change) a sweep |lock |unlock |group |ungroup |change the (light|accuracy|power floor|bench\u2019s settings)$)/;
 /* after a step: the view goes to the tab the change is on, and says so, and the panel of a part not on show closes */
 function showStep(before, step, word, what) {
   const to = isWhole(before) ? '' : tabOfStep(before);
   if (to) { switchTab(to); toast(word + ' on ' + benchName(to)); }
-  else if (UNSEEN.test(what)) toast(word + ': ' + what);
+  else if (what) toast(word + ': ' + what);
+  else stepSaid();
   pickAgain(before, step);
   for (const id of [...extraSel]) { const e = getEl(id); if (!e || !onTab(e)) extraSel.delete(id); }
   const sel = selectedId && getEl(selectedId);

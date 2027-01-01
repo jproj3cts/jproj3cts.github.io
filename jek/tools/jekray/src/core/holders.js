@@ -2,7 +2,7 @@ import { elementSurfaces, meshEncode } from './stl.js';
 import { boxTris, discTris, mirrorSolid, mirrorThick, partSolids } from './part-solids.js';
 import { detBox, detHoused, diodeBarrel } from './det-housing.js';
 import { laserHoused } from './laser-housing.js';
-import { arrDepth, ccdHeight, ccdWidth } from '../parts/ccd.js';
+import { ccdBody } from '../parts/ccd.js';
 
 /* A stock holder: the hardware that stands an optic at its height, made to the optic's own size instead of read from
    a file, in the shapes of the common 1/2 inch post hardware. A lens sits in a fixed lens mount (a plate with a bore,
@@ -134,7 +134,7 @@ export function partHousing(el) {
   const L = (el.length || 10) / 2;
   if (el.type === 'aom') return [-11, 11, -(L + 14), L + 7, -Math.max(0.6 * L + 4, 9), Math.max(0.6 * L + 4, 9)];
   if (el.type === 'eom') { const h = Math.max(L * 0.5 + 4, 13), w = Math.max(L + 5, 14); return [-20, 20, -w, w, -h, h]; }
-  if (el.type === 'ccd') { const w = Math.max(ccdWidth(el) / 2 + 5, 14), h = Math.max(ccdHeight(el) / 2 + 5, 14); return [-24 - arrDepth(el), -0.3, -w, w, -h, h]; }
+  if (el.type === 'ccd') return ccdBody(el);
   return null;
 }
 /* the optic's own body (the one the 3D view shows), as lists of triangles in its frame: x the way it faces, y across

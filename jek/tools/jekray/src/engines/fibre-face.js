@@ -3,6 +3,7 @@ import { viewTime } from '../state/clock.js';
 import { atMoment } from './travel.js';
 import { pdArea, pdGain, pdLimit } from '../core/pd-model.js';
 import { BEAM_Z } from '../core/constants.js';
+import { detHoused } from '../core/det-housing.js';
 import { clamp } from '../../../shared/core/limits.js';
 import { C_NM_GHZ, responsivity, rfBeam } from '../core/rf.js';
 import { HORN_FIELDS } from '../core/horns.js';
@@ -13,12 +14,12 @@ import { beamOn, benchNms, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
 import { beamTurn, sameLine } from './beam-cut.js';
 import { addField, addWhole, cellsIn, cellsLit, cutBoth, roundCut, roundShare, feetOf, footAdd, footHas, footKept } from './face-sum.js';
-import { beamAmp, beamCut, cutBy, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, throughShare, tipFrame, traceIsBench, traceStoreOn, traceBeingMade, zOf, sourceMw } from './trace.js';
+import { beamAmp, beamCut, cutBy, lastTrace, polFrame, rayShares, rollFrame, throughShare, tipFrame, traceIsBench, traceStoreOn, traceBeingMade, zOf, sourceMw } from './trace.js';
 import { beamFrame } from './phase-screen.js';
 import { QEig, QRot, beamQ, beamQM, cavEventABCD, ccInv, mfree, qThrough } from './cavity.js';
 import { gaussCavities } from './gauss-cavity.js';
 import { STUDY } from '../core/study.js';
-import { answersGen, answersLate, detectorFieldResult, faceFieldResult, viaCavity } from './pd-cavity.js';
+import { answersGen, answersLate, detectorFieldResult, faceFieldResult, throughCavity, viaCavity } from './pd-cavity.js';
 import { segFieldAt } from './diffraction.js';
 import { popJ } from './beam-tree.js';
 import { cdft } from './field2d.js';
@@ -1139,7 +1140,7 @@ export function fieldArrivals(el) {
   return M.get(k);
 }
 function fieldArrivalsOf(el, legs, n) {
-  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), half = Math.max(el.length || 0, 1e-3) / 2;
+  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), half = Math.max(el.length || 0, 1e-3) / 2 + (el.arr ? 2.5 * el.arr.pitch : 0);        // (a plate of lenslets goes on past the pixels, wfsField)
   return legs.map((h2, i) => {
     const b = h2.sg.b, src = getEl(h2.sg.src);
     if (!src) return null;
@@ -1435,7 +1436,7 @@ function launchesByFeet(lists, AR, g, qpd) {
    first's photocurrent less the second's. The shot noise is of all the light on both, whatever the difference comes to; of the
    difference, nothing is left where the two are alike but for the arithmetic's rounding, which is no light. pair: the two's own */
 function pairReading(el) {
-  const [a, b] = diodesOf(el).map(detectorReading), refused = a.refused || b.refused, pending = a.pending || b.pending, k = pairK(el);
+  const [a, b] = diodesOf(el).map(d => detectorReading(d)), refused = a.refused || b.refused, pending = a.pending || b.pending, k = pairK(el);
   const less = (p, q) => (Math.abs(p - q) <= 1e-12 * (Math.abs(p) + Math.abs(q)) ? 0 : p - q), P = less(a.mw, b.mw), I = less(a.mA, k * b.mA);
   if (refused) return { mw: 0, mA: 0, V: 0, sat: false, noiseV: 0, noiseI: 0, pending: false, field: false, refused, pair: [a, b], snr: null };
   const q = 1.602176634e-19, kT = 1.380649e-23 * 295, B = Math.PI / 2 * el.bandwidth;
@@ -1444,7 +1445,8 @@ function pairReading(el) {
   return { mw: P, mA: I, V: Math.max(-el.vmax, Math.min(el.vmax, V)), sat, noiseV: noiseI * el.gain, noiseI, pending, field: a.field, pair: [a, b], snr: I && !sat ? 20 * Math.log10(Math.abs(I) * 1e-3 / noiseI) : null };
 }
 /* What a photodiode sees, and what its amplifier makes of it */
-export function detectorReading(el) {
+const NO_LIGHT = 1e-20;
+export function detectorReading(el, apart) {
   return deviceMemo(el, () => {
     if (isPair(el)) return pairReading(el);
     if (el.mmw) {
@@ -1463,7 +1465,7 @@ export function detectorReading(el) {
       return { mw: P, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV, pending: facePending(el), field: true, rf: C, mds: rf.nep * 1e-12 * Math.sqrt(Bn) * 1e3, bn: Bn,
         snr: V > 0 && V <= el.vmax ? 20 * Math.log10(V / noiseV) : null };
     }
-    const AR = pdArea(el), { a, b, rect } = AR, mode = lightMode();
+    const AR = pdArea(el), { a, b, rect } = AR, mode = apart ? 'gauss' : lightMode();      // (apart: chipMissed's)
     let I = 0, P = 0, pending = false;
     // (the light model decides what it reads: in the diffracted field, the field on its disc, being worked out meanwhile;
     // in Rays, one laser's light by two paths has a fringe rays cannot give)
@@ -1482,7 +1484,7 @@ export function detectorReading(el) {
     }
     let SCA = null;
     // (each launch's arrivals that reach one another, on a grid as fine as the smallest of them needs where it lands)
-    const lists = mode === 'gauss' ? groupsOf(faceArrivals(el)) : [], byFeet = launchesByFeet(lists, AR, g, qpd);
+    const lists = mode === 'gauss' ? groupsOf(apart ? faceArrivals(el).map((A, i) => Object.assign({}, A, { coh: 'apart' + i })) : faceArrivals(el)) : [], byFeet = launchesByFeet(lists, AR, g, qpd);
     for (const { G, W, U, V, pw: pw0, q4: q40 } of lists.flatMap((L, i) => (byFeet[i] ? [byFeet[i]] : faceGrids(L, a, arrivalWindow(L, a, b), 128, 128, b)))) {
       let pw = pw0 || 0;
       const q4 = q40 || (qpd ? [0, 0, 0, 0] : null);
@@ -1542,13 +1544,16 @@ export function detectorReading(el) {
     // (rays of a source with no beam; in the diffracted field, only of one whose light has no field here, a lamp: an even
     // illumination's fan arrives as its field)
     const asField = new Set(mode === 'field' ? (lastTrace.beams || []).filter(b => b.endEl === el.id).map(b => b.src) : []);
+    const share = rayShares();
     for (const t of hits) {
       const src = getEl(t.id.split(':')[0]);
       if (!src || beamOn(src) || asField.has(src.id)) continue;
-      const mw = t.w * sourceMw(splitRoot(src)) / (raysLaunched(src) * sourceLines(src).length), R = responsivity(el, t.nm);
+      const mw = t.w * sourceMw(splitRoot(src)) * share(src), R = responsivity(el, t.nm);
       P += mw; I += mw * R;
       if (qpd) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, t.y, t.z || 0, mw, g); for (let n = 0; n < 4; n++) { Q4[n] += q4[n]; QI[n] += q4[n] * R; } }
     }
+    // (behind crossed polarisers what is left is the rounding of the sums, some 1e-30 of the laser: no light)
+    if (P < NO_LIGHT * Math.max(0, ...Object.values(lastTrace.srcMw || {}))) { P = I = 0; if (qpd) { Q4.fill(0); QI.fill(0); } }
     // noise: shot noise on the photocurrent and dark current, the feedback resistor's
     // Johnson noise, and the amplifier's own input current noise, all over the noise bandwidth: the
     // bandwidth is a single pole's 3 dB corner (as elec.js filters it), so white noise through it counts (pi/2) B
@@ -1559,7 +1564,24 @@ export function detectorReading(el) {
       ...(qpd ? { qpd: qpdReading(el, Q4, QI, P, I) } : {}),
       // (none at the output's limit: what comes out there is the limit, not the light. A bare photodiode has none)
       snr: Ia > 0 && (el.diode || V <= most) ? 20 * Math.log10(Ia / noiseI) : null };
-  });
+  }, apart ? 'apart|' : '');
+}
+/* What share of the light arriving at a free-space photodetector misses its chip (a balanced one's two): of all that ends on it, on
+   the chip or on its housing, and for a bare photodiode of what goes by it too (the trace's tally), what the chip does not read.
+   Beams that interfere on the chip are each read apart, as Gaussian beams: how much light a fringe leaves there is no measure of
+   what missed it. null where it is not known: no light, light still on its way, light by way of a
+   cavity (its power is its steady state's, not the sum of the passes traced), rays beside a bare photodiode, a particle's light */
+export function chipMissed(el) {
+  const t = lastTrace && lastTrace.tally && lastTrace.tally[el.bench], faces = facesOf(el), mode = lightMode();
+  if (!t || el.mmw || notRead(el) || throughCavity(el) || mode === 'rays' && !detHoused(el)) return null;
+  const all = [...new Set([el, ...faces])].reduce((a, f) => a + (t.ends[f.id] || 0) + (t.past[f.id] || 0), 0);
+  let on = 0;
+  for (const f of faces) {
+    const coh = mode === 'rays' ? [] : faceArrivals(f).map(A => A.coh), r = coh.length > 400 ? null : detectorReading(f, new Set(coh).size < coh.length);
+    if (!r || r.pending || r.refused || r.scat) return null;
+    on += r.mw;
+  }
+  return all > NO_LIGHT ? Math.max(0, Math.min(1, 1 - on / all)) : null;
 }
 
 /* In the Rays model: a laser's light reaching a detector by two paths (a beam split and brought together again) has a

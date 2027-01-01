@@ -60,6 +60,7 @@
   .rt-v3dkey b.sc { display: block; margin-top: 5px; }
   .rt-v3dkey .rd { margin-top: 3px; color: var(--rt-over-ink); font-weight: 600; min-height: 1.35em; }
   /* the pointer over the empty table: a left drag there draws a selection box, or on a trackpad turns the view (view3d.js) */
+  .rt-stage canvas { cursor: default; }                     /* over the empty bench a left drag draws a selection box */
   .rt-stage canvas.rt-v3d { cursor: default; }
   .rt-stage canvas.rt-v3d.turns { cursor: grab; }
   .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 5;   /* (under the parts' list, .rt-flyout) */ max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
@@ -228,8 +229,7 @@
   .rt-heavy-acts { display: flex; flex-wrap: wrap; gap: 0.35rem; }
   .rt-heavy .rt-btn { font-size: 0.78rem; padding: 0.3rem 0.6rem; color: #fff; background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.3); }
   .rt-heavy .rt-btn:hover { background: rgba(255,255,255,0.18); }
-  .rt-act-text { display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.3rem; line-height: 1.3; white-space: nowrap; }
-  .rt-act-text span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .rt-act-text { display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.3rem; line-height: 1.3; text-wrap: balance; }          /* (on as many lines as it takes: the time left is at its end) */
   .rt-act-pct { font-family: var(--jek-mono); font-variant-numeric: tabular-nums; }
   .rt-act-bar { position: relative; height: 2px; overflow: hidden; background: rgba(127,127,127,0.28); }
   .rt-act-bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--jek-ink-soft); transition: width 0.15s linear; }
@@ -399,6 +399,9 @@
   .rt-views { flex-wrap: nowrap; justify-content: space-between; }
   .rt-views > .rt-link.rt-view[data-short] { font-size: 0; }
   .rt-views > .rt-link.rt-view[data-short]::before { content: attr(data-short); font-size: 0.8125rem; }
+  /* (a panel drawn out wide enough has the whole word) */
+  .rt-views:has(> .rt-link.rt-view[data-short]) { container-type: inline-size; }
+  @container (min-width: 345px) { .rt-views > .rt-link.rt-view[data-short^="Polar"] { font-size: 0.8125rem; } .rt-views > .rt-link.rt-view[data-short^="Polar"]::before { content: none; } }
   .rt-zb[data-short] { font-size: 0; }
   .rt-zb[data-short]::before { content: attr(data-short); font-size: 0.75rem; }
   .rt-views > .rt-link.rt-view { padding: 0.35rem 0.32rem; white-space: nowrap; font-size: 0.8125rem; font-weight: 600; color: var(--jek-ink-soft); text-decoration: none !important; border-bottom: 2px solid transparent; }
@@ -572,6 +575,8 @@
   body.rt-embed .rt-stage canvas.rt-minimap { bottom: 6.1rem; }   /* above the bar, which is above the 2D and 3D tabs */
   .rt-embedbar a, .rt-embedbar button { padding: 0.3rem 0.6rem; font: inherit; font-size: 0.78rem; font-weight: 600; text-decoration: none; color: #fff; background: rgba(20, 25, 28, 0.78); border: 1px solid rgba(255,255,255,0.25); border-radius: 2px; cursor: pointer; }
   .rt-embedbar a:hover, .rt-embedbar button:hover { background: rgba(0, 146, 178, 0.9); }
+  /* the Share window's list: a link's three buttons on the row of its date */
+  #shareLinks li .mono { grid-column: 2 / -1; justify-self: end; } #shareLinks li .rt-lsub { grid-column: 1; }
   .rt-meta { font-size: 0.8125rem; color: var(--jek-ink-soft); }
   /* experimental features: a menu under the version line, and a badge for what they add */
   .rt-expwrap { position: relative; display: inline-block; }
@@ -714,6 +719,9 @@
   /* on a phone the bar is full: the mark alone (its name in its title and label) */
 
   /* a pinned panel being dragged to a new place by its title */
+  /* a drag begun on the bar, or on a panel's edge or a setting's name, marks none of the page's words; a figure, a table and an explanation can still be marked and copied */
+  .rt-toolbar, .rt-grid { user-select: none; -webkit-user-select: none; }
+  .rt-grid :is(input, textarea, dl, table, p:not(.rt-welcome *), pre, output, .rt-readout, .rt-pt-val), .rt-toolbar :is(input, dialog), .rt-grid dialog { user-select: text; -webkit-user-select: text; }
   .rt-pinned h2 { touch-action: none; user-select: none; -webkit-user-select: none; }
   .rt-pinned.moving { position: relative; z-index: 6; box-shadow: 0 10px 28px rgba(0,0,0,0.28); cursor: grabbing; }
 
@@ -764,9 +772,9 @@
   /* a group's name over its choices (View's Light, Accuracy), in line with the items' words */
   /* narrower windows, in 3D: JEKsuite's mark without its word, the menus' names and the icons closer; then without the icons
      that a menu has too (Fly through, View; the 3D view's picture, File › Export) */
-  .rt-app .rt-bar.rt-close .rt-switch .rt-switchword, .rt-app .rt-bar.rt-least #btn3dFly, .rt-app .rt-bar.rt-least #btn3dPng { display: none; }
-  .rt-app .rt-toolbar .rt-bar.rt-close .rt-menubar .rt-btn.rt-mbar { padding-left: 0.32rem; padding-right: 0.32rem; }
-  .rt-app .rt-bar.rt-close .rt-quick .rt-btn.rt-tbi { min-width: 1.8rem; }
+  .rt-app .rt-bar.rt-tight1 .rt-switch .rt-switchword, .rt-app .rt-bar.rt-least #btn3dFly, .rt-app .rt-bar.rt-least #btn3dPng { display: none; }
+  .rt-app .rt-toolbar .rt-bar.rt-tight1 .rt-menubar .rt-btn.rt-mbar { padding-left: 0.32rem; padding-right: 0.32rem; }
+  .rt-app .rt-bar.rt-tight1 .rt-quick .rt-btn.rt-tbi { min-width: 1.8rem; }
   /* (as tall whatever has given way: a bar a pixel shorter in 3D made the bench under it taller, and moved its 2D view) */
   @media (min-width: 961px) { .rt-app .rt-toolbar .rt-bar { min-height: 1.9375rem; } }
   /* the Display menu's 3D settings, in 3D alone; and a submenu greyed, shut */
@@ -1202,6 +1210,7 @@
   .rt-lanabody { margin-top: 0.4rem; }
   .rt-lplot { position: relative; min-width: 0; }
   .rt-lplot canvas { display: block; width: 100%; }
+  .rt-panel .rt-lread[data-at] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* (one line: under a moving pointer the panel must not jump) */
   .rt-lread { font-size: 0.75rem; color: var(--jek-ink-soft); min-height: 1.1rem; margin-top: 0.2rem; overflow-wrap: anywhere; }
 
   .rt-llegend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.8rem; color: var(--jek-ink); margin: 0.4rem 0; }
@@ -1214,6 +1223,8 @@
   .rt-lblocked { display: block; color: var(--jek-red, #b42318); }
   .rt-lspot canvas { display: block; max-width: 100%; }
   .rt-lheat { display: block; image-rendering: pixelated; border: 1px solid var(--jek-line); max-width: 100%; height: auto; aspect-ratio: 1; }
+  /* a picture and figures of the bench as it was, its own on the way (a moment first: most come sooner) */
+  .rt-stale { opacity: 0.35; transition: opacity 0.15s 0.15s; }
   .rt-lkeybar { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; margin: 0.4rem 0; max-width: 240px; }
   .rt-lkeybar i { flex: 1; height: 0.6rem; border-radius: 2px; background: linear-gradient(90deg, #2a78d6, #f0efec, #e34948); }
   .rt-lzern { min-width: 0; }
@@ -1405,6 +1416,11 @@
   .rt-dock[hidden] { display: none; }
   /* a panel or the dock put away, sliding out over the bench (ui/motion.js) */
   .rt-slideout { position: fixed; z-index: 40; background: var(--jek-panel); pointer-events: none; }
+  /* the edge of a side panel, dragged to widen it (ui/panel.js panelColumns) */
+  .rt-grid { position: relative; }
+  .rt-panelgrip { position: absolute; top: 0; bottom: 0; width: 7px; margin: 0 -3px; cursor: ew-resize; z-index: 3; touch-action: none; }
+  .rt-panelgrip[hidden], .rt-kiosk .rt-panelgrip, body.rt-embed .rt-panelgrip { display: none; }
+  .rt-panelgrip:hover, .rt-panelgrip:focus-visible { background: linear-gradient(90deg, transparent 2px, var(--jek-cyan) 2px 5px, transparent 5px); outline: none; }
   .rt-dock.rt-folded { flex-basis: auto; }
   .rt-dock.rt-folded .rt-dock-body { display: none; }
   .rt-dock-grip { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: ns-resize; z-index: 3; touch-action: none; }
@@ -1429,7 +1445,9 @@
   .rt-swbusy { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; align-self: center; height: 1.6rem; font-size: 0.85rem; flex: 1 1 0; min-width: 0; }
   .rt-dock-head .rt-tabs:has(+ .rt-swbusy:not([hidden])) { flex: 0 1 auto; }
   .rt-swbusy[hidden] { display: none; }
-  .rt-swbusy > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rt-swbusy > span { flex: 0 1 auto; min-width: 0; display: flex; gap: 0.25rem; white-space: nowrap; }
+  .rt-swbusy > span > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .rt-swbusy > span > b { flex: none; font-weight: inherit; }
   .rt-swbusy > .rt-pbar { flex: 0 1 8rem; min-width: 2.5rem; }
   .rt-swbusy > .rt-dock-btn { flex: none; width: 1.6rem; height: 1.6rem; }
   .rt-swbusy:not(.rt-stoppable) > .rt-dock-btn { display: none; }
@@ -1463,7 +1481,8 @@
     .rt-dock-head .rt-tabs { min-width: 0; }
     .rt-dock-head > .rt-dock-btn, .rt-swhead-acts { flex: none; }
     .rt-swbusy { flex: 1 0 10rem; gap: 0.3rem; }
-    .rt-swbusy > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 0.7rem; line-height: 1.1; }
+    .rt-swbusy > span { align-items: center; font-size: 0.7rem; line-height: 1.1; }
+    .rt-swbusy > span > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
     .rt-swbusy > .rt-pbar { display: none; }
     #swPlayList { overflow-x: auto; }
   }
@@ -1490,14 +1509,19 @@
   #sweepsDock [data-swpane="scan"] .rt-rows > .rt-f > :is(label, .rt-fname) { padding: 0; }
   /* (its From and To: two boxes and the unit) */
   #sweepsDock .rt-scanrange { display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; font-size: 0.8125rem; color: var(--jek-ink-soft); white-space: pre; }
-  #sweepsDock .rt-scanrange input[type="text"] { width: 4.4rem; height: 1.35rem; padding: 0 0.3rem; text-align: right; font: 0.8125rem var(--jek-mono); border: 1px solid var(--jek-line-2); border-radius: 4px; background: var(--jek-well); color: inherit; }
+  #sweepsDock .rt-scanrange input[type="text"] { width: 5rem; height: 1.35rem; padding: 0 0.3rem; text-align: right; font: 0.8125rem var(--jek-mono); border: 1px solid var(--jek-line-2); border-radius: 4px; background: var(--jek-well); color: inherit; }
+  #sweepsDock .rt-scanrange input[type="text"].rt-long { font-size: min(0.8125rem, calc(6.4rem / var(--ch))); flex: none; }        /* smaller type, so that every figure of it shows: 50.0001539 */
   #sweepsDock .rt-rows > .rt-f > select.rt-two { height: 2.4rem; line-height: 1.15; white-space: normal; }
   [data-swpane="scan"] .rt-lread { line-height: 1.75rem; height: 1.75rem; margin: 0; padding-right: 13rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  [data-swpane="scan"] .rt-lread:has(+ .rt-saverow [data-need]) { padding-right: 19rem; }                /* (the buttons with what they need beside them) */
   [data-swpane="scan"] .rt-lread + .rt-saverow { margin: -1.75rem 0 0; min-height: 1.75rem; align-self: flex-end; }
   @media (max-width: 900px) { [data-swpane="scan"] .rt-lread { padding-right: 9.6rem; } #scanMore { font-size: 0; } #scanMore::before { content: 'More…'; font-size: 0.75rem; } }
   #scanPlot[style*="display: block"] ~ .rt-scan-what { display: none; }          /* (what the tab does, said where its plot will be) */
   [data-swpane="scan"] > div > .rt-actions { flex-wrap: wrap; gap: 0.3rem 0.4rem; }
   [data-swpane="scan"] > div > .rt-actions .rt-btn { padding: 0.15rem 0.7rem; max-width: 100%; box-sizing: border-box; }
+  /* (its three buttons on one line where the dock is narrow) */
+  [data-swpane="tol"] > div > .rt-actions { gap: 0.3rem 0.4rem; }
+  [data-swpane="tol"] > div > .rt-actions .rt-btn { padding-left: 0.4rem; padding-right: 0.4rem; }
   /* a study's plot fills the height its column has (redrawn as it changes: plotSize in ui/optimise.js) */
   .rt-dock-two > div:last-child { display: flex; flex-direction: column; }
   .rt-dock-two > div:last-child > * { flex: none; }
@@ -1614,3 +1638,181 @@
   .rt-readout[data-readout] { transition: opacity 0.12s; }
   canvas.rt-late { opacity: 0.45; }
   .rt-behind .rt-readout[data-readout], .rt-behind .rt-diffcv, .rt-behind .rt-difffigs { opacity: 0.5; }
+
+/* Guided Labs: the slides, the library and the author's pages are one dialog; a lesson's bench is the bench itself between two
+   panels. In the app's own colours, light and dark. --gl-line, --gl-warm: the drawings' two inks. */
+#labDialog,#labLeft,#labRight,#labSurface{--gl-line:var(--jek-accent-ink);--gl-warm:var(--jek-orange)}
+#labDialog.gl{width:min(1080px,94vw);max-width:94vw;max-height:94dvh;color:var(--jek-ink);background:var(--jek-panel);padding:0;font:400 1rem/1.45 var(--jek-sans);border-radius:var(--jek-radius);border:1px solid var(--jek-line);text-align:left;overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+#labDialog.gl[open]{display:flex;flex-direction:column}
+#labDialog *{box-sizing:border-box}
+#labDialog header,#labDialog .glfoot,#labDialog .row,#lessonBar{display:flex;align-items:center;gap:12px}
+#labDialog .row{flex-wrap:wrap}
+#labDialog header,#labDialog .glfoot{flex:none;padding:17px 32px;background:var(--jek-panel);min-height:72px;margin:0}
+#labDialog header{border-bottom:1px solid var(--jek-line)}
+#labDialog .glfoot{border-top:1px solid var(--jek-line)}
+#labDialog header small{display:block;font-size:15px;color:var(--jek-ink-soft);max-width:56vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#labDialog header .cat{height:48px;width:48px;flex:none}
+#labDialog .grow{flex:1}
+#labDialog button,#lessonBar button{flex:none;padding:9px 16px;min-height:34px;border-radius:var(--jek-radius);font:600 16px/1.15 var(--jek-sans);cursor:pointer}
+#labDialog button{background:var(--jek-panel);color:var(--jek-ink);border:1px solid var(--jek-line-2)}
+#labDialog button:hover{background:var(--jek-well)}
+#labDialog button:focus-visible{outline:none;box-shadow:var(--jek-focus);border-color:var(--jek-cyan)}
+#labDialog button.action,#lessonBar button.action{background:var(--rt-strong);color:var(--rt-on-strong);border:1px solid var(--rt-strong)}
+#labDialog button.action:hover,#lessonBar button.action:hover{background:var(--rt-strong-hover)}
+#labDialog .close,#lessonBar .close{font-size:24px;padding:0 9px;border-color:transparent}
+#labDialog .slide,#labDialog section{padding:clamp(26px,4vw,62px);overflow:auto;min-height:0}
+#labDialog .slide{display:grid;grid-template-columns:1fr 1.08fr;gap:5%;align-items:center;flex:1}
+#labDialog.deck{height:min(690px,90dvh)}
+#labDialog .slide.noart{display:flex;justify-content:center}
+#labDialog .noart .copy{max-width:740px}
+#labDialog .copy{max-height:100%;overflow-wrap:anywhere}
+#labDialog h1{font-size:clamp(1.6rem,2.6vw,2.3rem);line-height:1.12;letter-spacing:-.01em;margin:0 0 18px;color:var(--jek-ink);font-weight:600}
+#labDialog p{font:400 clamp(1.05rem,1.35vw,1.25rem)/1.5 var(--jek-sans);color:var(--jek-ink-soft);white-space:pre-wrap;margin:0}
+#labDialog .equation{border-left:3px solid var(--jek-orange);color:var(--jek-ink);padding:0 0 0 14px;margin-top:26px;font-weight:600;font-size:clamp(17px,1.5vw,22px);white-space:pre-wrap}
+#labDialog figure{margin:0;background:var(--jek-well);border-radius:var(--jek-radius);color:var(--jek-ink);padding:15px;min-width:0}
+#labDialog figure svg{width:100%;display:block}
+#labDialog figcaption{margin:6px auto 0;font-size:16px;text-align:center;color:var(--jek-ink-soft)}
+#labDialog .pages{flex:1;display:flex;justify-content:center;align-items:center;gap:12px;color:var(--jek-ink-soft);font-variant-numeric:tabular-nums}
+#labDialog progress{width:clamp(50px,14vw,180px);height:7px;accent-color:var(--jek-orange)}
+#labDialog .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:25px}
+#labDialog .cards article{border:1px solid var(--jek-line);padding:15px 15px 22px;border-radius:var(--jek-radius)}
+#labDialog .cards h2{font-size:clamp(19px,1.85vw,26px);margin:18px 2px;overflow-wrap:anywhere;color:var(--jek-ink);line-height:1.17}
+#labDialog .thumb svg{height:min(21vh,200px)}
+#labDialog .thumb figcaption{display:none}
+#labDialog .library,#labDialog.library h1{margin-top:0}
+#labDialog.library section{padding:28px 38px 34px}
+#labDialog.library header{justify-content:space-between}
+#labDialog.library a{margin-left:auto;color:var(--jek-accent-ink);font-size:16px}
+#labDialog .error:not(:empty){background:var(--rt-warm-bg);padding:11px 24px;color:var(--rt-warm-ink);flex:none}
+#labDialog .editing{display:grid;grid-template-columns:27% 1fr;gap:22px;padding:24px}
+#labDialog .editing nav{display:flex;flex-direction:column;gap:4px;overflow:auto;max-height:55vh}
+#labDialog nav button{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;text-align:left;border-color:transparent;border-radius:var(--jek-radius)}
+#labDialog nav button.selected{background:var(--jek-well);color:var(--jek-accent-ink)}
+#labDialog label{display:block;font-size:15px;font-weight:600;flex:1}
+#labDialog :is(input,textarea,select){display:block;color:var(--jek-ink);background:var(--rt-surface);border:1px solid var(--jek-line-2);padding:7px 10px;border-radius:var(--jek-radius);font:400 16px/1.3 var(--jek-sans);width:100%;margin:3px 0 10px;max-width:100%;resize:vertical}
+#labDialog .form small{display:block;margin:6px 0 12px}
+#lessonBar{background:var(--jek-panel);border-bottom:1px solid var(--jek-line);padding:6px 14px;flex:none;font:600 16px/1.25 var(--jek-sans)}
+#lessonBar[hidden]{display:none}
+#lessonBar button{padding:6px 10px;font-size:15px}
+#lessonBar .instruction{flex:1;text-align:center;max-height:5rem;overflow:auto}
+#lessonBar .problem{color:var(--rt-warm-ink2)}
+@media(max-width:760px),(max-height:520px){
+ #labDialog .slide,#labDialog .cards,#labDialog .editing{display:block}
+ #labDialog header,#labDialog .glfoot{padding:10px 12px;min-height:52px;gap:6px;flex-wrap:wrap}
+ #labDialog .slide,#labDialog.library section{padding:18px}
+ #labDialog .copy{max-height:none}#labDialog figure,#labDialog article{margin:16px 0 0}
+ #labDialog .editing nav{max-height:100px;margin-bottom:15px}
+ #labDialog button{padding:7px 10px;font-size:14px}
+ #labDialog .pages progress{display:none}
+ #labDialog .cat{max-height:32px}
+ #lessonBar{padding:4px;gap:4px;flex-wrap:wrap}
+ #lessonBar .instruction{flex-basis:100%;order:-1;text-align:left;font-size:14px}
+}
+#labDialog.settings article{display:grid;grid-template-columns:18% 49% 33%;padding:18px 0;gap:0;border-top:1px solid var(--jek-line)}
+#labDialog.settings section{padding:24px 32px}
+#labDialog.settings h3{margin:7px 8px 0 0;font-size:17px;overflow-wrap:anywhere}
+#labDialog.settings .legend{border:none;padding-bottom:9px;color:var(--jek-accent-ink);margin-top:12px;font-size:15px}
+#labDialog.settings label{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--jek-ink);font-weight:500;margin:6px 0}
+#labDialog.settings input[type=checkbox]{width:17px;height:17px;accent-color:var(--jek-accent);flex:none;margin:0}
+#labDialog.settings input[type=number]{width:84px;padding:5px;margin:0}
+#labDialog.settings .allow{display:flex;gap:10px;flex-wrap:wrap;padding:2px 10px 2px 0}
+#labDialog.settings .allow label:not(:first-child){font-size:13px;color:var(--jek-ink-soft)}
+#labLeft,#labRight,#labSurface{display:none}
+.rt-app.studentLab .rt-toolbar,.rt-app.studentLab .rt-grid>:not(#stageCol,#labLeft,#labRight),.studentLab #stageCol>:not(#stage),.studentLab #stage>:not(#bench,#labSurface){display:none!important}
+.rt-app.studentLab .rt-grid{display:grid!important;position:relative;grid-template-columns:clamp(225px,19vw,290px) minmax(0,1fr) clamp(298px,25vw,420px)!important;grid-template-rows:minmax(0,1fr)!important;gap:0;flex:1;min-height:0}
+.rt-app.studentLab #stageCol{grid-column:2;grid-row:1;position:relative;min-width:0;overflow:hidden}
+.studentLab #labLeft,.studentLab #labRight{display:block;grid-row:1;min-width:0;min-height:0;overflow:auto;background:var(--jek-panel);color:var(--jek-ink);padding:20px 18px;box-sizing:border-box;font:400 15px/1.4 var(--jek-sans);overflow-wrap:anywhere}
+.studentLab #labLeft{grid-column:1;border-right:1px solid var(--jek-line)}
+.studentLab #labRight{grid-column:3;border-left:1px solid var(--jek-line)}
+.studentLab :is(#labLeft,#labRight) :is(h2,h3){color:var(--jek-ink);letter-spacing:-.015em;font:600 18px/1.2 var(--jek-sans);margin:0 0 10px}
+.studentLab :is(#labLeft,#labRight) h2{font-size:23px}
+.studentLab :is(#labLeft,#labRight) small{color:var(--jek-ink-soft);font-size:14px}
+.studentLab :is(#labLeft,#labRight) section{border-top:1px solid var(--jek-line);margin-top:16px;padding-top:13px}
+.studentLab #labLeft section h3{color:var(--jek-accent-ink);font-size:16px}
+.studentLab #labRight h3{margin-top:4px}
+.studentLab #labRight output{font-weight:600;font-size:clamp(19px,1.7vw,27px);font-variant-numeric:tabular-nums;color:var(--jek-accent-ink)}
+.studentLab #labRight canvas,.studentLab #labRight svg{display:block;width:100%}
+.studentLab #labRight .mini figure{margin:10px 0;background:var(--jek-well);border-radius:var(--jek-radius);padding:5px}
+.studentLab #labRight figcaption{font-size:13px;text-align:center;color:var(--jek-ink-soft)}
+.studentLab #labRight[aria-busy=true] section{opacity:.6}
+.studentLab #labSurface{display:block;position:absolute;inset:0;z-index:10;touch-action:none;user-select:none;overflow:hidden}
+.studentLab #bench{pointer-events:none}
+#labLeft button,.studentLab .slot{cursor:pointer;background:var(--rt-surface);border:1px solid var(--jek-line-2);color:var(--jek-ink);border-radius:var(--jek-radius);font:500 15px/1.3 var(--jek-sans)}
+#labLeft .supply{display:flex;align-items:center;gap:8px;text-align:left;width:100%;min-height:66px;padding:10px;margin:12px 0;touch-action:none;user-select:none;cursor:grab}
+#labLeft .supply canvas{width:48px;height:auto;border-radius:var(--jek-radius)}
+#labLeft .supply b{margin-left:auto;color:var(--jek-accent-ink)}
+#labLeft .supply[aria-pressed=true],#labLeft button:enabled:hover{background:var(--jek-well);border-color:var(--jek-accent-ink)}
+#labLeft .supply:disabled{opacity:.6;cursor:default}
+#labLeft .gl-clear{margin:16px 0 0;padding:8px 12px;font-size:14px}
+#labLeft .gl-control{margin:9px 0 13px}
+#labLeft .gl-control label{font-weight:500}
+#labLeft .gl-control div{display:flex;align-items:center;gap:10px;margin:4px 0}
+#labLeft input[type=number]{font:500 16px/1.35 var(--jek-sans);width:100%;min-width:0;padding:5px 9px;background:var(--rt-surface);color:var(--jek-ink);border:1px solid var(--jek-line-2);border-radius:var(--jek-radius)}
+#labLeft input[type=range]{display:block;width:100%;accent-color:var(--jek-accent);cursor:pointer;margin:6px 0}
+#labLeft .gl-control span{min-width:32px;color:var(--jek-ink-soft)}
+#labSurface .slot{position:absolute;transform:translate(-50%,-50%);border:2px dashed var(--jek-sky);border-radius:50%;width:42px;height:42px;background:color-mix(in srgb,var(--jek-sky) 30%,transparent);color:var(--jek-accent-ink);padding:0}
+#labSurface .slot:enabled:hover{background:color-mix(in srgb,var(--jek-sky) 60%,transparent)}
+#labSurface .slot.filled{border-color:transparent;background:transparent}
+#labSurface .slot span,.studentLab .gl-scale,.studentLab .dimension{position:absolute;white-space:nowrap;font:500 14px/1.4 var(--jek-sans);background:var(--rt-over);color:var(--jek-accent-ink);padding:3px 7px;border-radius:var(--jek-radius)}
+#labSurface .slot span{left:50%;transform:translateX(-50%)}
+.studentLab .gl-scale{left:18px;top:16px;max-width:93%;white-space:normal;overflow-wrap:anywhere}
+.studentLab .dimension{box-sizing:border-box;text-align:center;padding:3px 0;border:1px solid var(--jek-accent-ink);border-bottom:none;border-radius:0}
+#labCarry{position:fixed;z-index:100000;pointer-events:none;font:600 16px var(--jek-sans);background:var(--rt-strong);color:var(--rt-on-strong);padding:10px 15px;border-radius:var(--jek-radius)}
+.studentLab #lessonBar{background:var(--rt-surface);border-bottom:1px solid var(--jek-line);min-height:55px;color:var(--jek-ink)}
+.studentLab #lessonBar button:not(.action){color:var(--jek-ink);background:var(--rt-surface)}
+@media(max-height:770px){.studentLab #labLeft,.studentLab #labRight{padding:10px 14px}.studentLab :is(#labLeft,#labRight) section{margin-top:10px;padding-top:9px}#labLeft .gl-control{margin:7px 0}}
+@media(max-width:940px){.rt-app.studentLab .rt-grid{grid-template-columns:192px minmax(320px,1fr) 252px!important;overflow:auto}.studentLab #labLeft,.studentLab #labRight{padding:10px}#labDialog.settings article{display:block}#labDialog.settings .legend{display:none}}
+.studentLab #labRight select{float:right;max-width:70px;min-width:56px;padding:2px 4px;font:500 14px var(--jek-sans);color:var(--jek-accent-ink);border-radius:var(--jek-radius);border:1px solid var(--jek-line-2);background:var(--rt-surface)}
+.studentLab #labRight h3{clear:both;padding-top:3px}
+.studentLab #labLeft .supply:disabled b{color:var(--jek-accent-ink)}
+@media(min-height:810px){.studentLab #labLeft .gl-control{margin-bottom:19px}}
+#labStudio{background:var(--jek-well);color:var(--jek-ink);flex:none;border-bottom:1px solid var(--jek-line-2);padding:9px 16px;font:500 15px/1.35 var(--jek-sans)}
+#labStudio .st-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#labStudio b{font-size:18px;padding-right:6px}
+#labStudio button,#labStudio input{font:500 14px var(--jek-sans);padding:7px 11px;border:1px solid var(--jek-line-2);border-radius:var(--jek-radius);color:var(--jek-ink);background:var(--rt-surface);cursor:pointer}
+#labStudio button:hover{border-color:var(--jek-accent-ink)}
+#labStudio input{cursor:text;min-width:120px;width:17vw;font-size:16px}
+#labStudio .grow{flex:1}
+#labStudio button[data-teach=slides],#labStudio button[data-teach=settings]{color:var(--rt-on-strong);background:var(--rt-strong);border-color:var(--rt-strong)}
+#labStudio .st-help{font-size:14px;margin-top:6px}
+#labStudio .problem{color:var(--rt-danger-ink)}
+.studentLab.flightLab .rt-grid{grid-template-columns:clamp(212px,17vw,268px) minmax(340px,1fr) clamp(336px,30vw,490px)!important;overflow:auto}
+.studentLab #labRight #flightScope svg{display:block;cursor:crosshair;background:#1b1f22;border-radius:var(--jek-radius);margin:8px 0}
+#flightScope .maskRow,#flightScope .timerRow{display:flex;gap:10px;margin:10px 0}
+#flightScope button{background:var(--jek-well);color:var(--jek-ink);border:1px solid var(--jek-line-2);padding:8px 12px;border-radius:var(--jek-radius);cursor:pointer;font:600 15px var(--jek-sans);flex:1}
+#flightScope button:last-child{background:var(--rt-warm-bg);color:var(--rt-warm-ink)}
+#flightScope .ft-help{font-size:14px;color:var(--jek-ink-soft);line-height:1.4;margin:6px 0}
+#labRight table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+#labRight td,#labRight th{padding:4px;border-bottom:1px solid var(--jek-line);text-align:right}
+#labDialog.deck::before,#labDialog.library::before{content:"";flex:none;height:5px;background:linear-gradient(90deg,var(--jek-amber) 20%,var(--jek-orange) 0 40%,var(--jek-red) 0 60%,var(--jek-sky) 0 80%,var(--jek-cyan) 0)}
+#labDialog .draft{padding:10px 14px;margin:0 0 18px;border:1px solid var(--jek-line-2);background:var(--rt-warm-bg);color:var(--rt-warm-ink)}
+#labDialog .draft span{flex:1}
+#labDialog .mine{margin:34px 0 4px}
+/* on a phone the bench is above, its controls and readouts below it */
+@media(max-width:700px){
+ .rt-app.studentLab .rt-grid,.studentLab.flightLab .rt-grid{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:46dvh auto auto!important;overflow:auto}
+ .rt-app.studentLab #stageCol,.studentLab #labLeft,.studentLab #labRight{grid-column:1}
+ .rt-app.studentLab #stageCol{grid-row:1}.studentLab #labLeft{grid-row:2;border-right:0}.studentLab #labRight{grid-row:3;border-left:0;border-top:1px solid var(--jek-line)}
+}
+#labDialog.who section{max-width:44rem}
+#labDialog .who{margin-top:22px;align-items:flex-start}
+#labDialog.settings .where{display:block;margin:0 0 16px;font-weight:600}
+#labDialog.settings .where select{max-width:32rem}
+#labLeft .pose{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 8px;margin:0 0 12px}
+#labLeft .pose b{grid-column:1/-1;font-weight:600}
+#labLeft .pose label{font-size:13px;color:var(--jek-ink-soft)}
+#labLeft .pose input{padding:4px 6px;font-size:14px}
+#labDialog .takes>div{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 18px;align-items:center;padding:9px 0;border-bottom:1px solid var(--jek-line)}
+#labDialog .takes small{color:var(--jek-ink-soft)}
+#labDialog .takes span{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+#labDialog .takes button{padding:5px 11px;min-height:0;font-size:14px}
+#labLeft .sweep select{width:100%;margin:0 0 6px;padding:5px 6px;font:500 14px var(--jek-sans);background:var(--rt-surface);color:var(--jek-ink);border:1px solid var(--jek-line-2);border-radius:var(--jek-radius)}
+#labLeft .sweep button{padding:8px 12px;font-size:14px}
+#labLeft [inert]{opacity:.55}
+#labRight .saves{display:flex;gap:6px;margin:6px 0 0}
+#labRight .saves button{padding:3px 9px;font:500 13px var(--jek-sans);cursor:pointer;background:var(--rt-surface);color:var(--jek-ink);border:1px solid var(--jek-line-2);border-radius:var(--jek-radius)}
+#labRight .saves button:hover{background:var(--jek-well)}
+@media(max-width:700px){#labDialog .takes>div{grid-template-columns:minmax(0,1fr) auto}#labDialog .takes span{grid-column:1/-1;justify-content:flex-start}}
+#labDialog:is(.link,.teach){width:min(720px,94vw)}
+#labDialog.link input{font:500 18px var(--jek-mono,monospace);width:100%;box-sizing:border-box;padding:10px 12px;margin:0 0 14px}
+#labDialog .glfoot a.rt-btn{background:var(--rt-strong);color:var(--rt-on-strong);padding:9px 16px;border-radius:var(--jek-radius);font:600 16px/1.15 var(--jek-sans);text-decoration:none}

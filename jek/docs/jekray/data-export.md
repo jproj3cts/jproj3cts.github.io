@@ -19,7 +19,7 @@ Choose **File › Export › Data…**. The window lists each kind of data with 
 | NumPy | one `.npz` file | JEKrayPro |
 | MATLAB | one `.mat` file (Level 5) | JEKrayPro |
 
-**File › Export › Data…** needs [JEKrayPro](/jek/products/design-software/jekray/#pricing), in every format. A plot's own **CSV** and a screen's **Export data (CSV)**, in their panels, need only a free account.
+**File › Export › Data…** needs [JEKrayPro](/jek/products/design-software/jekray/#pricing), in every format. A plot's own **CSV** and a screen's **All screen data (CSV)** (its rays, its binned intensity and, in the diffracted field, its profile, enclosed energy and MTF; its file is named for the light model), in their panels, need only a free account.
 
 The numbers are the ones the panels show, worked out for the bench as it is when you export: a screen's diffracted field is worked out to the end first if it has not been yet, so a big field can take a few seconds.
 
@@ -72,7 +72,7 @@ One table, a row for each Gaussian beam segment, from the face it starts at to t
 
 ### Sweep results
 
-Each parameter given a sweep (its part, path, range, wave, frequency in Hz, phase and its value now); each receiving horn's frequency sweep (frequency in GHz, S21 in dB, coupling); and what the bench's studies last found: **Sweeps › Scan**'s steps and readings, **Sweeps › Tolerance**'s sensitivity table and Monte Carlo trials, and **Sweeps › Optimise**'s values and goals at the start and at the best, with its merit trace by trace (and with one goal its own reading) and its scan. After a scan or another study, **Export data** opens with **Sweep results** ticked; **More formats…**, beside the scan's own PNG and CSV, opens it too.
+Each parameter given a sweep (its part, path, range, wave, frequency in Hz, phase and its value now); each receiving horn's frequency sweep (frequency in GHz, S21 in dB, coupling); and what the bench's studies last found: **Sweeps › Scan**'s steps and readings, **Sweeps › Tolerance**'s sensitivity table, Monte Carlo trials and worst case, and **Sweeps › Optimise**'s values and goals at the start and at the best, with its merit trace by trace (and with one goal its own reading) and its scan. After a scan or another study, **Export data** opens with **Sweep results** ticked; **More formats…**, beside the scan's own PNG and CSV, opens it too.
 
 ### The bench
 

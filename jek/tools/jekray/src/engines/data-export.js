@@ -9,7 +9,7 @@ import { tipReading } from './steady.js';
 import { studyNow } from '../core/study.js';
 import { isNetPd } from './detector.js';
 import { specReading } from './spectrometer.js';
-import { ccdRead, wfsRead } from './ccd.js';
+import { ccdWhole, wfsFigures, wfsRead } from './ccd.js';
 import { linkBudget, rfSweep } from './rf-sweep.js';
 import { antennaNow } from './antenna-field.js';
 import { diffraction, pctOfSources, strehlOf, viaCavity } from './pd-cavity.js';
@@ -32,7 +32,7 @@ export const DATA_KINDS = [['readouts', 'Readouts'], ['plots', 'Plots'], ['scree
 
 /* What the bench's studies found, kept for the export as they are run (ui/tours.js): the sensitivity table,
    the Monte Carlo's trials and the optimiser's search, each with what it measured. Plain data: names, not parts */
-export const STUDIES = { sensitivity: null, tolerance: null, optimiser: null, scan: null };
+export const STUDIES = { sensitivity: null, tolerance: null, worst: null, optimiser: null, scan: null };
 /* the bench they are of: another project on the page (loadProject, New bench) is another number, and they go; Undo back
    over that brings the number back with the bench (ui/tabs.js snapshot), and the studies of the one left go too */
 let studyBench = 0, studyBenches = 0;
@@ -157,15 +157,11 @@ export function readoutsData() {
       add(el, 'Power', r.mw, 'mW'); add(el, 'Photocurrent', r.mA, 'mA'); add(el, 'Output', r.V, 'V'); if (r.V !== null) add(el, 'Saturated', r.sat);
       add(el, 'Noise, rms', r.noiseV, 'V'); add(el, 'Signal to noise', r.snr, 'dB');
     } else if (el.type === 'ccd') {
-      const r = ccdRead(el);
+      const r = ccdWhole(el);
       add(el, 'Light on its pixels', r.mW, 'mW'); add(el, 'Signal in the brightest pixel', Math.min(r.S.well, r.peak), 'e⁻'); add(el, 'Signal to noise there', r.snr, '');
       add(el, 'Highest count', r.max, 'counts'); add(el, 'Mean count', r.mean, 'counts'); add(el, 'Pixels at the full well', r.full, ''); add(el, 'Pixels at the last count', r.top, '');
       add(el, 'Gain', r.gain, 'e⁻/count');
-      const W = el.arr && wfsRead(el, r), F = W && W.fit;
-      if (F) {
-        add(el, 'Lenslets lit', W.spots.length, ''); add(el, 'Wavefront tilt across', 1e3 * F.tiltU, 'mrad'); if (!F.line) add(el, 'Wavefront tilt up', 1e3 * F.tiltV, 'mrad'); add(el, 'Wavefront curvature', 1e3 * F.curv, '1/m', 'over 0 converging');
-        if (!F.line) { add(el, 'Wavefront RMS', 1e6 * F.rms, 'nm', { none: 'nothing taken off', tilt: 'tilt taken off', focus: 'tilt and curve taken off' }[el.arr.off]); add(el, 'Wavefront peak to valley', 1e6 * F.pv, 'nm'); }
-      }
+      if (el.arr) for (const [name, x, unit, note] of wfsFigures(el, wfsRead(el, r))) add(el, name, x, unit, note || undefined);
     } else if (el.type === 'spectrometer') {
       const r = studyNow(() => specReading(el));
       add(el, 'Peak', r.peak, 'nm'); add(el, 'Peak width (FWHM)', r.fwhm, 'nm'); add(el, 'Resolution', r.R, 'nm');
@@ -238,7 +234,7 @@ export function screensData() {
   }
   // each sensor's exposure: its counts, a row of the array a row of pixels (the top row first)
   for (const el of project.elements.filter(e => e.type === 'ccd')) {
-    const r = ccdRead(el);
+    const r = ccdWhole(el);
     ids.add(el.id);
     items.push({ kind: 'array', name: el.name + ' frame', unit: 'counts', dtype: 'f8', shape: [r.ny, r.nx], data: r.counts,
       about: 'one exposure of ' + el.name + ': counts, row j from the top down, column i along the sensor; pixel pitch ' + el.pitch + ' µm' + (el.bayer !== 'none' ? '; colour mosaic ' + el.bayer : '') });
@@ -295,6 +291,9 @@ export function sweepsData() {
   const M = STUDIES.tolerance;
   if (M) items.push({ kind: 'table', name: 'monte carlo', about: 'Sweeps › Tolerance › Monte Carlo: ' + M.samples.length + ' trials of ' + M.metric + ' on ' + M.target + ' (' + M.dist + '), sorted; nominal ' + M.nominal + (M.met ? '; ' + M.met + ' more trials left out, as parts met in them' : ''),
     cols: [col('trial', '', M.samples.map((_, i) => i + 1), 'int'), col(M.metric, '', M.samples.slice())] });
+  const W = STUDIES.worst;
+  if (W) items.push({ kind: 'table', name: 'worst case', about: 'Sweeps › Tolerance › Worst case: every setting at an end of its spread at once, ' + W.tried + ' of the ' + W.combinations + ' combinations of ends traced; the worst ' + W.metric + ' on ' + W.target + ' is ' + W.worst + ' (nominal ' + W.base + '), with the settings here',
+    cols: [col('part', '', W.rows.map(r => r.part), 'str'), col('parameter', '', W.rows.map(r => r.path), 'str'), col('value at the worst', '', W.rows.map(r => r.at)), col('end', '', W.rows.map(r => (r.hi ? 'high' : 'low')), 'str')] });
   const Sc = STUDIES.scan;
   if (Sc) items.push({ kind: 'table', name: 'scan', about: 'Sweeps › Scan: ' + Sc.setting + ' stepped through its range, the bench traced at each step, and ' + Sc.metric + ' on ' + Sc.target + ' (set at ' + Sc.start + ')',
     cols: [col(Sc.setting, Sc.unit || '', Sc.points.map(q => q.v)), col(Sc.metric, '', Sc.points.map(q => (q.raw === null ? NaN : q.raw)))] });
@@ -336,7 +335,7 @@ export function sweepsHeld() {
   const E = project.elements, out = [];
   if (E.some(el => Object.keys(el.sweeps || {}).length)) out.push('the sweeps set');
   if (E.some(el => el.type === 'detector' && el.mmw && !el.mmw.part)) out.push('RF frequency sweeps');
-  for (const [k, t] of [['scan', 'the last scan'], ['sensitivity', 'the sensitivities'], ['tolerance', 'the Monte Carlo trials'], ['optimiser', 'the optimiser’s search']]) if (STUDIES[k]) out.push(t);
+  for (const [k, t] of [['scan', 'the last scan'], ['sensitivity', 'the sensitivities'], ['tolerance', 'the Monte Carlo trials'], ['worst', 'the worst case'], ['optimiser', 'the optimiser’s search']]) if (STUDIES[k]) out.push(t);
   return out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out.join('');
 }
 /* the kinds named, gathered: { items, parts } (the plots left to the page) */

@@ -78,6 +78,13 @@ export async function exportAll(env, user) {
   if (links.length) {
     files.push({ name: 'Share links/links.json', data: JSON.stringify(links.map((l) => ({ url: `${site}/s/${l.id}`, name: l.name, created_at: l.created_at, opens: l.opens, opened_at: l.opened_at })), null, 2) });
   }
+  // their guided labs, each as JEKray wrote it, and their links listed
+  const { results: labs } = await env.DB.prepare('SELECT id, name, r2_key, created_at, updated_at, closed_at, opens FROM labs WHERE user_id = ? ORDER BY created_at').bind(user.id).all();
+  for (const l of labs) {
+    const obj = await env.BENCHES.get(l.r2_key);
+    if (obj) files.push({ name: `Labs/${safe(l.name)} (${l.id}).json`, data: await obj.text() });
+  }
+  if (labs.length) files.push({ name: 'Labs/labs.json', data: JSON.stringify(labs.map((l) => ({ url: `${site}/l/${l.id}`, name: l.name, created_at: l.created_at, updated_at: l.updated_at, closed_at: l.closed_at, opens: l.opens })), null, 2) });
   const { results: sessions } = await env.DB.prepare(
     'SELECT created_at, expires_at, user_agent FROM sessions WHERE user_id = ?',
   )

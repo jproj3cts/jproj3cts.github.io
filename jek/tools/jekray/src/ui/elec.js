@@ -2,9 +2,10 @@ import { fmtHz, fmtTime } from '../core/format.js';
 import { V, nextName, project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
-import { frame } from '../core/mask.js';
+import { frame, toWorld } from '../core/mask.js';
+import { detBox, detHoused, jackName } from '../core/det-housing.js';
 import {
-  bodyFill, ctx, drawNetBody, figure, getCss, keepOffLabel, portR, pathLocal, portFill, portsInUse, removeFibre,
+  bodyFill, bodyText, ctx, drawNetBody, housingInk, figure, getCss, keepOffLabel, portR, pathLocal, portFill, portsInUse, removeFibre,
   selInk, sx, sy, untinted, inkFill
 } from './render.js';
 import { pkey, portName, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
@@ -209,6 +210,7 @@ function elecPanelFor(el) {
       box.append(param(label.replace('V or A', el.input && el.input[0] === 'i' ? 'A' : 'V'), el, k),
         readRow({ name: 'Outputs carry', read: () => (el.sens > 0 ? 'X and Y, 10 V at full scale' : 'X and Y themselves'), title: 'With a sensitivity of 0 the x and y outputs carry X and Y as they are; with a full scale, 10 V where X or Y equals it.' }));
     } else box.append(param(label, el, k));
+    if (el.kind === 'servo' && k === 'sign') box.lastElementChild.title = 'The error is the input less the setpoint, times this sign. +: the output rises while the input is above the setpoint, which locks where more output gives less input. \u2212: the output falls, which locks where more output gives more input.';
   }
   // a figure or two that follow from a block's settings alone, among them
   const sg = v => String(+(+v).toPrecision(4)), pick = { amp: () => [{ name: 'Gain, in decibels', unit: 'dB', read: () => (el.gain > 0 ? sg(20 * Math.log10(el.gain)) : null) }],
@@ -488,6 +490,8 @@ function elecDrawExtras(el) {
   const X = elecExtra(el);
   if (!X.length) return;
   const base = portsOf(el).length - X.length, used = portsInUse(), r = portR(1.0), X_AT = X.map((P, k) => portWorld(el, base + k));
+  const B = el.type === 'detector' && detHoused(el) ? detBox(el) : null, F = B && frame(el);
+  const body = B && [[B.x0, B.y0], [B.x1, B.y0], [B.x1, B.y1], [B.x0, B.y1]].map(([u, v]) => { const [x, y] = toWorld(F, u, v); return [sx(x), sy(y)]; });
   X.forEach((P, k) => {
     const Q = portWorld(el, base + k), on = used.has(pkey(el.id, base + k));
     ctx.beginPath(); ctx.arc(sx(Q.x), sy(Q.y), r, 0, 2 * Math.PI);
@@ -501,6 +505,14 @@ function elecDrawExtras(el) {
       const tx = side ? X + Q.dx * (r + 3) : X + r + 3, tw = ctx.measureText(P.name).width, fs = parseFloat(ctx.font);
       // (over its own port; of several close together, a mirror's tip, piezo and turn, the lowest one's under it and one between beside it)
       const near = q => side && Math.abs(sx(q.x) - X) < 30 && Math.abs(sy(q.y) - Y) < 2 * PORT_PX + 3, above = X_AT.some(q => near(q) && sy(q.y) < Y - 1), below = X_AT.some(q => near(q) && sy(q.y) > Y + 1);
+      // (a jack on a housing: its name on the housing, in an ink that reads there, or clear of it)
+      const J = body && jackName(X, Y, r, [Q.dx, -Q.dy], tw, fs, body, X_AT.filter(q => q !== X_AT[k]).map(q => [sx(q.x), sy(q.y)]));
+      if (J) {
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        bodyText(J.on ? housingInk(el) : selInk(0.8), P.name, J.x, J.y + fs / 2);
+        keepOffLabel({ x: J.x, y: J.y, w: tw, h: fs + 1 });
+        ctx.restore(); return;
+      }
       const ty = side ? Y + (!above ? -3 : below ? fs / 2 : 3 + fs) : Y - Q.dy * (r + 4);
       ctx.fillText(P.name, tx, ty);
       keepOffLabel({ x: ctx.textAlign === 'right' ? tx - tw : tx, y: side ? ty - fs : ty - fs / 2, w: tw, h: fs + 1 });   // the part's name steps out of its way
@@ -531,6 +543,20 @@ function elecChopperPanel(el) {
 const ACT_LABEL = { fmBw: 'Tuning bandwidth (Hz)', fmF0: 'Tuning resonance (Hz)', fmQ: 'Its Q', modBw: 'Modulation bandwidth (Hz)', rfBw: 'RF bandwidth (Hz)',
   steerF0: 'Mount resonance (Hz)', steerQ: 'Its Q', piezoF0: 'Piezo resonance (Hz)', piezoQ: 'Its Q', retBw: 'Bandwidth (Hz)' };
 const actRows = (el, keys) => keys.map(k => param(ACT_LABEL[k], el, k, { wide: true }));
+/* why a wire let go over a part joined nothing (ui/pointer.js), from: the port it came from; and where an input of the part's
+   is had by a tick in its panel (elecOpticPanel), which tick */
+export function noPortSays(el, from) {
+  const want = ELEC.dirOf(from) === 'in' ? 'out' : 'in', word = want === 'in' ? 'input' : 'output', P = portsOf(el).filter(q => q.elec);
+  if (P.some(q => q.elec === want || q.elec === 'io')) return 'Let the wire go on ' + el.name + '\u2019s ' + word + ' itself: the dot at its edge';
+  const tick = want === 'out' ? '' : el.type === 'waveplate' && !el.mod ? 'Set by a signal' : isLaser(el) && !(el.mmw && el.mmw.tx === 'up') ? 'External control' : el.type === 'mirror' && !el.film && !el.metal && !el.retro ? 'Steered by signals' : '';
+  return el.name + ' has no ' + word + ' for a wire' + (tick ? '. For one, tick \u201c' + tick + '\u201d under Electronics in its Setup' : '');
+}
+/* on a bench with no electronics, what an input for a voltage needs before it does anything (on: the part has the input already);
+   (its class keeps it here, a long note of class 'note' alone going to About) */
+function needsVolts(on) {
+  if (project.elements.some(e => e.type === 'elec')) return;
+  panel.append(h('p', { class: 'note rt-needs', 'data-needs': 'volts' }, (on ? 'It needs a voltage: wire' : 'It needs a voltage. Tick it, then wire') + ' a DC source or a signal generator, from the Circuits parts, to its input.'));
+}
 /* an optical part's electrical settings and ports, in its panel */
 function elecOpticPanel(el) {
   const X = elecExtra(el);
@@ -548,8 +574,6 @@ function elecOpticPanel(el) {
     what = 'Its out port carries what it reads to the electronics: ' + (el.diode ? 'the photocurrent (amps), for a TIA or a scope; ' : 'the amplifier’s output (volts); ') +
       'drives on the bench (a chopper, a laser’s modulation, an AOM or EOM) move it as the light follows them.';
  } else if (isLaser(el) && !(el.mmw && el.mmw.tx === 'up')) {
-    // only on a bench with electronics to wire to it (or one that has it already): elsewhere the section says nothing useful
-    if (!el.ext && !project.elements.some(e => e.type === 'elec')) return;
     const tick = h('input', { type: 'checkbox' });
     tick.checked = !!el.ext;
     tick.addEventListener('change', () => {
@@ -565,12 +589,12 @@ function elecOpticPanel(el) {
     });
     panel.append(h('h3', null, 'Electronics'));
     panel.append(h('label', { class: 'rt-check' }, tick, 'External control: modulation inputs for its power and frequency'));
+    needsVolts(el.ext);
     if (!el.ext) return;
     rows.append(param('Power modulation (%/V)', el, 'modk'), param('Frequency tuning (GHz/V)', el, 'fmk'), ...actRows(el, ['modBw', 'fmBw', 'fmF0', 'fmQ']));
     what = 'Its mod input sets the power: P = P₀ (1 + m v), never below zero. Its fm input tunes its frequency: Δν = k v (its wavelength shortens as the frequency rises), so a cell’s line, a cavity or an etalon turns it into a change in power.';
   } else if (plate) {
-    // a waveplate set by a signal: offered on a bench with electronics (or one that is already)
-    if (!el.driven && !project.elements.some(e => e.type === 'elec')) return;
+    // a waveplate set by a signal
     const tick = h('input', { type: 'checkbox' });
     tick.checked = !!el.driven;
     tick.addEventListener('change', () => {
@@ -586,12 +610,17 @@ function elecOpticPanel(el) {
     });
     panel.append(h('h3', null, 'Electronics'));
     panel.append(h('label', { class: 'rt-check' }, tick, 'Set by a signal (liquid crystal)'));
+    needsVolts(el.driven);
     if (!el.driven) return;
     rows.append(param('Change per volt (waves/V)', el, 'retK', { wide: true }), ...actRows(el, ['retBw']));
+    if (ELEC.drivesOf(el).length) {
+      const now = h('p', { class: 'note wide' });
+      bindSync(now, () => { const r = ELEC.retardNow(el); now.textContent = 'Now ' + (+r.toPrecision(5)) + ' waves, a phase delay of ' + (+(360 * r).toPrecision(5)) + '\u00b0, with its signal.'; });
+      rows.append(now);
+    }
     what = 'Its retard input adds its change per volt times the voltage to the retardance, whatever its axis: between crossed polarisers with its axis at 45\u00b0 it is a variable attenuator. A liquid crystal takes milliseconds to follow, which its Bandwidth sets.';
   } else if (steerable) {
-    // a mirror steered by a signal: offered on a bench with electronics (or a mirror that is one already, or stands on a piezo)
-    if (!el.steer && !el.piezo && !project.elements.some(e => e.type === 'elec')) return;
+    // a mirror steered by a signal, or standing on a piezo
     const tick = h('input', { type: 'checkbox' });
     tick.checked = !!el.steer;
     tick.addEventListener('change', () => {
@@ -622,6 +651,7 @@ function elecOpticPanel(el) {
       changed(true);
     });
     panel.append(h('label', { class: 'rt-check' }, pz, 'On a piezo: a piezo input that moves it along its normal'));
+    needsVolts(el.steer || el.piezo);
     if (el.piezo) rows.append(param('Piezo (nm/V)', el, 'piezoK', { wide: true }), ...actRows(el, ['piezoF0', 'piezoQ']));
     if (!el.steer) {
       if (!el.piezo) return;
@@ -637,13 +667,14 @@ function elecOpticPanel(el) {
     }
     what = 'Its turn input turns the mirror in the bench plane about its centre and its tip input tips it out of the plane, each by θ = k v; the reflected beam turns by twice that. The Angle and Tip above are where it rests, at 0 V.';
   } else {
+    if (X.some(P => P.elec === 'in')) needsVolts(true);
     const key = isLaser(el) ? 'modk' : el.kind === 'aom' || el.type === 'aom' ? 'vsat' : 'vpi';
     rows.append(param({ modk: 'Modulation (%/V)', vsat: 'RF in for full efficiency (V)', vpi: 'Vπ (V)' }[key], el, key, { wide: true }), ...actRows(el, key === 'vsat' ? ['rfBw'] : key === 'vpi' ? ['modBw'] : []));
     what = { modk: 'Its mod input sets the power: P = P₀ (1 + m v), never below zero.',
       vsat: 'Its rf input sets the RF level: the diffracted share is the efficiency set times sin²(π v / 2 V_full), so 0 V diffracts nothing.',
       vpi: el.emode === 'amplitude' ? 'Its mod input adds to the bias: v = Vπ moves it 180°.' : 'Its ' + ((X.find(P => P.elec === 'in') || {}).name || 'mod') + ' input adds a phase of π v / Vπ to the light through it (seen where it interferes).' }[key];
   }
-  panel.append(rows);
+  if (rows.childNodes.length) panel.append(rows);              // (a detector has no settings here: with no drive either, no heading over nothing)
   panel.append(...driveSection(el));
   panel.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, what + (isDet(el) ? '' : ' The settings here are where it rests; the bench shows it where its drive puts it.')
     + ' Steady state shows what its cycle averages to; Live and Slow motion, at the bench’s foot, show it moving.'));

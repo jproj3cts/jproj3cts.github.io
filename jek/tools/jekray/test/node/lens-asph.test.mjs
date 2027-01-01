@@ -74,3 +74,17 @@ test('the irregularity tolerance: a fourth-order form error N fringes peak to va
   assert.ok(Math.abs((hi - lo) - 2 * 632.8e-6 / 2) < 1e-8, 'PV ' + (hi - lo));        // sampled: the peak itself between two samples
   assert.ok(Math.abs(D.surfSag(s1, h) - D.surfSag(s0, h)) < 1e-15);
 });
+
+test('a design copied with its parts keeps all it had: every key a design may have, each following its part', () => {
+  const full = A.normDesign({ image: 40, vars: ['R:L.0'], solves: { 't:image': { kind: 'focus' } }, pickups: { 'R:L.1': { from: 'R:L.0', scale: -1, off: 0 } }, follow: ['c:L.0', 'c:L.1'],
+    merit: { rings: 4 }, tol: { trials: 50 }, mc: { keys: ['t:L.0'], configs: [{ v: { 't:L.0': 3 } }, { v: { 't:L.0': 4 } }] },
+    found: [{ vars: [{ k: 'R:L.0' }], x: [30], merit: 1, t: 1, glasses: [{ k: 'g:L.0', m: { glass: 'N-BK7' } }] }], lims: { 'R:L.0': { lo: 10 } } });
+  // (what normDesign may give is what it writes out: a key added there has to be in the design above, and carried)
+  const may = [...A.normDesign.toString().split('return {').pop().matchAll(/(?:^|[{,(]\s*|\?\s*\{\s*)([a-z]\w*)(?=\s*[:,}])/g)].map(m => m[1]);
+  for (const k of may) assert.ok(k in full, 'the design here has no ' + k);
+  const got = A.remapDesign(full, new Map([['L', 'L2']]));
+  assert.deepEqual(Object.keys(got).sort(), Object.keys(full).sort());
+  assert.ok(!/[:]L\./.test(JSON.stringify(got)), 'every key names the copy: ' + JSON.stringify(got));
+  assert.deepEqual(got, JSON.parse(JSON.stringify(full).replaceAll(':L.', ':L2.')));
+  assert.deepEqual(A.normDesign(got), got);
+});

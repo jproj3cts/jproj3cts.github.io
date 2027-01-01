@@ -75,11 +75,12 @@ export function vfPupil(sg, R, opts) {
     const refR = twoIn ? 0 : (Fin.sphere ? -k1 / (2 * Fin.z) : 0);
     const coef = polCoeff(ev, lam0 * 1e6);
     const dI = ev.dIn, dO = ev.dOut || ev.dIn;
-    let eIn = { sg: gi, v: [-dI[1] * gi, dI[0] * gi, 0] }, eOut = { sg: g, v: [-dO[1] * g, dO[0] * g, 0] };
+    // (p is along ±(d × s), the tracer's own convention, which is to the right of the beam: against the across direction, x)
+    let eIn = { sg: -gi, v: [dI[1] * gi, -dI[0] * gi, 0] }, eOut = { sg: -g, v: [dO[1] * g, -dO[0] * g, 0] };
     // out of the plane: the beam's own axes either side (beamAxes), as the diffracted field takes them (field2d.js)
     const ax3 = (d, sg) => { const l = Math.hypot(d[0], d[1], d[2]), u = [d[0] / l, d[1] / l, d[2] / l], [x, y] = beamAxes(u); return { sg, v: x.map(c => c * sg), u: y, d: u }; };
-    if (ev.din3 && ev.din3[2]) eIn = ax3(ev.din3, gi);
-    if (ev.dout3 && ev.dout3[2]) eOut = ax3(ev.dout3, g);
+    if (ev.din3 && ev.din3[2]) eIn = ax3(ev.din3, -gi);
+    if (ev.dout3 && ev.dout3[2]) eOut = ax3(ev.dout3, -g);
     const dIn3 = ev.din3 && ev.din3[2] ? eIn.d : [dI[0], dI[1], 0];
     const exo = [-dO[1], dO[0]];                        // the exit frame's across direction, unsigned
     // (null where the opening stops the light, undefined where there is none to sample: on the grid alone)
@@ -89,7 +90,7 @@ export function vfPupil(sg, R, opts) {
       if (twoIn) {
         s = fieldNear(Fin, x, y);
         if (Fin.re2) p = fieldNear(Fin, x, y, Fin.re2, Fin.im2);
-        else { const a = s; s = [a[0] * J[0] - a[1] * J[1], a[0] * J[1] + a[1] * J[0]]; p = [a[0] * J[2] - a[1] * J[3], a[0] * J[3] + a[1] * J[2]]; }
+        else { const a = s; s = [a[0] * J[0] - a[1] * J[1], a[0] * J[1] + a[1] * J[0]]; p = [gi * (a[0] * J[2] - a[1] * J[3]), gi * (a[0] * J[3] + a[1] * J[2])]; }   // popJ's p, back to the parity basis
       } else {
         const q = Math.hypot(x, y);
         if (q >= rR[rR.length - 1]) return undefined;
@@ -97,7 +98,7 @@ export function vfPupil(sg, R, opts) {
         // 256-point grid put 8e-4 on a steep focus's peak), as the trap's legs take it
         const [er, ei] = serIn(q);
         s = [er * J[0] - ei * J[1], er * J[1] + ei * J[0]]; p = [er * J[2] - ei * J[3], er * J[3] + ei * J[2]];
-        if (gi < 0) p = [-p[0], -p[1]];                  // the round field's Jones p is physical; back to the parity basis
+        if (gi < 0) p = [-p[0], -p[1]];                  // as above
       }
       if (s[0] === 0 && s[1] === 0 && p[0] === 0 && p[1] === 0 && onGrid) return undefined;
       const r = tr(x, y);
@@ -116,7 +117,7 @@ export function vfPupil(sg, R, opts) {
       const PM = polMatrix(coef, [r[8], r[9], r[10]], [r[11], r[12], r[13]], [r[14], r[15], r[16]], eIn, eOut, dIn3);
       const cm = (m, v) => [m[0] * v[0] - m[1] * v[1], m[0] * v[1] + m[1] * v[0]];
       const Ss = cm(PM[0], S0), Sp = cm(PM[1], P0), Ps = cm(PM[2], S0), Pp = cm(PM[3], P0);
-      const S = [Ss[0] + Sp[0], Ss[1] + Sp[1]], Pv = [g * (Ps[0] + Pp[0]), g * (Ps[1] + Pp[1])];
+      const S = [Ss[0] + Sp[0], Ss[1] + Sp[1]], Pv = [-g * (Ps[0] + Pp[0]), -g * (Ps[1] + Pp[1])];   // along x
       // the full vector is square to the light's own direction there: the converging sphere's
       // normal, to first order in what aberration there is (a thin mask bends the light but
       // not the traced ray, so the trace's own direction is not always the light's)
@@ -143,13 +144,13 @@ export function vfPupil(sg, R, opts) {
       let s, p;
       if (two) {
         const a = fieldNear(F, x, y);
-        if (F.re2) { s = a; const b = fieldNear(F, x, y, F.re2, F.im2); p = [g * b[0], g * b[1]]; }
-        else { s = [a[0] * J[0] - a[1] * J[1], a[0] * J[1] + a[1] * J[0]]; p = [a[0] * J[2] - a[1] * J[3], a[0] * J[3] + a[1] * J[2]]; }
+        if (F.re2) { s = a; const b = fieldNear(F, x, y, F.re2, F.im2); p = [-g * b[0], -g * b[1]]; }     // (along x: p is against it, as above)
+        else { s = [a[0] * J[0] - a[1] * J[1], a[0] * J[1] + a[1] * J[0]]; p = [a[1] * J[3] - a[0] * J[2], -a[0] * J[3] - a[1] * J[2]]; }
       } else {
         const q = Math.hypot(x, y);
         if (q >= rR[rR.length - 1]) return undefined;
         const [er, ei] = ser(q);                       // (the round field by its series, as above)
-        s = [er * J[0] - ei * J[1], er * J[1] + ei * J[0]]; p = [er * J[2] - ei * J[3], er * J[3] + ei * J[2]];
+        s = [er * J[0] - ei * J[1], er * J[1] + ei * J[0]]; p = [ei * J[3] - er * J[2], -er * J[3] - ei * J[2]];
       }
       if (s[0] === 0 && s[1] === 0 && p[0] === 0 && p[1] === 0 && onGrid) return undefined;
       // the field is held against the paraxial sphere, a quadratic; the light it stands for
@@ -318,8 +319,8 @@ export function vfApply(el, D, hits, launches, R, sYx, sYy, MNv) {
         map[o] += Ip + Is + Iz; inc[o] += ii;
         // the share along the axis, over the circle the map holds
         if (Math.hypot(u - cU, v - cV) <= H) { axial += Iz; total += Ip + Is + Iz; }
-        stokes[0] += Is + Ip; stokes[1] += Ip - Is; stokes[2] += 2 * (xr * yr + xi * yi); stokes[3] += -2 * (xi * yr - xr * yi);
-        pm.add(o, yr, yi, xr, xi, L2 === domL);
+        stokes[0] += Is + Ip; stokes[1] += Ip - Is; stokes[2] -= 2 * (xr * yr + xi * yi); stokes[3] += 2 * (xi * yr - xr * yi);     // (p is against x)
+        pm.add(o, yr, yi, -xr, -xi, L2 === domL);
       }
     }
   }

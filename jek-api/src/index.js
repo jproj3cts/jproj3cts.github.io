@@ -15,6 +15,7 @@ import * as F from './files.js';
 import * as P from './parts.js';
 import * as R from './partners.js';
 import * as L from './links.js';
+import * as Labs from './labs.js';
 import * as K from './packs.js';
 import * as T from './teams.js';
 import * as U from './usage.js';
@@ -24,7 +25,7 @@ import { exercises, solveExercise } from './exercises.js';
 import { remind } from './remind.js';
 import { checkCode, sendCode, verify as verifyAcademic } from './academic.js';
 import { cancelAtPeriodEnd, checkout, checkoutReturn, portal, priceList, quickCheckout, switchInterval, webhook } from './billing.js';
-import { clearCookie, endSession, listSessions, requireUser } from './sessions.js';
+import { clearCookie, currentUser, endSession, listSessions, requireUser } from './sessions.js';
 import { requestQuote } from './quotes.js';
 import { me, patchMe } from './users.js';
 import { deleteAvatar, getAvatar, putAvatar } from './avatars.js';
@@ -141,6 +142,16 @@ const router = new Router()
     return json({ ok: true });
   })
   .on('GET', '/v1/me/links', async (req, env, ctx) => json(await L.list(env, await requireUser(req, env, ctx))))
+  // guided labs: kept in a teacher's account, opened by anyone once shared (src/labs.js)
+  .on('POST', '/v1/labs', async (req, env, ctx) => json(await Labs.create(req, env, await requireUser(req, env, ctx)), 201), { maxBody: Labs.LAB_BODY })
+  .on('GET', '/v1/labs/:id', async (req, env, ctx, { id }) => Labs.open(env, id, await currentUser(req, env, ctx)))
+  .on('PUT', '/v1/labs/:id', async (req, env, ctx, { id }) => json(await Labs.replace(req, env, await requireUser(req, env, ctx), id)), { maxBody: Labs.LAB_BODY })
+  .on('PATCH', '/v1/labs/:id', async (req, env, ctx, { id }) => json(await Labs.patch(req, env, await requireUser(req, env, ctx), id)))
+  .on('DELETE', '/v1/labs/:id', async (req, env, ctx, { id }) => {
+    await Labs.remove(env, await requireUser(req, env, ctx), id);
+    return json({ ok: true });
+  })
+  .on('GET', '/v1/me/labs', async (req, env, ctx) => json(await Labs.list(env, await requireUser(req, env, ctx))))
   // signed part packs (src/packs.js): signed with an account, checked by anyone
   .on('POST', '/v1/packs/sign', async (req, env, ctx) => json(await K.sign(req, env, await requireUser(req, env, ctx))), { maxBody: K.SIGN_BODY_MAX })
   .on('GET', '/v1/packs/signers', async (req, env, ctx) => json(await K.signers(env, await requireUser(req, env, ctx))))
@@ -255,6 +266,8 @@ const router = new Router()
   .on('POST', '/ops/packs/org', async (req, env) => json(await K.opsOrg(req, env)), { anyOrigin: true })
   .on('POST', '/ops/packs/release', async (req, env) => json(await K.opsRelease(req, env)), { anyOrigin: true })
   .on('POST', '/ops/packs/sign', async (req, env) => json(await K.opsSign(req, env)), { anyOrigin: true, maxBody: K.SIGN_BODY_MAX })
+  .on('GET', '/ops/teachers', async (req, env) => json(await Labs.opsList(req, env)), { anyOrigin: true })
+  .on('POST', '/ops/teachers', async (req, env) => json(await Labs.opsDo(req, env)), { anyOrigin: true })
   .on('GET', '/ops/usage', async (req, env) => json(await U.report(req, env)), { anyOrigin: true })
   .on('GET', '/ops/users', async (req, env) => json(await opsUsers(req, env)), { anyOrigin: true })
   // Stripe proves itself by signature, not by Origin.

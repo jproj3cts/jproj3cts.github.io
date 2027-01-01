@@ -1,3 +1,4 @@
+import { clamp } from '../../../shared/core/limits.js';
 import { fmtHz, fmtHzApart, fmtMw, fmtTime } from '../core/format.js';
 import { inkA, niceStep } from './render.js';
 import { loadGen } from '../engines/trace.js';
@@ -548,7 +549,7 @@ export const INST = (() => {
       lo = Math.max(hi - 140, Math.floor((leastIn(tones, t => t.db, leastIn(floor, q => q, hi - 20)) - 6) / 10) * 10);
       if (!isFinite(hi)) { hi = 0; lo = -140; }
     }
-    const sy = { kind: 'plain', title: 'dB' + u + (st.dbdiv > 0 ? ', ' + st.dbdiv + ' dB/div' : '') };
+    const sy = { kind: 'plain', title: 'dB' + u + (st.dbdiv > 0 ? ', ' + st.dbdiv + ' dB/div' : ''), ...(st.dbdiv > 0 ? { step: st.dbdiv, from: st.ref } : {}) };
     const sx = log ? { kind: 'plain', title: 'frequency', fmt: v => Math.abs(v - Math.round(v)) < 1e-9 ? fmtHz(Math.pow(10, Math.round(v))) : '' } : { kind: 'hz', title: 'frequency' };
     const A = plotArea(c, w, hgt, [lo, hi], sy);
     const X = f => A.l + (xOf(f) - x1) / (x2 - x1) * A.w, Y = v => A.t + A.h - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * A.h;
@@ -688,7 +689,7 @@ export function signalSection(el) {
       return;
     }
     plot.hidden = !!no;
-    const r = no ? [['DC', S.refused ? 'not read in ' + LIGHT_NAMES[lightMode()] : 'not worked out'], ...(S.apart ? [] : [['Why', no[0].toUpperCase() + no.slice(1)]])] : [['DC', fmtMw(S.dc) + ', ' + f(S.Vdc) + u]];
+    const r = no ? [['DC', S.refused ? 'not read in ' + LIGHT_NAMES[lightMode()] : 'not worked out'], ...(S.apart ? [] : [['Why', no[0].toUpperCase() + no.slice(1)]])] : [['DC', fmtMw(S.dc) + ', ' + f(clamp(S.Vdc, -S.vmax, S.vmax)) + u + (Math.abs(S.Vdc) > S.vmax ? ', at its limit' : '')]];
     if (no) { had = null; putRows(r); return; }
     if (S.driven) r.push(['Modulated', 'by what drives the light on the bench (the tones below)']);
     // the strongest, in order of frequency

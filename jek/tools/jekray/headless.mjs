@@ -70,7 +70,7 @@ export async function openBench(data) {
     spectrometer(name) { ensure(); const r = E.SPEC.specReading(byName(name)); return plain({ peak: r.peak, fwhm: r.fwhm, resolution: r.R, mw: r.mw, share: r.share, counts: r.counts, saturated: r.sat, snr: r.snr, lines: r.lines.map(L => ({ nm: L.nm, mw: L.mw })) }); },
     /* a CCD sensor's exposure: its figures, and with { frame: true } its counts and electrons, row by row from the top */
     ccd(name, opts) {
-      ensure(); const el = byName(name); if (!el || el.type !== 'ccd') return null; const r = E.CCDE.ccdRead(el);
+      ensure(); const el = byName(name); if (!el || el.type !== 'ccd') return null; const r = E.CCDE.ccdWhole(el);
       return plain({ nx: r.nx, ny: r.ny, mw: r.mW, max: r.max, last: r.last, mean: r.mean, gain: r.gain, peak: Math.min(r.S.well, r.peak), peakAt: r.peakAt, snr: r.snr, full: r.full, top: r.top,
         ...(opts && opts.frame ? { counts: Array.from(r.counts), electrons: Array.from(r.e) } : {}) });
     },

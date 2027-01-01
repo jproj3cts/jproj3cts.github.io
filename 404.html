@@ -130,6 +130,15 @@
     return;
   }
 
+  /* A guided lab's link, from a teacher to a class: /l/ then its id. JEKray opens the lab. */
+  var lab = /^\/[lL]\/([A-Za-z2-7]{10})\/?$/.exec(path);
+  if (!target && lab) {
+    document.getElementById("missing").hidden = true;
+    document.getElementById("forwarding").hidden = false;
+    window.location.replace("/jek/tools/jekray.html#lab=" + lab[1].toUpperCase());
+    return;
+  }
+
   /* A JEKray bench in a QR code: /R/ then the bench, deflated, in base 32 capitals (the QR
      code's compact alphanumeric mode). The tool reads it as #p=q followed by the same. */
   var bench = /^\/R\/([A-Za-z2-7]+)\/?$/.exec(path);

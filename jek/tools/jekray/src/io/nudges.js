@@ -167,6 +167,8 @@ export function benchEdited() {
   if (!work.n++) goal('edit');
   if (work.left) work.left.changed = true;
 }
+/* any bench opened: a note up about the one before it is of one no longer the last (it may be that very one, opened again) */
+export function workNoteGone() { const n = document.getElementById('workNudge'); if (n) n.remove(); }
 /* another bench has taken the place of one with changes not saved (io/open.js): parts, how many it had */
 export function workLeft(parts) {
   work.left = { parts, unsaved: true, kept: keepHere(), t0: Date.now(), changed: false };

@@ -210,6 +210,8 @@ export function rayCount(hits) {
   for (const f of by.values()) n += Math.max(...f.values());
   return n;
 }
+/* a spot read from a few rays is a rough one, and says how many: under ten */
+export const fewRays = st => { const n = !st ? 0 : lightMode() === 'rays' ? st.count : st.beams ? 0 : st.rays; return n > 0 && n < 10 ? ' from ' + n + (n === 1 ? ' ray' : ' rays') : ''; };
 /* what a screen's figures (screenStats) are read from: the rays, or in the other light models the Gaussian beams; rays
    too where a source with no beam (a lamp) lands with them, or alone. (Its diffracted field is read by diffraction().) */
 export const screenReadFrom = st => (lightMode() === 'rays' || st && st.rays && !st.beams ? ['rays'] : ['Gaussian beams', ...(st && st.rays ? ['rays'] : [])]);
@@ -219,9 +221,11 @@ export const widthName = st => (screenReadFrom(st)[0] === 'rays' ? 'Full width' 
 function screenStatsRaw(el) {
   const all = (lastTrace.screens && lastTrace.screens[el.id]) || [];
   const hits = all.filter(t => !t.chief);
-  const chiefHit = all.find(t => t.chief);
+  // (the strongest beam to arrive: a splitter's ghost may be traced to it first)
+  const chiefs = all.filter(t => t.chief), chiefHit = chiefs.reduce((a, t) => (!a || t.mw > a.mw * (1 + 1e-9) ? t : a), undefined);
   const chiefSrc = chiefHit ? getEl(chiefHit.id.split(':')[0]) : null;
   const beam = chiefHit ? beamAt(chiefHit.qr, chiefHit.qi, chiefHit.n, chiefHit.nm, m2Env(chiefSrc)) : null;
+  if (beam && new Set(chiefs.map(t => t.id.split(':')[0] + '|' + t.path)).size > 1) beam.strongest = true;
   // a Hermite-Gauss mode wider one way than the other: its size out of the plane too (for optics
   // that treat both directions alike; the diffracted field has the rest)
   if (beam && isHigherMode(chiefSrc)) { const [mx, my] = modeM2(chiefSrc); if (mx !== my) beam.wy = beam.w * Math.sqrt(my / mx); }

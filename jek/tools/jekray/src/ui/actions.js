@@ -1,4 +1,5 @@
 import { bxCopyRecords, bxPasteRecords } from '../core/boxes.js';
+import { rowsAnew } from './readouts.js';
 import { beamAt } from '../core/beams-hom.js';
 import { PAGE_FORMAT, PAGE_MODE, cloud } from '../core/constants.js';
 import { asmCheck, asmKind, asmOf, asmOfSelection, normAssemblies, remapDesign } from '../core/assembly.js';
@@ -6,7 +7,7 @@ import { liveMates, mateSpread, matesCopied, normMates } from '../core/mates.js'
 import { designOne, makeAssembly, splitAssembly } from './assembly.js';
 import { fmtLen } from '../core/format.js';
 import { V, dropParts, extraSel, future, history, nextName, project, selectOne, selectedId, setSuppressed, uid } from '../state/project.js';
-import { heldOff, getEl, makeElement, normElement } from '../state/elements.js';
+import { heldOff, getEl, makeElement, normElement, oneGroup, wholeId } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import { shownLight } from '../engines/steady.js';
@@ -31,7 +32,7 @@ import { savesToCloud } from '../io/cloud.js';
 import { downloaded } from '../../../shared/io/cloud-save.js';
 import { hooks } from '../core/hooks.js';
 import { autosaveNow, saveTimer, scheduleSave } from '../io/autosave.js';
-import { benchToSave, playing, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
+import { benchToSave, playing, restParts, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
 import { deg, num } from '../core/maths.js';
 import { ZOOM_MAX, clamp } from '../../../shared/core/limits.js';
@@ -45,7 +46,7 @@ import { setProp } from './say.js';
 export function changed(rebuildPanel) {
   hooks.boxChanged();
   hooks.facesChanged();
-  sweepsHandDone();
+  sweepsHandDone(); rowsAnew();
   if (rebuildPanel) renderPanel(); else syncPanel();
   sweepBenchEdited();                                    // a field sweep's frames kept unless the light changed
   updateSweepButtons();
@@ -238,8 +239,8 @@ export function linksLeft(list) {
 export function duplicate(el) {
   const left = linksLeft([el]);
   checkpoint();
-  const c = normElement(JSON.parse(JSON.stringify(el)));
-  c.id = uid(); c.name = nextName(el.name.replace(/\s+\d+$/, '')); delete c.group;
+  const c = normElement(JSON.parse(JSON.stringify(restParts([el])[0])));
+  c.id = uid(); c.name = nextName(el.name.replace(/\s+\d+$/, '')); delete c.group; delete c.within;
   c.x += 5; c.y -= 5;
   project.elements.push(c);
   copyStandsClear([c]);
@@ -332,7 +333,9 @@ export function alignEls(list, how) {
    here too for the menu's Paste. A paste gets new names where the old ones are taken, and
    a split source keeps pointing at its laser if that came along. */
 let clipMem = null;
+/* (a part being swept is copied from where it stood before its sweep began, as it is saved, not from where the sweep has it now) */
 export function clipOf(list) {
+  list = restParts(list);
   const ids = new Set(list.map(e => e.id));
   const asms = (project.assemblies || []).filter(a => list.some(e => e.group === a.id) && project.elements.filter(e => e.group === a.id).every(e => ids.has(e.id)));
   const mates = liveMates().filter(m => ids.has(m.a.el) && ids.has(m.b.el));
@@ -348,18 +351,21 @@ export function pasteClip(clip, at) {
   // at the point given; else on top of the originals, nudged if they are on this tab, or at the nearest free place if that
   // is on a part
   let dx = 0, dy = 0;
-  if (at) { dx = at[0] - cx; dy = at[1] - cy; }
+  // (on the grid by the first of them, the others as far from it as they were)
+  if (at) { const q = clip.elements[0], x0 = num(q.x, 0), y0 = num(q.y, 0); dx = snapVal(x0 + at[0] - cx) - x0; dy = snapVal(y0 + at[1] - cy) - y0; }
   else if (clip.from === project.tab && project.elements.some(e => clip.elements.some(c => c.id === e.id))) { dx = 5; dy = -5; }
   for (const c of clip.elements) {
     const e = normElement(Object.assign({}, c, { id: undefined, bench: project.tab, locked: false }));
     if (!e) continue;
     e.id = uid();
-    if (e.group) { if (!groups.has(e.group)) groups.set(e.group, 'g' + uid().slice(1)); e.group = groups.get(e.group); }   // a group of its own
+    for (const k of ['group', 'within']) if (e[k]) { if (!groups.has(e[k])) groups.set(e[k], 'g' + uid().slice(1)); e[k] = groups.get(e[k]); }   // a group of its own
     if (project.elements.some(x => x.name === e.name) || made.some(x => x.name === e.name)) e.name = nextName(String(c.name).replace(/\s+\d+$/, ''));
     e.x = tidyMm(e.x + dx); e.y = tidyMm(e.y + dy);
     map.set(c.id, e.id); made.push(e);
     project.elements.push(e);             // at once, so the next one's name sees it
   }
+  // (one mounted optic copied out of a larger group is in none)
+  for (const g of new Set(made.map(e => e.within).filter(Boolean))) { const M = made.filter(e => e.within === g); if (new Set(M.map(e => e.group || e.id)).size < 2) for (const e of M) delete e.within; }
   for (const e of made) if (e.splitFrom && map.has(e.splitFrom)) e.splitFrom = map.get(e.splitFrom);
   // a whole assembly copied: its record with it, for the copy's own group
   for (const a of Array.isArray(clip.assemblies) ? clip.assemblies : []) {
@@ -405,7 +411,7 @@ export function editCommand(k) {
 export function editCan(k) {
   if (LOCKED) return false;
   const list = selection();
-  return k === 'paste' ? !!clipMem : k === 'all' ? true : k === 'group' ? list.length > 1 : k === 'ungroup' ? list.some(e => e.group) : list.length > 0;
+  return k === 'paste' ? !!clipMem : k === 'all' ? true : k === 'group' ? list.length > 1 : k === 'ungroup' ? list.some(wholeId) : list.length > 0;
 }
 export const typingIn = t => t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA');
 /* Browsers that do not raise copy/cut/paste with nothing selected (Safari) still get them:
@@ -447,7 +453,7 @@ export function benchMenu(X, Y, hit, at, in3d) {
   }
   if (!(hit.id === selectedId || extraSel.has(hit.id))) heldPicking(() => setSelection(groupOf(hit).sort((a, b) => (b === hit) - (a === hit))));
   const list = selection(), n = list.length, locked = list.every(x => x.locked), one = n === 1 ? list[0] : null;
-  const grouped = n > 1 && list.every(x => x.group && x.group === list[0].group);
+  const grouped = oneGroup(list);
   showCtxMenu(X, Y, [
     { label: n > 1 ? 'Duplicate ' + n + ' elements' : 'Duplicate', key: 'Ctrl+D', fn: duplicateSel },
     { label: 'Copy', key: 'Ctrl+C', fn: () => { clipMem = clipOf(list); try { navigator.clipboard.writeText(JSON.stringify(clipMem)); } catch (err) { /* kept here */ } toast('Copied'); } },
@@ -464,7 +470,7 @@ export function benchMenu(X, Y, hit, at, in3d) {
     ...(n === 1 && asmOf(list[0]) && !asmOfSelection(list) ? [{ label: 'Open the assembly design\u2026', fn: () => openDesign(asmOf(list[0])) }] : []),
     ...(n === 1 && !list[0].group && asmKind(list[0]) && asmKind(list[0]) !== 'stop' && asmCheck(list).ok ? [{ label: 'Design as an assembly\u2026', fn: () => designOne(list[0]) }] : []),
     ...(asmOfSelection(list) ? [{ label: 'Split the assembly into parts', fn: () => splitAssembly(asmOfSelection(list)) }] : []),
-    ...(list.some(x => x.group) ? [{ label: 'Ungroup', key: 'Ctrl+Shift+G', fn: () => ungroupEls(list) }] : []),
+    ...(list.some(wholeId) ? [{ label: 'Ungroup', key: 'Ctrl+Shift+G', fn: () => ungroupEls(list) }] : []),
     ...(one && one.type !== 'draw' && !in3d ? [{ label: 'Edit name', fn: () => editText(one, 'name') }, { label: 'Move its name', fn: () => { holdName(one); toast('Drag the name to where it should go'); } }] : []),
     ...(list.some(x => x.type !== 'draw') ? [{ label: 'Colours\u2026', fn: () => showSection('Colours') }] : []),
     ...(one && one.type === 'draw' && one.shape === 'text' ? [{ label: 'Edit text', fn: () => editText(one, 'text') }] : []),
@@ -809,6 +815,8 @@ export function updateUndoButtons() {
 }
 
 let toastTimer = null;
+/* an Undo or a Redo that has nothing to say takes down what the one before it said */
+export function stepSaid() { const t = document.getElementById('toast'); if (/^(Undone|Redone)\b/.test(t.textContent)) t.classList.remove('show'); }
 /* (action: { label, fn }, a button in the note, which then stays longer: an offer to take up) */
 export function toast(msg, bad, action) {
   const ws = document.getElementById('lensWs');

@@ -195,5 +195,5 @@ A flat face is exact. A curved one is not: a sphere of radius $$R$$ drawn with f
 
 ## Related
 
-- [Stop](/jek/docs/jekray/free-space/stop/), for an iris, a slit, a knife edge or an opaque disc that cuts the field too.
+- [Stops](/jek/docs/jekray/free-space/stop/), for an iris, a slit, a knife edge or an opaque disc that cuts the field too.
 - [Getting started: the 3D view](/jek/docs/jekray/getting-started/#the-3d-view), for placing it.

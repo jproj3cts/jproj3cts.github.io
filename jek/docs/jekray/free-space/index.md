@@ -438,12 +438,17 @@ with $$\theta_\parallel$$ the beam's angle to the face's normal across and $$\th
   <li><a class="free" href="/jek/docs/jekray/free-space/isolator/"><b>Isolator</b><small>Polariser, 45° rotator, polariser.</small></a></li>
 </ul>
 
-### Shaping and filtering
+### Apertures
 
 <ul class="dx-cards">
-  <li><a class="free" href="/jek/docs/jekray/free-space/stop/"><b>Stop</b><small>Iris, slit, double slit, comb, knife edge or opaque disc.</small></a></li>
+  <li><a class="free" href="/jek/docs/jekray/free-space/stop/"><b>Stops</b><small>Iris, pinhole, slit, double slit, multiple slits, knife edge and opaque disc.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/block/"><b>Beam block</b><small>Ends a beam: all the light that meets it stops.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/mask/"><b>Mask</b><small>Any amplitude and delay as a formula: SLM patterns, vortex plates, ideal lenses.</small></a></li>
+</ul>
+
+### Filters and dispersion
+
+<ul class="dx-cards">
   <li><a class="free" href="/jek/docs/jekray/free-space/filter/"><b>Filter</b><small>Long-pass, short-pass, band-pass, ND, or a dichroic.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/grating/"><b>Grating</b><small>Reflecting or transmitting, each order a branch.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/prism/"><b>Prism</b><small>Right-angle, equilateral, or a window.</small></a></li>

@@ -401,7 +401,7 @@
   },
   "stop": {
    "label": "Stop",
-   "what": "An aperture: iris, slit, double slit, slit comb, knife edge or opaque disc.",
+   "what": "An aperture: iris, pinhole, slit, double slit, multiple slits, knife edge or opaque disc.",
    "angle": "its normal: 0 for a beam travelling ±x (the blades then lie along y).",
    "fields": [
     {
@@ -427,12 +427,12 @@
     {
      "k": "pitch",
      "def": "0.2",
-     "meaning": "mm: a slit comb’s pitch."
+     "meaning": "mm: the pitch of multiple slits."
     },
     {
      "k": "count",
      "def": "5",
-     "meaning": "a comb’s number of slits, 2 to 400."
+     "meaning": "the number of multiple slits, 2 to 400."
     },
     {
      "k": "offset",

@@ -3368,7 +3368,12 @@ export const V3D = (() => {
       }
       case 'stop': {
         const b = el.outer / 2, o = el.offset || 0, m = mat.anodised();
-        if (el.shape === 'round' && !o && b - el.aperture / 2 > 3 && b > 6) add(...irisMeshes(b, el.aperture / 2));
+        if (el.pinhole) {
+          // a thin foil with its hole, in a black ring
+          const ri = Math.max(0.45 * b, Math.min(0.9 * b, Math.abs(o) + el.aperture / 2 + 1)), R = shapeOf(circle(b)), F = shapeOf(circle(ri));
+          R.holes.push(circle(ri)); F.holes.push(circle(el.aperture / 2, o));
+          add(mesh(plateShape(R, 2.5), m), mesh(plateShape(F, 0.1), mat.ground()));
+        } else if (el.shape === 'round' && !o && b - el.aperture / 2 > 3 && b > 6) add(...irisMeshes(b, el.aperture / 2));
         else if (el.shape === 'round') { const s = shapeOf(circle(b)); s.holes.push(circle(el.aperture / 2, o)); add(mesh(plateShape(s, 1.5), m)); }
         else if (el.shape === 'disc') add(mesh(plateShape(shapeOf(circle(el.aperture / 2, o)), 1.5), m));
         else if (el.height > 0) {

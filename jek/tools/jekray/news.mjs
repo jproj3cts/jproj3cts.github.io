@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'The <b>Stop</b> is now seven parts: Iris, <b>Pinhole</b>, Slit, Double slit, Multiple slits, Knife edge and Opaque disc, each with only its own settings. They are under <b>Apertures</b> in the parts bar with the beam block and the mask; filters, gratings and prisms have a tab of their own. Stops in saved benches are unchanged.',
     '<b>Guided Labs</b>, under File: lessons that run on the bench, where a student places the parts, changes what the teacher allows, records readings and runs sweeps, then downloads the data, graphs and a picture of the setup for a report. Double-slit interference and the speed of light are built in, and you can make your own, with marked places or free placement. A teacher account keeps the labs it makes, and shares each as a link that students open without an account.',
     'JEKray’s <b>logo</b> opens its product page in a new tab, so your bench stays open.',
     '<b>New bench</b> asks you to save only when there are unsaved changes.',

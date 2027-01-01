@@ -6315,6 +6315,30 @@ const TESTS = [
     },
   },
   {
+    name: 'Each stop is a part of its own: named for what it is, its panel with its own settings and no list to change it into another',
+    why: 'the parts bar\u2019s Apertures group offers the seven; each panel names the part, has no Shape, and shows the rows it uses alone: a pitch for multiple slits, a separation for a double slit, a side for a knife edge, no outer size for a disc; 80 um typed for a pinhole is 0.08 mm (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+      J.load(bench('stops', [src({ id: 'L', name: 'L', x: -60, y: 0 })]));
+      const WANT = { stop: ['Iris', 'Opening diameter,Offset,Outer size,Open area'], pinhole: ['Pinhole', 'Hole diameter,Offset,Outer size,Open area'], slit: ['Slit', 'Slit width,Height,Offset,Outer size'],
+        doubleslit: ['Double slit', 'Slit width,Separation,Height,Offset,Outer size'], multislit: ['Multiple slits', 'Slit width,Pitch,Number of slits,Height,Offset,Outer size'],
+        knife: ['Knife edge', 'Edge position,Covers,Outer size'], disc: ['Opaque disc', 'Disc diameter,Offset'] }, bad = [];
+      for (const [k, [name, rows]] of Object.entries(WANT)) {
+        const n = J.add(k); J.select(n, 'params'); await wait();
+        const sec = [...D.querySelectorAll('#panel .rt-sec')].find(s => s.querySelector('h3').textContent.trim() === name);
+        const got = sec ? [...sec.querySelectorAll('.rt-pt-row')].filter(r => !r.hidden).map(r => r.querySelector('.rt-pt-name').firstChild.data).join() : 'no section';
+        if (got !== rows) bad.push(k + ': ' + got);
+      }
+      const bar = [...D.querySelectorAll('.rt-rgroup')].some(b => /Apertures \(Iris, Pinhole, Slit, Double slit, Multiple slits, Knife edge, Opaque disc/.test(b.title));
+      const p = J.add('pinhole'); J.select(p, 'params'); await wait();
+      const i = D.querySelector('#panel input[data-path="aperture"]'); i.focus(); i.value = '80 um'; i.dispatchEvent(new W.Event('input', { bubbles: true })); i.dispatchEvent(new W.Event('change', { bubbles: true })); i.blur(); await wait();
+      const um = Math.abs(J.byName(p).aperture - 0.08) < 1e-9;
+      if (bad.length || !bar || !um) console.log('stops', JSON.stringify({ bad, bar, um, a: J.byName(p).aperture }));
+      return !bad.length && bar && um ? 1 : 0;
+    },
+  },
+  {
     name: 'A prism\u2019s Silvered faces says why it does not take a word or a face there is not, and leaves no step to undo',
     why: 'banana typed: the box says it is not a face\u2019s number and the faces are as they were; 7 on a prism of three faces is said too; neither, nor the same faces typed again, is a step of Undo; 1 is taken, and Undo takes it back (1 when all hold)',
     want: 1, tol: 0, unit: '',

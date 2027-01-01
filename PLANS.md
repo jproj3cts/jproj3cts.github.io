@@ -15,6 +15,8 @@ How to keep it:
 
 ## In progress
 
+- **The stop as seven parts** (owner's session, local branch `stop-split`, to `claude/happy-mayer-l3lfbs`): Iris, Pinhole, Slit, Double slit, Multiple slits, Knife edge, Opaque disc, one `type: 'stop'`
+  underneath, in the bar's new Apertures group. Decided by the owner (1 Jan 2027): a panel does not offer to turn one into another, as with the CW and pulsed lasers. Built; goes to main with the sources.
 - **Guided Labs, pinned by the owner** (1 Jan 2027; Peiyao's, with edits by the owner's session; on main and live, its API deployed). No work under way. To pick up: try a lab saved and
   shared from a real teacher account on the live site (not yet reported), then a trial with lecturers, teacher accounts given by hand (`node scripts/teachers.mjs add <email>`,
   `jek-api/README.md`). To decide: the paid plan for teachers, perhaps above JEKrayPro. Settled: no `.jeklab` file (a second and worse way to hand out a lab than its link), no toolbar

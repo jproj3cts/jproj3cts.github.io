@@ -252,7 +252,7 @@ A screen: records the rays and the field arriving on its face, and gives spot si
 
 ### "stop": Stop
 
-An aperture: iris, slit, double slit, slit comb, knife edge or opaque disc.
+An aperture: iris, pinhole, slit, double slit, multiple slits, knife edge or opaque disc.
 
 **angle:** its normal: 0 for a beam travelling ±x (the blades then lie along y).
 
@@ -262,8 +262,8 @@ An aperture: iris, slit, double slit, slit comb, knife edge or opaque disc.
 | outer | `25.4` | mm: the plate’s diameter (an opaque disc has none: its aperture is its diameter). |
 | shape | `"round"` | one of the stop shapes below. |
 | sep | `0.5` | mm: a double slit’s centre-to-centre separation. |
-| pitch | `0.2` | mm: a slit comb’s pitch. |
-| count | `5` | a comb’s number of slits, 2 to 400. |
+| pitch | `0.2` | mm: the pitch of multiple slits. |
+| count | `5` | the number of multiple slits, 2 to 400. |
 | offset | `0` | mm: the opening’s centre along the stop. |
 | height | `0` | mm: a slit’s height out of the plane (0 unlimited). |
 | side | `1` | 1 or −1: which side a knife edge covers. |
@@ -1246,7 +1246,7 @@ Custom component is experimental. To add or edit one, enable it under Settings �
 
 **Prism shapes**: "right" (Right-angle prism), "equilateral" (Equilateral prism), "window" (Window), "dove" (Dove prism), "penta" (Pentaprism), "amici" (Amici roof prism), "pellin" (Pellin–Broca prism), "polygon" (Polygon (its corners)).
 
-**Stop shapes**: "round" (Iris), "slit" (Slit), "double" (Double slit), "comb" (Slit comb), "knife" (Knife edge), "disc" (Opaque disc).
+**Stop shapes**: "round" (Iris), "slit" (Slit), "double" (Double slit), "comb" (Multiple slits), "knife" (Knife edge), "disc" (Opaque disc).
 
 **Filter types** ("ftype"): "longpass" (Long-pass), "shortpass" (Short-pass), "bandpass" (Band-pass), "nd" (Neutral density).
 

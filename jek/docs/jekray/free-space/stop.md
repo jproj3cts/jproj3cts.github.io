@@ -1,30 +1,35 @@
 ---
 layout: docs
-title: Stop
+title: Stops
 permalink: /jek/docs/jekray/free-space/stop/
 redirect_from: /jek/docs/jekray2d/free-space/stop/
-description: The JEKray stop, an iris, slit, double slit, slit comb, knife edge or opaque disc, acting on rays and on the diffracted field.
+description: JEKray's stops, an iris, pinhole, slit, double slit, multiple slits, knife edge and opaque disc, acting on rays and on the diffracted field.
 element: { palette: Free space, type: stop }
 ---
 
-<p class="dx-lead">A stop is an opaque plate with an opening: an iris, a slit, a double slit, a comb of slits, a knife edge, or the reverse, an opaque disc. It cuts the rays and the diffracted field alike, so diffraction from a slit or an edge comes out of the field.</p>
+<p class="dx-lead">A stop is an opaque plate with an opening, or the reverse, an opaque disc. Each kind is a part of its own, under Apertures in the parts bar. It cuts the rays and the diffracted field alike, so diffraction from a slit or an edge comes out of the field.</p>
 
 ## The model
 
-### Shapes
+### The parts
 
-The stop is a plate of its outer size, set across the beam. Its opening is one of:
+Each is a plate of its outer size, set across the beam (the disc has no plate). A new one starts as in the last column.
 
-| Shape | Opening |
-|---|---|
-| Iris | a round hole of the clear aperture's diameter |
-| Slit | a slit of the given width, and optionally a height out of the plane |
-| Double slit | two slits, a separation apart, centre to centre |
-| Slit comb | $$N$$ slits a pitch apart |
-| Knife edge | everything on one side of the edge |
-| Opaque disc | the disc alone stops light, and it is open round it |
+| Part | Opening | A new one |
+|---|---|---|
+| Iris | a round hole of the opening's diameter | 5 mm |
+| Pinhole | a small round hole in a foil | 50 µm |
+| Slit | a slit of the given width, and optionally a height out of the plane | 0.1 mm wide |
+| Double slit | two slits, a separation apart, centre to centre | 0.05 mm wide, 0.25 mm apart |
+| Multiple slits | $$N$$ slits a pitch apart | 5, 0.1 mm wide, 0.2 mm apart |
+| Knife edge | everything on one side of the edge | its edge on the axis |
+| Opaque disc | the disc alone stops light, and it is open round it | 3 mm |
 
-An offset moves the opening, the slits, the edge or the block along the stop.
+An offset moves the opening, the slits, the edge or the disc along the stop.
+
+A pinhole meets the light exactly as an iris of its diameter does. To clean a beam, put it at the focus of a lens, a little wider than the spot, and read what follows in the diffracted field. Its size can be typed in micrometres: **50 um**.
+
+A bench saved when these were one part, Stop, opens as it was, each stop named for what it is.
 
 ### Rays
 

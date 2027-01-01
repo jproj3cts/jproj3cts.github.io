@@ -95,5 +95,5 @@ Where the formula jumps inside a grid sample, the sample takes the mean transmis
 
 ## Related
 
-- [Stop](/jek/docs/jekray/free-space/stop/), for plain openings.
+- [Stops](/jek/docs/jekray/free-space/stop/), for plain openings.
 - [Source: higher-order modes](/jek/docs/jekray/free-space/source/#higher-order-modes), for beams a mask can make.

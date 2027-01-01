@@ -31,4 +31,4 @@ It can stand on a post in a post holder: choose a mount in its panel.
 
 ## Related
 
-- [Stop](/jek/docs/jekray/free-space/stop/), for an iris, a slit, a knife edge or an opaque disc in the beam.
+- [Stops](/jek/docs/jekray/free-space/stop/), for an iris, a slit, a knife edge or an opaque disc in the beam.

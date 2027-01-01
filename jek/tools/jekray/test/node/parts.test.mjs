@@ -59,7 +59,7 @@ test('every palette is built the same way: its rows the parts’ own picker entr
     for (const k of keys) assert.ok(makeElement(k, 0, 0), pal + ' ' + k + ' makes a part');
   }
   // the counts as they stand, and the experimental parts in each palette
-  assert.deepEqual(Object.fromEntries(Object.keys(PALETTE_PARTS).map(p => [p, PALETTES[p].length])), { free: 54, fibre: 33, elec: 21, rf: 12, pic: 8 });
+  assert.deepEqual(Object.fromEntries(Object.keys(PALETTE_PARTS).map(p => [p, PALETTES[p].length])), { free: 60, fibre: 33, elec: 21, rf: 12, pic: 8 });
   assert.ok(PALETTES.pic.every(r => r[3] === 'pic'));
   assert.deepEqual(PALETTES.elec.filter(r => r[3]).map(r => [r[0], r[3]]), [['elec:custom', 'customDC']]);
   // one Lamp entry (the flat one is its Shines setting; its old key still makes one), the modulators a group of their
@@ -70,6 +70,20 @@ test('every palette is built the same way: its rows the parts’ own picker entr
   assert.deepEqual(['aom', 'eom', 'chopper'].map(groupOf), ['Modulators', 'Modulators', 'Modulators']);
   assert.deepEqual(['link', 'fibre', 'collimator'].map(groupOf), ['Tabs', 'Tabs', 'Tabs']);
   assert.ok(PALETTE_GROUPS.elec.some(([, ks]) => ks.includes('elec:thru')), 'the electrical feedthrough is in a group');
+});
+test('a stop is seven parts of one type: each named for what it is, and a stop saved before keeps its shape', async () => {
+  const { typeLabel } = await import('../../src/state/project.js');
+  const want = { stop: ['Iris', 'round'], pinhole: ['Pinhole', 'round'], slit: ['Slit', 'slit'], doubleslit: ['Double slit', 'double'], multislit: ['Multiple slits', 'comb'], knife: ['Knife edge', 'knife'], disc: ['Opaque disc', 'disc'] };
+  for (const [k, [name, shape]] of Object.entries(want)) {
+    const el = makeElement(k, 0, 0);
+    assert.equal(el.type, 'stop'); assert.equal(el.shape, shape); assert.equal(typeLabel(el), name); assert.ok(el.name.startsWith(name), el.name);
+  }
+  assert.equal(makeElement('pinhole', 0, 0).aperture, 0.05);
+  // what a file from before holds, and nothing new put in it
+  for (const [, shape] of Object.values(want)) { const o = normElement({ type: 'stop', name: 'Stop 1', shape, aperture: 2 }); assert.equal(o.shape, shape); assert.ok(!('pinhole' in o)); assert.equal(o.name, 'Stop 1'); }
+  assert.equal(normElement({ type: 'stop' }).aperture, 5);
+  // a pinhole is a round hole: a flag on any other shape is dropped
+  assert.ok(!('pinhole' in normElement({ type: 'stop', shape: 'slit', pinhole: true })));
 });
 test('an unknown type normalises to nothing, a known one to its defaults', () => {
   assert.equal(normElement({ type: 'no-such-type' }), null);
@@ -95,7 +109,8 @@ test('every part in every palette has the plain words it is searched by (what it
   for (const k of Object.keys(PART_USES)) assert.ok(keys.includes(k), k + ' is a part');
   const find = q => keys.filter(k => q.split(' ').every(w => partWords({ key: k, short: '', long: '' }).includes(w)));
   assert.ok(find('focus').includes('lens')); assert.ok(find('measure power').includes('detector'));
-  for (const q of ['iris', 'block', 'dump', 'obstacle', 'card']) assert.ok(find(q).includes('stop'), q);
+  // (each kind of stop by its own words; what ends a beam is the beam block)
+  for (const [q, k] of [['iris', 'stop'], ['diaphragm', 'stop'], ['spatial filter', 'pinhole'], ['young', 'doubleslit'], ['razor blade', 'knife'], ['block', 'disc'], ['obstacle', 'disc'], ['card', 'disc'], ['block', 'block'], ['dump', 'block']]) assert.ok(find(q).includes(k), q + ': ' + k);
   // (“edge” begins a word of the stop's, and is only in the sampler's “wedged”)
   const w = k => partWords({ key: k, short: '', long: '' }); assert.ok(beginsWord(w('stop'), ['edge'])); assert.ok(find('edge').filter(k => !beginsWord(w(k), ['edge'])).includes('sampler'));
   // (by the job, in a newcomer's words)

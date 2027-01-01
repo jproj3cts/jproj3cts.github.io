@@ -16855,12 +16855,23 @@ const MASK = {
     preset: 'leave "custom".' },
   },
 };
-/* Stop: An aperture: iris, slit, double slit, slit comb, knife edge or opaque disc. */
+/* Stop: An aperture: iris, pinhole, slit, double slit, multiple slits, knife edge or opaque disc. One part underneath,
+   each kind an entry of its own in the parts bar (STOP_KINDS: what a new one is); a panel does not turn one into another. */
+const STOP_KINDS = {
+  stop: { aperture: 5 },
+  pinhole: { pinhole: true, aperture: 0.05 },
+  slit: { shape: 'slit', aperture: 0.1 },
+  doubleslit: { shape: 'double', aperture: 0.05, sep: 0.25 },
+  multislit: { shape: 'comb', aperture: 0.1, pitch: 0.2, count: 5 },
+  knife: { shape: 'knife' },
+  disc: { shape: 'disc', aperture: 3 },
+};
 const STOP = {
   type: 'stop', label: 'Stop',
-  picker: [{ key: 'stop', short: 'Stop (iris, slits)', long: 'Stop: an iris, a slit, a double slit, a comb of slits, a knife edge or an opaque disc' }],
-  keys: ['stop'],
-  make: (x, y) => ({ type: 'stop', name: nextName('Stop'), x, y, angle: 0, aperture: 5, outer: 25.4 }),
+  picker: [{ key: 'stop', short: 'Iris' }, { key: 'pinhole', short: 'Pinhole' }, { key: 'slit', short: 'Slit' }, { key: 'doubleslit', short: 'Double slit' },
+    { key: 'multislit', short: 'Multiple slits' }, { key: 'knife', short: 'Knife edge' }, { key: 'disc', short: 'Opaque disc' }],
+  keys: Object.keys(STOP_KINDS),
+  make: (x, y, kind) => { const K = STOP_KINDS[kind] || STOP_KINDS.stop; return { type: 'stop', name: nextName(stopName(K)), x, y, angle: 0, outer: 25.4, ...K }; },
   norm(e, base) {
     return Object.assign(base, {
       aperture: Math.max(0, num(e.aperture, 5)),
@@ -16872,15 +16883,17 @@ const STOP = {
       offset: num(e.offset, 0),                      // along the stop, from its centre
       height: Math.max(0, num(e.height, 0)),         // a slit's height out of the plane; 0 is unlimited
       side: e.side === -1 ? -1 : 1,                  // which side of its edge a knife covers
+      ...(e.pinhole === true && (e.shape === undefined || e.shape === 'round') ? { pinhole: true } : {}),      // a round hole in a foil: called, and drawn in 3D as, a pinhole
     });
   },
   zHalf: el => stopReach(el),
   zSquare: true,
   guide: {
-    what: 'An aperture: iris, slit, double slit, slit comb, knife edge or opaque disc.',
+    what: 'An aperture: iris, pinhole, slit, double slit, multiple slits, knife edge or opaque disc.',
     angle: 'its normal: 0 for a beam travelling ±x (the blades then lie along y).',
     fields: { shape: 'one of the stop shapes below.', aperture: 'mm: the opening (an iris’s diameter, a slit’s width).', outer: 'mm: the plate’s diameter (an opaque disc has none: its aperture is its diameter).',
-    sep: 'mm: a double slit’s centre-to-centre separation.', pitch: 'mm: a slit comb’s pitch.', count: 'a comb’s number of slits, 2 to 400.',
+    pinhole: 'true, with shape "round": a pinhole, a hole in a foil (aperture 0.05 for 50 µm); light meets it as it does an iris.',
+    sep: 'mm: a double slit’s centre-to-centre separation.', pitch: 'mm: the pitch of multiple slits.', count: 'the number of multiple slits, 2 to 400.',
     offset: 'mm: the opening’s centre along the stop.', height: 'mm: a slit’s height out of the plane (0 unlimited).', side: '1 or −1: which side a knife edge covers.' },
   },
 };
@@ -17936,7 +17949,8 @@ const FREE_GROUPS = [['Sources', ['source', 'lamp']],
   ['Mirrors', ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'dichroic', 'retro']],
   ['Lenses', ['lens', 'diverging', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon']],
   ['Splitting and polarisation', ['cube', 'platesplit', 'pellicle', 'sampler', 'waveplate', 'halfwave', 'polariser', 'crystal', 'faraday', 'isolator']],
-  ['Shaping and filtering', ['stop', 'block', 'mask', 'filter', 'grating', 'prism', 'window', 'mla']],
+  ['Apertures', ['stop', 'pinhole', 'slit', 'doubleslit', 'multislit', 'knife', 'disc', 'block', 'mask']],
+  ['Filters and dispersion', ['filter', 'grating', 'prism', 'window', 'mla']],
   ['Active and atomic', ['gain', 'cell', 'nlc', 'particle']],
   ['Modulators', ['aom', 'eom', 'chopper']],
   ['Tabs', ['link', 'fibre', 'collimator']]];
@@ -17969,7 +17983,7 @@ const PRISM_SHAPES = { right: 'Right-angle prism', equilateral: 'Equilateral pri
 const DOVE_RATIO = 4.224;              // a Dove prism's length over its height, for N-BK7 (as catalogue ones are)
 /* a lens whose every face is flat and carries nothing that bends light: a window, a plate beam splitter */
 const flatPlate = el => !el.graded && !el.mmw && el.surfaces.every(s => s.R === null && !s.k && !s.a2 && !s.F && !s.fresnel && !(s.A || []).some(v => v) && !(s.ph || []).some(v => v));
-const typeLabel = el => el.mod ? modName(el) : el.type === 'source' && el.lamp ? 'Lamp' : el.type === 'mirror' && el.retro ? 'Retroreflector' : el.type === 'mirror' && el.film && el.film.um ? 'Pellicle' : el.type === 'prism' && el.sampler ? 'Beam sampler' : el.type === 'prism' && el.lenslets ? 'Microlens array' : el.type === 'ccd' && el.arr ? 'Wavefront sensor' : el.type === 'lens' && el.mmw ? 'RF lens' : el.type === 'lens' && flatPlate(el) ? (el.surfaces.some(s => s.coat && s.coat.film && s.coat.film.spec && s.coat.film.spec.target === 'split') ? 'Plate beam splitter' : 'Flat plate') : el.grin ? 'GRIN lens' : el.mmw && !el.mmw.part ? (el.type === 'source' ? 'Feed horn' : 'Receiving horn') : el.type === 'draw' ? DRAW_SHAPES[el.shape] : el.type === 'chopper' ? 'Optical chopper' : el.type === 'fcomp' ? (el.kind === 'pd' && el.balanced ? 'Balanced photodetector' : el.kind === 'pd' && el.diode ? 'Fibre photodiode' : el.led ? 'Fibre-coupled LED' : el.kind === 'amp' && el.soa ? 'Semiconductor optical amplifier' : el.kind === 'split' ? (el.combine ? 'Combiner, ' + el.ways + '\u00d71' : 'Splitter, 1\u00d7' + el.ways) : FC[el.kind].label) : el.type === 'detector' && el.diode ? 'Photodiode' : el.type === 'pic' ? PIC.label(el) : el.type === 'elec' ? ELEC.label(el) : el.type === 'lens' ? lensKind(el) : el.type === 'prism' ? PRISM_SHAPES[el.shape]
+const typeLabel = el => el.mod ? modName(el) : el.type === 'source' && el.lamp ? 'Lamp' : el.type === 'mirror' && el.retro ? 'Retroreflector' : el.type === 'mirror' && el.film && el.film.um ? 'Pellicle' : el.type === 'prism' && el.sampler ? 'Beam sampler' : el.type === 'prism' && el.lenslets ? 'Microlens array' : el.type === 'ccd' && el.arr ? 'Wavefront sensor' : el.type === 'lens' && el.mmw ? 'RF lens' : el.type === 'lens' && flatPlate(el) ? (el.surfaces.some(s => s.coat && s.coat.film && s.coat.film.spec && s.coat.film.spec.target === 'split') ? 'Plate beam splitter' : 'Flat plate') : el.grin ? 'GRIN lens' : el.mmw && !el.mmw.part ? (el.type === 'source' ? 'Feed horn' : 'Receiving horn') : el.type === 'draw' ? DRAW_SHAPES[el.shape] : el.type === 'stop' ? stopName(el) : el.type === 'chopper' ? 'Optical chopper' : el.type === 'fcomp' ? (el.kind === 'pd' && el.balanced ? 'Balanced photodetector' : el.kind === 'pd' && el.diode ? 'Fibre photodiode' : el.led ? 'Fibre-coupled LED' : el.kind === 'amp' && el.soa ? 'Semiconductor optical amplifier' : el.kind === 'split' ? (el.combine ? 'Combiner, ' + el.ways + '\u00d71' : 'Splitter, 1\u00d7' + el.ways) : FC[el.kind].label) : el.type === 'detector' && el.diode ? 'Photodiode' : el.type === 'pic' ? PIC.label(el) : el.type === 'elec' ? ELEC.label(el) : el.type === 'lens' ? lensKind(el) : el.type === 'prism' ? PRISM_SHAPES[el.shape]
   : el.type === 'crystal' ? CRYSTAL_SHAPES[el.shape] : el.type === 'filter' ? (el.ftype === 'mesh' ? 'Metal mesh filter' : FILTER_TYPES[el.ftype] + ' filter') : TYPE_LABEL[el.type];
 
 /* ---------- Suppressed parts ----------
@@ -23300,7 +23314,9 @@ const MASK_PRESETS = [
   ['agrating', 'Amplitude grating, 0.2 mm', 'step(sin(2*pi*x/0.2))', '0'],
 ];
 
-const STOP_SHAPES = [['round', 'Iris'], ['slit', 'Slit'], ['double', 'Double slit'], ['comb', 'Slit comb'], ['knife', 'Knife edge'], ['disc', 'Opaque disc']];
+const STOP_SHAPES = [['round', 'Iris'], ['slit', 'Slit'], ['double', 'Double slit'], ['comb', 'Multiple slits'], ['knife', 'Knife edge'], ['disc', 'Opaque disc']];
+/* what a stop is called: by its shape, and a round hole made as one in a foil a pinhole */
+const stopName = el => el.pinhole ? 'Pinhole' : (STOP_SHAPES.find(s => s[0] === el.shape) || STOP_SHAPES[0])[1];
 /* The openings of a slit-like stop, as their centres along it: one, two, or a comb's worth */
 function stopSlitCentres(el) {
   if (el.shape === 'double') return [el.offset - el.sep / 2, el.offset + el.sep / 2];
@@ -48831,7 +48847,12 @@ const V3D = (() => {
       }
       case 'stop': {
         const b = el.outer / 2, o = el.offset || 0, m = mat.anodised();
-        if (el.shape === 'round' && !o && b - el.aperture / 2 > 3 && b > 6) add(...irisMeshes(b, el.aperture / 2));
+        if (el.pinhole) {
+          // a thin foil with its hole, in a black ring
+          const ri = Math.max(0.45 * b, Math.min(0.9 * b, Math.abs(o) + el.aperture / 2 + 1)), R = shapeOf(circle(b)), F = shapeOf(circle(ri));
+          R.holes.push(circle(ri)); F.holes.push(circle(el.aperture / 2, o));
+          add(mesh(plateShape(R, 2.5), m), mesh(plateShape(F, 0.1), mat.ground()));
+        } else if (el.shape === 'round' && !o && b - el.aperture / 2 > 3 && b > 6) add(...irisMeshes(b, el.aperture / 2));
         else if (el.shape === 'round') { const s = shapeOf(circle(b)); s.holes.push(circle(el.aperture / 2, o)); add(mesh(plateShape(s, 1.5), m)); }
         else if (el.shape === 'disc') add(mesh(plateShape(shapeOf(circle(el.aperture / 2, o)), 1.5), m));
         else if (el.height > 0) {
@@ -54543,33 +54564,35 @@ function drawStop(el, sel) {
   }
 }
 
+const STOP_SAYS = {
+  round: 'A round opening.',
+  pinhole: 'A small round hole. At the focus of a lens it passes the middle of the spot and stops what scatters round it: a spatial filter.',
+  slit: 'One slit, upright across the bench plane.',
+  double: 'Two slits the same width.',
+  comb: 'Evenly spaced slits the same width.',
+  knife: 'A straight edge that covers one side.',
+  disc: 'An opaque disc, open all round it.',
+};
 function stopPanel(el) {
-  panel.append(h('h3', null, 'Stop'));
-  const rows = h('div', { class: 'rt-rows' },
-    selectField('Shape', STOP_SHAPES, () => el.shape, v => {
-      el.shape = v;
-      // slits that would overlap their neighbours get a width that leaves them apart
-      if (v === 'double' && el.aperture >= el.sep) el.aperture = +(el.sep / 4).toPrecision(3);
-      if (v === 'comb' && el.aperture >= el.pitch) el.aperture = +(el.pitch / 2).toPrecision(3);
-    }, { wide: true }));
-  const s = el.shape;
-  if (s !== 'knife') rows.append(param(s === 'disc' ? 'Block diameter (mm)' : stopSlitLike(el) ? 'Slit width (mm)' : 'Clear aperture (mm)', el, 'aperture'));
-  if (s === 'double') rows.append(param('Separation (mm)', el, 'sep'));
-  if (s === 'comb') rows.append(param('Pitch (mm)', el, 'pitch'), param('Number of slits', el, 'count'));
-  rows.append(param(s === 'knife' ? 'Edge position (mm)' : 'Offset (mm)', el, 'offset'));
-  if (stopSlitLike(el)) rows.append(param('Height (mm)', el, 'height', { blank: 0, placeholder: 'unlimited', fmt: v => v ? fmtNum(v) : '' }));
-  if (s === 'knife') rows.append(selectField('Covers', [['1', 'The side above the edge'], ['-1', 'The side below the edge']],
-    () => String(el.side), v => { el.side = +v; }));
-  rows.append(param('Outer size (mm)', el, 'outer'));
-  // what it leaves open: an iris's circle, a slit of a set height
-  rows.append(readRow({ name: 'Open area', unit: 'mm\u00b2', title: 'The area light can pass: an iris\u2019s circle, or a slit\u2019s width times its height where it has one.',
-    read: () => (s === 'round' ? String(+(Math.PI * el.aperture * el.aperture / 4).toPrecision(4)) : stopSlitLike(el) && s !== 'double' && s !== 'comb' && el.height > 0 ? String(+(el.aperture * el.height).toPrecision(4)) : null) }));
-  panel.append(rows);
-  panel.append(h('p', { style: 'margin-top:0.6rem' }, 'An opaque plate of the outer size. Rays through an opening carry on untouched; anything striking a blade stops there. The offset moves the opening (or the pair of slits, the comb, the edge or the block) along the stop. A double slit\u2019s separation and a comb\u2019s pitch run centre to centre; a slit\u2019s height is its length out of the bench plane, blank for unlimited. Out of the bench plane an iris and a block are circles and slits run to their height, which matters to the diffracted field: the beam\u2019s reference ray passes through the blades, so the stop acts as a mask on the field wherever it sits across the beam. Sweep the width to watch a system vignette, or the separation to walk Young\u2019s fringes.'));
+  const s = el.shape, slits = stopSlitLike(el);
+  panel.append(h('h3', null, stopName(el)), propTable(el, [
+    s === 'knife' ? null : { name: s === 'disc' ? 'Disc diameter' : slits ? 'Slit width' : el.pinhole ? 'Hole diameter' : 'Opening diameter', path: 'aperture', unit: 'mm' },
+    s === 'double' ? { name: 'Separation', path: 'sep', unit: 'mm', title: 'Centre to centre' } : null,
+    s === 'comb' ? { name: 'Pitch', path: 'pitch', unit: 'mm', title: 'Centre to centre' } : null,
+    s === 'comb' ? { name: 'Number of slits', path: 'count' } : null,
+    slits ? { name: 'Height', path: 'height', unit: 'mm', opts: { blank: 0, placeholder: 'unlimited', fmt: v => (v ? fmtNum(v) : '') }, title: 'Its length out of the bench plane; empty: unlimited' } : null,
+    { name: s === 'knife' ? 'Edge position' : 'Offset', path: 'offset', unit: 'mm', dflt: 0, title: 'Along the part, from its middle' },
+    s === 'knife' ? { name: 'Covers', choose: [['1', 'Above the edge'], ['-1', 'Below the edge']], get: () => String(el.side), set: v => { el.side = +v; } } : null,
+    // (a disc has no plate round it)
+    s === 'disc' ? null : { name: 'Outer size', path: 'outer', unit: 'mm' },
+    // what it leaves open: a round hole, or a slit of a set height
+    { name: 'Open area', unit: 'mm\u00b2', title: 'The area light can pass: a round hole, or a slit\u2019s width times its height where it has one.',
+      read: () => (s === 'round' ? String(+(Math.PI * el.aperture * el.aperture / 4).toPrecision(4)) : s === 'slit' && el.height > 0 ? String(+(el.aperture * el.height).toPrecision(4)) : null) }]));
+  panel.append(h('p', { style: 'margin-top:0.6rem' }, STOP_SAYS[el.pinhole ? 'pinhole' : s] + ' Light that meets the ' + (s === 'disc' ? 'disc' : s === 'knife' ? 'blade' : 'plate') + ' stops there; the rest carries on, and spreads from the edge in the diffracted field.'));
   panel.append(h('div', { class: 'rt-readout', 'data-readout': 'stop' }));
 }
 
-const hitStop = (el, lx, ly, tol) => Math.abs(lx) <= tol + 0.2 && Math.abs(ly) <= el.outer / 2 + tol;
+const hitStop = (el, lx, ly, tol) => Math.abs(lx) <= tol + 0.2 && Math.abs(ly) <= stopReach(el) + tol;
 
 const STOP_UI = {
   draw: drawStop, hit: hitStop, panel: stopPanel, rank: 1,
@@ -90687,7 +90710,7 @@ function partNm(el) {
    states a value the part has. */
 
 // the words the program's names are made of, the opening bench's and the examples'
-const OWN = new Set(('laser lens mirror prism window plate beam splitter screen stop aperture iris slit source lamp fan collimated amplifier fibre er perfect probe pump ' +
+const OWN = new Set(('laser lens mirror prism window plate beam splitter screen stop aperture iris pinhole slit source lamp fan collimated amplifier fibre er perfect probe pump ' +
   'collimating focusing folding cylindrical spherical parabolic biconvex biconcave plano-convex plano-concave meniscus photodiode detector filter ' +
   'dichroic long-pass short-pass band-pass cell rb cs k rod sphere silica crystal mgo:ppln ppln ppktp cube grating particle hene nd:yag').split(' '));
 /* the lines of the lasers a name can give, nm: at another wavelength it is a laser, and no more is said */
@@ -96889,7 +96912,13 @@ const PART_USES = {
   waveplate: 'rotate polarisation retarder half wave quarter wave circular set by a voltage liquid crystal retarder lcvr variable attenuator pockels',
   polariser: USE_POL + ' polarizer polariser block',
   block: 'beam block dump trap stop absorb terminate end safety stray reflection',
-  stop: 'aperture iris slit double slit comb grating knife edge block limit stop pinhole spatial filter clip clean edges beam dump obstacle card',
+  stop: 'aperture iris diaphragm stop limit clip clean edges round hole f number',
+  pinhole: 'aperture stop small hole spatial filter clean beam focus confocal',
+  slit: 'aperture single slit stop diffraction sinc spectrometer clip',
+  doubleslit: 'aperture double slit young two slits interference fringes stop',
+  multislit: 'aperture comb slits grating several many slits interference stop',
+  knife: 'aperture razor blade half plane edge measure beam width fresnel diffraction stop',
+  disc: 'aperture central obstruction obstacle stop block dark field arago poisson spot annular card',
   mask: 'aperture pattern formula custom block phase plate vortex diffraction mask',
   screen: 'view see image spot profile camera beam profile observe pattern ccd',
   lamp: 'light bulb lighthouse all round 360 omnidirectional point lamp shine every direction torch candle circular flat 2d plane fast',
@@ -97012,6 +97041,13 @@ const PART_DOES = {
   'waveplate': 'Changes polarisation. As added it is a quarter-wave plate, which makes linear light circular; its retardance can be set.',
   'halfwave': 'Turns linear polarisation, by twice the angle between it and the plate’s axis.',
   'polariser': 'Passes the light polarised along its axis and stops the rest.',
+  'stop': 'Lets the middle of a beam through a round opening.',
+  'pinhole': 'Passes the middle of a focused spot and stops the rest, to clean a beam.',
+  'slit': 'Lets light through one narrow slit, and spreads it.',
+  'doubleslit': 'Two slits side by side, whose light makes Young’s fringes.',
+  'multislit': 'A row of slits, whose light adds into sharp orders.',
+  'knife': 'Covers one side of a beam with a straight edge.',
+  'disc': 'Blocks the middle of a beam and lets the rest past.',
   'mask': 'A pattern across the beam that dims or delays the light, written as formulas.',
   'screen': 'Shows where the light lands: its spot, its profile and its picture.',
   'grating': 'Fine ruled lines that send each wavelength off at its own angle.',
@@ -97555,7 +97591,8 @@ const GROUP_ICONS = {
     'Mirrors': '<path d="M7 4l12 12"/><path class="dim" d="M10 3h2M13 6h2M16 9h2M19 12h2"/><path class="a" d="M3 11h11v10"/>',
     'Lenses': '<path class="g" d="M12 3c4 5 4 13 0 18c-4-5-4-13 0-18z"/><path class="a" d="M2 12h5M17 12h5"/>',
     'Splitting and polarisation': '<path class="g" d="M5 5h14v14H5z"/><path d="M5 19L19 5"/><path class="a" d="M1 12h4M19 12h4M12 1v4"/>',
-    'Shaping and filtering': '<path d="M12 2v7M12 15v7M9 9h6M9 15h6"/><path class="a" d="M2 12h20"/>',
+    'Apertures': '<path d="M12 2v7M12 15v7M9 9h6M9 15h6"/><path class="a" d="M2 12h20"/>',
+    'Filters and dispersion': '<path class="g" d="M12 4l8 15H4z"/><path class="a" d="M1 15l7-3M15.5 11l7.5 2M16 13l6 5"/>',
     'Active and atomic': '<path class="g" d="M4 8h16v8H4z"/><path class="a" d="M1 12h22"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/>',
     'Modulators': '<path class="g" d="M8 5h8v14H8z"/><path class="dim" d="M8 9h8M8 15h8"/><path class="a" d="M1 12h7M16 12h7M16 11l6-5"/>',
     'Tabs': '<path d="M8 3v10M16 11v10"/><path class="dim" d="M8 8l8 8"/><path class="a" d="M1 8h7M16 16h7M20 13l3 3-3 3"/>',
@@ -97646,6 +97683,12 @@ const PART_ICONS = {
   'faraday': icG('M8 10h16v14H8z') + icD('M9 5h13M19 2.5L22 5l-3 2.5') + icA('M1 17h7M24 17h7M12 19a4.2 4.2 0 1 1 7.5 .600M20.8 16.8l-1.3 3-3-1.3'),
   'isolator': icG('M6 9h20v14H6z') + icP('M22 12v8') + icA('M1 16h5M10 16h9M15.8 12.8L19 16l-3.2 3.2M26 16h5'),
   'stop': icO(16, 16, 12) + icP('M13 11h6l3 5-3 5h-6l-3-5zM13 11l8.5-5.6M19 11l9 3.2M22 16l1 9.5M19 21l-8.5 5.6M13 21l-9-3.2M10 16L9 6.5') + icO(16, 16, 2, 'dot'),
+  'pinhole': icP('M11 5h10v22H11z') + icA('M2 9l14 7 14-7M2 23l14-7 14 7') + icO(16, 16, 1.6, 'dot'),
+  'slit': icP('M5 5h8.5v22H5zM18.5 5H27v22h-8.5z') + icA('M16 7v18'),
+  'doubleslit': icP('M4 5h7v22H4zM14.5 5h3v22h-3zM21 5h7v22h-7z') + icA('M12.75 8v16M19.25 8v16'),
+  'multislit': icP('M4 5h24v22H4z') + icA('M8 9v14M12 9v14M16 9v14M20 9v14M24 9v14'),
+  'knife': icP('M13 16h6v12h-6zM13 16l6-3v3') + icA('M2 8h28M2 12h28') + icD('M2 20h8M2 24h8'),
+  'disc': '<circle class="ink" cx="16" cy="16" r="5"/>' + icA('M2 7h28M2 25h28M2 16h7'),
   'block': icP('M17 6h10v20H17z') + icD('M17 13l7-7M17 20L27 10M18 26l9-9') + icA('M2 16h11M9.5 12.5L13 16l-3.5 3.5'),
   'mask': icP('M12 3v8M12 14v4M12 21v8') + icA('M2 12.5h6M2 19.5h6M15.5 9.5a4 4 0 0 1 0 6M15.5 16.5a4 4 0 0 1 0 6M20.5 8a11 11 0 0 1 0 16M25.5 6a16 16 0 0 1 0 20'),
   'filter': icG('M13 4h6v24h-6z') + icA('M2 16h28') + icB('M2 10.5h11M2 21.5h11'),
@@ -102049,7 +102092,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["<b>Guided Labs</b>, under File: lessons that run on the bench, where a student places the parts, changes what the teacher allows, records readings and runs sweeps, then downloads the data, graphs and a picture of the setup for a report. Double-slit interference and the speed of light are built in, and you can make your own, with marked places or free placement. A teacher account keeps the labs it makes, and shares each as a link that students open without an account.","JEKray’s <b>logo</b> opens its product page in a new tab, so your bench stays open.","<b>New bench</b> asks you to save only when there are unsaved changes.","Reload the page in <b>3D</b> and it opens in 3D again, from the same place.","In an <b>embed with its parts locked</b>, no part is selected and none can be moved in 3D.","Each link in the <b>Share</b> window has its embed code.","In a window under 1100 pixels wide, a part’s panel takes the <b>Bench panel</b>’s place until the part is put down.","The <b>parts bar</b>’s tips list the parts under each button and say what a part does, and six icons are redrawn.","<b>Tolerancing</b> traces a worst case with every setting at its limit, names its distribution, and marks results that are out of date.","<b>Stop</b> a sweep while its steps are being worked out: it goes back to where it began.","<b>Enter</b> in a number box takes the value and stays in the box; the arrows go from row to row.","A mirror’s <b>angle sweep</b> starts at ±0.05°, small enough to see fringes move.","<b>Side panels</b> widen by dragging their edge, and each part’s panel opens on the side you left it on.","<b>Undo</b> and <b>Redo</b> say what they did.","A <b>screen’s plots</b> give the value at the pointer, with their keys clear of the curves, and the spot diagram fits its spot.","Parts <b>grouped</b> with their holders on stay mounted: each is still one part of the group, and Ungroup gives it back whole.","A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.","A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.","A photodetector’s Readout says what share of the light <b>misses its chip</b>.","Setting a waveplate, laser or mirror <b>by a signal</b> is always offered in its panel, which says what it needs."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],767],
+  ["1.1","12 October 2026",["The <b>Stop</b> is now seven parts: Iris, <b>Pinhole</b>, Slit, Double slit, Multiple slits, Knife edge and Opaque disc, each with only its own settings. They are under <b>Apertures</b> in the parts bar with the beam block and the mask; filters, gratings and prisms have a tab of their own. Stops in saved benches are unchanged.","<b>Guided Labs</b>, under File: lessons that run on the bench, where a student places the parts, changes what the teacher allows, records readings and runs sweeps, then downloads the data, graphs and a picture of the setup for a report. Double-slit interference and the speed of light are built in, and you can make your own, with marked places or free placement. A teacher account keeps the labs it makes, and shares each as a link that students open without an account.","JEKray’s <b>logo</b> opens its product page in a new tab, so your bench stays open.","<b>New bench</b> asks you to save only when there are unsaved changes.","Reload the page in <b>3D</b> and it opens in 3D again, from the same place.","In an <b>embed with its parts locked</b>, no part is selected and none can be moved in 3D.","Each link in the <b>Share</b> window has its embed code.","In a window under 1100 pixels wide, a part’s panel takes the <b>Bench panel</b>’s place until the part is put down.","The <b>parts bar</b>’s tips list the parts under each button and say what a part does, and six icons are redrawn.","<b>Tolerancing</b> traces a worst case with every setting at its limit, names its distribution, and marks results that are out of date.","<b>Stop</b> a sweep while its steps are being worked out: it goes back to where it began.","<b>Enter</b> in a number box takes the value and stays in the box; the arrows go from row to row.","A mirror’s <b>angle sweep</b> starts at ±0.05°, small enough to see fringes move.","<b>Side panels</b> widen by dragging their edge, and each part’s panel opens on the side you left it on.","<b>Undo</b> and <b>Redo</b> say what they did.","A <b>screen’s plots</b> give the value at the pointer, with their keys clear of the curves, and the spot diagram fits its spot.","Parts <b>grouped</b> with their holders on stay mounted: each is still one part of the group, and Ungroup gives it back whole.","A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.","A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.","A photodetector’s Readout says what share of the light <b>misses its chip</b>."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],768],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

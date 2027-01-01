@@ -49,7 +49,7 @@ test('the readings as CSV: quoted where they must be, and no name runs as a form
 
 test('a file that is no lesson says so', () => {
   const bad = (f, re) => assert.throws(() => cleanLesson(f, normElement), re);
-  for (const f of [null, 7, 'x', {}, { format: 'jekray' }]) bad(f, /not a Guided Labs lesson/);
+  for (const f of [null, 7, 'x', {}, { format: 'jekray' }]) bad(f, /not a guided lab/);
   bad({ ...lesson(), version: 6 }, /newer version/); bad({ ...lesson(), title: ' ' }, /incomplete/); bad({ ...lesson(), pages: [] }, /incomplete/);
   bad({ ...lesson(), kind: 'other' }, /incomplete/); bad({ ...lesson(), pages: Array(201).fill(lesson().pages[0]) }, /too large/);
   bad({ ...lesson(), bench: { format: 'jekray', elements: [{ type: 'no-such-part' }, null] } }, /no parts/);

@@ -1,3 +1,5 @@
+import { LED_BACK, LED_FACE, isLedChip, ledHalf } from './led-chip.js';
+import { stopBlades, stopSlitLike } from './mask.js';
 import { elementSurfaces, meshEncode } from './stl.js';
 import { boxTris, discTris, mirrorSolid, mirrorThick, partSolids } from './part-solids.js';
 import { detBox, detHoused, diodeBarrel } from './det-housing.js';
@@ -12,7 +14,8 @@ import { ccdBody } from '../parts/ccd.js';
    their adjusters; a round body lying along the beam (a laser, a Faraday rotator, an isolator, a vapour cell) in a V-clamp, a laser's
    on two adjusters if wanted; a
    screen in a plate holder; a fibre port in a kinematic mount by a connector adapter; a corner cube or a film mirror
-   in a mirror's mounts, a cylinder lens in a rotation mount with a square bore; an iris, a detector, a chopper and a
+   in a mirror's mounts, a cylinder lens in a rotation mount with a square bore; a pinhole or a disc of slits in a lens mount,
+   the slits in a rotation mount if wanted; a blade clamped by its back; an opaque disc on a thin stem; an LED on its heat sink; an iris, a detector, a chopper and a
    steering mirror, which carry their own thread or bracket, on a post alone. Each stands on a post in a post holder with its thumbscrew, on a slotted
    base. Each piece is an opaque body as an imported one is (parts/stl.js, with `stock` saying what it is a piece of):
    the light that meets it stops there, the bench draws it from above, the 3D view shows it. Nothing of it is in the
@@ -53,6 +56,9 @@ export function holderKind(el) {
   if (HOLD_BLOCK.has(el.type)) return 'platform';
   if (el.type === 'source' && el.lamp) return 'post';
   if (HOLD_VEE.has(el.type)) return el.type === 'source' && (el.body === 'chip' || el.body === 'none' || laserHoused(el)) ? null : 'vee';   // (a chip or a bare emitter: held by the device round it; a laser in a housing stands on its own posts)
+  // (a pinhole and the slits are discs, held as any Ø1" optic is; an iris has a post's thread of its own, a blade is clamped by its
+  // back and an opaque disc stands on a thin stem)
+  if (el.type === 'stop' && (el.pinhole || stopSlitLike(el))) return 'ring';
   if (HOLD_POST.has(el.type)) return 'post';
   return el.type === 'screen' ? 'plate' : null;
 }
@@ -73,14 +79,23 @@ export function kinLimit(el) {
   const d = el.type === 'lens' ? el.diameter : el.length;
   return kinSpec((isFinite(d) && d > 0 ? d : 25.4) / 2).lim;
 }
-export function holderStyles(el) {
+/* a stop but an iris can stand on a plain post too ('post'), as every stop did before each had a mount of its own */
+const plainPost = el => el.type === 'stop' && (el.pinhole || el.shape !== 'round');
+/* the style a holder on the bench is of: a stop's from before, a 'fixed' one with no mount to it, is its plain post */
+export function holderStyleOf(el, style, mounted) {
+  const S = holderStyles(el).map(q => q[0]);
+  return style === 'fixed' && !mounted && plainPost(el) ? 'post' : S.length && !S.includes(style) ? S[0] : style;
+}
+export function holderStyles(el) { const S = ownStyles(el); return S.length && plainPost(el) ? [...S, ['post', 'Post and base']] : S; }
+function ownStyles(el) {
   const k = holderKind(el);
   if (!k) return [];
   // (a modulator is lined up to its Bragg angle or its crystal's axis: a tilt platform first)
   if (k === 'platform') return el.type === 'aom' || el.type === 'eom' ? [['kin', 'Tilt platform'], ['fixed', 'Clamping platform']] : [['fixed', 'Clamping platform'], ['kin', 'Tilt platform']];
   if (k === 'vee') return el.type === 'source' ? [['fixed', 'V-clamp'], ['kin', 'Kinematic V-mount']] : el.type === 'cell' ? [['fixed', 'V-clamp']] : [['turn', 'V-clamp']];        // (a rotator or isolator is turned in its V to the light's polarisation)
-  if (k === 'post') return [['fixed', el.type === 'mirror' ? 'Bracket, post and base' : 'Post and base']];
+  if (k === 'post') return [['fixed', el.type === 'stop' && el.shape === 'knife' ? 'Blade clamp, post and base' : el.type === 'stop' && el.shape === 'disc' ? 'Stem, post and base' : isLedChip(el) ? 'Heat sink, post and base' : el.type === 'mirror' ? 'Bracket, post and base' : 'Post and base']];
   if (k === 'plate') return [['fixed', 'Plate holder']];
+  if (el.type === 'stop' && stopSlitLike(el)) return [['fixed', 'Fixed mount'], ['turn', 'Rotation mount']];      // (slits are set to an angle: a rotation mount too)
   if (HOLD_TURN.has(el.type) || (el.type === 'lens' && el.cyl)) return [['turn', 'Rotation mount']];
   return el.type === 'mirror' || el.type === 'fibre' ? [['kin', 'Kinematic mount'], ['fixed', 'Fixed mount']] : [['fixed', 'Fixed mount'], ['kin', 'Kinematic mount']];
 }
@@ -139,7 +154,7 @@ export function partHousing(el) {
 }
 /* the optic's own body (the one the 3D view shows), as lists of triangles in its frame: x the way it faces, y across
    the bench, z up from its middle */
-const lampOut = el => { const r = el.lampFlat ? 2 : Math.max(0.05, el.lampD / 2), up = el.lampShape === 'cylinder' && !el.lampFlat ? Math.hypot(r, Math.max(0.05, el.lampL) / 2) : r; return el.lampCone > 0 ? up + 1.5 : up; };
+const lampOut = el => { if (isLedChip(el)) return ledHalf(el); const r = el.lampFlat ? 2 : Math.max(0.05, el.lampD / 2), up = el.lampShape === 'cylinder' && !el.lampFlat ? Math.hypot(r, Math.max(0.05, el.lampL) / 2) : r; return el.lampCone > 0 ? up + 1.5 : up; };
 function hOpticTris(el) {
   if (el.type === 'mirror') {
     const [s] = elementSurfaces(el); if (!s) return null;
@@ -152,6 +167,7 @@ function hOpticTris(el) {
   // a chopper: its wheel across the beam, its middle to one side, and the motor behind it (as the 3D view has it)
   if (el.type === 'chopper') { const L = (el.length || 10) / 2, yc = -(L + 5); return [hShift(discTris(1.5, 2 * L + 5, 0), 0, yc, 0), hShift(discTris(10, 6, -4.5), 0, yc, 0)]; }
   // a lamp: what gives the light, as big as it is (in its can, the can)
+  if (isLedChip(el)) { const r = ledHalf(el); return [boxTris(LED_BACK, LED_FACE, -r, r, -r, r)]; }
   if (el.type === 'source' && el.lamp) { const r = lampOut(el); return [boxTris(-r, r, -r, r, -r, r)]; }
   // a modulator's crystal is in a housing, and a camera's chip in the front of its body: what the holder holds
   const box = partHousing(el); if (box) return [boxTris(...box)];
@@ -312,8 +328,9 @@ const PAD_CLEAR = 5;
 /* The pieces of the stock holder for an optic standing zc above the breadboard: each { piece, name, colour, T } with
    T its triangles in the optic's frame. null when the part takes none, or sits too low for one. */
 export function holderPieces(el, zc, style, opts) {
-  const kind = holderKind(el), tris = kind && hOpticTris(el);
+  let kind = holderKind(el); const tris = kind && hOpticTris(el);
   if (kind && !holderStyles(el).some(q => q[0] === style)) style = holderStyles(el)[0][0];
+  if (style === 'post') kind = 'post';
   if (!tris) return null;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity, r = 0;
   for (const T of tris) for (let i = 0; i < T.length; i += 3) {
@@ -450,6 +467,14 @@ export function holderPieces(el, zc, style, opts) {
     const mr = Math.max(4, 0.8 * r), ml = 3 * mr, xm = (x0 + x1) / 2;
     out.push({ piece: 'mount', name: 'bracket', colour: BLACK, T: hJoin([hStandTris(xm, 0, mr, z0 - ml, z0, 32), hBox(xm - mr - 4, xm + mr + 4, -mr - 4, mr + 4, z0 - ml, z0 - 0.4 * ml)]) });
     px = xm; under = z0 - ml;
+  } else if (isLedChip(el)) {
+    // an LED: on the end of a finned heat sink as wide as an SM1 lens tube (30.5: Thorlabs' mounted LEDs'), all of it behind the
+    // package, in a ring on a foot with the post under it
+    const q = Math.max(1, (ledHalf(el) * Math.SQRT2 + 2) / 15.24), R = 15.24 * q, b = LED_BACK, fins = [];
+    for (let i = 0; i < 6; i++) fins.push(hPlateTris(b - (20 + 3 * i) * q, b - (18.5 + 3 * i) * q, hRound(R), null));
+    out.push({ piece: 'sink', name: 'heat sink', colour: BLACK, T: hJoin([hPlateTris(b - 16 * q, b, hRound(R), null), hPlateTris(b - 35 * q, b - 16 * q, hRound(0.5 * R), null, 48), ...fins]) });
+    out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hPlateTris(b - 13 * q, b - 3 * q, hFoot(R + 3 * q, 22.1 * q), hRound(R + 0.04)) });
+    px = b - 8 * q; under = -22.1 * q;
   } else if (el.type === 'source') {
     // a lamp: its socket under it on a thin stem, so little of its light is in the way
     const r = Math.max(5, Math.min(12, lampOut(el))), zs = z0 - 6;
@@ -473,6 +498,18 @@ export function holderPieces(el, zc, style, opts) {
       out.push({ piece: 'adapter', name: 'adapter ring', colour: BLACK, T: hJoin([hPlateTris(a + 0.5, b + 0.4, hRound(bore), hRound(B.r)), hPlateTris(b + 0.4, b + 1, hRound(bore), slot)]) });
     }
     px = (a + b) / 2; under = -22.1 * q;
+  } else if (style !== 'post' && el.type === 'stop' && el.shape === 'knife' && stopBlades(el).length) {
+    // a blade: gripped by its back between two jaws on a block, the post beyond it on the covered side, clear of the edge
+    const [lo, hi] = stopBlades(el)[0], sd = el.side > 0 ? 1 : -1, b = el.outer / 2, q = b / 12.7, bite = Math.min(5 * q, 0.6 * (hi - lo)), h = 8 * q;
+    const J = (xa, xb, a, c) => hBox(xa, xb, Math.min(sd * a, sd * c), Math.max(sd * a, sd * c), -h, h);
+    out.push({ piece: 'mount', name: 'blade clamp', colour: BLACK, T: hJoin([J(x1 + 0.02, x1 + 4 * q, b - bite, b + 13 * q), J(x0 - 4 * q, x0 - 0.02, b - bite, b + 13 * q), J(x0 - 0.02, x1 + 0.02, b + 0.1, b + 13 * q)]) });
+    out.push({ piece: 'knobs', name: 'clamp screw', colour: BLACK, T: hShift(hJoin(hKnobBody(x0 - 4 * q - 6 * q, x0 - 4 * q, 4 * q, 0.6 * q)), 0, sd * (b + 3 * q), 0) });
+    px = 0; py = sd * (b + 5 * q); under = -h;
+  } else if (style !== 'post' && el.type === 'stop' && el.shape === 'disc') {
+    // an opaque disc: on a thin stem, so the light round it goes on, the stem in a collar on the post
+    const rs = Math.min(0.5, 0.3 * r), zs = z0 - 20, yc = (y0 + y1) / 2;
+    out.push({ piece: 'mount', name: 'stem', colour: BLACK, T: hJoin([hStandTris(0, yc, rs, zs - 0.5, z0 + Math.min(0.2, 0.1 * r), 24), hStandTris(0, yc, POST_R, zs - 8, zs, 48)]) });
+    px = 0; py = yc; under = zs - 8;
   } else { px = (x0 + x1) / 2; py = (y0 + y1) / 2; under = z0; }     // an iris: the post into its own thread, under it
   const top = zc + under;                                 // the post's top, above the breadboard
   if (!(top > BASE[2] + 4)) return top >= 0 && out.length ? out : null;
@@ -574,8 +611,9 @@ function piecesKept(el, zc, style, opts) {
    at and dz: its middle in the holder's frame; ride (side, rise) for a piece that moves with the optic; adj (up)
    for an adjuster; pivot, on the mount, for a kinematic holder's ball }. */
 export function holderBodies(el, zc, style, opts) {
-  const kind = holderKind(el);
+  let kind = holderKind(el);
   if (kind && !holderStyles(el).some(q => q[0] === style)) style = holderStyles(el)[0][0];
+  if (style === 'post') kind = 'post';
   const P = piecesKept(el, zc, style, opts); if (!P) return null;
   const post = P.find(p => p.piece === 'post'), base = P.find(p => p.piece === 'base'), imperial = !!(opts && opts.imperial), lens = post && post.len && base && base.hold ? { post: post.len, hold: base.hold, imperial } : { imperial };
   const key = holderKey(el, zc, style, lens), a = (el.angle || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), r6 = v => +v.toFixed(6);

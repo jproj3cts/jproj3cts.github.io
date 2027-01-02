@@ -1667,6 +1667,36 @@ const TESTS = [
     },
   },
   {
+    name: 'The CW laser, the Pulsed laser and the LED are parts of their own, and neither laser\u2019s panel offers the other',
+    why: 'the parts bar\u2019s Sources tab adds each. The CW laser\u2019s panel has no Pulse section and no pulse tick; the Pulsed laser\u2019s has Pulse open straight after Light, its Duration typed 2 ps read as 2000 fs and shown as 2 ps, then 150 fs as 150 fs, and 0 refused with the value kept. A file\u2019s source with a pulse reads Pulsed laser. The LED\u2019s panel has its bandwidth and chip and none of a laser\u2019s sections; beam splitters and polarisation are two tabs (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frame = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r))), bad = [];
+      const ok = (q, t) => { if (!q) bad.push(t); };
+      const labels = () => [...D.querySelectorAll('#panel label')].map(l => l.textContent), heads = () => [...D.querySelectorAll('#panel h3')].map(q => q.textContent.trim());
+      const row = t => [...D.querySelectorAll('#panel .rt-pt-row')].find(f => f.querySelector('label') && f.querySelector('label').textContent.startsWith(t)), box = t => row(t).querySelector('input');
+      const type = async (t, v) => { const b = box(t); b.focus(); b.value = v; b.dispatchEvent(new W.Event('input', { bubbles: true })); b.dispatchEvent(new W.Event('change', { bubbles: true })); b.blur(); await frame(); };
+      J.load({ format: 'jekray', version: 1, elements: [] });
+      const cw = J.add('source'); J.select(cw); await frame();
+      ok(/^CW laser/.test(cw) && !heads().some(q => /^Pulse/.test(q)) && !/Pulsed|mode-locked/.test(D.getElementById('panel').textContent), 'CW: ' + heads().join());
+      const pl = J.add('pulsed'); J.select(pl); await frame();
+      const H = heads(), i = H.findIndex(q => /^Light/.test(q));
+      ok(/^Pulsed laser/.test(pl) && /^Pulse/.test(H[i + 1] || '') && box('Duration').offsetWidth > 0, 'pulsed: ' + H.join());
+      ok(![...D.querySelectorAll('#panel label.rt-check')].some(q => /puls|mode-locked/i.test(q.textContent)), 'a pulse tick');
+      const shows = () => box('Duration').value + ' ' + row('Duration').querySelector('.rt-pt-unit').textContent;
+      ok(shows() === '100 fs', 'new: ' + shows());
+      await type('Duration', '2 ps'); ok(J.byName(pl).tau === 2000 && shows() === '2 ps', '2 ps: ' + J.byName(pl).tau + ', ' + shows());
+      await type('Duration', '150 fs'); ok(J.byName(pl).tau === 150 && shows() === '150 fs', '150 fs: ' + J.byName(pl).tau + ', ' + shows());
+      await type('Duration', '0'); ok(J.byName(pl).tau === 150, '0 taken');
+      const led = J.add('ledchip'); J.select(led); await frame();
+      ok(/^LED/.test(led) && ['Bandwidth', 'Chip across', 'Opening across'].every(q => labels().some(l => l.startsWith(q))) && !heads().some(q => /^(Pulse|Field|Body|Polarisation)/.test(q)), 'LED: ' + heads().join() + ' / ' + labels().join());
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Old', x: 0, y: 0, gauss: true, tau: 50 }] }); J.select('Old'); await frame();
+      ok(heads().some(q => /^Pulse/.test(q)) && J.byName('Old').tau === 50, 'an old pulsed source');
+      if (bad.length) console.log('sources split', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A lamp is one part: its Shines setting makes it shine every way or round the bench plane only',
     why: 'the Lamp and the Circular lamp were two entries in the parts list for one part. Now the free-space list has one Lamp entry and no Circular lamp, and a lamp’s panel has a Shines list. Set to round the bench plane only, the lamp is flat (a point, no light up and down, 180 rays); set back to every way it is a new lamp’s (1 mm across, 90° up and down, 500 rays), and the list shows each. 1 when all of that holds.',
     want: 1, tol: 0, unit: '',
@@ -6312,6 +6342,30 @@ const TESTS = [
       const one = /Face coating/.test(txt(n)) && !J.byName(n).coatBack;
       if (!(pel && sam && seen && one)) console.log('pellicle', JSON.stringify({ pel, sam, seen, one, mw }));
       return pel && sam && seen && one ? 1 : 0;
+    },
+  },
+  {
+    name: 'Each stop is a part of its own: named for what it is, its panel with its own settings and no list to change it into another',
+    why: 'the parts bar\u2019s Apertures group offers the seven; each panel names the part, has no Shape, and shows the rows it uses alone: a pitch for multiple slits, a separation for a double slit, a side for a knife edge, no outer size for a disc; 80 um typed for a pinhole is 0.08 mm (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+      J.load(bench('stops', [src({ id: 'L', name: 'L', x: -60, y: 0 })]));
+      const WANT = { stop: ['Iris', 'Opening diameter,Offset,Outer size,Open area'], pinhole: ['Pinhole', 'Hole diameter,Offset,Outer size,Open area'], slit: ['Slit', 'Slit width,Height,Offset,Outer size'],
+        doubleslit: ['Double slit', 'Slit width,Separation,Height,Offset,Outer size'], multislit: ['Multiple slits', 'Slit width,Pitch,Number of slits,Height,Offset,Outer size'],
+        knife: ['Knife edge', 'Edge position,Covers,Outer size'], disc: ['Opaque disc', 'Disc diameter,Offset'] }, bad = [];
+      for (const [k, [name, rows]] of Object.entries(WANT)) {
+        const n = J.add(k); J.select(n, 'params'); await wait();
+        const sec = [...D.querySelectorAll('#panel .rt-sec')].find(s => s.querySelector('h3').textContent.trim() === name);
+        const got = sec ? [...sec.querySelectorAll('.rt-pt-row')].filter(r => !r.hidden).map(r => r.querySelector('.rt-pt-name').firstChild.data).join() : 'no section';
+        if (got !== rows) bad.push(k + ': ' + got);
+      }
+      const bar = [...D.querySelectorAll('.rt-rgroup')].some(b => /Apertures \(Iris, Pinhole, Slit, Double slit, Multiple slits, Knife edge, Opaque disc/.test(b.title));
+      const p = J.add('pinhole'); J.select(p, 'params'); await wait();
+      const i = D.querySelector('#panel input[data-path="aperture"]'); i.focus(); i.value = '80 um'; i.dispatchEvent(new W.Event('input', { bubbles: true })); i.dispatchEvent(new W.Event('change', { bubbles: true })); i.blur(); await wait();
+      const um = Math.abs(J.byName(p).aperture - 0.08) < 1e-9;
+      if (bad.length || !bar || !um) console.log('stops', JSON.stringify({ bad, bar, um, a: J.byName(p).aperture }));
+      return !bad.length && bar && um ? 1 : 0;
     },
   },
   {
@@ -11643,7 +11697,7 @@ const TESTS = [
       tab.click();
       J.select('Laser');
       const name = [...P.querySelectorAll('label')].find(label => label.textContent === 'Name');
-      const both = shown(B) && shown(P) && [...P.querySelectorAll('h2 > span')].map(x => x.textContent).join('|') === 'Laser|Source' && name?.control?.value === 'Laser'
+      const both = shown(B) && shown(P) && [...P.querySelectorAll('h2 > span')].map(x => x.textContent).join('|') === 'Laser|CW laser' && name?.control?.value === 'Laser'
         && P.getBoundingClientRect().left >= doc.getElementById('stage').getBoundingClientRect().right - 1;
       P.querySelector('.rt-mainclose').click();
       const putDown = !shown(P) && !J.sel().length && shown(B);
@@ -26554,8 +26608,8 @@ const TESTS = [
     },
   },
   {
-    name: 'Typing “laser” in Add’s search, or in Ctrl+K, finds the free-space Source first',
-    why: 'on the free-space palette, “laser” in the parts picker: the first tile is the source, which reads Laser source, the fibre laser after it; on the fibre palette the fibre laser is first. “la” finds it and the Lamp before any other. In the command search it is the first part to add (1 when all hold)',
+    name: 'Typing “laser” in Add’s search, or in Ctrl+K, finds the free-space CW laser first',
+    why: 'on the free-space palette, “laser” in the parts picker: the first tile is the CW laser, then the Pulsed laser, the fibre laser after them; on the fibre palette the fibre laser is first. “la” finds the two lasers and the Lamp before any other. In the command search it is the first part to add (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin();
@@ -26567,7 +26621,7 @@ const TESTS = [
       D.getElementById('btnCmd').click(); const box = D.querySelector('#cmdDialog input'); box.value = 'laser'; box.dispatchEvent(new W.Event('input'));
       const cmd = [...D.querySelectorAll('#cmdList li')].filter(li => /Add a part/.test(li.textContent)).map(li => li.querySelector('.rt-cmdname').textContent), top = D.querySelector('#cmdList .rt-cmdname').textContent;
       D.getElementById('cmdDialog').close();
-      const ok = free[0] === 'source' && free.includes('laser') && lamp.slice(0, 2).sort().join() === 'lamp,source' && fibre[0] === 'laser' && fibre.includes('source') && cmd[0] === 'Laser source' && top === 'Laser source' && typed('source')[0] === 'source' && tile === 'Laser source'; D.body.click();
+      const ok = free[0] === 'source' && free[1] === 'pulsed' && free.includes('laser') && lamp.slice(0, 3).sort().join() === 'lamp,pulsed,source' && fibre[0] === 'laser' && fibre.includes('source') && cmd[0] === 'CW laser' && top === 'CW laser' && typed('source')[0] === 'source' && tile === 'CW laser'; D.body.click();
       if (!ok) console.warn("laser", JSON.stringify({ tile, src: typed('source').slice(0, 3), free: free.slice(0, 4), lamp: lamp.slice(0, 3), fibre: fibre.slice(0, 4), cmd: cmd.slice(0, 4), top }));
       return ok ? 1 : 0;
     },

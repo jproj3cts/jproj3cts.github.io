@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -79,7 +79,7 @@ jobs:
       - name: Python's readers for the data export tests (numpy, scipy, openpyxl, pandas)
         run: python -m pip install numpy scipy openpyxl pandas
       - name: Node tests
-        run: node .github/scripts/test-isolated.mjs jekray --no-browser --part=${{ matrix.part }}/2
+        run: node .github/scripts/test-isolated.mjs jekray --no-browser --part=${{ matrix.part }}/4
 
   jekray-browser:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet
@@ -87,7 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         working-directory: jek/tools/jekray
@@ -102,7 +102,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: The browser suite
         working-directory: .
-        run: node .github/scripts/test-isolated.mjs jekray --no-node --part=${{ matrix.part }}/4
+        run: node .github/scripts/test-isolated.mjs jekray --no-node --part=${{ matrix.part }}/6
 
   jekray-cloud:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet

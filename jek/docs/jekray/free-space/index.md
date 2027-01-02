@@ -39,7 +39,7 @@ How finely the light is worked out is one choice for the bench too, in the **Set
 
 | | Draft | Normal | Fine |
 |---|---|---|---|
-| A source's rays (a lamp's rays in all) | 6 (250, a flat lamp 90) | 11 (500, 180) | 22 (1000, 360) |
+| A source's rays (a lamp's rays in all) | 6 (250, a flat lamp 90, an LED 100) | 11 (500, 180, 200) | 22 (1000, 360, 400) |
 | A fibre tip's rays | 3 | 5 | 10 |
 | Field grid points, a source's and a fibre tip's | 128 | 256 | 512 |
 | Power floor | 1% | 0.1% | 0.01% |
@@ -395,7 +395,8 @@ with $$\theta_\parallel$$ the beam's angle to the face's normal across and $$\th
 ### Sources
 
 <ul class="dx-cards">
-  <li><a class="free" href="/jek/docs/jekray/free-space/source/"><b>Source</b><small>A ray fan and a Gaussian beam: coherence, M², higher-order modes, pulses, fibre launch.</small></a></li>
+  <li><a class="free" href="/jek/docs/jekray/free-space/source/"><b>Source: CW and pulsed lasers</b><small>A ray fan and a Gaussian beam: coherence, M², higher-order modes, pulses, fibre launch.</small></a></li>
+  <li><a class="free" href="/jek/docs/jekray/free-space/led/"><b>LED</b><small>A flat glowing chip: its light spread over everything in front of it, in a band of wavelengths.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/lamp/"><b>Lamp</b><small>A point that shines all round: a lighthouse’s lamp, a bulb.</small></a></li>
 </ul>
 
@@ -426,11 +427,18 @@ with $$\theta_\parallel$$ the beam's angle to the face's normal across and $$\th
   <li><a class="free" href="/jek/docs/jekray/free-space/lens/"><b>Lens</b><small>Any number of surfaces in real glass: singlets, doublets, aspheres, cylinders, axicons.</small></a></li>
 </ul>
 
-### Splitting and polarisation
+### Beam splitters
 
 <ul class="dx-cards">
   <li><a class="free" href="/jek/docs/jekray/free-space/cube/"><b>Beam splitter</b><small>Non-polarising or polarising, with a coated diagonal.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/lens/#windows-and-plate-beam-splitters"><b>Plate beam splitter and window</b><small>A flat plate of glass with a coating on each face.</small></a></li>
+  <li><a class="free" href="/jek/docs/jekray/free-space/pellicle/"><b>Pellicle</b><small>A clear membrane a few microns thick, over a ring.</small></a></li>
+  <li><a class="free" href="/jek/docs/jekray/free-space/beam-sampler/"><b>Beam sampler</b><small>A wedged window that takes off a few percent of a beam.</small></a></li>
+</ul>
+
+### Polarisation
+
+<ul class="dx-cards">
   <li><a class="free" href="/jek/docs/jekray/free-space/waveplate/"><b>Waveplate</b><small>A retarder of any retardance and fast axis.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/polariser/"><b>Polariser</b><small>An ideal linear polariser.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/crystal/"><b>Crystal</b><small>Beam displacer, Wollaston prism or Glan–Taylor polariser.</small></a></li>
@@ -438,12 +446,17 @@ with $$\theta_\parallel$$ the beam's angle to the face's normal across and $$\th
   <li><a class="free" href="/jek/docs/jekray/free-space/isolator/"><b>Isolator</b><small>Polariser, 45° rotator, polariser.</small></a></li>
 </ul>
 
-### Shaping and filtering
+### Apertures
 
 <ul class="dx-cards">
-  <li><a class="free" href="/jek/docs/jekray/free-space/stop/"><b>Stop</b><small>Iris, slit, double slit, comb, knife edge or opaque disc.</small></a></li>
+  <li><a class="free" href="/jek/docs/jekray/free-space/stop/"><b>Stops</b><small>Iris, pinhole, slit, double slit, multiple slits, knife edge and opaque disc.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/block/"><b>Beam block</b><small>Ends a beam: all the light that meets it stops.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/mask/"><b>Mask</b><small>Any amplitude and delay as a formula: SLM patterns, vortex plates, ideal lenses.</small></a></li>
+</ul>
+
+### Filters and dispersion
+
+<ul class="dx-cards">
   <li><a class="free" href="/jek/docs/jekray/free-space/filter/"><b>Filter</b><small>Long-pass, short-pass, band-pass, ND, or a dichroic.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/grating/"><b>Grating</b><small>Reflecting or transmitting, each order a branch.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/prism/"><b>Prism</b><small>Right-angle, equilateral, or a window.</small></a></li>

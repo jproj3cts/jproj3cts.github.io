@@ -511,7 +511,9 @@ export const MASK_PRESETS = [
   ['agrating', 'Amplitude grating, 0.2 mm', 'step(sin(2*pi*x/0.2))', '0'],
 ];
 
-export const STOP_SHAPES = [['round', 'Iris'], ['slit', 'Slit'], ['double', 'Double slit'], ['comb', 'Slit comb'], ['knife', 'Knife edge'], ['disc', 'Opaque disc']];
+export const STOP_SHAPES = [['round', 'Iris'], ['slit', 'Slit'], ['double', 'Double slit'], ['comb', 'Multiple slits'], ['knife', 'Knife edge'], ['disc', 'Opaque disc']];
+/* what a stop is called: by its shape, and a round hole made as one in a foil a pinhole */
+export const stopName = el => el.pinhole ? 'Pinhole' : (STOP_SHAPES.find(s => s[0] === el.shape) || STOP_SHAPES[0])[1];
 /* The openings of a slit-like stop, as their centres along it: one, two, or a comb's worth */
 function stopSlitCentres(el) {
   if (el.shape === 'double') return [el.offset - el.sep / 2, el.offset + el.sep / 2];

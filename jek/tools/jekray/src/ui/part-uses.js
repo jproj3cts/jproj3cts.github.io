@@ -10,7 +10,9 @@ const USE_FILTER = 'filter select wavelength colour color band pass block';
 const USE_LINK = 'link connect another tab feedthrough continue';
 export const PART_USES = {
   // free space
-  source: USE_LASER + ' laser diode led lamp gaussian collimated point',
+  source: USE_LASER + ' laser diode gaussian collimated point continuous wave steady hene helium neon fan sun',
+  pulsed: USE_LASER + ' mode locked ultrafast femtosecond picosecond short pulse train ti sapphire chirp soliton',
+  ledchip: 'light source emit illuminate light emitting diode broadband incoherent lamp torch lambertian',
   mirror: 'reflect steer fold bounce turn mirror flat plane partly reflecting partial reflector output coupler plate beam splitter pick off',
   spherical: 'reflect focus diverge curved concave convex spherical mirror cavity telescope resonator expand',
   parabolic: 'reflect focus collimate parabola paraboloid parabolic mirror telescope no spherical aberration off axis oap 90 degrees ultrafast infrared',
@@ -36,7 +38,13 @@ export const PART_USES = {
   waveplate: 'rotate polarisation retarder half wave quarter wave circular set by a voltage liquid crystal retarder lcvr variable attenuator pockels',
   polariser: USE_POL + ' polarizer polariser block',
   block: 'beam block dump trap stop absorb terminate end safety stray reflection',
-  stop: 'aperture iris slit double slit comb grating knife edge block limit stop pinhole spatial filter clip clean edges beam dump obstacle card',
+  stop: 'aperture iris diaphragm stop limit clip clean edges round hole f number',
+  pinhole: 'aperture stop small hole spatial filter clean beam focus confocal',
+  slit: 'aperture single slit stop diffraction sinc spectrometer clip',
+  doubleslit: 'aperture double slit young two slits interference fringes stop',
+  multislit: 'aperture comb slits grating several many slits interference stop',
+  knife: 'aperture knife edge razor blade half plane measure beam width fresnel diffraction stop',
+  disc: 'aperture central obstruction obstacle stop block dark field arago poisson spot annular card',
   mask: 'aperture pattern formula custom block phase plate vortex diffraction mask',
   screen: 'view see image spot profile camera beam profile observe pattern ccd',
   lamp: 'light bulb lighthouse all round 360 omnidirectional point lamp shine every direction torch candle circular flat 2d plane fast',
@@ -145,7 +153,7 @@ export const PART_USES = {
    fibre and circuit palettes whose own long name (parts/*.js picker) says it, in brackets or after a colon, has none here */
 export const PART_DOES = {
   // free space
-  'source': 'Sends out a beam of light, of the wavelength, width and power you set.',
+  'source': 'Sends out a steady beam of light, of the wavelength, width and power you set.',
   'mirror': 'Reflects light. Set to reflect less than 100%, it lets the rest through.',
   'lens': 'Brings a beam to a focus, or makes a spreading one parallel.',
   'diverging': 'Spreads a beam out: a lens of negative focal length.',
@@ -159,6 +167,13 @@ export const PART_DOES = {
   'waveplate': 'Changes polarisation. As added it is a quarter-wave plate, which makes linear light circular; its retardance can be set.',
   'halfwave': 'Turns linear polarisation, by twice the angle between it and the plate’s axis.',
   'polariser': 'Passes the light polarised along its axis and stops the rest.',
+  'stop': 'Lets the middle of a beam through a round opening.',
+  'pinhole': 'Passes the middle of a focused spot and stops the rest, to clean a beam.',
+  'slit': 'Lets light through one narrow slit, and spreads it.',
+  'doubleslit': 'Two slits side by side, whose light makes Young’s fringes.',
+  'multislit': 'A row of slits, whose light adds into sharp orders.',
+  'knife': 'Covers one side of a beam with a straight edge.',
+  'disc': 'Blocks the middle of a beam and lets the rest past.',
   'mask': 'A pattern across the beam that dims or delays the light, written as formulas.',
   'screen': 'Shows where the light lands: its spot, its profile and its picture.',
   'grating': 'Fine ruled lines that send each wavelength off at its own angle.',
@@ -231,8 +246,8 @@ export const partTip = p => p.long + (PART_DOES[p.key] ? '\n' + PART_DOES[p.key]
 // the words a part is found by: its names, its palette and what it is for
 /* what a part is called at the bench where its own name is another: typed, it finds that part first (three letters or more,
    as "la" may be a lamp) */
-const PART_CALLED = { source: 'laser' };
-export const partCalled = (key, q) => q.length > 2 && (PART_CALLED[key] || '').startsWith(q.toLowerCase());
+const PART_CALLED = { source: ['laser', 'source'] };
+export const partCalled = (key, q) => q.length > 2 && (PART_CALLED[key] || []).some(w => w.startsWith(q.toLowerCase()));
 /* whether each of the words typed begins a word of a text, and is not only somewhere in one */
 export const beginsWord = (text, words) => { const T = ' ' + text.replace(/[^\p{L}\p{N}.]+/gu, ' '); return words.every(w => T.includes(' ' + w)); };
 export const partWords = (p, palName) => (p.short + ' ' + p.long + ' ' + (palName || '') + ' ' + (PART_USES[p.key] || '')).toLowerCase();

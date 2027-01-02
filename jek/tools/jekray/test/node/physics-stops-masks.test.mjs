@@ -28,6 +28,7 @@ test('a Gaussian beam loses to a mask what the mask takes out of it, and lands a
     ['a double slit', 'abs(abs(x)-0.125)<0.025', { shape: 'double', aperture: 0.05, sep: 0.25 }, DOUBLE],
     ['a 1 mm pinhole', 'circ(r/0.5)', { shape: 'round', aperture: 1 }, hole(0.5)],
     ['a 50 um pinhole', 'circ(r/0.025)', { shape: 'round', aperture: 0.05 }, hole(0.025)],
+    ['a 50 um pinhole, the part', 'circ(r/0.025)', { shape: 'round', pinhole: true, aperture: 0.05 }, hole(0.025)],
     ['a square hole', 'rect(x/0.5)*rect(y/0.5)', { shape: 'slit', aperture: 0.5, height: 0.5 }, SQUARE],
   ];
   for (const [what, amp, st, want] of shapes) {

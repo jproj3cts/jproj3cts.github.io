@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>767 changes</small></summary>
+<summary>3D benches, STL models and data export <small>772 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>The laser is two parts: a <b>CW laser</b> and a <b>Pulsed laser</b>, whose pulse is set in fs, ps or ns. Old benches open as they did.</li>
+<li>An <b>LED</b>: a flat glowing chip, its light spread over everything in front of it in a band of wavelengths that a prism or grating spreads out.</li>
+<li>The parts bar has <b>Beam splitters</b> and <b>Polarisation</b> as two tabs.</li>
+<li>The <b>Stop</b> is now seven parts: Iris, <b>Pinhole</b>, Slit, Double slit, Multiple slits, Knife edge and Opaque disc, each with only its own settings. They are under <b>Apertures</b> in the parts bar with the beam block and the mask; filters, gratings and prisms have a tab of their own. Stops in saved benches let through the same light as before.</li>
+<li>Each of them has a <b>mount</b> like the real one’s, under Holder in its panel: a lens mount for a pinhole or slits (a rotation mount too, to set the slits’ angle), a clamp on a knife edge’s back, a thin stem under an opaque disc and a finned heat sink behind an LED. A slit is drawn as the round plate it is traced as.</li>
 <li><b>Guided Labs</b>, under File: lessons that run on the bench, where a student places the parts, changes what the teacher allows, records readings and runs sweeps, then downloads the data, graphs and a picture of the setup for a report. Double-slit interference and the speed of light are built in, and you can make your own, with marked places or free placement. A teacher account keeps the labs it makes, and shares each as a link that students open without an account.</li>
 <li>JEKray’s <b>logo</b> opens its product page in a new tab, so your bench stays open.</li>
 <li><b>New bench</b> asks you to save only when there are unsaved changes.</li>
@@ -46,15 +51,15 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li><b>Side panels</b> widen by dragging their edge, and each part’s panel opens on the side you left it on.</li>
 <li><b>Undo</b> and <b>Redo</b> say what they did.</li>
 <li>A <b>screen’s plots</b> give the value at the pointer, with their keys clear of the curves, and the spot diagram fits its spot.</li>
+</ul>
+<details>
+<summary>Earlier changes <small>752</small></summary>
+<ul>
 <li>Parts <b>grouped</b> with their holders on stay mounted: each is still one part of the group, and Ungroup gives it back whole.</li>
 <li>A camera’s and a wavefront sensor’s <b>body</b> stops the light that misses the sensor, and is drawn on the bench at its size.</li>
 <li>A <b>balanced detector</b> shows + and − at its windows, gives its common-mode leak, and says when its output is clipped.</li>
 <li>A photodetector’s Readout says what share of the light <b>misses its chip</b>.</li>
 <li>Setting a waveplate, laser or mirror <b>by a signal</b> is always offered in its panel, which says what it needs.</li>
-</ul>
-<details>
-<summary>Earlier changes <small>747</small></summary>
-<ul>
 <li>A <b>wavefront sensor</b>’s figures and Zernike terms can be saved, and its picture keeps one scale while a sweep plays.</li>
 <li>Light built up in a <b>cavity</b> is given as so many times the light sent.</li>
 <li>Display › Field intensity on a <b>logarithmic</b> scale brings up weak beams: a reflection 22 dB down is drawn at 63% on 60 dB. It had widened each beam and left the weak ones dark.</li>

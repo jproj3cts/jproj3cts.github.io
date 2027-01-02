@@ -8,7 +8,7 @@ element: { palette: Free space, type: prism }
 
 <p class="dx-lead">A wedged window. Its front face is bare glass and takes off a few percent of a beam. Its back face is anti-reflection coated, and turned by the wedge so that the little it does reflect goes another way.</p>
 
-It is in the Splitting and polarisation group. It is a [prism](/jek/docs/jekray/free-space/prism/) part of the Window shape, and any window can be given the same settings.
+It is in the Beam splitters group. It is a [prism](/jek/docs/jekray/free-space/prism/) part of the Window shape, and any window can be given the same settings.
 
 ## The model
 

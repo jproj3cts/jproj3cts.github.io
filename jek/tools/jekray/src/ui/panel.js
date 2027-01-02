@@ -432,8 +432,14 @@ function paramBits(label, el, path, opts, id) {
   const sweeps = el.sweeps || (el.sweeps = {});
   const sw = sweeps[path], key = sweepKey(el, path);
   // (a sweep of it playing or rendering stops: looked for first, as pausing redraws the panel)
-  const inp = numInput(id, () => (notKept(el, path) ? undefined : getPath(el, path)), v => { const no = (el.locked && POSE.has(path) && lockedSays([el])) || reachRefused(el, path, v); if (no) return no; const H = opts.carry ? mateHold(el) : null; sweepTypedOver(el, path); setParam(el, path, v); mateFollow(H); },
+  // (opts.scale(v): the unit a value reads best in, { unit, k: how many of the setting's own it is }; kept while the box is typed in)
+  let S = null, inp0 = null;
+  const scaled = v => { if (opts.scale && (!S || document.activeElement !== inp0)) { S = opts.scale(v); if (inp0) inp0.dataset.unit = S.unit; } return S ? +(v / S.k).toPrecision(12) : v; };
+  const inp = numInput(id, () => (notKept(el, path) ? undefined : scaled(getPath(el, path))), v => { if (S) v = +(v * S.k).toPrecision(12); const no = (opts.refuse && opts.refuse(v)) || (el.locked && POSE.has(path) && lockedSays([el])) || reachRefused(el, path, v); if (no) return no; const H = opts.carry ? mateHold(el) : null; sweepTypedOver(el, path); setParam(el, path, v); mateFollow(H); },
     Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null, pause: el.type === 'elec' && el.kind === 'servo' && !POSE.has(path) ? SERVO_PAUSE : 0 }, opts));
+  inp0 = inp;
+  if (S) inp.dataset.unit = S.unit;
+  if (opts.scale) inp.addEventListener('blur', () => syncPanel());
   if (opts.unit) inp.dataset.unit = opts.unit;
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');
@@ -532,6 +538,7 @@ export function propTable(el, rows) {
     const row = h('div', { class: 'rt-pt-row' + (P.sw ? ' swept' : ''), title: r.title },
       h('label', { class: 'rt-pt-name', for: id, 'data-aside': r.aside }, r.name, r.unit ? h('span', { class: 'rt-sr' }, ' (' + r.unit + ')') : null),
       P.inp, h('span', { class: 'rt-pt-unit' }, r.unit || ''), P.toggle || h('span'));
+    if (r.opts && r.opts.scale) bindSync(row, () => { sayText(row.querySelector('.rt-pt-unit'), P.inp.dataset.unit); sayText(row.querySelector('label .rt-sr'), ' (' + P.inp.dataset.unit + ')'); });
     if ('dflt' in r) bindSync(row, () => { const v = getPath(el, r.path); row.classList.toggle('dflt', v === r.dflt || (v === undefined || v === null || v === 0) && (r.dflt === null || r.dflt === 0)); });
     // a count that follows the bench's accuracy until it is typed in (r.auto: does it follow now; r.onEdit: it was typed)
     fitBox(P.inp);

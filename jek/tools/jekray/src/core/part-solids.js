@@ -96,6 +96,22 @@ export function latheTris(prof, n = 48) {
   return Float32Array.from(T);
 }
 
+/* a stop's plate, a disc b in radius and t thick, between lo and hi across it: the whole of that strip, or (h) only what
+   is over and under an opening h either side of the middle */
+function plateStrip(lo, hi, b, t, h = 0) {
+  const T = [], n = Math.max(1, Math.ceil(24 * (hi - lo) / b)), up = y => Math.sqrt(Math.max(0, b * b - y * y));
+  for (const [f, g] of h ? [[() => h, y => Math.max(h, up(y))], [y => Math.min(-h, -up(y)), () => -h]] : [[y => -up(y), up]]) {
+    const P = (x, y, w) => [x, y, w(y)];
+    for (let i = 0; i < n; i++) {
+      const p = lo + (hi - lo) * i / n, q = lo + (hi - lo) * (i + 1) / n;
+      quadT(T, P(t / 2, p, f), P(t / 2, q, f), P(t / 2, q, g), P(t / 2, p, g)); quadT(T, P(-t / 2, p, f), P(-t / 2, p, g), P(-t / 2, q, g), P(-t / 2, q, f));
+      quadT(T, P(-t / 2, p, g), P(t / 2, p, g), P(t / 2, q, g), P(-t / 2, q, g)); quadT(T, P(-t / 2, p, f), P(-t / 2, q, f), P(t / 2, q, f), P(t / 2, p, f));
+    }
+    quadT(T, P(-t / 2, lo, f), P(t / 2, lo, f), P(t / 2, lo, g), P(-t / 2, lo, g)); quadT(T, P(-t / 2, hi, f), P(-t / 2, hi, g), P(t / 2, hi, g), P(t / 2, hi, f));
+  }
+  return Float32Array.from(T);
+}
+
 /* A free-space part's body, as the 3D view shows it: its pieces, each { T: triangles, c: its colour ('#rrggbb'; null:
    the part's own, asked of the page), glass: see-through }. null for a part with no body to draw (a link plane, a
    particle) or one drawn its own way (a mirror: mirrorSolid; an imported body: its mesh). */
@@ -112,8 +128,11 @@ export function partSolids(el) {
     case 'stop': {
       const b = el.outer / 2;
       if (el.shape === 'round') return [piece(sagSolidTris(() => 0.75, b, -0.75, { hole: Math.min(b * 0.98, el.aperture / 2) }).T, '#3a4147')];
-      if (el.shape === 'disc') return [piece(discTris(1.5, el.aperture / 2), '#3a4147')];
-      return stopBlades(el).map(([lo, hi]) => piece(boxTris(-0.75, 0.75, lo, hi, -b, b), '#3a4147'));
+      if (el.shape === 'disc') { const T = discTris(1.5, el.aperture / 2); for (let i = 1; i < T.length; i += 3) T[i] += el.offset; return [piece(T, '#3a4147')]; }
+      // (a disc of its outer size, as the trace has it: what is left of it beside its openings, and over and under ones of a height)
+      const bl = stopBlades(el).sort((p, q) => p[0] - q[0]), hz = el.shape !== 'knife' && el.height > 0 ? el.height / 2 : 0, out = bl.map(([lo, hi]) => piece(plateStrip(lo, hi, b, 1.5), '#3a4147'));
+      if (hz && hz < b) { let y = -b; for (const [lo, hi] of [...bl, [b, b]]) { if (lo > y + 1e-6) out.push(piece(plateStrip(y, lo, b, 1.5, hz), '#3a4147')); y = Math.max(y, hi); } }
+      return out;
     }
     case 'screen': {
       const [s] = elementSurfaces(el), sg = solidSag(s);

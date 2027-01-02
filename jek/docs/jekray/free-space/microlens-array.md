@@ -8,7 +8,7 @@ element: { palette: Free space, type: prism }
 
 <p class="dx-lead">A plate whose front face is the same small lens over and over, on square cells with no gap between them. Each lenslet focuses the light that falls on it to its own spot.</p>
 
-It is in the Shaping and filtering group. It is a [prism](/jek/docs/jekray/free-space/prism/) part of the Window shape, with lenslets on the face towards its angle.
+It is in the Filters and dispersion group. It is a [prism](/jek/docs/jekray/free-space/prism/) part of the Window shape, with lenslets on the face towards its angle.
 
 ## The model
 

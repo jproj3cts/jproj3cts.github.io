@@ -1,3 +1,4 @@
+import { isLedChip, ledPieces } from './led-chip.js';
 import { kinTurn } from './holders.js';
 import { laserHoused, laserModule, laserPieces, laserStand } from './laser-housing.js';
 import { blockPieces } from './part-solids.js';
@@ -37,21 +38,22 @@ export function rotatorHousingParts(doc) {
 }
 /* a laser's housing and the posts under it (core/laser-housing.js), one opaque solid for the trace, met in the same way. A
    plain module too where it stands in its holder, whose clamp is solid already. One in no holder is where light starts and
-   no more: a bench sketched without mounts may have it inside a cavity, or against another part. */
+   no more: a bench sketched without mounts may have it inside a cavity, or against another part. An LED's package is met
+   so too (core/led-chip.js), in a holder or not. */
 const lasers = new Map();
 export function laserHousingParts(doc) {
   const out = []; let held = null;
   for (const el of doc.elements || []) {
-    const own = laserHoused(el);
+    const led = isLedChip(el), own = led || laserHoused(el);
     if (!own) {
       if (!el.group || !laserModule(el)) continue;
       if (!held) held = new Set(doc.elements.filter(e => e.stock && e.group).map(e => e.bench + '|' + e.group));
       if (!held.has(el.bench + '|' + el.group)) continue;
     }
-    const z = el.z !== undefined ? el.z : 75, k = JSON.stringify([el.body, el.bodyL, el.bodyW, el.bodyH, el.bodyB, el.width, z, !!(el.tip || el.roll)]);
+    const z = el.z !== undefined ? el.z : 75, k = JSON.stringify([el.body, el.bodyL, el.bodyW, el.bodyH, el.bodyB, el.width, z, !!(el.tip || el.roll), led ? el.lampD : 0]);
     let M = lasers.get(k);
     if (!M) {
-      const S = own ? laserStand(el, z) : null, Ts = laserPieces(el).concat(S || []).map(p => p.T), T = new Float32Array(Ts.reduce((a, t) => a + t.length, 0));
+      const S = own && !led ? laserStand(el, z) : null, Ts = (led ? ledPieces(el) : laserPieces(el)).concat(S || []).map(p => p.T), T = new Float32Array(Ts.reduce((a, t) => a + t.length, 0));
       let n = 0; for (const t of Ts) { T.set(t, n); n += t.length; }
       // (a mesh is kept about its bounding box's middle: where that is from the source)
       const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];

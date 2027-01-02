@@ -1,8 +1,8 @@
 import { fmtNum } from '../../core/format.js';
 import { V } from '../../state/project.js';
-import { STOP_SHAPES, frame, stopBlades, stopSlitLike } from '../../core/mask.js';
+import { frame, stopBlades, stopName, stopReach, stopSlitLike } from '../../core/mask.js';
 import { ctx, pathLocal, selInk, PLATE_HALF } from '../render.js';
-import { panel, param, selectField, readRow } from '../panel.js';
+import { panel, propTable } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 
 /* Stop on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/stop.js */
@@ -17,33 +17,35 @@ function drawStop(el, sel) {
   }
 }
 
+const STOP_SAYS = {
+  round: 'A round opening.',
+  pinhole: 'A small round hole. At the focus of a lens it passes the middle of the spot and stops what scatters round it: a spatial filter.',
+  slit: 'One slit, upright across the bench plane.',
+  double: 'Two slits the same width.',
+  comb: 'Evenly spaced slits the same width.',
+  knife: 'A straight edge that covers one side.',
+  disc: 'An opaque disc, open all round it.',
+};
 function stopPanel(el) {
-  panel.append(h('h3', null, 'Stop'));
-  const rows = h('div', { class: 'rt-rows' },
-    selectField('Shape', STOP_SHAPES, () => el.shape, v => {
-      el.shape = v;
-      // slits that would overlap their neighbours get a width that leaves them apart
-      if (v === 'double' && el.aperture >= el.sep) el.aperture = +(el.sep / 4).toPrecision(3);
-      if (v === 'comb' && el.aperture >= el.pitch) el.aperture = +(el.pitch / 2).toPrecision(3);
-    }, { wide: true }));
-  const s = el.shape;
-  if (s !== 'knife') rows.append(param(s === 'disc' ? 'Block diameter (mm)' : stopSlitLike(el) ? 'Slit width (mm)' : 'Clear aperture (mm)', el, 'aperture'));
-  if (s === 'double') rows.append(param('Separation (mm)', el, 'sep'));
-  if (s === 'comb') rows.append(param('Pitch (mm)', el, 'pitch'), param('Number of slits', el, 'count'));
-  rows.append(param(s === 'knife' ? 'Edge position (mm)' : 'Offset (mm)', el, 'offset'));
-  if (stopSlitLike(el)) rows.append(param('Height (mm)', el, 'height', { blank: 0, placeholder: 'unlimited', fmt: v => v ? fmtNum(v) : '' }));
-  if (s === 'knife') rows.append(selectField('Covers', [['1', 'The side above the edge'], ['-1', 'The side below the edge']],
-    () => String(el.side), v => { el.side = +v; }));
-  rows.append(param('Outer size (mm)', el, 'outer'));
-  // what it leaves open: an iris's circle, a slit of a set height
-  rows.append(readRow({ name: 'Open area', unit: 'mm\u00b2', title: 'The area light can pass: an iris\u2019s circle, or a slit\u2019s width times its height where it has one.',
-    read: () => (s === 'round' ? String(+(Math.PI * el.aperture * el.aperture / 4).toPrecision(4)) : stopSlitLike(el) && s !== 'double' && s !== 'comb' && el.height > 0 ? String(+(el.aperture * el.height).toPrecision(4)) : null) }));
-  panel.append(rows);
-  panel.append(h('p', { style: 'margin-top:0.6rem' }, 'An opaque plate of the outer size. Rays through an opening carry on untouched; anything striking a blade stops there. The offset moves the opening (or the pair of slits, the comb, the edge or the block) along the stop. A double slit\u2019s separation and a comb\u2019s pitch run centre to centre; a slit\u2019s height is its length out of the bench plane, blank for unlimited. Out of the bench plane an iris and a block are circles and slits run to their height, which matters to the diffracted field: the beam\u2019s reference ray passes through the blades, so the stop acts as a mask on the field wherever it sits across the beam. Sweep the width to watch a system vignette, or the separation to walk Young\u2019s fringes.'));
+  const s = el.shape, slits = stopSlitLike(el);
+  panel.append(h('h3', null, stopName(el)), propTable(el, [
+    s === 'knife' ? null : { name: s === 'disc' ? 'Disc diameter' : slits ? 'Slit width' : el.pinhole ? 'Hole diameter' : 'Opening diameter', path: 'aperture', unit: 'mm' },
+    s === 'double' ? { name: 'Separation', path: 'sep', unit: 'mm', title: 'Centre to centre' } : null,
+    s === 'comb' ? { name: 'Pitch', path: 'pitch', unit: 'mm', title: 'Centre to centre' } : null,
+    s === 'comb' ? { name: 'Number of slits', path: 'count' } : null,
+    slits ? { name: 'Height', path: 'height', unit: 'mm', opts: { blank: 0, placeholder: 'unlimited', fmt: v => (v ? fmtNum(v) : '') }, title: 'Its length out of the bench plane; empty: unlimited' } : null,
+    { name: s === 'knife' ? 'Edge position' : 'Offset', path: 'offset', unit: 'mm', dflt: 0, title: 'Along the part, from its middle' },
+    s === 'knife' ? { name: 'Covers', choose: [['1', 'Above the edge'], ['-1', 'Below the edge']], get: () => String(el.side), set: v => { el.side = +v; } } : null,
+    // (a disc has no plate round it)
+    s === 'disc' ? null : { name: 'Outer size', path: 'outer', unit: 'mm' },
+    // what it leaves open: a round hole, or a slit of a set height
+    { name: 'Open area', unit: 'mm\u00b2', title: 'The area light can pass: a round hole, or a slit\u2019s width times its height where it has one.',
+      read: () => (s === 'round' ? String(+(Math.PI * el.aperture * el.aperture / 4).toPrecision(4)) : s === 'slit' && el.height > 0 ? String(+(el.aperture * el.height).toPrecision(4)) : null) }]));
+  panel.append(h('p', { style: 'margin-top:0.6rem' }, STOP_SAYS[el.pinhole ? 'pinhole' : s] + ' Light that meets the ' + (s === 'disc' ? 'disc' : s === 'knife' ? 'blade' : 'plate') + ' stops there; the rest carries on, and spreads from the edge in the diffracted field.'));
   panel.append(h('div', { class: 'rt-readout', 'data-readout': 'stop' }));
 }
 
-const hitStop = (el, lx, ly, tol) => Math.abs(lx) <= tol + 0.2 && Math.abs(ly) <= el.outer / 2 + tol;
+const hitStop = (el, lx, ly, tol) => Math.abs(lx) <= tol + 0.2 && Math.abs(ly) <= stopReach(el) + tol;
 
 export const STOP_UI = {
   draw: drawStop, hit: hitStop, panel: stopPanel, rank: 1,

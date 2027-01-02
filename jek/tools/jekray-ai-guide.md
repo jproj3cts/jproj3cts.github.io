@@ -170,14 +170,14 @@ A light source: a fan of rays and, its field starting from a Gaussian beam or fr
 | splitPath | `0` | mm of extra fibre before this launch, against the other. |
 | lineshape | `"lorentz"` | "lorentz" or "gauss": the laser line’s shape, with coh. |
 | cmode | `"single"` | "single" (one frequency: every path interferes), "line" (a line of its own, from coh and lineshape) or "broad" (incoherent, broadband light of bandwidth bw: only near-equal paths interfere). |
-| bw | `40` | bandwidth in nm (FWHM), with cmode "broad": the coherence length is wavelength² / bw. |
+| bw | `40` | bandwidth in nm (FWHM), with cmode "broad": the coherence length is wavelength² / bw. An LED’s (20 left out) is traced as real wavelengths. |
 | m2 | `1` | beam quality M² ≥ 1. |
 | tem | `"gauss"` | "gauss" (TEM00), "hg" (a Hermite–Gauss mode HG_mn) or "lg" (a Laguerre–Gauss mode LG_pl, a vortex of charge l when l ≠ 0), built on a Gaussian of waist w0; a higher-order mode uses the 2D field model and ignores m2. |
 | hm | `1` | HG m: nodes across the beam in the bench plane, 0–10. |
 | hn | `0` | HG n: nodes out of the bench plane, 0–10. |
 | lp | `0` | LG p: radial order (rings), 0–10. |
 | ll | `1` | LG l: vortex charge, −10 to 10; its phase is a delay of l·theta/2π waves, as a vortex mask of charge l writes it. |
-| tau | `0` | fs: a mode-locked laser’s pulse duration (intensity FWHM at its transform limit); 0 for a continuous laser. Its bandwidth then sets coh. |
+| tau | `0` | fs: a mode-locked laser’s pulse duration (intensity FWHM at its transform limit); 0 for a continuous laser. Above 0 the source is a Pulsed laser, otherwise a CW laser. Its bandwidth then sets coh. |
 | pshape | `"sech2"` | "sech2" or "gauss": the pulse’s shape. |
 | rep | `80` | MHz: the repetition rate (power is the average power). |
 | gdd0 | `0` | fs²: the chirp the pulse leaves the laser with (0 at its transform limit). |
@@ -252,7 +252,7 @@ A screen: records the rays and the field arriving on its face, and gives spot si
 
 ### "stop": Stop
 
-An aperture: iris, slit, double slit, slit comb, knife edge or opaque disc.
+An aperture: iris, pinhole, slit, double slit, multiple slits, knife edge or opaque disc.
 
 **angle:** its normal: 0 for a beam travelling ±x (the blades then lie along y).
 
@@ -262,8 +262,8 @@ An aperture: iris, slit, double slit, slit comb, knife edge or opaque disc.
 | outer | `25.4` | mm: the plate’s diameter (an opaque disc has none: its aperture is its diameter). |
 | shape | `"round"` | one of the stop shapes below. |
 | sep | `0.5` | mm: a double slit’s centre-to-centre separation. |
-| pitch | `0.2` | mm: a slit comb’s pitch. |
-| count | `5` | a comb’s number of slits, 2 to 400. |
+| pitch | `0.2` | mm: the pitch of multiple slits. |
+| count | `5` | the number of multiple slits, 2 to 400. |
 | offset | `0` | mm: the opening’s centre along the stop. |
 | height | `0` | mm: a slit’s height out of the plane (0 unlimited). |
 | side | `1` | 1 or −1: which side a knife edge covers. |
@@ -1246,7 +1246,7 @@ Custom component is experimental. To add or edit one, enable it under Settings �
 
 **Prism shapes**: "right" (Right-angle prism), "equilateral" (Equilateral prism), "window" (Window), "dove" (Dove prism), "penta" (Pentaprism), "amici" (Amici roof prism), "pellin" (Pellin–Broca prism), "polygon" (Polygon (its corners)).
 
-**Stop shapes**: "round" (Iris), "slit" (Slit), "double" (Double slit), "comb" (Slit comb), "knife" (Knife edge), "disc" (Opaque disc).
+**Stop shapes**: "round" (Iris), "slit" (Slit), "double" (Double slit), "comb" (Multiple slits), "knife" (Knife edge), "disc" (Opaque disc).
 
 **Filter types** ("ftype"): "longpass" (Long-pass), "shortpass" (Short-pass), "bandpass" (Band-pass), "nd" (Neutral density).
 

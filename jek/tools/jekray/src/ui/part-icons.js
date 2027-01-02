@@ -13,6 +13,8 @@ const IC_PAIR = icP('M11 4a5 5 0 0 1 0 10zM11 18a5 5 0 0 1 0 10zM16 9h5v4M16 23h
 export const PART_ICONS = {
   /* free space */
   'source': icP('M3 11h15v10H3zM18 13.5h2.5v5H18') + icA('M23 16h7'),
+  'pulsed': icP('M2 11h13v10H2zM15 13.5h2.5v5H15') + icA('M19 20h2c1.8 0 1.700-11 3-11s1.200 11 3 11h3'),
+  'ledchip': icP('M6 8h5v16H6zM2 12h4M2 20h4') + icG('M11 12h2.5v8H11z') + icA('M17 16h13M16.500 11.500L25 5.500M16.500 20.500L25 26.500'),
   'lamp': icG('M13.5 19.5a6.5 6.5 0 1 1 5 0z') + icP('M13.5 19.5v5h5v-5M14.5 27.5h3') + icA('M16 4V1.5M7.8 6.8L6 5M24.2 6.8L26 5M6 14H3M26 14h3'),
   'screen': icP('M18 8l8-4v20l-8 4z') + icA('M3 16h13') + '<ellipse class="dot" cx="22" cy="16" rx="1.5" ry="2.8"/>',
   'phosphor': icP('M9 4h14v17H9zM14 21v7h4v-7') + icO(16, 12.5, 1.8, 'dot') + icA('M16 7.2v2M16 15.8v2M10.7 12.5h2M19.3 12.5h2M12.3 8.8l1.4 1.4M18.3 14.8l1.4 1.4M19.7 8.8l-1.4 1.4M13.7 14.8l-1.4 1.4'),
@@ -48,6 +50,12 @@ export const PART_ICONS = {
   'faraday': icG('M8 10h16v14H8z') + icD('M9 5h13M19 2.5L22 5l-3 2.5') + icA('M1 17h7M24 17h7M12 19a4.2 4.2 0 1 1 7.5 .600M20.8 16.8l-1.3 3-3-1.3'),
   'isolator': icG('M6 9h20v14H6z') + icP('M22 12v8') + icA('M1 16h5M10 16h9M15.8 12.8L19 16l-3.2 3.2M26 16h5'),
   'stop': icO(16, 16, 12) + icP('M13 11h6l3 5-3 5h-6l-3-5zM13 11l8.5-5.6M19 11l9 3.2M22 16l1 9.5M19 21l-8.5 5.6M13 21l-9-3.2M10 16L9 6.5') + icO(16, 16, 2, 'dot'),
+  'pinhole': icP('M11 5h10v22H11z') + icA('M2 9l14 7 14-7M2 23l14-7 14 7') + icO(16, 16, 1.6, 'dot'),
+  'slit': icP('M5 5h8.5v22H5zM18.5 5H27v22h-8.5z') + icA('M16 7v18'),
+  'doubleslit': icP('M4 5h7v22H4zM14.5 5h3v22h-3zM21 5h7v22h-7z') + icA('M12.75 8v16M19.25 8v16'),
+  'multislit': icP('M4 5h24v22H4z') + icA('M8 9v14M12 9v14M16 9v14M20 9v14M24 9v14'),
+  'knife': icP('M13 16h6v12h-6zM13 16l6-3v3') + icA('M2 8h28M2 12h28') + icD('M2 20h8M2 24h8'),
+  'disc': '<circle class="ink" cx="16" cy="16" r="5"/>' + icA('M2 7h28M2 25h28M2 16h7'),
   'block': icP('M17 6h10v20H17z') + icD('M17 13l7-7M17 20L27 10M18 26l9-9') + icA('M2 16h11M9.5 12.5L13 16l-3.5 3.5'),
   'mask': icP('M12 3v8M12 14v4M12 21v8') + icA('M2 12.5h6M2 19.5h6M15.5 9.5a4 4 0 0 1 0 6M15.5 16.5a4 4 0 0 1 0 6M20.5 8a11 11 0 0 1 0 16M25.5 6a16 16 0 0 1 0 20'),
   'filter': icG('M13 4h6v24h-6z') + icA('M2 16h28') + icB('M2 10.5h11M2 21.5h11'),

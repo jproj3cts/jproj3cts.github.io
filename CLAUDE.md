@@ -16,9 +16,12 @@ Several people work on this repository, each with their own Claude sessions. The
   to push to `main` directly or to get round the protection. The owner may push to `main`, and in the owner's own
   sessions asks first every time (an earlier "yes" does not carry over).
 - Before a pull request is merged, merge `origin/main` into the branch (never rebase or force-push a shared branch),
-  rebuild, re-run the full suite, and report the counts in the pull request.
+  rebuild, push, and report CI's counts for that commit in the pull request. CI's run is the full suite (below).
 - CI (`.github/workflows/tests.yml`) runs the build/docs checks, the Node and browser suites and the API tests on pushes to
-  `main` and `claude/**` and on every pull request, with JEKray's tests shared out over machines (`test/ci-parts.mjs`). Still run the suites locally before pushing.
+  `main` and `claude/**` and on every pull request, with JEKray's tests shared out over machines (`test/ci-parts.mjs`).
+  **CI is the full suite** (owner, 2 Jan 2027): locally, run the tests a change touches (`node test/run.mjs`, or `--areas`) before pushing, and push the finished work once, for
+  CI to run everything; a full run on one machine takes over an hour and is not needed. Nothing goes to `main` until CI is green on the commit. A check that fails on CI by its timing is run
+  again by itself on a quiet machine, never skipped or loosened.
 - **Commit as the person whose session it is.** Before the first commit of a session, set `git config user.name` and
   `git config user.email` to that person's own GitHub name and noreply address (the owner's: `jproj3cts`,
   `114860885+jproj3cts@users.noreply.github.com`). Never commit under someone else's name. Commit messages carry no
@@ -260,7 +263,7 @@ new sections with `propTable`. When adding to a panel:
    Release notes page, `jek/docs/jekray/release-notes.md`; both generated). Bump `APP_VERSION` in `ui/news.js` for a release.
 
 ## Running the tests (from `jek/tools/jekray`)
-- `node test/run.mjs` — what the working tree touches; `--areas fibre,io`; `--full` (everything, ~7 min, Node + the
+- `node test/run.mjs` — what the working tree touches; `--areas fibre,io`; `--full` (everything, over an hour on one machine: CI does this; Node + the
   browser suite in Playwright; Chromium is at `/opt/pw-browsers/chromium`). Every fifth run is made a full one.
   `--full --part 2/4` is one of CI's shares, weighed by `test/weights.json` (a new test needs no entry).
 - `node --test test/node/<file>.test.mjs` for one file. `build.test.mjs` fails until the page is rebuilt.

@@ -119,7 +119,7 @@
     {
      "k": "bw",
      "def": "40",
-     "meaning": "bandwidth in nm (FWHM), with cmode \"broad\": the coherence length is wavelength² / bw."
+     "meaning": "bandwidth in nm (FWHM), with cmode \"broad\": the coherence length is wavelength² / bw. An LED’s (20 left out) is traced as real wavelengths."
     },
     {
      "k": "m2",
@@ -154,7 +154,7 @@
     {
      "k": "tau",
      "def": "0",
-     "meaning": "fs: a mode-locked laser’s pulse duration (intensity FWHM at its transform limit); 0 for a continuous laser. Its bandwidth then sets coh."
+     "meaning": "fs: a mode-locked laser’s pulse duration (intensity FWHM at its transform limit); 0 for a continuous laser. Above 0 the source is a Pulsed laser, otherwise a CW laser. Its bandwidth then sets coh."
     },
     {
      "k": "pshape",
@@ -401,7 +401,7 @@
   },
   "stop": {
    "label": "Stop",
-   "what": "An aperture: iris, slit, double slit, slit comb, knife edge or opaque disc.",
+   "what": "An aperture: iris, pinhole, slit, double slit, multiple slits, knife edge or opaque disc.",
    "angle": "its normal: 0 for a beam travelling ±x (the blades then lie along y).",
    "fields": [
     {
@@ -427,12 +427,12 @@
     {
      "k": "pitch",
      "def": "0.2",
-     "meaning": "mm: a slit comb’s pitch."
+     "meaning": "mm: the pitch of multiple slits."
     },
     {
      "k": "count",
      "def": "5",
-     "meaning": "a comb’s number of slits, 2 to 400."
+     "meaning": "the number of multiple slits, 2 to 400."
     },
     {
      "k": "offset",

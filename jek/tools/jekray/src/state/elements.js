@@ -1,3 +1,4 @@
+import { LED_BACK, isLedChip, ledHalf } from '../core/led-chip.js';
 import { diodeById } from '../core/det-pair.js';
 import { normTable } from '../core/bench-size.js';
 import { laserHoused, laserModule } from '../core/laser-housing.js';
@@ -19,7 +20,7 @@ import { allFibres, allParts, normCoat, normMat, partitionParts, project, select
 import { ensureBenches } from './tabs.js';
 import { ACCURACIES, accuracyNew, normAccCustom } from './accuracy.js';
 import { loadGen, setLoadGen, sourceLines, tippable, zOf } from '../engines/trace.js';
-import { holderAdj, holderBodies, holderHold, holderKey, holderRide, kinLimit, kinShift } from '../core/holders.js';
+import { holderStyleOf, holderAdj, holderBodies, holderHold, holderKey, holderRide, kinLimit, kinShift } from '../core/holders.js';
 import { SWEEP_STEPS_MAX, getPath } from './params.js';
 import { applyFibre } from '../engines/fibre-face.js';
 import { CONNS, FC, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
@@ -330,7 +331,7 @@ export function holderPost(o) {
 function seatHolder(H) {
   const o = H.optic, stock = H.bodies.filter(b => b.stock);
   if (!stock.length) { if (o.held) delete o.held; return { x: o.x, y: o.y, z: zOf(o), angle: o.angle || 0, pose: null }; }
-  const style = H.style = stock[0].stock.style, mount = stock.find(b => b.stock.piece === 'mount');
+  const mount = stock.find(b => b.stock.piece === 'mount'), style = H.style = holderStyleOf(o, stock[0].stock.style, !!mount);
   holderHold(o, style);
   const kind = stock[0].stock.kind, poseNow = tilt => ({ tilt, tip: o.tip || 0, roll: kind === 'ring' ? 0 : o.roll || 0 });
   const kinOf = m => (style === 'kin' && m && m.stock.pivot && m.stock.at ? m.stock.pivot : null);
@@ -579,8 +580,27 @@ function lampConeDirs(el, N) {
   dirs.share = band > 0 ? Math.min(1, 2 * Math.PI * (1 - c0) * (dirs.length / N) / band) : 0;
   return dirs;
 }
+/* An LED's rays: light leaving a flat square chip evenly bright from every side (Lambertian). Each ray starts from a point of
+   the chip (an even two-dimensional sequence over its square) and goes out in front of it, its direction spread by the
+   share of light a flat face sends that way, as the cosine from its normal (an even spiral over the disc of sines), so
+   each carries the same power. In a housing, those through its opening, sin\u00b2 of its half-angle being their share. */
+function ledRays(el, N, z0) {
+  const out = [], half = el.lampD / 2, a = (el.angle || 0) * Math.PI / 180, e = (el.tip || 0) * Math.PI / 180, r = (el.roll || 0) * Math.PI / 180, GA = Math.PI * (3 - Math.sqrt(5));
+  const n = [Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)], h0 = [-Math.sin(a), Math.cos(a), 0], v0 = [-Math.cos(a) * Math.sin(e), -Math.sin(a) * Math.sin(e), Math.cos(e)];
+  const h = h0.map((q, i) => q * Math.cos(r) + v0[i] * Math.sin(r)), v = v0.map((q, i) => q * Math.cos(r) - h0[i] * Math.sin(r));
+  const most = el.lampCone > 0 ? Math.sin(Math.min(90, el.lampCone / 2) * Math.PI / 180) : 1;
+  if (el.lampCone > 0) out.share = most * most;
+  for (let i = 0; i < N; i++) {
+    const st = most * Math.sqrt((i + 0.5) / N), ct = Math.sqrt(1 - st * st), ph = i * GA, p = st * Math.cos(ph), q = st * Math.sin(ph);
+    const s = (((0.5 + i * 0.7548776662466927) % 1) * 2 - 1) * half, t = (((0.5 + i * 0.5698402909980532) % 1) * 2 - 1) * half;
+    const d = [0, 1, 2].map(k => n[k] * ct + h[k] * p + v[k] * q), P = [0, 1, 2].map(k => h[k] * s + v[k] * t + d[k] * 1e-7);
+    out.push([el.x + P[0], el.y + P[1], z0 + P[2], Math.atan2(d[1], d[0]), Math.asin(Math.max(-1, Math.min(1, d[2])))]);
+  }
+  return out;
+}
 export function lampRaysOf(el) {
   const N = Math.max(1, Math.round(el.rays || 1)), a0 = (el.angle || 0) * Math.PI / 180, z0 = isFinite(el.z) && el.z !== null ? +el.z : BEAM_Z;
+  if (isLedChip(el)) return ledRays(el, N, z0);
   if (el.lampCone > 0) return lampRaysAlong(el, lampConeDirs(el, N), z0);
   // rings each way: as set, or (0) as many as space the rays about as far apart up as round: the band's area 4π sin(elev)
   const eR = (el.elev || 0) * Math.PI / 180, R = el.elev > 0 ? (el.rings > 0 ? el.rings : Math.max(1, Math.round(eR / Math.sqrt(4 * Math.PI * Math.sin(eR) / N)))) : 0, lev = [];
@@ -848,5 +868,5 @@ export const detR = el => Math.max(el.length / 2 + 1.5, 4);
 
 /* a source's body, in mm on the bench (so it zooms with everything else): its length and its half-width. A laser module
    60 mm long and 11 across (as the common tube modules are), or wide enough for a beam wider than 8; or a chip's die a millimetre deep, none (a point of light in a device), or a housing at its own size (core/laser-housing.js) */
-export const srcBody = el => laserHoused(el) ? { L: el.bodyL, hw: el.bodyW / 2, housed: true } : el.body === 'none' ? { L: 0.2, hw: Math.max(el.width / 2, 0.3), none: true }
+export const srcBody = el => isLedChip(el) ? { L: -LED_BACK, hw: ledHalf(el), chip: true } : laserHoused(el) ? { L: el.bodyL, hw: el.bodyW / 2, housed: true } : el.body === 'none' ? { L: 0.2, hw: Math.max(el.width / 2, 0.3), none: true }
   : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : laserModule(el) || { L: 60, hw: Math.max(el.width / 2 + 1.5, 5.5) };

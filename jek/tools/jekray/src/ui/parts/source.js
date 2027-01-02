@@ -3,14 +3,14 @@ import { FIBRE_NG, cohGamma, lagOf, splitChain, splitRoot } from '../../core/coh
 import { applyPulse, gsmModes, m2Of } from '../../core/pulses.js';
 import { fanFromGauss, isHigherMode, lgComps, modeM2 } from '../../core/beams-hom.js';
 import { wavelengthColour } from '../../core/colour.js';
-import { V, project } from '../../state/project.js';
+import { V, project, pulsedSource } from '../../state/project.js';
 import { laserHoused, laserLabels, laserSet, laserUnder, letteringInk, paintLaserWarning } from '../../core/laser-housing.js';
 import { holderKind } from '../../core/holders.js';
 import { checkpoint } from '../tabs.js';
 import { getEl, holderOf, lampFootprint, lampRaysOf, lightOf, srcBody } from '../../state/elements.js';
 import { frame, toWorld } from '../../core/mask.js';
 import { RAY_PATTERNS, rayPattern, sourceLines, zOf } from '../../engines/trace.js';
-import { ctx, drawHorn, getCss, bodyText, partsBw, pathLocal, selInk, sx, sy, untinted } from '../render.js';
+import { ctx, drawHorn, getCss, bodyText, partsBw, pathLocal, plateFill, selInk, sx, sy, untinted } from '../render.js';
 import { applyFibre } from '../../engines/fibre-face.js';
 import { mfdRow } from './fibre.js';
 import { setParam } from '../../state/params.js';
@@ -18,7 +18,8 @@ import { fanApart, gaussFromFan } from '../../engines/cavity.js';
 import { fanEdgeAuto } from '../../core/fan-edge.js';
 import { beginEdit, bindSync, coherenceNote, coherenceRows, endEdit, panel, propTable, renderPanel, helpLine, setStockHolder } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
-import { pulseLine, pulseToggle } from '../panels.js';
+import { pulseLine } from '../panels.js';
+import { LED_BACK, LED_LINES, isLedChip, ledHalf } from '../../core/led-chip.js';
 import { popLine, popNote } from '../heavy.js';
 import { playing } from '../sweeps.js';
 import { ELEC } from '../../engines/elec.js';
@@ -44,7 +45,30 @@ function lampHalf(el) {
   const k = 1 / V().scale, m = LAMP_MIN_PX * k, F = lampFootprint(el);
   return [Math.max(F.a, m), Math.max(F.b, m), F.round];
 }
+/* an LED from above: its package, its chip glowing on the front of it, and its light going out in front, shorter to the sides
+   as it is dimmer there; in a housing, the housing's wall round it */
+const ledBox = el => { const m = LAMP_MIN_PX / V().scale; return { hw: Math.max(ledHalf(el), m), back: Math.min(LED_BACK, -m), chip: Math.max(el.lampD / 2, 0.55 * m) }; };
+function drawLed(el, sel) {
+  const f = frame(el), k = 1 / V().scale, { hw, back, chip } = ledBox(el), line = (w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); };
+  pathLocal(f, [[back, -hw], [0, -hw], [0, hw], [back, hw]], true);
+  ctx.fillStyle = plateFill('#9aa4ab'); ctx.fill(); line(sel ? 2 : 1.3, sel ? selInk() : getCss('--rt-source'));
+  const t = 1.5 * k; pathLocal(f, [[-t, -chip], [t, -chip], [t, chip], [-t, chip]], true); ctx.fillStyle = el.colour; ctx.fill();
+  const half = el.lampCone > 0 ? Math.min(89.5, el.lampCone / 2) : 90;
+  if (half < 90) {
+    const R = Math.hypot(hw, back) + 4 * k, P = []; for (let i = 0; i <= 40; i++) { const q = (half + (360 - 2 * half) * i / 40) * Math.PI / 180; P.push([R * Math.cos(q), R * Math.sin(q)]); }
+    pathLocal(f, P); line(3, sel ? selInk() : getCss('--rt-strong'));
+  }
+  for (const d of [-60, -30, 0, 30, 60]) { if (Math.abs(d) > half) continue; const c = Math.cos(d * Math.PI / 180), q = Math.sin(d * Math.PI / 180), r0 = 4 * k, r1 = (4 + 7 * c) * k, y = chip * q; pathLocal(f, [[r0 * c, y + r0 * q], [r1 * c, y + r1 * q]]); line(1.5, el.colour); }
+}
+/* the sign on a pulsed laser's body: a pulse, on its back half, once the body is wide enough to hold it */
+function drawPulseSign(el, f) {
+  const { L, hw } = srcBody(el), s = V().scale, a = Math.min(0.5 * hw, L / 8, 9 / s); if (a * s < 2.5 || el.body === 'none') return;
+  const x0 = laserHoused(el) ? -L + 2.6 * a : -0.7 * L, P = [];
+  for (let i = -16; i <= 16; i++) { const u = i / 8; P.push([x0 + u * a, a * (1.7 * Math.exp(-u * u * 4) - 0.7)]); }
+  pathLocal(f, P); ctx.strokeStyle = letteringInk(el.bodyColour || '#2b3338'); ctx.lineWidth = 1.5; ctx.stroke();
+}
 function drawLamp(el, sel) {
+  if (isLedChip(el)) return drawLed(el, sel);
   const f = frame(el), [a, b, round] = lampHalf(el), k = 1 / V().scale;
   ctx.save();
   if (!round) pathLocal(f, [[a, -b], [a, b], [-a, b], [-a, -b]], true);
@@ -99,8 +123,8 @@ const lampShines = el => ({ name: 'Shines', choose: [['3d', 'Every way (3D)'], [
 function lampHousing(el) {
   panel.append(h('h3', null, 'Housing'), propTable(el, [
     { name: 'Opening across', path: 'lampCone', unit: '°', opts: { placeholder: 'none', blank: 0, fmt: v => (v > 0 ? String(v) : '') }, title: 'The full angle of the cone of light the housing\u2019s opening lets out; empty or 0: no housing, the lamp shines every way' },
-    !el.lampFlat ? { name: 'Opening tipped up', path: 'lampConeUp', unit: '°', title: 'The opening\u2019s axis tipped up from the lamp\u2019s direction' } : null,
-    { name: 'Light let out', unit: '%', read: () => { if (!(el.lampCone > 0)) return null; const sh = el.lampFlat ? el.lampCone / 360 : lampRaysOf(el).share; return sh === undefined ? null : String(+(100 * sh).toPrecision(3)); }, title: 'The share of the lamp\u2019s light that leaves through the opening: the cone\u2019s solid angle over the directions the lamp shines in (a circular lamp: its angle over 360°). The housing takes the rest.' }]));
+    !el.lampFlat && !isLedChip(el) ? { name: 'Opening tipped up', path: 'lampConeUp', unit: '°', title: 'The opening\u2019s axis tipped up from the lamp\u2019s direction' } : null,
+    { name: 'Light let out', unit: '%', read: () => { if (!(el.lampCone > 0)) return null; const sh = el.lampFlat ? el.lampCone / 360 : lampRaysOf(el).share; return sh === undefined ? null : String(+(100 * sh).toPrecision(3)); }, title: isLedChip(el) ? 'The share of its light that leaves through the opening: sin\u00b2 of the cone\u2019s half-angle, for a flat glowing face. The housing takes the rest.' : 'The share of the lamp\u2019s light that leaves through the opening: the cone\u2019s solid angle over the directions the lamp shines in (a circular lamp: its angle over 360°). The housing takes the rest.' }]));
   panel.append(helpLine('A housing puts every ray through its opening.', ['A lamp in a black housing whose opening lets out a cone: its rays are all spent on that cone (aim it with the lamp\u2019s direction), each carrying its share of the light that gets out, so a lens in front catches many rays, not the few of a lamp shining every way. The housing is an idealised hood: the cone is its opening, sharp-edged even for a lamp with a size, and light coming back is taken by the lamp\u2019s body, not by the can.'], 'note', 'margin-top:0.1rem'));
 }
 function flatLampPanel(el) {
@@ -108,6 +132,16 @@ function flatLampPanel(el) {
     { name: 'Wavelength', path: 'wavelength', unit: 'nm' }, powerRow(el), darkRow(el), raysRow(el, el.lampCone > 0 ? 'Rays across it' : 'Rays round it'), ...wlRows(el)]));
   lampHousing(el);
   panel.append(helpLine('A point shining round the bench plane only: quick, for 2D benches.', ['A point whose rays leave round the bench plane only, 360° over their number apart, the first along its direction: the plain fan of a 2D bench, traced quickly. For light every way, from a lamp with a shape and size, set Shines to every way. Its power is shared by its rays, so a detector reads the share that reaches it.'], 'note', 'margin-top:0.2rem'));
+}
+/* an LED: its chip and its band, its housing, its rays. It is not focused or turned down to a beam here: what is in front of
+   it does that */
+function ledPanel(el) {
+  panel.append(h('h3', null, 'Light'), propTable(el, [{ name: 'Wavelength', path: 'wavelength', unit: 'nm', title: 'The middle of its band' },
+    { name: 'Bandwidth', path: 'bw', unit: 'nm', dflt: 20, title: 'The width of its spectrum, FWHM' },
+    { name: 'Coherence length', read: () => fmtLen(el.wavelength * el.wavelength * 1e-6 / el.bw), title: 'The wavelength squared over the bandwidth: paths differing by more than this show no fringes' },
+    powerRow(el), darkRow(el), { name: 'Chip across', path: 'lampD', unit: 'mm', dflt: 1, title: 'The side of its square glowing chip' }, raysRow(el, 'Rays')]));
+  panel.append(helpLine('A flat chip that glows evenly, its light spread over everything in front of it.', ['Its rays start from all over the chip and go out in front of it, more of them straight ahead than to the sides, as a flat glowing face shines (Lambertian). Each ray carries its whole band, as ' + LED_LINES + ' wavelengths. Its light is traced as rays in every light model: a source this wide and this mixed has no single beam.'], 'note', 'margin-top:0.1rem'));
+  lampHousing(el);
 }
 function lampPanel(el) {
   if (el.lampFlat) return flatLampPanel(el);
@@ -160,6 +194,7 @@ function drawSource(el, sel) {
   pathLocal(f, [[-ed, -ew], [0, -ew], [0, ew], [-ed, ew]], true);
   ctx.fillStyle = el.colour; ctx.fill();
   if (laserHoused(el)) drawLettering(el, f);
+  if (pulsedSource(el)) drawPulseSign(el, f);
 }
 
 /* the fan's soft edge: automatic (enough for the field grid) until a value is typed, 0 included */
@@ -226,7 +261,24 @@ function polDiagram(el) {
 }
 // (at 0 mW it is not launched at all: said beside its power)
 const darkRow = el => ({ name: 'Light sent', read: () => (el.power > 0 ? null : 'none'), title: 'At 0 mW it sends no light, in any light model' });
+/* a pulsed laser's pulse: how long it is at its transform limit, in fs, ps or ns as it reads best, its shape, how many a
+   second and the chirp it leaves with. A copy split from a pulsed laser has that laser's */
+const tauScale = v => (v >= 1e6 ? { unit: 'ns', k: 1e6 } : v >= 1e3 ? { unit: 'ps', k: 1e3 } : { unit: 'fs', k: 1 });
+function sourcePulse(el, root) {
+  panel.append(h('h3', null, 'Pulse'));
+  const pl = h('p', { class: 'note', style: 'margin-top:0.5rem' });
+  if (root !== el) bindSync(pl, () => sayText(pl, 'The pulse is ' + root.name + '\u2019s: ' + fmtFs(root.tau) + ', ' + (root.pshape === 'gauss' ? 'Gaussian' : 'sech\u00b2') + '. The extra fibre below delays it.'));
+  else {
+    panel.append(propTable(el, [
+      { name: 'Duration', path: 'tau', unit: 'fs', opts: { scale: tauScale, refuse: v => (v > 0 ? '' : 'A pulse has a duration. For a steady beam, add a CW laser') }, title: 'FWHM of its intensity at its transform limit. Type fs, ps or ns' },
+      { name: 'Shape', choose: [['sech2', 'sech\u00b2'], ['gauss', 'Gaussian']], get: () => el.pshape, set: v => { el.pshape = v; applyPulse(el); }, title: 'sech\u00b2: a soliton\u2019s, as from a Kerr-lens mode-locked laser; or Gaussian' },
+      { name: 'Rep. rate', path: 'rep', unit: 'MHz' }, { name: 'Chirp, GDD', path: 'gdd0', unit: 'fs\u00b2', dflt: 0 }]));
+    bindSync(pl, () => sayText(pl, pulseLine(el)));
+  }
+  panel.append(pl);
+}
 function sourcePanel(el) {
+  if (isLedChip(el)) return ledPanel(el);
   if (el.lamp) return lampPanel(el);
   panel.append(h('h3', null, 'Light'));
   const col = h('input', { type: 'color', 'aria-label': 'Colour' });
@@ -243,6 +295,10 @@ function sourcePanel(el) {
     el.colourAuto ? null : { name: 'Colour', cell: col }]));
   panel.append(h('p', null, 'Each extra wavelength fires the same fan of rays, so chromatic focal shift and lateral colour show up directly. Set width to 0 and give a divergence for a point source, or divergence to 0 for a collimated beam.'));
 
+  if (pulsedSource(el)) sourcePulse(el, root);
+  // (made the other kind by a script or a sweep: its panel is that kind's)
+  const pulsedNow = pulsedSource(el);
+  bindSync(panel.lastChild, () => { if (pulsedSource(el) !== pulsedNow) setTimeout(renderPanel); });
   // what it looks like: a laser module, a laser in its housing, a chip's die (a VCSEL, an LED), or nothing (inside a device drawn round it)
   if (!el.mmw) {
     panel.append(h('h3', null, 'Body'), propTable(el, [
@@ -353,7 +409,7 @@ function sourcePanel(el) {
   // its polarisation drawn, as seen along the beam; then its state, the laser it is split from, its spectrum
   panel.append(polDiagram(el));
   // its polarisation; the laser it is split from, if any (one launch with it); its spectrum: two to a row
-  const others = project.elements.filter(e => e.type === 'source' && e !== el && !splitChain(e).includes(el));
+  const others = project.elements.filter(e => e.type === 'source' && !isLedChip(e) && e !== el && !splitChain(e).includes(el));
   const pulsed = !linked && el.tau > 0;
   panel.append(propTable(el, [
     { name: 'State', choose: [['unpolarised', 'Unpolarised'], ['s', 's (out of plane)'], ['p', 'p (in plane)'], ['linear', 'Linear, at angle']], get: () => el.pol, set: v => { el.pol = v; } },
@@ -378,34 +434,12 @@ function sourcePanel(el) {
   const cl = h('p', { class: 'note', style: 'margin-top:0.2rem' });
   bindSync(cl, () => {
     if (linked) { sayText(cl, 'The line is ' + splitRoot(el).name + '\u2019s' + (el.coh > 0 ? ': coherence length ' + fmtLen(el.coh) + '.' : ': a single frequency.')); return; }
-    if (el.tau > 0) { sayText(cl, 'Set by the pulse (below): coherence length ' + fmtLen(el.coh) + ', Gaussian.'); return; }
+    if (el.tau > 0) { sayText(cl, 'Set by the pulse (above): coherence length ' + fmtLen(el.coh) + ', Gaussian.'); return; }
     sayText(cl, coherenceNote(el));
   });
   panel.append(cl);
-  // a pulse: folded until it is one (sectionise opens a section marked shut only when asked)
-  panel.append(h('h3', el.tau > 0 || (linked && splitRoot(el).tau > 0) ? null : { 'data-shut': '' }, 'Pulse'));
-  if (linked) {
-    const pl = h('p', { class: 'note' });
-    bindSync(pl, () => { const r = splitRoot(el); sayText(pl, r.tau > 0 ? 'The pulse is ' + r.name + '\u2019s: ' + fmtFs(r.tau) + ', ' + (r.pshape === 'gauss' ? 'Gaussian' : 'sech\u00b2') + '. The extra fibre above delays it.' : r.name + ' is continuous.'); });
-    panel.append(pl);
-  } else {
-    panel.append(pulseToggle(el));
-    const prow = propTable(el, el.tau > 0 ? [
-      { name: 'Duration', path: 'tau', unit: 'fs' },
-      { name: 'Shape', choose: [['sech2', 'sech²'], ['gauss', 'Gaussian']], get: () => el.pshape, set: v => { el.pshape = v; applyPulse(el); }, title: 'sech²: a soliton’s, as from a Kerr-lens mode-locked laser; or Gaussian' },
-      { name: 'Rep. rate', path: 'rep', unit: 'MHz' }, { name: 'Chirp, GDD', path: 'gdd0', unit: 'fs²' }] : []);
-    panel.append(prow);
-    // turning a laser pulsed or continuous changes the panel: redraw it once the field is left
-    const built = el.tau > 0, flip = () => { if ((el.tau > 0) !== built) setTimeout(renderPanel); };
-    prow.addEventListener('focusout', flip);
-    const pl = h('p', { class: 'note', style: 'margin-top:0.5rem' });
-    bindSync(pl, () => { sayText(pl, pulseLine(el)); if (!prow.contains(document.activeElement)) flip(); });
-    if (el.tau > 0) panel.append(pl);
-  }
-
 }
-
-function hitSource(el, lx, ly, tol) { if (el.lamp) { const [a, b, round] = lampHalf(el); return !round ? Math.abs(lx) <= a + tol && Math.abs(ly) <= b + tol : Math.hypot(lx, ly) <= a + tol; } const { L, hw } = srcBody(el); return lx <= tol && lx >= -L - tol && Math.abs(ly) <= hw + tol; }
+function hitSource(el, lx, ly, tol) { if (isLedChip(el)) { const B = ledBox(el); return lx <= tol + 1 / V().scale && lx >= B.back - tol && Math.abs(ly) <= B.hw + tol; } if (el.lamp) { const [a, b, round] = lampHalf(el); return !round ? Math.abs(lx) <= a + tol && Math.abs(ly) <= b + tol : Math.hypot(lx, ly) <= a + tol; } const { L, hw } = srcBody(el); return lx <= tol && lx >= -L - tol && Math.abs(ly) <= hw + tol; }
 
 export const SOURCE_UI = {
   draw: drawSource, hit: hitSource, panel: sourcePanel, rank: 0, table: true,

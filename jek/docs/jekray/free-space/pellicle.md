@@ -8,7 +8,7 @@ element: { palette: Free space, type: mirror }
 
 <p class="dx-lead">A clear membrane a few microns thick, stretched over a ring. It splits a few percent off a beam. Its two reflections lie on top of each other, so there is no ghost beside the beam, and what passes is not shifted sideways.</p>
 
-It is in the Splitting and polarisation group. It is a [mirror](/jek/docs/jekray/free-space/mirror/) part whose surface is a film.
+It is in the Beam splitters group. It is a [mirror](/jek/docs/jekray/free-space/mirror/) part whose surface is a film.
 
 ## The model
 

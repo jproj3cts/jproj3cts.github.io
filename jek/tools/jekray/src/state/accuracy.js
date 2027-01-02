@@ -41,7 +41,7 @@ export const autoFloor = a => accSpec(a).floor;
 const raysKey = el => el.type === 'fibre' ? 'emitRays' : 'rays';
 function baseRays(el) {
   if (el.type === 'fibre') return 5;
-  return el.lamp ? (el.lampFlat ? 180 : 500) : 11;
+  return el.lamp ? (el.lampShape === 'chip' ? 200 : el.lampFlat ? 180 : 500) : 11;
 }
 export function autoRays(el, a) {
   const n = Math.round(baseRays(el) * accSpec(a).rays);

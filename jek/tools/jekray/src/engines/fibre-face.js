@@ -1,3 +1,5 @@
+import { isLedChip } from '../core/led-chip.js';
+import { project } from '../state/project.js';
 import { diodesOf, facesOf, isPair, pairK } from '../core/det-pair.js';
 import { viewTime } from '../state/clock.js';
 import { atMoment } from './travel.js';
@@ -1215,8 +1217,10 @@ function fft2c(re, im, P) {
 export function notRead(el) {
   const mode = lightMode();
   if (el && el.type === 'particle' && mode !== 'field') return 'A particle\u2019s forces and the light it scatters are worked out in the diffracted field: Settings \u203a Diffracted field';
-  if (!el || mode === 'gauss') return '';
-  if (mode === 'rays' && (el.type === 'detector' || el.type === 'ccd') && !el.mmw) return twoPaths(el);
+  if (!el) return '';
+  // (an LED is read from its rays in every light model)
+  if ((el.type === 'detector' || el.type === 'ccd') && !el.mmw) return (mode === 'rays' && twoPaths(el)) || ledPaths(el);
+  if (mode === 'gauss') return '';
   const tip = el.type === 'fibre' || !!el.mmw;
   if (tip && mode === 'rays') return (el.mmw ? 'A horn' : 'A fibre') + '\u2019s mode takes a beam\u2019s field, which rays do not carry: read it with Gaussian beams or the diffracted field';
   return '';
@@ -1584,6 +1588,27 @@ export function chipMissed(el) {
   return all > NO_LIGHT ? Math.max(0, Math.min(1, 1 - on / all)) : null;
 }
 
+/* An LED's light by two paths adds as power where they differ by more than its coherence length, wavelength\u00b2 over its
+   band (at which a fringe has under 3 % of its contrast left); nearer than that they interfere, which its rays do not work out,
+   and this says so. Two paths are the same ray launched, come by different ways, with a polarisation in common. */
+export function ledPaths(el) {
+  if (!project.elements.some(isLedChip)) return '';
+  const by = new Map(), led = new Map();
+  for (const t of (lastTrace.screens[el.id] || [])) {
+    if (t.chief) continue;
+    const id = t.sid || t.id.split(':')[0];
+    if (!led.has(id)) { const s = getEl(id); led.set(id, isLedChip(s) ? s : null); }
+    const src = led.get(id); if (!src) continue;
+    const k = t.id + '|' + t.nm + '|' + String(t.fam).replace(/@.*$/, ''), had = by.get(k) || [];
+    for (const q of had) {
+      if (q.path === t.path || !(Math.abs(q.opl - t.opl) < src.wavelength * src.wavelength * 1e-6 / src.bw)) continue;
+      const re = q.sr * t.sr + q.si * t.si + q.pr * t.pr + q.pi * t.pi, im = q.sr * t.si - q.si * t.sr + q.pr * t.pi - q.pi * t.pr;
+      if (re * re + im * im > 1e-6 * q.w * t.w) return 'Light of ' + src.name + ' reaches it by two paths nearly the same length, within its coherence length (' + +(src.wavelength * src.wavelength * 1e-3 / src.bw).toPrecision(2) + ' \u00b5m): they interfere there, and an LED\u2019s rays do not work that out. Make the paths differ by more and they add as powers';
+    }
+    had.push(t); by.set(k, had);
+  }
+  return '';
+}
 /* In the Rays model: a laser's light reaching a detector by two paths (a beam split and brought together again) has a
    fringe there that depends on their phases, which rays do not carry to a detector or a camera: it is not read, and this says why.
    A lamp's light by two paths adds as power, as it does. '' when nothing stands in the way. */

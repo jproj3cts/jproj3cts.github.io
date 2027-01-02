@@ -478,7 +478,7 @@ export function offsetEnts(sk, ids, d) {
   for (const ch of chains) {
     // (outwards: away from the side the chain bends round, closed or not, so a corner's copy is pushed out for d above 0
     // and in below it; a straight line has no inside, and goes to its left)
-    const A = ch.circle ? 0 : chainArea(ch.items), sg = ch.circle ? 1 : Math.abs(A) > 1e-9 ? (A > 0 ? -1 : 1) : 1;
+    const A = ch.circle ? 0 : chainArea(ch.items, ch.closed), sg = ch.circle ? 1 : Math.abs(A) > 1e-9 ? (A > 0 ? -1 : 1) : 1;
     for (const it of ch.items) {
       const e = it.e;
       if (e.t === 'line') {
@@ -543,14 +543,17 @@ function offsetChains(src) {
   }
   return out;
 }
-/* a closed chain's signed area (above 0: it runs anticlockwise), from points along it the way it runs */
-function chainArea(items) {
+/* a chain's signed area (above 0: it runs anticlockwise, or an open one bends to the left), from points along it
+   the way it runs, an open one closed by the line from its end back to its start */
+function chainArea(items, closed) {
   const P = [];
   for (const it of items) {
     const e = it.e;
     if (e.t === 'line') P.push(it.fwd ? e.a : e.b);
     else { const sw = arcSweep(e); for (let i = 0; i < 8; i++) { const t = i / 8, a = (it.fwd ? e.a0 + sw * t : e.a0 + sw * (1 - t)) * DEG; P.push([e.c[0] + e.r * Math.cos(a), e.c[1] + e.r * Math.sin(a)]); } }
   }
+  // (an open chain's last point: where it ends)
+  if (!closed && items.length) { const l = items[items.length - 1]; P.push(hpt(new Map([[l.e.id, l.e]]), { e: l.e.id, k: chainEnd(l, 'exit') })); }
   let A = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; A += p[0] * q[1] - q[0] * p[1]; }
   return A / 2;
 }

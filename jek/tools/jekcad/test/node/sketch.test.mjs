@@ -114,6 +114,13 @@ test('offset goes one way round an outline, joins lines and arcs, and keeps its 
   assert.ok(solveSketch(sk.ents, sk.cons, sk.dims).ok); same(box(made), [-4, -4, 24, 4]);
   assert.equal(regionsOf(made).length, 1, 'a closed slot');
   near(Math.abs(regionsOf(made)[0].area), 20 * 8 + Math.PI * 16, 0.05);
+  // a corner (two lines, drawn either way round): pushed out by 1 for 1, pulled in for −1
+  for (const [d, rev, want] of [[1, false, [0, -1, 11, 10]], [1, true, [0, -1, 11, 10]], [-1, false, [0, 1, 9, 10]]]) {
+    const L1 = { id: 'l1', t: 'line', a: [0, 0], b: [10, 0] }, L2 = { id: 'l2', t: 'line', a: [10, 0], b: [10, 10] };
+    if (rev) { [L1.a, L1.b] = [L1.b, L1.a]; [L2.a, L2.b] = [L2.b, L2.a]; }
+    const c = { ents: [L1, L2], cons: [], dims: [] }, m = offsetEnts(c, ['l1', 'l2'], d);
+    assert.ok(solveSketch(c.ents, c.cons, c.dims).ok); same(box(m), want);
+  }
   // a circle grows or shrinks
   for (const [d, r] of [[2, 7], [-2, 3]]) { const c = { ents: [{ id: 'c', t: 'circle', c: [0, 0], r: 5 }], cons: [], dims: [] }; near(offsetEnts(c, ['c'], d)[0].r, r); }
   // the distance held: the rectangle made 20 wide, its copy follows 2 outside; the offset's dimension made 3, all move

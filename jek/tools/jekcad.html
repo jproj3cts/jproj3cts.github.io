@@ -3340,7 +3340,7 @@ function offsetEnts(sk, ids, d) {
   for (const ch of chains) {
     // (outwards: away from the side the chain bends round, closed or not, so a corner's copy is pushed out for d above 0
     // and in below it; a straight line has no inside, and goes to its left)
-    const A = ch.circle ? 0 : chainArea(ch.items), sg = ch.circle ? 1 : Math.abs(A) > 1e-9 ? (A > 0 ? -1 : 1) : 1;
+    const A = ch.circle ? 0 : chainArea(ch.items, ch.closed), sg = ch.circle ? 1 : Math.abs(A) > 1e-9 ? (A > 0 ? -1 : 1) : 1;
     for (const it of ch.items) {
       const e = it.e;
       if (e.t === 'line') {
@@ -3405,14 +3405,17 @@ function offsetChains(src) {
   }
   return out;
 }
-/* a closed chain's signed area (above 0: it runs anticlockwise), from points along it the way it runs */
-function chainArea(items) {
+/* a chain's signed area (above 0: it runs anticlockwise, or an open one bends to the left), from points along it
+   the way it runs, an open one closed by the line from its end back to its start */
+function chainArea(items, closed) {
   const P = [];
   for (const it of items) {
     const e = it.e;
     if (e.t === 'line') P.push(it.fwd ? e.a : e.b);
     else { const sw = arcSweep(e); for (let i = 0; i < 8; i++) { const t = i / 8, a = (it.fwd ? e.a0 + sw * t : e.a0 + sw * (1 - t)) * DEG; P.push([e.c[0] + e.r * Math.cos(a), e.c[1] + e.r * Math.sin(a)]); } }
   }
+  // (an open chain's last point: where it ends)
+  if (!closed && items.length) { const l = items[items.length - 1]; P.push(hpt(new Map([[l.e.id, l.e]]), { e: l.e.id, k: chainEnd(l, 'exit') })); }
   let A = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; A += p[0] * q[1] - q[0] * p[1]; }
   return A / 2;
 }
@@ -16161,6 +16164,7 @@ const APP_VERSION = '0.14.1';
 const NEWS = [
   { v: '0.14.1', date: '2 Jan 2027', items: [
     'Fixed: <b>Offset</b> sent a rectangle’s sides one way and a circle or a slot’s ends the other, left an arc’s copy loose from the lines beside it, and let the copies drift off their distance. An outline now goes outwards for a distance above 0, its copies meet at every corner, and one dimension keeps them all at the distance.',
+    '<b>Offset</b> asks for its distance in a box beside the segments chosen, and shows the copy as you type. With nothing chosen, click the segments you want. A corner is pushed out for a distance above 0 and in below it. Edges of the model used in the sketch give ordinary lines, for a lip.',
   ] },
   { v: '0.14.0', date: '30 Dec 2026', items: [
     '<b>Optic bore</b>: a Hole for a lens or a mirror, its seat down to a lip, held by a retaining ring’s thread (SM05, SM1, SM2, SM30, C-mount, RMS), set screws or nothing. The ring’s thread can be modelled for a 3D print.',

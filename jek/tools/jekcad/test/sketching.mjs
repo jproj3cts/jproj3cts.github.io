@@ -270,9 +270,33 @@ export async function checkSketching(b, base, ok, settled, shot) {
     ok('So with a dimension’s box (CB-142)', r1 && !r2 && kept === 'len=42,len=20', JSON.stringify([r1, r2, kept]));
     // an offset of nothing
     await p.keyboard.press('s'); await click([10, 0]); const n = (await sk()).ents.length, u = await depth();
-    await p.evaluate(() => { window.JEKcad.sk.offsetD = '0'; window.JEKcad.setTool('offset'); }); const says = await said(), n2 = (await sk()).ents.length, u2 = await depth();
+    await p.evaluate(() => { window.JEKcad.sk.offsetD = '0'; window.JEKcad.setTool('offset'); }); await p.waitForSelector('#offsetBox', { timeout: 5000 }).catch(() => {});
+    await p.keyboard.press('Enter'); const says = await said(), n2 = (await sk()).ents.length, u2 = await depth();
     ok('An offset of 0 is refused, with no step and no second line on the first (CB-141)', n === n2 && u === u2 && /Offset by 0/.test(says), JSON.stringify([n, n2, u, u2, says]));
-    await p.evaluate(() => { window.JEKcad.sk.offsetD = '2'; });
+    await p.keyboard.press('Escape'); await p.evaluate(() => { window.JEKcad.sk.offsetD = '2'; });
+    // a corner pushed out: two sides of a rectangle chosen, Offset, 1 typed in the box beside them; the copies meet 1 mm
+    // out from the corner. Then Offset with nothing chosen: the segments clicked, the preview drawn, −1 pulls them in
+    {
+      await fresh(); await p.keyboard.press('r'); await click([0, 0]); await click([20, 15]); await p.keyboard.press('Escape');
+      const lines = await p.evaluate(() => window.JEKcad.app.sketch.f.ents.filter(e => e.t === 'line').map(e => ({ id: e.id, a: e.a, b: e.b })));
+      const side = (x, y) => lines.find(l => Math.abs((l.a[0] + l.b[0]) / 2 - x) < 0.5 && Math.abs((l.a[1] + l.b[1]) / 2 - y) < 0.5);
+      const bottom = side(10, 0), right = side(20, 7.5);
+      await p.evaluate(ids => { const J = window.JEKcad; J.sk.sel = ids.map(id => ({ t: 'ent', id })); J.setTool('offset'); }, [bottom.id, right.id]);
+      const box = await p.waitForSelector('#offsetBox', { timeout: 5000 }).then(() => true).catch(() => false);
+      await p.fill('#offsetBox', '1'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+      const out = await p.evaluate(ids => { const f = window.JEKcad.app.sketch.f, made = f.ents.filter(e => e.t === 'line' && !ids.includes(e.id) && f.cons.some(c => c.t === 'parallel' && c.r.some(r => r.e === e.id))); return { made: made.map(e => [e.a, e.b].map(q => q.map(v => +v.toFixed(3)).join(','))), dims: f.dims.filter(d => d.t === 'pl').map(d => d.v), box: !!document.getElementById('offsetBox') }; }, lines.map(l => l.id));
+      const cornerOut = out.made.length === 2 && out.made.every(m => m.includes('21,-1'));
+      // by clicking: Offset with nothing chosen, the top and the left clicked, −1: pulled in
+      await p.evaluate(() => { const J = window.JEKcad; J.sk.sel = []; J.setTool('offset'); });
+      await click([10, 15]); await click([0, 7.5]); await p.waitForSelector('#offsetBox', { timeout: 5000 }).catch(() => {});
+      await p.fill('#offsetBox', '-1'); await p.waitForTimeout(150);
+      const picked = await p.evaluate(() => window.JEKcad.sk.sel.length), drawnPreview = await p.evaluate(() => !!document.getElementById('offsetBox'));
+      await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+      const inn = await p.evaluate(ids => { const f = window.JEKcad.app.sketch.f; return f.ents.filter(e => e.t === 'line' && !ids.includes(e.id)).map(e => [e.a, e.b].map(q => q.map(v => +v.toFixed(3)).join(','))); }, lines.map(l => l.id));
+      const cornerIn = inn.some(m => m.includes('1,14'));
+      ok('Offset: two sides chosen and 1 typed in the box beside them push the corner out 1 mm, held by one dimension; with nothing chosen, the sides clicked and −1 pull the other corner in',
+        box && cornerOut && out.dims.join() === '1' && !out.box && picked === 2 && drawnPreview && cornerIn, JSON.stringify([box, out, picked, inn]));
+    }
     await quiet(); await doneSk(); const fin = await said(), h1 = await steps(), nm = await p.evaluate(() => window.JEKcad.app.doc.features[0].name);
     await openLast(); await quiet(); await doneSk(); const h2 = await steps(), same = await said();
     await openLast(); await p.keyboard.press('p'); await click([20, 10]); await doneSk(); const h3 = await steps();

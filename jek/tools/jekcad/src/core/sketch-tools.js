@@ -470,24 +470,114 @@ export function offsetEnts(sk, ids, d) {
     sk.ents.push(s); loose.push(s);
   }
   ids = ids.filter(id => !isCurve(sk.ents.find(x => x.id === id)));
-  const src = sk.ents.filter(e => ids.includes(e.id) && e.t !== 'point'), made = new Map();
-  for (const e of src) {
-    if (e.t === 'line') { const v = lineDir(e), L = Math.hypot(...v) || 1, n = [-v[1] / L * d, v[0] / L * d]; made.set(e.id, { id: sketchId('l'), t: 'line', a: [e.a[0] + n[0], e.a[1] + n[1]], b: [e.b[0] + n[0], e.b[1] + n[1]] }); }
-    else { const r = e.r + d; if (r > 1e-6) made.set(e.id, Object.assign({}, e, { id: sketchId(e.t[0]), c: e.c.slice(), r })); }
+  // the lines, arcs and circles in chains, each shape with the way the chain runs along it (fwd: a to b, or p0 to p1
+  // round anticlockwise); a chain's copies go outwards for d above 0, as a circle's do (away from the side it bends
+  // round, so a corner is pushed out), and inwards below 0; each copy meets the next where they cross, line or arc
+  const src = sk.ents.filter(e => ids.includes(e.id) && (e.t === 'line' || e.t === 'arc' || e.t === 'circle'));
+  const chains = offsetChains(src), made = new Map(), pairs = [];
+  for (const ch of chains) {
+    // (outwards: away from the side the chain bends round, closed or not, so a corner's copy is pushed out for d above 0
+    // and in below it; a straight line has no inside, and goes to its left)
+    const A = ch.circle ? 0 : chainArea(ch.items), sg = ch.circle ? 1 : Math.abs(A) > 1e-9 ? (A > 0 ? -1 : 1) : 1;
+    for (const it of ch.items) {
+      const e = it.e;
+      if (e.t === 'line') {
+        const v = lineDir(e), L = Math.hypot(...v) || 1, f = it.fwd ? 1 : -1, n = [-v[1] / L * f * sg * d, v[0] / L * f * sg * d];
+        made.set(e.id, { id: sketchId('l'), t: 'line', a: [e.a[0] + n[0], e.a[1] + n[1]], b: [e.b[0] + n[0], e.b[1] + n[1]] });
+      } else {
+        // (left of an arc run anticlockwise is towards its centre: it shrinks; run clockwise, it grows)
+        const r = e.t === 'circle' ? e.r + d : e.r - sg * d * (it.fwd ? 1 : -1);
+        if (r > 1e-6) made.set(e.id, Object.assign({ id: sketchId(e.t[0]), t: e.t, c: e.c.slice(), r }, e.t === 'arc' ? { a0: e.a0, a1: e.a1 } : {}));
+      }
+      // (a construction shape's copy is construction; an edge of the model used in the sketch gives an ordinary shape,
+      // the outline of a lip inside a face)
+      if (e.k && !e.ref && made.has(e.id)) made.get(e.id).k = true;
+    }
+    // the corners: each copy's end to the next's start, where they cross (the nearer crossing to where they are)
+    const n = ch.items.length;
+    for (let i = 0; i < (ch.closed ? n : n - 1); i++) {
+      const A = ch.items[i], B = ch.items[(i + 1) % n], mA = made.get(A.e.id), mB = made.get(B.e.id);
+      if (!mA || !mB || mA === mB) continue;
+      const kA = chainEnd(A, 'exit'), kB = chainEnd(B, 'entry'), pA = hpt(new Map([[mA.id, mA]]), { e: mA.id, k: kA }), pB = hpt(new Map([[mB.id, mB]]), { e: mB.id, k: kB });
+      let X = Math.hypot(pA[0] - pB[0], pA[1] - pB[1]) < 1e-9 ? pA : null;
+      if (!X) { const mid = [(pA[0] + pB[0]) / 2, (pA[1] + pB[1]) / 2], xs = crossings(mA, mB); if (xs.length) X = xs.reduce((p, q) => (Math.hypot(q[0] - mid[0], q[1] - mid[1]) < Math.hypot(p[0] - mid[0], p[1] - mid[1]) ? q : p)); }
+      if (!X) continue;
+      setEnd(mA, kA, X); setEnd(mB, kB, X);
+      sk.cons.push({ id: sketchId('c'), t: 'coincident', r: [{ e: mA.id, k: kA }, { e: mB.id, k: kB }] });
+    }
+    for (const it of ch.items) if (made.has(it.e.id)) pairs.push([it.e, made.get(it.e.id)]);
   }
-  // two lines whose originals shared an end: both copies run to where they cross
-  const lines = src.filter(e => e.t === 'line' && made.has(e.id));
-  for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) for (const ka of ['a', 'b']) for (const kb of ['a', 'b']) {
-    const p = lines[i][ka], p2 = lines[j][kb];
-    if (Math.hypot(p[0] - p2[0], p[1] - p2[1]) > 1e-6) continue;
-    const m1 = made.get(lines[i].id), m2 = made.get(lines[j].id), r1 = lineDir(m1), r2 = lineDir(m2), den = r1[0] * r2[1] - r1[1] * r2[0];
-    if (Math.abs(den) < 1e-12) continue;
-    const t = ((m2.a[0] - m1.a[0]) * r2[1] - (m2.a[1] - m1.a[1]) * r2[0]) / den, X = [m1.a[0] + r1[0] * t, m1.a[1] + r1[1] * t];
-    m1[ka] = X.slice(); m2[kb] = X.slice();
-    sk.cons.push({ id: sketchId('c'), t: 'coincident', r: [{ e: m1.id, k: ka }, { e: m2.id, k: kb }] });
+  for (const [o, m] of pairs) { sk.ents.push(m); sk.cons.push({ id: sketchId('c'), t: o.t === 'line' ? 'parallel' : 'concentric', r: [{ e: o.id }, { e: m.id }] }); }
+  // the distance held: a dimension from the first line's copy to the line (changing it moves every copy), each other
+  // copy held at the same distance from its shape; with no line, the first copy at the distance it was made
+  const lead = pairs.find(([o]) => o.t === 'line') || pairs[0];
+  if (lead) {
+    const [o0, m0] = lead, D = Math.abs(d);
+    if (o0.t === 'line') {
+      const dv = lineDir(o0), L = Math.hypot(...dv) || 1, sd = ((m0.a[0] - o0.a[0]) * dv[1] - (m0.a[1] - o0.a[1]) * dv[0]) / -L;
+      sk.dims.push({ id: sketchId('d'), t: 'pl', r: [{ e: m0.id, k: 'a' }, { e: o0.id }], v: D, s: sd < 0 ? -1 : 1, x: String(+D.toFixed(6)) });
+    } else sk.cons.push({ id: sketchId('c'), t: 'offset', r: [{ e: o0.id }, { e: m0.id }], d: D });
+    for (const [o, m] of pairs) if (o !== o0) sk.cons.push({ id: sketchId('c'), t: 'offset', r: [{ e: o.id }, { e: m.id }, { e: o0.id }, { e: m0.id }] });
   }
-  for (const [from, m] of made) { sk.ents.push(m); const o = src.find(e => e.id === from); sk.cons.push({ id: sketchId('c'), t: o.t === 'line' ? 'parallel' : 'concentric', r: [{ e: from }, { e: m.id }] }); }
-  return [...made.values(), ...loose];
+  return [...pairs.map(p => p[1]), ...loose];
+}
+/* an offset's chains: the lines, arcs and circles joined end to end, each { items: [{ e, fwd }], closed } (a circle
+   alone a chain of its own) */
+const endsOf = e => (e.t === 'line' ? ['a', 'b'] : e.t === 'arc' ? ['p0', 'p1'] : []);
+const chainEnd = (it, which) => { const k = endsOf(it.e); return (which === 'exit') === it.fwd ? k[1] : k[0]; };
+function offsetChains(src) {
+  const at = (e, k) => hpt(new Map([[e.id, e]]), { e: e.id, k }), same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6;
+  const touching = (e, k) => src.filter(o => o !== e).flatMap(o => endsOf(o).filter(k2 => same(at(e, k), at(o, k2))).map(k2 => ({ e: o, k: k2 })));
+  const used = new Set(), out = [];
+  for (const e0 of src) {
+    if (used.has(e0.id)) continue;
+    if (e0.t === 'circle') { used.add(e0.id); out.push({ items: [{ e: e0, fwd: true }], closed: true, circle: true }); continue; }
+    // back to where the chain starts (or round a closed one to where it began), then forward along it
+    let cur = { e: e0, fwd: true };
+    const seen = new Set([e0]);
+    for (;;) { const nb = touching(cur.e, chainEnd(cur, 'entry')).filter(x => !used.has(x.e.id) && !seen.has(x.e)); if (nb.length !== 1) break; cur = { e: nb[0].e, fwd: nb[0].k === endsOf(nb[0].e)[1] }; seen.add(cur.e); }
+    const items = [cur]; used.add(cur.e.id);
+    for (;;) { const last = items[items.length - 1], nb = touching(last.e, chainEnd(last, 'exit')).filter(x => !used.has(x.e.id)); if (!nb.length) break; items.push({ e: nb[0].e, fwd: nb[0].k === endsOf(nb[0].e)[0] }); used.add(nb[0].e.id); }
+    const f = items[0], l = items[items.length - 1];
+    out.push({ items, closed: items.length > 1 && same(at(f.e, chainEnd(f, 'entry')), at(l.e, chainEnd(l, 'exit'))) });
+  }
+  return out;
+}
+/* a closed chain's signed area (above 0: it runs anticlockwise), from points along it the way it runs */
+function chainArea(items) {
+  const P = [];
+  for (const it of items) {
+    const e = it.e;
+    if (e.t === 'line') P.push(it.fwd ? e.a : e.b);
+    else { const sw = arcSweep(e); for (let i = 0; i < 8; i++) { const t = i / 8, a = (it.fwd ? e.a0 + sw * t : e.a0 + sw * (1 - t)) * DEG; P.push([e.c[0] + e.r * Math.cos(a), e.c[1] + e.r * Math.sin(a)]); } }
+  }
+  let A = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; A += p[0] * q[1] - q[0] * p[1]; }
+  return A / 2;
+}
+/* where two shapes cross, each taken whole (a line as the whole line, an arc as its whole circle) */
+function crossings(m1, m2) {
+  const isL = m => m.t === 'line';
+  if (isL(m1) && isL(m2)) {
+    const r1 = lineDir(m1), r2 = lineDir(m2), den = r1[0] * r2[1] - r1[1] * r2[0];
+    if (Math.abs(den) < 1e-12) return [];
+    const t = ((m2.a[0] - m1.a[0]) * r2[1] - (m2.a[1] - m1.a[1]) * r2[0]) / den;
+    return [[m1.a[0] + r1[0] * t, m1.a[1] + r1[1] * t]];
+  }
+  if (isL(m1) !== isL(m2)) {
+    const L = isL(m1) ? m1 : m2, C = isL(m1) ? m2 : m1, dv = lineDir(L), a = dv[0] * dv[0] + dv[1] * dv[1], f = [L.a[0] - C.c[0], L.a[1] - C.c[1]];
+    const b = 2 * (f[0] * dv[0] + f[1] * dv[1]), c = f[0] * f[0] + f[1] * f[1] - C.r * C.r, disc = b * b - 4 * a * c;
+    if (disc < 0 || a < 1e-18) return [];
+    return [-1, 1].map(sg => { const t = (-b + sg * Math.sqrt(disc)) / (2 * a); return [L.a[0] + dv[0] * t, L.a[1] + dv[1] * t]; });
+  }
+  const dx = m2.c[0] - m1.c[0], dy = m2.c[1] - m1.c[1], D = Math.hypot(dx, dy);
+  if (D < 1e-12 || D > m1.r + m2.r || D < Math.abs(m1.r - m2.r)) return [];
+  const a = (m1.r * m1.r - m2.r * m2.r + D * D) / (2 * D), h2 = Math.sqrt(Math.max(0, m1.r * m1.r - a * a)), px = m1.c[0] + a * dx / D, py = m1.c[1] + a * dy / D;
+  return [[px + h2 * dy / D, py - h2 * dx / D], [px - h2 * dy / D, py + h2 * dx / D]];
+}
+/* a line's or an arc's end moved to a point (an arc's by its angle, on its own circle) */
+function setEnd(m, k, X) {
+  if (m.t === 'line') m[k] = X.slice();
+  else if (m.t === 'arc') { const a = Math.atan2(X[1] - m.c[1], X[0] - m.c[0]) / DEG; if (k === 'p0') m.a0 = a; else m.a1 = a; }
 }
 /* ---------- mirror: copies of shapes reflected in a line, each point held symmetric to its original ---------- */
 export function mirrorEnts(sk, ids, lineId) {

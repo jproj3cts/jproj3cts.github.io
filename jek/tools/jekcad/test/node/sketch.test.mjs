@@ -79,10 +79,11 @@ test('trim, fillet, offset and mirror', () => {
   assert.ok(solveSketch(sk3.ents, sk3.cons, sk3.dims).ok);
   assert.equal(regionsOf(sk3.ents).length, 1);
   near(regionsOf(sk3.ents)[0].area, 200 - (4 - Math.PI), 0.02);
-  // offset a rectangle's sides out by 1: the copies meet at the corners
+  // offset a rectangle's sides out by 1 (a closed outline goes outwards for a distance above 0, as a circle does):
+  // the copies meet at the corners
   const r2 = rectEnts([0, 0], [10, 10]);
   const sk4 = { ents: r2.ents, cons: r2.cons, dims: [] };
-  offsetEnts(sk4, r2.ents.map(e => e.id), -1);
+  offsetEnts(sk4, r2.ents.map(e => e.id), 1);
   const R = regionsOf(sk4.ents);
   assert.ok(R.some(x => Math.abs(Math.abs(x.area) - 144 + 100) < 1e-6) || R.some(x => Math.abs(x.area - 44) < 1e-6), JSON.stringify(R.map(x => x.area)));
   // mirror a circle in a vertical line
@@ -90,6 +91,37 @@ test('trim, fillet, offset and mirror', () => {
   const [mc] = mirrorEnts(sk5, ['k'], 'm');
   near(mc.c[0], -3); near(mc.c[1], 1);
   assert.ok(solveSketch(sk5.ents, sk5.cons, []).ok);
+});
+
+/* offset: a closed outline outwards for a distance above 0 whichever way its lines were drawn, a slot's arcs with its
+   lines, each copy meeting the next; the distance held, one dimension moving every copy, and the copies following
+   their shapes */
+test('offset goes one way round an outline, joins lines and arcs, and keeps its distance', () => {
+  const box = es => { const xs = [], ys = []; for (const e of es) { if (e.t === 'line') { xs.push(e.a[0], e.b[0]); ys.push(e.a[1], e.b[1]); } else { xs.push(e.c[0] - e.r, e.c[0] + e.r); ys.push(e.c[1] - e.r, e.c[1] + e.r); } } return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
+  const same = (a, b) => a.forEach((v, i) => near(v, b[i], 1e-6));
+  // a rectangle with one side drawn the other way: out by 2 all round, in by 2 for −2
+  for (const [d, want] of [[2, [-2, -2, 12, 12]], [-2, [2, 2, 8, 8]]]) {
+    const R = rectEnts([0, 0], [10, 10]), L = R.ents[1];
+    [L.a, L.b] = [L.b, L.a];
+    const cons = R.cons.map(c => ({ ...c, r: c.r.map(r => (r.e === L.id && (r.k === 'a' || r.k === 'b') ? { e: L.id, k: r.k === 'a' ? 'b' : 'a' } : r)) })), sk = { ents: R.ents, cons, dims: [] };
+    const made = offsetEnts(sk, R.ents.map(e => e.id), d);
+    assert.ok(solveSketch(sk.ents, sk.cons, sk.dims).ok); same(box(made), want);
+    assert.equal(regionsOf(made).length, 1, 'the copies close');
+  }
+  // a slot's outline (its lines and arcs, not its centre line): out by 1, the arcs' copies joined to the lines'
+  const Sl = slotEnts([0, 0], [20, 0], 3), out = Sl.ents.filter(e => !e.k), sk = { ents: Sl.ents, cons: Sl.cons, dims: [] };
+  const made = offsetEnts(sk, out.map(e => e.id), 1);
+  assert.ok(solveSketch(sk.ents, sk.cons, sk.dims).ok); same(box(made), [-4, -4, 24, 4]);
+  assert.equal(regionsOf(made).length, 1, 'a closed slot');
+  near(Math.abs(regionsOf(made)[0].area), 20 * 8 + Math.PI * 16, 0.05);
+  // a circle grows or shrinks
+  for (const [d, r] of [[2, 7], [-2, 3]]) { const c = { ents: [{ id: 'c', t: 'circle', c: [0, 0], r: 5 }], cons: [], dims: [] }; near(offsetEnts(c, ['c'], d)[0].r, r); }
+  // the distance held: the rectangle made 20 wide, its copy follows 2 outside; the offset's dimension made 3, all move
+  const R = rectEnts([0, 0], [10, 10]), s2 = { ents: R.ents, cons: R.cons.concat({ id: 'fx', t: 'fix', r: [{ e: R.ents[0].id, k: 'a' }], at: [0, 0] }), dims: [{ id: 'w', t: 'len', r: [{ e: R.ents[0].id }], v: 10 }, { id: 'h', t: 'len', r: [{ e: R.ents[1].id }], v: 10 }] };
+  const m2 = offsetEnts(s2, R.ents.map(e => e.id), 2), od = s2.dims.find(x => x.t === 'pl');
+  assert.ok(od && od.v === 2, 'one dimension for the offset');
+  s2.dims.find(x => x.id === 'w').v = 20; od.v = 3;
+  assert.ok(solveSketch(s2.ents, s2.cons, s2.dims).ok); same(box(m2), [-3, -3, 23, 13]);
 });
 
 test('the drawing tools’ shapes: slot, polygon, three-point and tangent arcs', () => {

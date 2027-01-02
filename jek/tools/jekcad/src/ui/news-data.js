@@ -1,8 +1,12 @@
 /* ==========================================================================
    The version, and what is new in it (Help › What’s new)
    ========================================================================== */
-export const APP_VERSION = '0.14.0';
+export const APP_VERSION = '0.14.1';
 export const NEWS = [
+  { v: '0.14.1', date: '2 Jan 2027', items: [
+    'Fixed: <b>Offset</b> sent a rectangle’s sides one way and a circle or a slot’s ends the other, left an arc’s copy loose from the lines beside it, and let the copies drift off their distance. An outline now goes outwards for a distance above 0, its copies meet at every corner, and one dimension keeps them all at the distance.',
+    '<b>Offset</b> asks for its distance in a box beside the segments chosen, and shows the copy as you type. With nothing chosen, click the segments you want. A corner is pushed out for a distance above 0 and in below it. Edges of the model used in the sketch give ordinary lines, for a lip.',
+  ] },
   { v: '0.14.0', date: '30 Dec 2026', items: [
     '<b>Optic bore</b>: a Hole for a lens or a mirror, its seat down to a lip, held by a retaining ring’s thread (SM05, SM1, SM2, SM30, C-mount, RMS), set screws or nothing. The ring’s thread can be modelled for a 3D print.',
     'Holes take <b>inch threads</b>: 2-56, 4-40, 6-32, 8-32, 10-32, ¼-20 and ¼-80, and the optics threads.',

@@ -15,6 +15,7 @@ How to keep it:
 
 ## In progress
 
+- **JEKcad's sketch Offset** (owner's session, branch `claude/zealous-fermi-6eo6wn`; 2 Jan 2027). Rewritten in `offsetEnts` (`core/sketch-tools.js`): chains of lines and arcs, a closed outline outwards for d above 0 (as a circle), copies joined at every corner, the distance held by a `pl` dimension on the first line's copy and a new `offset` constraint on the rest (`core/sketch.js`). Offset asks for the distance in a box beside the segments chosen (or clicked, with none chosen), with a preview. Decided with the owner: the segments are the ones chosen, never the whole outline picked for you; a chain goes out for d above 0 (away from the side it bends round, so a corner is pushed out), a straight line to its left. To do: suites, the owner's go-ahead, then main.
 - **The parts bar: sources, splitters and stops, each kind a part of its own** (owner's session, local branch `parts-join`, to `claude/happy-mayer-l3lfbs`; 1 Jan 2027). Built: CW laser and Pulsed laser
   (one type `source`, told apart by `tau`), the LED (`lampShape: 'chip'`, `core/led-chip.js`), the stop as Iris, Pinhole, Slit, Double slit, Multiple slits, Knife edge and Opaque disc (one type `stop`), and
   the bar's Beam splitters, Polarisation, Apertures and Filters and dispersion tabs. Decided by the owner: no panel offers to turn one kind into another, as nobody swaps one laser for the other; each

@@ -461,11 +461,13 @@ export function setTool(t) {
   if (t === 'offset' || t === 'mirror') {
     const picked = SK.sel.filter(x => x.t === 'ent').map(x => x.id);
     if (t === 'offset') {
-      if (!picked.length) { toast('Select the shapes to offset, then Offset'); SK.tool = 'select'; sketchBar(); return; }
-      let d; try { d = typedLen(SK.offsetD); } catch (err) { sayBad('Offset: ' + err.message); return; }
-      if (Math.abs(d) < 1e-6) { sayBad('Offset by 0 would lay the shapes on themselves: type a distance in the box on the bar first'); return; }
-      badOff();
-      keep(); offsetEnts(S().f, picked, d); resolve(); toast('Offset by ' + fmtNum(d) + ' mm (a negative distance goes the other way)'); SK.tool = 'select'; sketchBar(); return;
+      // the segments chosen: the distance asked for beside them, the copy shown as it is typed; none chosen: each click
+      // on a segment takes it or leaves it, and the box comes with the first
+      SK.sel = SK.sel.filter(x => x.t === 'ent' && offsetable(x.id));
+      SK.tool = 'offset'; SK.draft = null; sketchBar();
+      if (SK.sel.length) offsetBox(); else toast('Click the segments to offset (click one again to leave it out), then type the distance');
+      drawOverlay();
+      return;
     }
     // Mirror has a small panel: the shapes to mirror (what is selected to begin with), then the line to mirror them in
     SK.sel = SK.sel.filter(x => x.t === 'ent');
@@ -483,7 +485,7 @@ export function setTool(t) {
   for (const g of SK_GROUPS) if (g.includes(SK.lineK ? 'cline' : t)) SK.variant[g[0]] = SK.lineK ? 'cline' : t;
   sketchBar(); drawOverlay();
 }
-function cancelDraft() { SK.draft = null; SK.snap = null; dimDrop(); const lost = dimInputLeave(); typeClose(); return lost; }
+function cancelDraft() { offsetClose(); SK.draft = null; SK.snap = null; dimDrop(); const lost = dimInputLeave(); typeClose(); return lost; }
 /* a value typed in the sketch: a length (or an angle), with the variables */
 const typedLen = (txt, kind) => typedExpr(txt, app.result ? app.result.vars : {}, kind || 'len');
 /* a value refused, said in red; and that taken down once one is taken */
@@ -748,6 +750,12 @@ export function sketchDown(e, sx, sy) {
   const lab = dimLabelAt(sx, sy), now = performance.now();
   if (!lab) SK.onLabel = null;
   else if (!SK.onLabel || SK.onLabel.id !== lab.item.id || now - SK.onLabel.at > 1000) SK.onLabel = { id: lab.item.id, at: now, state: stateNow(), n: SK.undo.length, draft: SK.draft && Object.assign({}, SK.draft), tool: t };
+  if (t === 'offset') {
+    const it = sketchPick(sx, sy), id = it && (it.t === 'ent' ? it.id : null);
+    if (id && offsetable(id)) { const i = SK.sel.findIndex(x => x.t === 'ent' && x.id === id); if (i >= 0) SK.sel.splice(i, 1); else SK.sel.push({ t: 'ent', id }); if (SK.sel.length) offsetBox(); else offsetClose(); }
+    else if (!id) toast('Click a line, an arc or a circle to offset it; type the distance in the box, then Enter');
+    drawOverlay(); return true;
+  }
   if (t === 'select' || t === 'dim' || t === 'trim' || t === 'extend' || t === 'split' || t === 'fillet' || t === 'chamfer' || PANEL_TOOLS[t] || t === 'use' || t === 'usex' || t === 'pierce' || t === 'silh') {
     let it = sketchPick(sx, sy);
     if (t === 'pierce') { const p = pickAt(sx, sy, 'edge'); if (p && p.kind === 'edge') usePierce(p); else toast('Click an edge of the model that goes through the sketch’s plane'); return true; }
@@ -940,6 +948,43 @@ function typeSize(seed) {
     if (SK.draft && !SK.draft.chainFrom && typedHere()) typeSize('');
   });
   inp.focus(); inp.setSelectionRange(seed.length, seed.length);
+}
+/* ---------- Offset: the segments chosen, and the distance typed beside them ---------- */
+const offsetable = id => { const e = entById(id); return !!e && /^(line|arc|circle|ellipse|spline)$/.test(e.t); };
+const offsetIds = () => SK.sel.filter(x => x.t === 'ent' && offsetable(x.id)).map(x => x.id);
+function offsetBox() {
+  let inp = document.getElementById('offsetBox');
+  if (!inp) {
+    inp = h('input', { type: 'text', class: 'cad-diminput', id: 'offsetBox', value: String(SK.offsetD), spellcheck: 'false', 'aria-label': 'Offset by (mm; above 0 outwards, below 0 inwards), then Enter', title: 'Offset by: above 0 outwards (a corner pushed out), below 0 inwards. Enter makes it, Esc leaves it' });
+    inp.addEventListener('input', () => { SK.offsetD = inp.value; drawOverlay(); });
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); offsetApply(); } else if (e.key === 'Escape') { e.preventDefault(); offsetClose(); SK.tool = 'select'; sketchBar(); drawOverlay(); } });
+    document.getElementById('stage').append(inp);
+    setTimeout(() => { inp.focus(); inp.select(); }, 0);
+  }
+  // beside the segments: by the middle of what is chosen, on the screen
+  const pts = offsetIds().flatMap(id => entOutline(entById(id), 30)).map(toScreen);
+  if (pts.length) { const x = Math.max(...pts.map(p => p[0])), y = pts.reduce((t, p) => t + p[1], 0) / pts.length; inp.style.left = Math.min(V.w - 110, Math.max(4, x + 14)) + 'px'; inp.style.top = Math.max(4, y - 13) + 'px'; }
+  return inp;
+}
+function offsetClose() { const b = document.getElementById('offsetBox'); if (b) b.remove(); }
+/* the copy as it would be made, for the view (none while the distance cannot be read) */
+function offsetPreview() {
+  if (SK.tool !== 'offset' || !document.getElementById('offsetBox')) return [];
+  const ids = offsetIds();
+  let d; try { d = typedLen(SK.offsetD); } catch (err) { return []; }
+  if (!ids.length || Math.abs(d) < 1e-6) return [];
+  try { const f = S().f, cl = { ents: JSON.parse(JSON.stringify(f.ents)), cons: [], dims: [] }; return offsetEnts(cl, ids, d); } catch (err) { return []; }
+}
+function offsetApply() {
+  const ids = offsetIds();
+  if (!ids.length) { toast('Click the segments to offset first'); return; }
+  let d; try { d = typedLen(SK.offsetD); } catch (err) { sayBad('Offset: ' + err.message); return; }
+  if (Math.abs(d) < 1e-6) { sayBad('Offset by 0 would lay the shapes on themselves: type a distance'); return; }
+  badOff();
+  keep(); const made = offsetEnts(S().f, ids, d); resolve();
+  offsetClose(); SK.tool = 'select'; SK.sel = made.map(e => ({ t: 'ent', id: e.id })); sketchBar();
+  toast('Offset by ' + fmtNum(d) + ' mm' + (made.length ? ': its dimension changes every copy' : ': nothing could be made that far in'));
+  drawOverlay();
 }
 function typeClose() { if (SK.sizeInput) { SK.sizeInput.remove(); SK.sizeInput = null; const n = document.getElementById('sizeName'); if (n) n.remove(); } }
 /* the point the sizes typed put next, on the side of what is drawn that the pointer is on */
@@ -1883,6 +1928,7 @@ function drawSketch(c, C) {
   const dr = draftShapes();
   c.strokeStyle = C.sel; c.lineWidth = 1.5; c.setLineDash([4, 3]);
   for (const e of dr) strokeEnt(c, e, P);
+  for (const e of offsetPreview()) strokeEnt(c, e, P);
   c.setLineDash([]);
   // every point clicked for it so far
   if (SK.draft) { c.fillStyle = C.sel; for (const q0 of SK.draft.pts) { const q = P(q0); c.fillRect(q[0] - 3, q[1] - 3, 6, 6); } SK.marked = SK.draft.pts.length; }

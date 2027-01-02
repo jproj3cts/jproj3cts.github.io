@@ -16,7 +16,7 @@
    ========================================================================== */
 const deg = Math.PI / 180;
 const num = (v, d) => { const x = typeof v === 'number' ? v : parseFloat(v); return Number.isFinite(x) ? x : d; };
-export const CON_KINDS = ['coincident', 'oncurve', 'horizontal', 'vertical', 'parallel', 'perpendicular', 'equal', 'tangent', 'midpoint', 'concentric', 'fix', 'symmetric', 'normal', 'curvature'];
+export const CON_KINDS = ['coincident', 'oncurve', 'horizontal', 'vertical', 'parallel', 'perpendicular', 'equal', 'tangent', 'midpoint', 'concentric', 'fix', 'symmetric', 'normal', 'curvature', 'offset'];
 export const DIM_KINDS = ['dist', 'len', 'pl', 'rad', 'dia', 'ang'];
 export const ENT_KINDS = ['line', 'arc', 'circle', 'point', 'ellipse', 'spline', 'text', 'image'];
 const sfin = (v, d) => { const x = num(v, d); return Number.isFinite(x) ? x : d; };
@@ -27,9 +27,9 @@ export const sketchId = p => p + Date.now().toString(36).slice(-3) + (sidN++).to
 /* a sketch's constraints and dimensions, checked against its shapes: one that names a shape not there is dropped */
 export function normCons(cons, ents) {
   const ids = new Set(ents.map(e => e.id).concat('origin')), of = id => ents.find(e => e.id === id);
-  return (Array.isArray(cons) ? cons : []).slice(0, 2000).filter(c => c && CON_KINDS.includes(c.t) && Array.isArray(c.r) && c.r.length >= 1 && c.r.length <= (c.t === 'equal' ? 4 : 3) && c.r.every(okRef) && c.r.every(r => ids.has(r.e)))
+  return (Array.isArray(cons) ? cons : []).slice(0, 2000).filter(c => c && CON_KINDS.includes(c.t) && Array.isArray(c.r) && c.r.length >= 1 && c.r.length <= (c.t === 'equal' || c.t === 'offset' ? 4 : 3) && c.r.every(okRef) && c.r.every(r => ids.has(r.e)))
     .map(c => Object.assign({ id: typeof c.id === 'string' && c.id.length < 30 ? c.id : sketchId('c'), t: c.t, r: c.r.map(cleanRef) }, c.t === 'fix' && Array.isArray(c.at) ? { at: c.at.slice(0, 6).map(v => sfin(v, 0)) } : {},
-      c.t === 'tangent' && (c.s === 1 || c.s === -1) ? { s: c.s } : {}, c.t === 'tangent' && (c.at === 'p0' || c.at === 'p1') ? { at: c.at } : {}, c.end !== undefined && endFits(c, of) ? { end: c.end } : {}));
+      c.t === 'tangent' && (c.s === 1 || c.s === -1) ? { s: c.s } : {}, c.t === 'offset' && c.r.length === 2 && Number.isFinite(+c.d) && +c.d > 0 ? { d: +c.d } : {}, c.t === 'tangent' && (c.at === 'p0' || c.at === 'p1') ? { at: c.at } : {}, c.end !== undefined && endFits(c, of) ? { end: c.end } : {}));
 }
 /* a Tangent's or a Curvature's end: the end (a or b, p0 or p1) of the line or arc that the spline's named end runs on from,
    and is held to leave the way it goes there, never back over it. One from before has none, and takes either way */
@@ -205,6 +205,10 @@ const curveC = e => e.c;
 // a point's signed distance from a line (left of it, positive)
 const sdLine = (p, e) => { const d = lineDir(e), L = Math.hypot(d[0], d[1]) || 1e-12; return ((p[0] - e.a[0]) * d[1] - (p[1] - e.a[1]) * d[0]) / -L; };
 
+/* how far an offset's copy is from its shape: a line's from the line (its first end's distance; parallel holds the
+   other), an arc's or a circle's the difference of their radii */
+const offsetGap = (o, c) => (!o || !c ? null : o.t === 'line' && c.t === 'line' ? Math.abs(sdLine(c.a, o)) : o.r !== undefined && c.r !== undefined ? Math.abs(c.r - o.r) : null);
+
 /* ---------- each constraint and dimension as equations (residuals that are 0 when it holds) ---------- */
 function conResiduals(E, c, out) {
   const P = r => hpt(E, r), en = r => E.get(r.e);
@@ -308,6 +312,14 @@ function conResiduals(E, c, out) {
       // (of three points: the first half-way between the other two)
       if (c.r.length === 3) { const a = P(c.r[1]), b = P(c.r[2]); out.push(p[0] - (a[0] + b[0]) / 2, p[1] - (a[1] + b[1]) / 2); return; }
       if (!e) return; const m = hpt(E, { e: c.r[1].e, k: 'm' }); out.push(p[0] - m[0], p[1] - m[1]); return;
+    }
+    // an offset's copy held its distance from its shape: the distance it was made at (d), or (four shapes) the distance
+    // the chain's first copy is from its shape, so one dimension there moves every copy of the chain
+    case 'offset': {
+      const g = offsetGap(en(c.r[0]), en(c.r[1]));
+      if (g === null) return;
+      if (c.r.length === 4) { const g0 = offsetGap(en(c.r[2]), en(c.r[3])); if (g0 !== null) out.push(g - g0); } else if (c.d > 0) out.push(g - c.d);
+      return;
     }
     case 'concentric': { const e1 = en(c.r[0]), e2 = en(c.r[1]); if (!e1 || !e2) return; const a = hpt(E, { e: e1.id, k: 'c' }), b = hpt(E, { e: e2.id, k: 'c' }); out.push(a[0] - b[0], a[1] - b[1]); return; }
     case 'fix': { const p = P(c.r[0]), at = c.at || p; out.push(p[0] - at[0], p[1] - at[1]); return; }

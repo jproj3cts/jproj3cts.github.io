@@ -18,7 +18,7 @@ How to keep it:
 - **The parts bar: sources, splitters and stops, each kind a part of its own** (owner's session, local branch `parts-join`, to `claude/happy-mayer-l3lfbs`; 1 Jan 2027). Built: CW laser and Pulsed laser
   (one type `source`, told apart by `tau`), the LED (`lampShape: 'chip'`, `core/led-chip.js`), the stop as Iris, Pinhole, Slit, Double slit, Multiple slits, Knife edge and Opaque disc (one type `stop`), and
   the bar's Beam splitters, Polarisation, Apertures and Filters and dispersion tabs. Decided by the owner: no panel offers to turn one kind into another, as nobody swaps one laser for the other; each
-  has a mount like the real one's. To do: the full suite, the owner's look, then main.
+  has a mount like the real one's. To do: CI green, the owner's look, then main.
 - **Guided Labs, pinned by the owner** (1 Jan 2027; Peiyao's, with edits by the owner's session; on main and live, its API deployed). No work under way. To pick up: try a lab saved and
   shared from a real teacher account on the live site (not yet reported), then a trial with lecturers, teacher accounts given by hand (`node scripts/teachers.mjs add <email>`,
   `jek-api/README.md`). To decide: the paid plan for teachers, perhaps above JEKrayPro. Settled: no `.jeklab` file (a second and worse way to hand out a lab than its link), no toolbar
